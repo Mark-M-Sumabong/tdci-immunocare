@@ -1,0 +1,131 @@
+# Synapse ImmunoCare
+
+Synapse ImmunoCare is a new application built on the same architecture as TDC Platform.
+It is currently a technical baseline: a React page calls an ASP.NET Core API health
+endpoint, and Infrastructure provides PostgreSQL access through EF Core and Dapper.
+No business features, tables or migrations exist yet.
+
+## Technology stack
+
+- **Frontend:** React 19, TypeScript (strict), Vite
+- **Backend:** ASP.NET Core Web API on .NET 10, layered monolith
+- **Persistence:** PostgreSQL; EF Core for transactional persistence and migrations; Dapper for SQL/reporting reads
+- **Tests:** xUnit unit and integration test projects
+
+## Repository structure
+
+```text
+ImmunoCare.slnx                          Backend solution
+.config/dotnet-tools.json                Repository-local EF CLI tool (dotnet-ef 10.0.12)
+backend/src/ImmunoCare.Api/              HTTP entry point and composition root
+backend/src/ImmunoCare.Application/      Use cases and abstractions (references Domain)
+backend/src/ImmunoCare.Domain/           Core domain concepts (no dependencies)
+backend/src/ImmunoCare.Infrastructure/   EF Core DbContext, Npgsql data source, technical implementations
+backend/tests/                           Unit and integration test projects
+frontend/                                React application (installed and run separately)
+docs/architecture/                       Architecture notes
+docs/modules/                            Dashboard module log (one document per module)
+.github/workflows/ci.yml                 CI: backend build/test and frontend lint/build
+```
+
+Dependencies point inward: `Api → Application, Infrastructure`; `Infrastructure → Application, Domain`;
+`Application → Domain`. See [application architecture](docs/architecture/application-architecture.md).
+
+## Ports
+
+Chosen so ImmunoCare can run at the same time as TDC Platform (7296/5296/5173):
+
+| What | Address |
+| --- | --- |
+| API (https profile) | `https://localhost:7396`, `http://localhost:5396` |
+| Frontend (Vite) | `http://localhost:5174` (proxies `/api` to the HTTPS API) |
+
+## Local setup (Windows / PowerShell)
+
+Prerequisites: .NET 10 SDK, Node.js 22.13+ or 24 LTS, PostgreSQL (port 5432) with pgAdmin, Git.
+
+### 1. Restore and build
+
+From the repository root:
+
+```powershell
+dotnet tool restore
+dotnet build ImmunoCare.slnx
+dotnet test ImmunoCare.slnx
+```
+
+```powershell
+cd frontend
+npm.cmd ci
+npm.cmd run lint
+npm.cmd run build
+```
+
+Use `npm.cmd` in PowerShell so script execution policy does not block `npm.ps1`.
+
+### 2. Create the database
+
+In pgAdmin, connected as your PostgreSQL administrator:
+
+1. **Login/Group Roles → Create**: name `immunocare_app`, a strong password of your choice,
+   **Can login?** enabled. Leave Superuser / Create roles / Create databases off.
+2. **Databases → Create**: name `immunocare`, owner `immunocare_app`.
+
+### 3. Store the connection string in User Secrets
+
+Never put credentials in `appsettings*.json`, source files or `VITE_` variables.
+Use **single quotes** so PowerShell does not expand `$` in your password:
+
+```powershell
+dotnet user-secrets set "ConnectionStrings:ImmunoCare" 'Host=localhost;Port=5432;Database=immunocare;Username=immunocare_app;Password=<your-password>' --project backend/src/ImmunoCare.Api
+```
+
+Alternatively, in Visual Studio right-click `ImmunoCare.Api` → **Manage User Secrets**.
+
+### 4. Verify database connectivity
+
+```powershell
+dotnet run --project backend/src/ImmunoCare.Api -- --check-database
+```
+
+Prints `Database connectivity check succeeded.` (exit code 0) or a generic failure message (exit code 1).
+It never prints credentials or error details.
+
+### 5. Trust the HTTPS development certificate (once per machine)
+
+```powershell
+dotnet dev-certs https --trust
+```
+
+### 6. Run
+
+Terminal 1 (repository root):
+
+```powershell
+dotnet run --project backend/src/ImmunoCare.Api --launch-profile https
+```
+
+Terminal 2:
+
+```powershell
+cd frontend
+npm.cmd run dev
+```
+
+Open `http://localhost:5174`. The page should show **API status: Healthy**.
+In Visual Studio, open `ImmunoCare.slnx`, set `ImmunoCare.Api` as the startup project and pick the **https** profile.
+
+## Adding features
+
+- **Entity:** add it in Domain, an `IEntityTypeConfiguration<T>` in `Infrastructure/Persistence`
+  (applied automatically), and a `DbSet<T>` on `ImmunoCareDbContext`.
+- **Migration:** `dotnet ef migrations add <Name> --project backend/src/ImmunoCare.Infrastructure --startup-project backend/src/ImmunoCare.Api`
+- **Dapper query:** inject `NpgsqlDataSource` and call `OpenConnectionAsync()`; it shares the EF Core connection pool.
+- **Endpoint:** add a controller under `Api/Controllers`, request/response records under `Api/Contracts`,
+  and keep business logic in Application.
+
+## Continuous integration
+
+[`ci.yml`](.github/workflows/ci.yml) runs on pull requests and pushes to `main` and `develop`.
+The backend job builds in Release and runs the tests. The frontend job runs `npm ci`, lint and build.
+CI needs no PostgreSQL instance and no secrets.

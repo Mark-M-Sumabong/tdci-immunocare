@@ -1,0 +1,64 @@
+:root {
+  /* Brand */
+  --navy-950: #050f27;
+  --navy-900: #071a3d;
+  --navy-800: #0b2557;
+  --navy-700: #123272;
+  --blue-600: #1d4ed8;
+  --blue-500: #2f6fed;
+  --blue-100: #e3ecff;
+  --teal-500: #14b8a6;
+
+  /* Status */
+  --green-600: #16a34a;
+  --orange-500: #f59e0b;
+  --red-600: #dc2626;
+  --purple-600: #7c3aed;
+
+  /* Surfaces and text */
+  --bg: #eef2f8;
+  --surface: #ffffff;
+  --border: #dbe3ef;
+  --text: #13213c;
+  --muted: #64748b;
+  --on-dark: #e6edff;
+  --on-dark-muted: #9fb2d9;
+
+  --radius: 10px;
+  --shadow: 0 1px 2px rgb(15 23 42 / 6%), 0 2px 8px rgb(15 23 42 / 5%);
+
+  font-family: 'Segoe UI', system-ui, Roboto, sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text);
+  background: var(--bg);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

@@ -1,0 +1,56 @@
+.tat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-around;
+  gap: 12px 16px;
+  text-align: center;
+}
+
+.tat__main,
+.tat__compare {
+  flex: 1 1 110px;
+}
+
+.tat__compare {
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+}
+
+.tat__value {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--navy-800);
+}
+
+.tat__unit {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.tat__change {
+  margin: 0;
+  white-space: nowrap;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--navy-800);
+}
+
+/* Fewer days is better, so "down" is green and "up" is red. */
+.tat__change--down {
+  color: var(--green-600);
+}
+
+.tat__change--up {
+  color: var(--red-600);
+}
+
+.tat__caption {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
+}

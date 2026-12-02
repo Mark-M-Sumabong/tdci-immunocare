@@ -1,0 +1,84 @@
+/* Purple header band that sets the AI card apart from the others. */
+.panel--ai {
+  overflow: hidden;
+}
+
+.panel--ai .panel__header {
+  padding: 12px 16px;
+  background: linear-gradient(90deg, #2e1a6b, #5b3fc4);
+}
+
+.panel--ai .panel__title {
+  color: #fff;
+}
+
+.panel--ai .panel__body {
+  background: linear-gradient(180deg, #f6f3ff, var(--surface) 60%);
+}
+
+.ai-badge {
+  display: grid;
+  place-items: center;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #a78bfa, #7c3aed);
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 25%);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.insights {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.insight {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 0;
+  line-height: 1.35;
+}
+
+.insight + .insight {
+  border-top: 1px solid var(--border);
+}
+
+.insight__icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.insight__text {
+  font-weight: 600;
+  color: var(--navy-800);
+}
+
+.insight__detail {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.insight--positive .insight__icon {
+  color: var(--green-600);
+}
+
+.insight--warning .insight__icon,
+.insight--suggestion .insight__icon {
+  color: var(--orange-500);
+}
+
+.insight--trend .insight__icon,
+.insight--info .insight__icon {
+  color: var(--purple-600);
+}
+
+.insights__empty {
+  margin: 0;
+  color: var(--muted);
+}

@@ -1,0 +1,122 @@
+.kpis__list {
+  display: grid;
+  /* As many columns as fit: 7 on a wide screen, wrapping to fewer rows as the screen narrows. */
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kpi {
+  --kpi-from: var(--navy-800);
+  --kpi-to: var(--navy-700);
+
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, var(--kpi-from), var(--kpi-to));
+  color: #fff;
+  box-shadow: 0 4px 14px rgb(5 15 39 / 18%);
+}
+
+.kpi__icon {
+  flex-shrink: 0;
+}
+
+.kpi__text {
+  min-width: 0;
+}
+
+.kpi__value {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi__label {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.25;
+  color: rgb(255 255 255 / 85%);
+}
+
+.kpi__note {
+  margin: 3px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgb(255 255 255 / 80%);
+}
+
+.kpi__note--positive,
+.kpi__trend--up {
+  color: #86efac;
+}
+
+.kpi__note--negative,
+.kpi__trend--down {
+  color: #fecaca;
+}
+
+/* ---------- Card colors (dark enough for white text) ---------- */
+.kpi--navy {
+  --kpi-from: #0b2557;
+  --kpi-to: #1e3a8a;
+}
+
+.kpi--teal {
+  --kpi-from: #0b4f5c;
+  --kpi-to: #0f766e;
+}
+
+.kpi--blue {
+  --kpi-from: #1e3a8a;
+  --kpi-to: #1d4ed8;
+}
+
+.kpi--red {
+  --kpi-from: #6b1d2a;
+  --kpi-to: #9f1239;
+}
+
+.kpi--purple {
+  --kpi-from: #3b2a7a;
+  --kpi-to: #5b3fc4;
+}
+
+.kpi--sky {
+  --kpi-from: #0c3a75;
+  --kpi-to: #1565c0;
+}
+
+.kpi--green {
+  --kpi-from: #14532d;
+  --kpi-to: #15803d;
+}
+
+@media (max-width: 480px) {
+  .kpis__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .kpi {
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .kpi__icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  .kpi__value {
+    font-size: 20px;
+  }
+}

@@ -1,0 +1,141 @@
+.pipeline {
+  container-type: inline-size; /* the stages react to the card's width, not the screen's */
+}
+
+.pipeline__stages {
+  --notch: 12px;
+
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pipeline__stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 14px 6px 14px calc(var(--notch) + 6px);
+  margin-left: calc(var(--notch) * -1 + 3px);
+  background: var(--stage-bg);
+  color: var(--stage-fg);
+  text-align: center;
+  /* Arrow shape: notch on the left, point on the right. */
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--notch)) 0,
+    100% 50%,
+    calc(100% - var(--notch)) 100%,
+    0 100%,
+    var(--notch) 50%
+  );
+}
+
+.pipeline__stage:first-child {
+  margin-left: 0;
+  padding-left: 8px;
+  border-radius: 8px 0 0 8px;
+  clip-path: polygon(0 0, calc(100% - var(--notch)) 0, 100% 50%, calc(100% - var(--notch)) 100%, 0 100%);
+}
+
+.pipeline__stage:last-child {
+  border-radius: 0 8px 8px 0;
+  padding-right: 8px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, var(--notch) 50%);
+}
+
+.pipeline__icon {
+  margin-bottom: 2px;
+}
+
+.pipeline__label {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.pipeline__owner {
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--muted);
+}
+
+.pipeline__count {
+  margin-top: 4px;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--navy-800);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Stage colors run blue → purple → green, as in the mockup. */
+.pipeline__stage--requested {
+  --stage-bg: #e6efff;
+  --stage-fg: var(--blue-600);
+}
+
+.pipeline__stage--scheduled {
+  --stage-bg: #d9e7ff;
+  --stage-fg: var(--blue-600);
+}
+
+.pipeline__stage--inProgress {
+  --stage-bg: #ece6ff;
+  --stage-fg: var(--purple-600);
+}
+
+.pipeline__stage--forReview {
+  --stage-bg: #e4dcff;
+  --stage-fg: var(--purple-600);
+}
+
+.pipeline__stage--completed {
+  --stage-bg: #dcf5e6;
+  --stage-fg: var(--green-600);
+}
+
+/* Narrow card (e.g. phone): stack the stages vertically as rows. */
+@container (max-width: 380px) {
+  .pipeline__stages {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .pipeline__stage,
+  .pipeline__stage:first-child,
+  .pipeline__stage:last-child {
+    display: grid;
+    grid-template-columns: 24px 1fr auto;
+    grid-template-areas:
+      'icon label count'
+      'icon owner count';
+    align-items: center;
+    column-gap: 10px;
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: 8px;
+    text-align: left;
+    clip-path: none;
+  }
+
+  .pipeline__icon {
+    grid-area: icon;
+    margin: 0;
+  }
+
+  .pipeline__label {
+    grid-area: label;
+  }
+
+  .pipeline__owner {
+    grid-area: owner;
+  }
+
+  .pipeline__count {
+    grid-area: count;
+    margin: 0;
+  }
+}

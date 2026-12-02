@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/backend/src/">
+    <Project Path="backend/src/ImmunoCare.Api/ImmunoCare.Api.csproj" />
+    <Project Path="backend/src/ImmunoCare.Application/ImmunoCare.Application.csproj" />
+    <Project Path="backend/src/ImmunoCare.Domain/ImmunoCare.Domain.csproj" />
+    <Project Path="backend/src/ImmunoCare.Infrastructure/ImmunoCare.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/backend/tests/">
+    <Project Path="backend/tests/ImmunoCare.UnitTests/ImmunoCare.UnitTests.csproj" />
+    <Project Path="backend/tests/ImmunoCare.IntegrationTests/ImmunoCare.IntegrationTests.csproj" />
+  </Folder>
+</Solution>

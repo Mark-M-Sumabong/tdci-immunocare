@@ -1,0 +1,148 @@
+.readiness {
+  --ready: var(--blue-500);
+  --in-process: var(--purple-600);
+  --for-action: var(--orange-500);
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+/* ---------- Donut ---------- */
+.readiness__chart {
+  position: relative;
+  flex: 0 0 130px;
+  width: 130px;
+  height: 130px;
+  margin: 0 auto;
+}
+
+.readiness__chart svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg); /* start the first segment at 12 o'clock */
+}
+
+.readiness__track,
+.readiness__arc {
+  fill: none;
+  stroke-width: 14;
+}
+
+.readiness__track {
+  stroke: var(--bg);
+}
+
+.readiness__arc--ready {
+  stroke: var(--ready);
+}
+
+.readiness__arc--in-process {
+  stroke: var(--in-process);
+}
+
+.readiness__arc--for-action {
+  stroke: var(--for-action);
+}
+
+.readiness__center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.15;
+}
+
+.readiness__percent {
+  font-size: 23px;
+  font-weight: 800;
+  color: var(--navy-800);
+}
+
+.readiness__caption {
+  font-weight: 600;
+  color: var(--navy-800);
+}
+
+.readiness__ratio {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+/* ---------- Legend ---------- */
+.readiness__side {
+  flex: 1 1 170px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.readiness__legend {
+  margin: 0;
+  padding: 2px 10px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.readiness__row {
+  display: grid;
+  grid-template-columns: 16px 1fr auto 46px;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.readiness__row + .readiness__row {
+  border-top: 1px solid var(--border);
+}
+
+.readiness__row--ready .readiness__icon {
+  color: var(--ready);
+}
+
+.readiness__row--in-process .readiness__icon {
+  color: var(--in-process);
+}
+
+.readiness__row--for-action .readiness__icon {
+  color: var(--for-action);
+}
+
+.readiness__count {
+  font-weight: 700;
+  color: var(--navy-800);
+}
+
+.readiness__share {
+  text-align: right;
+  color: var(--muted);
+}
+
+.readiness__target {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: #f1ecff;
+  color: var(--purple-600);
+}
+
+.readiness__target-label {
+  flex: 1;
+  font-weight: 600;
+  color: var(--navy-800);
+}
+
+.readiness__target-value {
+  font-size: 16px;
+  font-weight: 800;
+}

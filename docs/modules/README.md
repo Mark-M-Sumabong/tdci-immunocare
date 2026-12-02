@@ -1,0 +1,15 @@
+# ImmunoCare Dashboard — Module Log
+
+The dashboard is built from the mockup one module at a time. Each module is reviewed and approved before the next one starts.
+
+| # | Module | Contents | Status | Document |
+|---|---|---|---|---|
+| 1 | App shell | Top bar, sidebar menu, page layout, dashboard grid with placeholders | Built, awaiting review | [module-01-app-shell.md](module-01-app-shell.md) |
+| 2 | KPI summary cards | The 7 summary cards across the top of the dashboard | Built, awaiting review | [module-02-kpi-cards.md](module-02-kpi-cards.md) |
+| 3 | Readiness, pipeline, insights | Crew Medical Readiness donut, Medical Request Pipeline, ImmunoCare AI Insights | Built, awaiting review | [module-03-readiness-pipeline-insights.md](module-03-readiness-pipeline-insights.md) |
+| 4 | Appointments, cases, compliance | Upcoming Appointments, Active Medical Cases table, PEME & Certificate Compliance | Built, awaiting review | [module-04-appointments-cases-compliance.md](module-04-appointments-cases-compliance.md) |
+| 5 | Trend, TAT, request types | Medical Readiness Trend, Turnaround Time (TAT), Top Medical Request Types | Built, awaiting review | [module-05-trend-tat-request-types.md](module-05-trend-tat-request-types.md) |
+| 6 | Quick Access | Quick Access shortcut bar; sidebar Quick Access button | Built, awaiting review | [module-06-quick-access.md](module-06-quick-access.md) |
+| 7 | Backend APIs | API endpoints that replace the sample data | Not started | — |
+
+For how the solution is structured, see [../architecture/application-architecture.md](../architecture/application-architecture.md).

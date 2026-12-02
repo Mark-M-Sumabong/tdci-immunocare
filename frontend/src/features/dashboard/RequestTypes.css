@@ -1,0 +1,90 @@
+.types {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.types__row {
+  display: grid;
+  grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 12px;
+}
+
+.types__label {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.types__bar {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bg);
+}
+
+.types__fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+/* Colors by rank, as in the mockup: strongest first. */
+.types__fill--0 {
+  background: var(--blue-500);
+}
+
+.types__fill--1 {
+  background: #5b8ff0;
+}
+
+.types__fill--2 {
+  background: #9b7be8;
+}
+
+.types__fill--3 {
+  background: #7d9cc9;
+}
+
+.types__fill--4 {
+  background: #94a3b8;
+}
+
+.types__value {
+  font-weight: 700;
+  color: var(--navy-800);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.types__empty {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* Narrow card: label and value on top, bar below. */
+@container (max-width: 340px) {
+  .types__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'label value'
+      'bar bar';
+    gap: 4px 8px;
+  }
+
+  .types__label {
+    grid-area: label;
+  }
+
+  .types__value {
+    grid-area: value;
+  }
+
+  .types__bar {
+    grid-area: bar;
+  }
+}

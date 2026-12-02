@@ -1,0 +1,62 @@
+.compliance {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.compliance__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'label value'
+    'bar bar';
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.compliance__label {
+  grid-area: label;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.compliance__value {
+  grid-area: value;
+  font-weight: 700;
+  color: var(--navy-800);
+  font-variant-numeric: tabular-nums;
+}
+
+.compliance__bar {
+  grid-area: bar;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bg);
+}
+
+.compliance__fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--fill);
+}
+
+.compliance__row--peme {
+  --fill: var(--green-600);
+}
+
+.compliance__row--certificate {
+  --fill: var(--blue-500);
+}
+
+.compliance__row--vaccination {
+  --fill: var(--purple-600);
+}
+
+.compliance__row--training {
+  --fill: #d4a017;
+}

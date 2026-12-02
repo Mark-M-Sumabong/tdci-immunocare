@@ -1,0 +1,65 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px 0;
+}
+
+.panel__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--navy-800);
+}
+
+/* Centers short content vertically when a taller neighbor stretches the card. */
+.panel--center-body .panel__body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+/* Small text link in a panel header, e.g. "View Details ›". */
+.panel-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--blue-500);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.panel-link:hover {
+  text-decoration: underline;
+}
+
+/* Centered link row at the bottom of a panel body, e.g. "View Full Schedule ›". */
+.panel-footer {
+  display: flex;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+.panel__body {
+  flex: 1;
+  padding: 12px 16px 16px;
+}
