@@ -5,7 +5,7 @@
 | **Status** | Built, awaiting review |
 | **Scope** | Backend: schema rebuilt to the shared standards; clients (multi-tenancy); audit fields |
 | **Depends on** | [Module 7a](module-07a-database-demo-data.md) to [7c](module-07c-frontend-live-data.md) |
-| **Next module** | 9: Authentication (own login, users, tokens) |
+| **Next module** | [9: Cloud-ready foundation](module-09-cloud-ready-foundation.md) |
 
 ## 1. Purpose and decisions
 
@@ -40,8 +40,8 @@ Module 8 brings the database in line with these decisions. The dashboard looks a
 - They are filled in **automatically on every save**. Code never sets them by hand.
   - **New row:** `CreatedAt` is set to now and `CreatedBy` to the signed-in user.
   - **Changed row:** `ModifiedAt` and `ModifiedBy` are set. `CreatedAt` and `CreatedBy` can never be overwritten.
-- **Until login exists (Module 9),** `CreatedBy` and `ModifiedBy` are empty. Seeded rows stay empty permanently, as system-created data.
-- A full change history (who changed which value, from what to what) is **audit logging**, planned in Module 11.
+- **Until login exists (Module 10),** `CreatedBy` and `ModifiedBy` are empty. Seeded rows stay empty permanently, as system-created data.
+- A full change history (who changed which value, from what to what) is **audit logging**, planned in Module 12.
 
 ### Client separation, enforced in three layers
 
@@ -75,7 +75,7 @@ Every index starts with `ClientId`, so each client's queries stay fast as more c
 
 ## 3. Which client am I working in?
 
-- **After Module 9:** the client comes from the signed-in user's account.
+- **After Module 10:** the client comes from the signed-in user's account.
 - **Until then, in Development only:** the API uses the client code configured in `appsettings.Development.json`:
 
 ```json
@@ -167,11 +167,11 @@ Paths are relative to `backend/`.
 
 | Limitation | Planned in |
 |---|---|
-| No login yet: Development picks the client from configuration, and other environments get no client. | Module 9 |
-| `CreatedBy`/`ModifiedBy` have no link to a `Users` table yet. | Module 9 adds `Users` and the foreign keys |
-| No roles or permissions. | Module 10 |
-| No change history (old and new values). | Module 11 |
-| No screen to register clients. Clients are added by the seeder or SQL for now. | With the admin screens (after Module 10) |
+| No login yet: Development picks the client from configuration, and other environments get no client. | Module 10 |
+| `CreatedBy`/`ModifiedBy` have no link to a `Users` table yet. | Module 10 adds `Users` and the foreign keys |
+| No roles or permissions. | Module 11 |
+| No change history (old and new values). | Module 12 |
+| No screen to register clients. Clients are added by the seeder or SQL for now. | With the admin screens (after Module 11) |
 | For a client with no crew, compliance shows 0.0% rather than "—". | Small follow-up, on request |
 | The browser labels the appointment day "Today" by its own clock. A user far from the client's time zone may not see the label. | Minor; on request |
 

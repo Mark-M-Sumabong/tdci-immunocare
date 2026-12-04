@@ -63,3 +63,14 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  container:
+    name: Container image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      # Builds the production image to prove the Dockerfile works; nothing is pushed to a registry.
+      - name: Build image
+        run: docker build --tag immunocare:ci .

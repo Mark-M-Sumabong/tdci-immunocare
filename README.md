@@ -25,7 +25,8 @@ backend/tests/                           Unit and integration test projects
 frontend/                                React application (installed and run separately)
 docs/architecture/                       Architecture notes
 docs/modules/                            Dashboard module log (one document per module)
-.github/workflows/ci.yml                 CI: backend build/test and frontend lint/build
+.github/workflows/ci.yml                 CI: backend build/test, frontend lint/build, container image build
+Dockerfile                               Production image: API serving the built frontend (any cloud)
 ```
 
 Dependencies point inward: `Api → Application, Infrastructure`; `Infrastructure → Application, Domain`;
@@ -129,4 +130,17 @@ In Visual Studio, open `ImmunoCare.slnx`, set `ImmunoCare.Api` as the startup pr
 
 [`ci.yml`](.github/workflows/ci.yml) runs on pull requests and pushes to `main` and `develop`.
 The backend job builds in Release and runs the tests. The frontend job runs `npm ci`, lint and build.
+The container job builds the production image from the [`Dockerfile`](Dockerfile) (nothing is pushed).
 CI needs no PostgreSQL instance and no secrets.
+
+## Container and cloud
+
+One image runs on AWS, Azure or on-premises: the API serves the built React app, so frontend and API share one origin.
+Probes: `/health/live` (process) and `/health/ready` (database). Configuration comes from environment variables only,
+for example `ConnectionStrings__ImmunoCare` and, to send telemetry, `OTEL_EXPORTER_OTLP_ENDPOINT`.
+See [Module 9](docs/modules/module-09-cloud-ready-foundation.md) for the AWS and Azure mapping.
+
+```powershell
+docker build -t immunocare .
+docker run -p 8080:8080 -e ConnectionStrings__ImmunoCare="<connection string>" immunocare
+```

@@ -4,7 +4,7 @@ using ImmunoCare.Infrastructure.Context;
 namespace ImmunoCare.Api;
 
 /// <summary>
-/// DEVELOPMENT ONLY, until login exists (Module 9): every API request works in the client whose
+/// DEVELOPMENT ONLY, until login exists (Module 10): every API request works in the client whose
 /// code is configured in <c>Tenancy:DevelopmentClientCode</c>. Program.cs registers this only in
 /// the Development environment; with login, the client comes from the signed-in user instead.
 /// </summary>

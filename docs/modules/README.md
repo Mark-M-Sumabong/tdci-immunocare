@@ -14,8 +14,10 @@ The dashboard is built from the mockup one module at a time. Each module is revi
 | 7b | Dashboard API | `GET /api/dashboard`: every widget calculated from the tables, with tests | Built, awaiting review | [module-07b-dashboard-api.md](module-07b-dashboard-api.md) |
 | 7c | Frontend on live data | Dashboard loads from the API, with loading, error and refresh states | Built, awaiting review | [module-07c-frontend-live-data.md](module-07c-frontend-live-data.md) |
 | 8 | Database standards and clients | PascalCase names, integer keys, audit fields, `Clients` with per-client data separation | Built, awaiting review | [module-08-database-standards-clients.md](module-08-database-standards-clients.md) |
-| 9 | Authentication | Own login screen, users, secure passwords, tokens | Planned | — |
-| 10 | Role-based access | Roles, permissions, module access | Planned | — |
-| 11 | Audit logging | Change history: who changed what, when | Planned | — |
+| 9 | Cloud-ready foundation | Health probes, OpenTelemetry, security headers, one container image for AWS or Azure | Built, awaiting review | [module-09-cloud-ready-foundation.md](module-09-cloud-ready-foundation.md) |
+| 10 | Authentication | Own login on the OIDC standard, users, secure passwords, tokens | Planned | — |
+| 11 | Role-based access | Roles, permissions, module access | Planned | — |
+| 12 | Audit logging | Change history and read-access logging: who changed or viewed what, when | Planned | — |
+| 13 | Production foundation | Safe database migrations, real-database tests, CI security scans, production configuration | Planned | — |
 
 For how the solution is structured, see [../architecture/application-architecture.md](../architecture/application-architecture.md).

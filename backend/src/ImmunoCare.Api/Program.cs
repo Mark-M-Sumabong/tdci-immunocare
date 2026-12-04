@@ -1,4 +1,5 @@
 using ImmunoCare.Api;
+using ImmunoCare.Api.Hosting;
 using ImmunoCare.Infrastructure;
 
 const string CheckDatabaseFlag = "--check-database";
@@ -17,6 +18,8 @@ builder.Services.AddOpenApi();
 // exception messages and stack traces never reach the client.
 builder.Services.AddProblemDetails();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddImmunoCareHealthChecks();
+builder.AddImmunoCareTelemetry();
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options => options.AddPolicy(FrontendCorsPolicy, policy =>
@@ -46,22 +49,43 @@ if (seedDemoData)
 app.UseExceptionHandler();
 // Empty error responses (404, 405, …) get a problem-details body too.
 app.UseStatusCodePages();
+app.UseSecurityHeaders();
 
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
 
+if (!app.Environment.IsDevelopment())
+{
+    // Browsers remember to use HTTPS only. Behind a cloud load balancer, TLS ends at the balancer and
+    // ASPNETCORE_FORWARDEDHEADERS_ENABLED=true (set in the Dockerfile) makes the original scheme visible.
+    app.UseHsts();
+}
+
 app.UseHttpsRedirection();
+
+var frontendBundled = FrontendHosting.IsBundled(app.Environment);
+if (frontendBundled)
+{
+    app.UseBundledFrontend();
+}
+
 app.UseCors(FrontendCorsPolicy);
 
 if (app.Environment.IsDevelopment())
 {
-    // Temporary: picks the client from configuration until login exists (Module 9).
+    // Temporary: picks the client from configuration until login exists (Module 10).
     app.UseMiddleware<DevelopmentClientSelectionMiddleware>();
 }
 
 app.MapControllers();
+app.MapImmunoCareHealthEndpoints();
+
+if (frontendBundled)
+{
+    app.MapBundledFrontendFallback();
+}
 
 await app.RunAsync();
 return 0;
