@@ -22,8 +22,11 @@ export type NavItem = {
   key: string
   label: string
   icon: LucideIcon
-  /** Module access: shown only to users with this permission (a parent also needs a visible child). */
-  permission: PermissionCode
+  /**
+   * Module access: shown only to users with this permission (a parent also needs a visible child). A parent
+   * without one is shown whenever any of its sub-pages is.
+   */
+  permission?: PermissionCode
   children?: NavChild[]
 }
 
@@ -47,13 +50,21 @@ export const navigation: NavItem[] = [
   { key: 'peme', label: 'PEME & Certificates', icon: BadgeCheck, permission: Permission.PemeView },
   { key: 'workforce', label: 'Workforce Readiness', icon: UsersRound, permission: Permission.WorkforceView },
   { key: 'reports', label: 'Reports & Analytics', icon: ChartColumn, permission: Permission.ReportsView },
-  { key: 'settings', label: 'Settings & Administration', icon: Settings, permission: Permission.UsersManage },
+  {
+    key: 'settings',
+    label: 'Settings & Administration',
+    icon: Settings,
+    children: [
+      { key: 'settings/users', label: 'Users & Roles', permission: Permission.UsersManage },
+      { key: 'settings/audit', label: 'Audit Log', permission: Permission.AuditView },
+    ],
+  },
 ]
 
 /** The menu as this user may see it: items and sub-pages they lack the permission for are left out. */
 export function visibleNavigation(permissions: readonly string[]): NavItem[] {
   return navigation
-    .filter((item) => hasPermission(permissions, item.permission))
+    .filter((item) => !item.permission || hasPermission(permissions, item.permission))
     .map((item) =>
       item.children ? { ...item, children: item.children.filter((c) => hasPermission(permissions, c.permission)) } : item,
     )

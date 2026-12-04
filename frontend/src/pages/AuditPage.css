@@ -1,0 +1,387 @@
+/* Audit Log page. Shares the table, message and state styles of the Users & Roles page (UsersPage.css). */
+
+.audit__tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.audit__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: -1px;
+  padding: 8px 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.audit__tab:hover {
+  color: var(--text);
+}
+
+.audit__tab:focus-visible {
+  outline: 2px solid var(--blue-500);
+  outline-offset: 2px;
+  border-radius: 6px 6px 0 0;
+}
+
+.audit__tab--active {
+  border-bottom-color: var(--blue-500);
+  color: var(--navy-800);
+}
+
+.audit__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ---------- Filters ---------- */
+.audit-filters {
+  display: grid;
+  grid-template-columns: minmax(240px, 2fr) repeat(3, minmax(140px, 1fr));
+  gap: 12px;
+  align-items: start;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+@media (max-width: 900px) {
+  .audit-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .audit-person {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 520px) {
+  .audit-filters {
+    grid-template-columns: 1fr;
+  }
+}
+
+.audit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.audit-field__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.audit-field__hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.audit-field select,
+.audit-field input {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.audit-field select:focus-visible,
+.audit-field input:focus-visible {
+  outline: 2px solid var(--blue-500);
+  outline-offset: 1px;
+}
+
+.audit-field select:disabled {
+  color: var(--muted);
+  background: var(--bg);
+}
+
+/* ---------- Person search ---------- */
+.audit-person {
+  position: relative;
+}
+
+.audit-person__box {
+  position: relative;
+  display: block;
+}
+
+.audit-person__icon {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.audit-field .audit-person__box input {
+  padding-left: 32px;
+}
+
+.audit-person__results {
+  position: absolute;
+  z-index: 20;
+  top: 62px;
+  right: 0;
+  left: 0;
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(15 23 42 / 14%);
+}
+
+.audit-person__results ul {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+}
+
+.audit-person__option {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.audit-person__option:hover,
+.audit-person__option:focus-visible {
+  background: var(--blue-100);
+  outline: none;
+}
+
+.audit-person__name {
+  font-weight: 600;
+}
+
+.audit-person__detail {
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.audit-person__note {
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--muted);
+}
+
+.audit-person__note--error {
+  color: #7f1d1d;
+}
+
+/* ---------- Active filters ---------- */
+.audit-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.audit-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px 3px 10px;
+  border-radius: 999px;
+  background: var(--blue-100);
+  color: var(--navy-800);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.audit-chip__remove {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.audit-chip__remove:hover,
+.audit-chip__remove:focus-visible {
+  background: rgb(11 37 87 / 12%);
+  outline: none;
+}
+
+/* ---------- Table ---------- */
+.audit-table td {
+  vertical-align: top;
+}
+
+.audit__link,
+.audit-subject {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--blue-600);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.audit__link:hover,
+.audit-subject:hover {
+  text-decoration: underline;
+}
+
+.audit__link:focus-visible,
+.audit-subject:focus-visible {
+  outline: 2px solid var(--blue-500);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.audit__link {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.audit__system {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.audit-event,
+.audit-action {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.audit-event--dashboard,
+.audit-event--users,
+.audit-event--audit {
+  background: var(--blue-100);
+  color: var(--navy-800);
+}
+
+.audit-event--warning {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.audit-action--insert {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.audit-action--delete {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.audit-table__details {
+  min-width: 260px;
+}
+
+.audit-subjects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 13px;
+}
+
+.audit-subjects__label {
+  color: var(--muted);
+}
+
+.audit-table__detail {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.audit-subjects + .audit-table__detail {
+  margin-top: 4px;
+}
+
+.audit-table__ip {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.audit-changes {
+  display: grid;
+  gap: 2px;
+  min-width: 260px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.audit-changes__row {
+  display: grid;
+  grid-template-columns: minmax(110px, max-content) 1fr;
+  gap: 10px;
+}
+
+.audit-changes dt {
+  color: var(--muted);
+}
+
+.audit-changes dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.audit-changes__old {
+  color: #991b1b;
+  text-decoration: line-through;
+}
+
+.audit-changes__new {
+  color: #166534;
+  font-weight: 600;
+}
+
+.audit__empty {
+  margin: 0;
+  padding: 24px 16px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.audit__more {
+  display: flex;
+  justify-content: center;
+  padding: 4px 16px 16px;
+}
+
+.audit__more-error {
+  margin: 0 16px 12px;
+}

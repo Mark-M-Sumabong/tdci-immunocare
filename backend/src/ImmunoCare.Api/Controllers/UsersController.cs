@@ -22,7 +22,7 @@ public sealed class UsersController(IUserAdministration administration, IAccessL
         var users = await administration.ListUsersAsync(cancellationToken);
         // Names and email addresses are personal data: record who saw the list.
         await accessLog.RecordAsync(
-            new AccessEntry(AccessEvents.UsersViewed, SubjectType: "User", SubjectIds: users.Select(u => u.Id).ToList()),
+            new AccessEntry(AccessEvents.UsersViewed, SubjectType: SubjectTypes.User, SubjectIds: users.Select(u => u.Id).ToList()),
             cancellationToken);
         return Ok(users);
     }

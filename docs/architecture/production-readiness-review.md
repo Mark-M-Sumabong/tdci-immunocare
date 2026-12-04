@@ -26,7 +26,7 @@
 | Error handling | ✅ Fixed | RFC 9457 problem JSON with traceId; no internal details leak (P0-6) |
 | Time zones | ✅ Fixed | Each client has its own time zone (P0-4) |
 | CI | 🟡 Partial | Build, test, lint and container image build |
-| Testing depth | 🟡 Partial | 131 backend tests; none against a real PostgreSQL; no automated frontend tests in CI yet |
+| Testing depth | 🟡 Partial | 137 backend tests; none against a real PostgreSQL; no automated frontend tests in CI yet |
 | Frontend placeholders | 🟡 Partial | Real signed-in user since 10b; notification count and some buttons still placeholders |
 | Authentication and authorization | 🟡 Partial | Sign-in done (Modules 10a and 10b); roles and permissions enforced by the API (11a), menu by permission and Users & Roles screen (11b) |
 | Data privacy controls | 🟡 Partial | Change history and read-access logging built (Module 12a); encryption, retention and DPO sign-off still need decisions (P0-5) |
@@ -90,7 +90,7 @@
 | Module 11a: Roles and permissions (backend) | Built (awaiting review): permissions, standard roles per client, a permission on every endpoint, user administration API |
 | Module 11b: Roles and permissions (frontend) | Built (awaiting review): menu and shortcuts by permission, "no access" page, Users & Roles screen |
 | Module 12a: Audit and access logging (backend) | Built (awaiting review): change history of every record, access log of sign-ins and of who saw which crew data, append-only log tables, read-only audit API (part of P0-5) |
-| Module 12b: Audit screen (frontend) | Search the change history and the access log |
+| Module 12b: Audit Log screen | Built (awaiting review): search the access log and the change history, "who saw crew member X" |
 | Module 13: Production foundation | P0-3, P1-6, P1-7, P1-8 |
 | Before go-live | P0-5 privacy sign-off, P1-1 hosting and backups, P1-4 month-end job, P1-9 and P1-10 cleanup |
 

@@ -26,7 +26,7 @@ export function Sidebar({ activeKey, open, onNavigate, onQuickAccess }: SidebarP
             const Icon = item.icon
             const childActive = item.children?.some((c) => c.key === activeKey) ?? false
             const isActive = item.key === activeKey
-            const isExpanded = expanded[item.key] ?? false
+            const isExpanded = expanded[item.key] ?? childActive
 
             return (
               <li key={item.key}>

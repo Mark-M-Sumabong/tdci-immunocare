@@ -74,6 +74,7 @@ public sealed class AuditTests(ApiFactory factory) : IClassFixture<ApiFactory>
     [Theory]
     [InlineData("/api/audit/changes")]
     [InlineData("/api/audit/access")]
+    [InlineData("/api/audit/people?search=ana")]
     public async Task Audit_WithoutAuditView_IsForbidden(string path)
     {
         using var host = Host();
@@ -118,7 +119,53 @@ public sealed class AuditTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(CrewShown, page.GetProperty("items")[0].GetProperty("subjectIds")[0].GetInt32());
     }
 
+    [Fact]
+    public async Task AuditAccess_NamesTheCrewMembers_AndLogsThatTheyWereShown()
+    {
+        using var host = Host();
+        using var client = host.CreateClient().SignedInAs(1, 1, Permissions.AuditView);
+
+        var page = await client.GetFromJsonAsync<JsonElement>("/api/audit/access");
+
+        var subject = page.GetProperty("items")[0].GetProperty("subjects")[0];
+        Assert.Equal("Dela Cruz, Mark (CRW-00042)", subject.GetProperty("name").GetString());
+        // Showing the name is itself an access to that crew member's data.
+        var entry = Assert.Single(Log(host).Entries);
+        Assert.Equal(("CrewMember", AccessEvents.AuditViewed), (entry.SubjectType, entry.Event));
+        Assert.Equal([CrewShown], entry.SubjectIds!);
+    }
+
+    [Fact]
+    public async Task AuditChanges_OfOtherTables_RecordNoCrewMembers()
+    {
+        using var host = Host();
+        using var client = host.CreateClient().SignedInAs(1, 1, Permissions.AuditView);
+
+        await client.GetAsync("/api/audit/changes");
+
+        var entry = Assert.Single(Log(host).Entries);
+        Assert.Null(entry.SubjectType);
+        Assert.Null(entry.SubjectIds);
+    }
+
+    [Fact]
+    public async Task People_FindsUsersAndCrew_LogsTheCrewFound_ButNotTheSearchText()
+    {
+        using var host = Host();
+        using var client = host.CreateClient().SignedInAs(1, 1, Permissions.AuditView);
+
+        var people = await client.GetFromJsonAsync<JsonElement>("/api/audit/people?search=dela%20cruz");
+
+        Assert.Equal("dela cruz", audit.LastSearch);
+        Assert.Equal(["User", "CrewMember"], people.EnumerateArray().Select(p => p.GetProperty("type").GetString()));
+        var entry = Assert.Single(Log(host).Entries);
+        Assert.Equal([CrewShown], entry.SubjectIds!);
+        Assert.DoesNotContain("dela", entry.Detail, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Theory]
+    [InlineData("/api/audit/people")]
+    [InlineData("/api/audit/people?search=a")]
     [InlineData("/api/audit/changes?limit=0")]
     [InlineData("/api/audit/changes?limit=201")]
     [InlineData("/api/audit/access?from=not-a-date")]
@@ -195,12 +242,26 @@ public sealed class AuditTests(ApiFactory factory) : IClassFixture<ApiFactory>
                 NextBefore: 99));
         }
 
+        public string? LastSearch { get; private set; }
+
+        public Task<IReadOnlyList<PersonMatch>> FindPeopleAsync(string search, CancellationToken cancellationToken)
+        {
+            Calls++;
+            LastSearch = search;
+            return Task.FromResult<IReadOnlyList<PersonMatch>>(
+            [
+                new PersonMatch(SubjectTypes.User, 2, "Ana Reyes", "ana@demo.example"),
+                new PersonMatch(SubjectTypes.CrewMember, CrewShown, "Dela Cruz, Mark", "CRW-00042"),
+            ]);
+        }
+
         public Task<AuditPage<AccessEntryView>> ListAccessAsync(AccessFilter filter, CancellationToken cancellationToken)
         {
             Calls++;
             LastAccess = filter;
             return Task.FromResult(new AuditPage<AccessEntryView>(
-                [new AccessEntryView(5, DateTimeOffset.UnixEpoch, 1, "Admin", AccessEvents.DashboardViewed, "CrewMember", [CrewShown], null, "127.0.0.1", null)],
+                [new AccessEntryView(5, DateTimeOffset.UnixEpoch, 1, "Admin", AccessEvents.DashboardViewed, "CrewMember", [CrewShown], null, "127.0.0.1", null,
+                    [new SubjectName(CrewShown, "Dela Cruz, Mark (CRW-00042)")])],
                 NextBefore: null));
         }
     }

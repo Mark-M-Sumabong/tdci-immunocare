@@ -16,6 +16,7 @@ export const Permission = {
   WorkforceView: 'workforce.view',
   ReportsView: 'reports.view',
   UsersManage: 'users.manage',
+  AuditView: 'audit.view',
 } as const
 
 export type PermissionCode = (typeof Permission)[keyof typeof Permission]

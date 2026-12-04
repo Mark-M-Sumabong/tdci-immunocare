@@ -5,6 +5,7 @@ import { canOpen, findNavLabel, startPage } from './layouts/navigation.ts'
 import { ComingSoonPage } from './pages/ComingSoonPage.tsx'
 import { DashboardPage } from './pages/DashboardPage.tsx'
 import { NoAccessPage } from './pages/NoAccessPage.tsx'
+import { AuditPage } from './pages/AuditPage.tsx'
 import { UsersPage } from './pages/UsersPage.tsx'
 
 export default function App() {
@@ -32,8 +33,10 @@ export default function App() {
     switch (activeKey) {
       case 'dashboard':
         return <DashboardPage onNavigate={navigate} quickAccessRequest={quickAccessRequest} />
-      case 'settings':
+      case 'settings/users':
         return <UsersPage />
+      case 'settings/audit':
+        return <AuditPage />
       default:
         return <ComingSoonPage title={findNavLabel(activeKey)} />
     }

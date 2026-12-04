@@ -73,10 +73,85 @@ internal sealed class AuditQueries(ImmunoCareDbContext db, ICurrentClient curren
             })
             .ToListAsync(cancellationToken);
 
-        var items = rows.Take(limit).Select(a => new AccessEntryView(
+        var page = rows.Take(limit).ToList();
+        var names = await SubjectNamesAsync(
+            page.Where(a => a.SubjectType is not null && a.SubjectIds is not null)
+                .SelectMany(a => a.SubjectIds!.Select(id => (Type: a.SubjectType!, Id: id))),
+            cancellationToken);
+
+        var items = page.Select(a => new AccessEntryView(
             a.Id, a.OccurredAt, a.UserId, a.UserName, a.Event, a.SubjectType, a.SubjectIds ?? [],
-            a.Detail, a.IpAddress, a.TraceId)).ToList();
+            a.Detail, a.IpAddress, a.TraceId,
+            (a.SubjectIds ?? []).Select(id => new SubjectName(id, names.GetValueOrDefault((a.SubjectType!, id)) ?? $"#{id}")).ToList()))
+            .ToList();
         return new AuditPage<AccessEntryView>(items, rows.Count > limit ? items[^1].Id : null);
+    }
+
+    public async Task<IReadOnlyList<PersonMatch>> FindPeopleAsync(string search, CancellationToken cancellationToken)
+    {
+        if (currentClient.ClientId is null)
+        {
+            return [];
+        }
+
+        // Users and crew members are client-filtered by EF, so only the current client's people are found.
+        var pattern = $"%{EscapeLike(search.Trim())}%";
+        var users = await db.Users.AsNoTracking()
+            .Where(u => EF.Functions.ILike(u.DisplayName, pattern, Escape) || EF.Functions.ILike(u.Email, pattern, Escape))
+            .OrderBy(u => u.DisplayName)
+            .Take(AuditPaging.PeopleLimit)
+            .Select(u => new PersonMatch(SubjectTypes.User, u.Id, u.DisplayName, u.Email))
+            .ToListAsync(cancellationToken);
+        var crew = await db.CrewMembers.AsNoTracking()
+            .Where(c => EF.Functions.ILike(c.FamilyName + ", " + c.GivenName, pattern, Escape)
+                || EF.Functions.ILike(c.GivenName + " " + c.FamilyName, pattern, Escape)
+                || EF.Functions.ILike(c.EmployeeNumber, pattern, Escape))
+            .OrderBy(c => c.FamilyName).ThenBy(c => c.GivenName)
+            .Take(AuditPaging.PeopleLimit)
+            .Select(c => new PersonMatch(SubjectTypes.CrewMember, c.Id, c.FamilyName + ", " + c.GivenName, c.EmployeeNumber))
+            .ToListAsync(cancellationToken);
+        return [.. users, .. crew];
+    }
+
+    private const string Escape = "\\";
+
+    /// <summary>Searches for the text as typed: % and _ are not wildcards.</summary>
+    private static string EscapeLike(string text) =>
+        text.Replace(Escape, Escape + Escape, StringComparison.Ordinal)
+            .Replace("%", Escape + "%", StringComparison.Ordinal)
+            .Replace("_", Escape + "_", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Readable names of the users and crew members on a page, from the client-filtered tables (so never another
+    /// client's). Records deleted since, or of an unknown type, have no name.
+    /// </summary>
+    private async Task<Dictionary<(string Type, int Id), string>> SubjectNamesAsync(
+        IEnumerable<(string Type, int Id)> subjects, CancellationToken cancellationToken)
+    {
+        var wanted = subjects.Distinct().ToList();
+        var names = new Dictionary<(string Type, int Id), string>();
+
+        var crewIds = wanted.Where(s => s.Type == SubjectTypes.CrewMember).Select(s => s.Id).ToList();
+        if (crewIds.Count > 0)
+        {
+            var crew = await db.CrewMembers.AsNoTracking()
+                .Where(c => crewIds.Contains(c.Id))
+                .Select(c => new { c.Id, c.FamilyName, c.GivenName, c.EmployeeNumber })
+                .ToListAsync(cancellationToken);
+            foreach (var c in crew) names[(SubjectTypes.CrewMember, c.Id)] = $"{c.FamilyName}, {c.GivenName} ({c.EmployeeNumber})";
+        }
+
+        var userIds = wanted.Where(s => s.Type == SubjectTypes.User).Select(s => s.Id).ToList();
+        if (userIds.Count > 0)
+        {
+            var users = await db.Users.AsNoTracking()
+                .Where(u => userIds.Contains(u.Id))
+                .Select(u => new { u.Id, u.DisplayName })
+                .ToListAsync(cancellationToken);
+            foreach (var u in users) names[(SubjectTypes.User, u.Id)] = u.DisplayName;
+        }
+
+        return names;
     }
 
     private static int Limit(int requested) => Math.Clamp(requested, 1, AuditPaging.MaxLimit);

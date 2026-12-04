@@ -30,7 +30,9 @@ public sealed class AuditController(IAuditQueries queries, IAccessLog accessLog)
         CancellationToken cancellationToken = default)
     {
         var page = await queries.ListChangesAsync(new ChangeFilter(entityType, entityId, userId, from, to, before, limit), cancellationToken);
-        await RecordViewAsync("changes", page.Items.Count, cancellationToken);
+        // A crew member's change history shows their data, so it counts as seeing them.
+        var crewShown = page.Items.Where(i => i.EntityType == CrewMembersTable).Select(i => i.EntityId);
+        await RecordViewAsync($"changes: {Entries(page.Items.Count)}", crewShown, includeFilter: true, cancellationToken);
         return Ok(page);
     }
 
@@ -49,15 +51,47 @@ public sealed class AuditController(IAuditQueries queries, IAccessLog accessLog)
     {
         var page = await queries.ListAccessAsync(
             new AccessFilter(accessEvent, userId, subjectType, subjectId, from, to, before, limit), cancellationToken);
-        await RecordViewAsync("access", page.Items.Count, cancellationToken);
+        // The page names the crew members each entry is about.
+        var crewShown = page.Items.Where(i => i.SubjectType == SubjectTypes.CrewMember).SelectMany(i => i.SubjectIds);
+        await RecordViewAsync($"access: {Entries(page.Items.Count)}", crewShown, includeFilter: true, cancellationToken);
         return Ok(page);
     }
 
-    /// <summary>Which log was read, with the filter used (no personal data in the query itself).</summary>
-    private Task RecordViewAsync(string log, int entries, CancellationToken cancellationToken)
+    /// <summary>
+    /// Users (name or email) and crew members (name or employee number) matching <c>search</c>, to pick a filter
+    /// such as "who saw this crew member". The search text is not logged (it may be a name); the crew members found are.
+    /// </summary>
+    [HttpGet("people")]
+    public async Task<ActionResult<IReadOnlyList<PersonMatch>>> People(
+        [FromQuery, Required, MinLength(2), MaxLength(100)] string search,
+        CancellationToken cancellationToken = default)
     {
-        var filter = string.Join('&', Request.Query.Select(q => $"{q.Key}={q.Value}"));
-        var detail = string.Create(CultureInfo.InvariantCulture, $"{log}: {entries} entries{(filter.Length > 0 ? $" ({filter})" : "")}");
-        return accessLog.RecordAsync(new AccessEntry(AccessEvents.AuditViewed, Detail: detail), cancellationToken);
+        var people = await queries.FindPeopleAsync(search, cancellationToken);
+        var crewShown = people.Where(p => p.Type == SubjectTypes.CrewMember).Select(p => p.Id);
+        await RecordViewAsync($"people search: {people.Count} {(people.Count == 1 ? "match" : "matches")}", crewShown, includeFilter: false, cancellationToken);
+        return Ok(people);
+    }
+
+    private static string Entries(int count) => count == 1 ? "1 entry" : $"{count} entries";
+
+    /// <summary>The table name the change history uses for crew members.</summary>
+    private const string CrewMembersTable = "CrewMembers";
+
+    /// <summary>
+    /// Records what was read: which log, how many entries, the filter (ids and codes only, no names), and the crew
+    /// members the page named. Fails closed like every access log write: nothing is returned if it can't be written.
+    /// </summary>
+    private Task RecordViewAsync(string what, IEnumerable<int> crewShown, bool includeFilter, CancellationToken cancellationToken)
+    {
+        var filter = includeFilter ? string.Join('&', Request.Query.Select(q => $"{q.Key}={q.Value}")) : "";
+        var detail = string.Create(CultureInfo.InvariantCulture, $"{what}{(filter.Length > 0 ? $" ({filter})" : "")}");
+        var crew = crewShown.Distinct().Order().ToList();
+        return accessLog.RecordAsync(
+            new AccessEntry(
+                AccessEvents.AuditViewed,
+                SubjectType: crew.Count > 0 ? SubjectTypes.CrewMember : null,
+                SubjectIds: crew.Count > 0 ? crew : null,
+                Detail: detail),
+            cancellationToken);
     }
 }

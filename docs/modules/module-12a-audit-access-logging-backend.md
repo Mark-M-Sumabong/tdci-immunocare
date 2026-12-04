@@ -5,7 +5,7 @@
 | **Status** | Built, awaiting review |
 | **Scope** | Backend: change history of every record, access log of sign-ins and of who saw which personal data, read-only audit API |
 | **Depends on** | [Module 11a](module-11a-roles-permissions-backend.md) (permissions), [Module 10a](module-10a-authentication-backend.md) (sign-in) |
-| **Next module** | 12b: Audit screen (frontend), where an administrator can search the change history and the access log |
+| **Next module** | [12b: Audit Log screen](module-12b-audit-screen.md), where an administrator can search the change history and the access log |
 
 ## 1. Purpose and decisions
 

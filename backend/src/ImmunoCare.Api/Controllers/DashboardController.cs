@@ -29,7 +29,7 @@ public sealed class DashboardController(IDashboardQueries queries, ICurrentClien
         await accessLog.RecordAsync(
             new AccessEntry(
                 AccessEvents.DashboardViewed,
-                SubjectType: "CrewMember",
+                SubjectType: SubjectTypes.CrewMember,
                 SubjectIds: dashboard.Cases.Items.Select(c => c.CrewMemberId).Where(id => id > 0).ToList()),
             cancellationToken);
         return Ok(dashboard);
