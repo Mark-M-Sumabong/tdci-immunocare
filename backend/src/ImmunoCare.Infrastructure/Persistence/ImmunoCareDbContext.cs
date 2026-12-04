@@ -6,6 +6,7 @@ using ImmunoCare.Domain.Common;
 using ImmunoCare.Domain.Crew;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Domain.Readiness;
+using ImmunoCare.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 
 namespace ImmunoCare.Infrastructure.Persistence;
@@ -15,6 +16,8 @@ namespace ImmunoCare.Infrastructure.Persistence;
 /// (IEntityTypeConfiguration&lt;T&gt;) in this assembly are applied automatically.
 /// Naming follows the shared standard: quoted PascalCase tables and columns, integer keys.
 /// Every client-owned entity is filtered to <see cref="ICurrentClient"/> (none when unset).
+/// The OpenIddict tables (OAuth applications, authorizations, tokens, scopes) are added by
+/// <c>UseOpenIddict</c> and follow the library's own design.
 /// </summary>
 public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> options, ICurrentClient currentClient)
     : DbContext(options)
@@ -34,6 +37,8 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
     public DbSet<MedicalCertificate> MedicalCertificates => Set<MedicalCertificate>();
 
     public DbSet<ReadinessSnapshot> ReadinessSnapshots => Set<ReadinessSnapshot>();
+
+    public DbSet<User> Users => Set<User>();
 
     /// <summary>Read by the query filters each time a query runs.</summary>
     private int? CurrentClientId => currentClient.ClientId;

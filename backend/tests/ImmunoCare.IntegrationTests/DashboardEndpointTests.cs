@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Dashboard;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -36,20 +35,9 @@ public sealed class DashboardEndpointTests(ApiFactory factory) : IClassFixture<A
     }
 
     private HttpClient CreateClient() =>
-        CreateClient(withCurrentClient: true);
-
-    private HttpClient CreateClient(bool withCurrentClient) =>
         factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            {
-                services.AddScoped<IDashboardQueries, FixedDashboardQueries>();
-                if (withCurrentClient)
-                {
-                    services.AddScoped<ICurrentClient>(_ => new FixedCurrentClient(1));
-                }
-            }))
+                services.AddScoped<IDashboardQueries, FixedDashboardQueries>()))
             .CreateClient();
-
-    private sealed record FixedCurrentClient(int? ClientId) : ICurrentClient;
 
     private sealed class FailingDashboardQueries : IDashboardQueries
     {
@@ -63,11 +51,9 @@ public sealed class DashboardEndpointTests(ApiFactory factory) : IClassFixture<A
     public async Task Get_WhenServerFails_ReturnsProblemWithoutInternalDetails()
     {
         using var client = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            {
-                services.AddScoped<IDashboardQueries, FailingDashboardQueries>();
-                services.AddScoped<ICurrentClient>(_ => new FixedCurrentClient(1));
-            }))
-            .CreateClient();
+                services.AddScoped<IDashboardQueries, FailingDashboardQueries>()))
+            .CreateClient()
+            .SignedInAs(userId: 7);
 
         var response = await client.GetAsync("/api/dashboard");
 
@@ -82,7 +68,7 @@ public sealed class DashboardEndpointTests(ApiFactory factory) : IClassFixture<A
     [Fact]
     public async Task UnknownRoute_ReturnsProblemJson()
     {
-        using var client = CreateClient();
+        using var client = CreateClient().SignedInAs(userId: 7);
 
         var response = await client.GetAsync("/api/does-not-exist");
 
@@ -91,21 +77,31 @@ public sealed class DashboardEndpointTests(ApiFactory factory) : IClassFixture<A
     }
 
     [Fact]
-    public async Task Get_WithoutClient_IsForbidden()
+    public async Task Get_WithoutAccessToken_IsUnauthorized()
     {
-        using var client = CreateClient(withCurrentClient: false);
+        using var client = CreateClient();
+
+        var response = await client.GetAsync("/api/dashboard");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Contains(response.Headers.WwwAuthenticate, header => header.Scheme == "Bearer");
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task Get_ByUserWithoutClient_IsForbidden()
+    {
+        using var client = CreateClient().SignedInAs(userId: 7, clientId: null);
 
         var response = await client.GetAsync("/api/dashboard");
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal("No client selected", json.RootElement.GetProperty("title").GetString());
     }
 
     [Fact]
     public async Task Get_ReturnsDashboardAsCamelCaseJson()
     {
-        using var client = CreateClient();
+        using var client = CreateClient().SignedInAs(userId: 7);
 
         var response = await client.GetAsync("/api/dashboard");
 
@@ -129,7 +125,7 @@ public sealed class DashboardEndpointTests(ApiFactory factory) : IClassFixture<A
     [Fact]
     public async Task Get_FromAllowedOrigin_IncludesCorsHeader()
     {
-        using var client = CreateClient();
+        using var client = CreateClient().SignedInAs(userId: 7);
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/dashboard");
         request.Headers.Add("Origin", ApiFactory.FrontendOrigin);
 

@@ -67,13 +67,15 @@ public sealed class CloudHostingTests(ApiFactory factory) : IClassFixture<ApiFac
     }
 
     [Fact]
-    public async Task WithoutBundledFrontend_UnknownPathsAre404()
+    public async Task WithoutBundledFrontend_UnknownPathsAreNotServed()
     {
         using var client = CreateClient(new FakeDatabase(reachable: true));
 
-        var response = await client.GetAsync("/crew/123");
+        var signedOut = await client.GetAsync("/crew/123");
+        var signedIn = await client.SignedInAs(userId: 7).GetAsync("/crew/123");
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, signedOut.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, signedIn.StatusCode);
     }
 
     [Fact]
@@ -108,9 +110,15 @@ public sealed class CloudHostingTests(ApiFactory factory) : IClassFixture<ApiFac
             Assert.Equal(HttpStatusCode.OK, asset.StatusCode);
             Assert.Contains("immutable", asset.Headers.CacheControl?.ToString());
 
+            // Unknown API paths never return the app's HTML: 401 problem JSON when signed out, 404 when signed in.
             var unknownApi = await client.GetAsync("/api/does-not-exist");
-            Assert.Equal(HttpStatusCode.NotFound, unknownApi.StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, unknownApi.StatusCode);
             Assert.Equal("application/problem+json", unknownApi.Content.Headers.ContentType?.MediaType);
+            using var signedIn = new HttpRequestMessage(HttpMethod.Get, "/api/does-not-exist");
+            signedIn.Headers.Add(TestUser.Header, "7:1");
+            var unknownApiSignedIn = await client.SendAsync(signedIn);
+            Assert.Equal(HttpStatusCode.NotFound, unknownApiSignedIn.StatusCode);
+            Assert.Equal("application/problem+json", unknownApiSignedIn.Content.Headers.ContentType?.MediaType);
 
             var health = await client.GetAsync("/health/live");
             Assert.Equal("Healthy", await health.Content.ReadAsStringAsync());

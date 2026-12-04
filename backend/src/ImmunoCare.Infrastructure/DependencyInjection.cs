@@ -1,9 +1,13 @@
 using ImmunoCare.Application.Abstractions;
+using ImmunoCare.Application.Authentication;
 using ImmunoCare.Application.Dashboard;
+using ImmunoCare.Domain.Users;
+using ImmunoCare.Infrastructure.Authentication;
 using ImmunoCare.Infrastructure.Context;
 using ImmunoCare.Infrastructure.Dashboard;
 using ImmunoCare.Infrastructure.Persistence;
 using ImmunoCare.Infrastructure.Persistence.Seeding;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,7 +48,21 @@ public static class DependencyInjection
         services.AddDbContext<ImmunoCareDbContext>((serviceProvider, options) =>
             options
                 .UseNpgsql(serviceProvider.GetRequiredService<NpgsqlDataSource>())
-                .AddInterceptors(serviceProvider.GetRequiredService<AuditingInterceptor>()));
+                .AddInterceptors(serviceProvider.GetRequiredService<AuditingInterceptor>())
+                .UseOpenIddict<int>());
+
+        // OpenIddict keeps OAuth applications, authorizations and tokens in this database (integer keys).
+        // The token server itself is configured in the Api.
+        services.AddOpenIddict()
+            .AddCore(options => options.UseEntityFrameworkCore()
+                .UseDbContext<ImmunoCareDbContext>()
+                .ReplaceDefaultEntities<int>());
+
+        // PBKDF2-HMAC-SHA512 with 210,000 iterations (OWASP recommendation); older hashes are
+        // upgraded automatically at the next successful sign-in.
+        services.Configure<PasswordHasherOptions>(options => options.IterationCount = 210_000);
+        services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
+        services.AddScoped<IUserAccounts, UserAccounts>();
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IClientDirectory, ClientDirectory>();

@@ -18,17 +18,33 @@ public sealed partial class DatabaseStandardsTests(ApiFactory factory) : IClassF
     [GeneratedRegex("^[A-Z][A-Za-z0-9]*$")]
     private static partial Regex PascalCase();
 
-    private IReadOnlyList<IEntityType> EntityTypes()
+    private IReadOnlyList<IEntityType> AllEntityTypes()
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ImmunoCareDbContext>();
         return db.Model.GetEntityTypes().ToList();
     }
 
+    /// <summary>
+    /// ImmunoCare's own tables. The OpenIddict tables (OAuth applications, authorizations, tokens,
+    /// scopes) are the one deliberate exception: their design belongs to the library. They still use
+    /// PascalCase names and integer keys, but have no audit fields or client column.
+    /// </summary>
+    private IReadOnlyList<IEntityType> EntityTypes() =>
+        AllEntityTypes().Where(e => e.ClrType.Namespace?.StartsWith("OpenIddict", StringComparison.Ordinal) != true).ToList();
+
+    [Fact]
+    public void OnlyTheOpenIddictTablesAreExempt()
+    {
+        var exempt = AllEntityTypes().Except(EntityTypes()).Select(e => e.GetTableName()).Order().ToList();
+
+        Assert.Equal(["OpenIddictApplications", "OpenIddictAuthorizations", "OpenIddictScopes", "OpenIddictTokens"], exempt);
+    }
+
     [Fact]
     public void TablesAndColumns_ArePascalCase()
     {
-        foreach (var entity in EntityTypes())
+        foreach (var entity in AllEntityTypes())
         {
             var table = entity.GetTableName()!;
             Assert.Matches(PascalCase(), table);

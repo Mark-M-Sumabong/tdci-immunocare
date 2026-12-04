@@ -167,8 +167,8 @@ Paths are relative to `backend/`.
 
 | Limitation | Planned in |
 |---|---|
-| No login yet: Development picks the client from configuration, and other environments get no client. | Module 10 |
-| `CreatedBy`/`ModifiedBy` have no link to a `Users` table yet. | Module 10 adds `Users` and the foreign keys |
+| No login yet: Development picks the client from configuration, and other environments get no client. | Done in [Module 10a](module-10a-authentication-backend.md): the client comes from the access token |
+| `CreatedBy`/`ModifiedBy` have no link to a `Users` table yet. | `Users` added in [Module 10a](module-10a-authentication-backend.md); the audit columns hold user ids without a database foreign key (see 10a, section 6) |
 | No roles or permissions. | Module 11 |
 | No change history (old and new values). | Module 12 |
 | No screen to register clients. Clients are added by the seeder or SQL for now. | With the admin screens (after Module 11) |

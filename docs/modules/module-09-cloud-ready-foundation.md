@@ -5,7 +5,7 @@
 | **Status** | Built, awaiting review |
 | **Scope** | Backend hosting, container image, CI. The dashboard looks and calculates exactly as before. |
 | **Depends on** | [Module 8](module-08-database-standards-clients.md) |
-| **Next module** | 10: Authentication (own login on the OIDC standard, users, tokens) |
+| **Next module** | [10a: Authentication (backend)](module-10a-authentication-backend.md) |
 
 ## 1. Purpose
 
@@ -91,6 +91,7 @@ Steps when the cloud is chosen: push the image to the registry, create the datab
 | Variable | Purpose | Set in |
 |---|---|---|
 | `ConnectionStrings__ImmunoCare` | Database connection | Secret store (never in the image or the repository) |
+| `Authentication__SigningCertificate__Base64`/`__Password`, `Authentication__EncryptionCertificate__Base64`/`__Password` | Token certificates (added in [Module 10a](module-10a-authentication-backend.md)); required outside Development | Secret store |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Where to send telemetry; unset = nothing is sent | Deployment |
 | `OTEL_RESOURCE_ATTRIBUTES` | Optional labels, for example `deployment.environment=staging` | Deployment |
 | `ASPNETCORE_ENVIRONMENT` | `Production` by default in the image | Deployment |

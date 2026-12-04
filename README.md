@@ -93,13 +93,26 @@ dotnet run --project backend/src/ImmunoCare.Api -- --check-database
 Prints `Database connectivity check succeeded.` (exit code 0) or a generic failure message (exit code 1).
 It never prints credentials or error details.
 
-### 5. Trust the HTTPS development certificate (once per machine)
+### 5. Create the tables and your user account
+
+```powershell
+dotnet tool restore
+dotnet ef database update --project backend/src/ImmunoCare.Infrastructure --startup-project backend/src/ImmunoCare.Api
+dotnet run --project backend/src/ImmunoCare.Api -- --seed-demo-data
+dotnet run --project backend/src/ImmunoCare.Api -- --create-user --client DEMO --email you@example.com --name "Your Name"
+```
+
+`--seed-demo-data` (Development only) adds the fictional DEMO client and its crew.
+`--create-user` asks for the password at a hidden prompt (twice; at least 12 characters, a passphrase is best).
+It is never typed on the command line, so it stays out of shell history.
+
+### 6. Trust the HTTPS development certificate (once per machine)
 
 ```powershell
 dotnet dev-certs https --trust
 ```
 
-### 6. Run
+### 7. Run
 
 Terminal 1 (repository root):
 
@@ -114,7 +127,8 @@ cd frontend
 npm.cmd run dev
 ```
 
-Open `http://localhost:5174`. The page should show **API status: Healthy**.
+Open `http://localhost:5174`. Every API call needs a signed-in user ([Module 10a](docs/modules/module-10a-authentication-backend.md));
+the sign-in page arrives with Module 10b.
 In Visual Studio, open `ImmunoCare.slnx`, set `ImmunoCare.Api` as the startup project and pick the **https** profile.
 
 ## Adding features
@@ -142,5 +156,11 @@ See [Module 9](docs/modules/module-09-cloud-ready-foundation.md) for the AWS and
 
 ```powershell
 docker build -t immunocare .
-docker run -p 8080:8080 -e ConnectionStrings__ImmunoCare="<connection string>" immunocare
+docker run -p 8080:8080 -e ConnectionStrings__ImmunoCare="<connection string>" `
+  -e Authentication__SigningCertificate__Base64="<pfx as base64>" -e Authentication__SigningCertificate__Password="<pfx password>" `
+  -e Authentication__EncryptionCertificate__Base64="<pfx as base64>" -e Authentication__EncryptionCertificate__Password="<pfx password>" `
+  immunocare
 ```
+
+Outside Development the API refuses to start without the token signing and encryption certificates.
+In the cloud all of these values come from the secret store, never from the image.

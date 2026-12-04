@@ -31,12 +31,12 @@ internal static class FrontendHosting
 
     public static void MapBundledFrontendFallback(this WebApplication app)
     {
-        // Unknown API routes stay JSON 404s; they must never return the app's HTML.
+        // Unknown API routes stay JSON errors (401 when signed out, else 404); never the app's HTML.
         app.Map("/api/{**rest}", () => Results.NotFound());
-        // Any other path is a page of the single-page app.
+        // Any other path is a page of the single-page app, which shows its own sign-in page.
         app.MapFallbackToFile("index.html", new StaticFileOptions
         {
             OnPrepareResponse = context => context.Context.Response.Headers[HeaderNames.CacheControl] = "no-cache",
-        });
+        }).AllowAnonymous();
     }
 }

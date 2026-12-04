@@ -1,4 +1,5 @@
 using ImmunoCare.Api;
+using ImmunoCare.Api.Authentication;
 using ImmunoCare.Api.Hosting;
 using ImmunoCare.Infrastructure;
 
@@ -6,10 +7,15 @@ const string CheckDatabaseFlag = "--check-database";
 const string SeedDemoDataFlag = "--seed-demo-data";
 const string FrontendCorsPolicy = "Frontend";
 
-var checkDatabase = args.Contains(CheckDatabaseFlag);
-var seedDemoData = args.Contains(SeedDemoDataFlag);
+// Everything after --create-user belongs to that command, not to the host's configuration.
+var createUserAt = Array.IndexOf(args, CreateUserCommand.Flag);
+var createUserArguments = createUserAt >= 0 ? args[(createUserAt + 1)..] : null;
+var hostArguments = createUserAt >= 0 ? args[..createUserAt] : args;
+
+var checkDatabase = hostArguments.Contains(CheckDatabaseFlag);
+var seedDemoData = hostArguments.Contains(SeedDemoDataFlag);
 var builder = WebApplication.CreateBuilder(
-    args.Where(arg => arg != CheckDatabaseFlag && arg != SeedDemoDataFlag).ToArray());
+    hostArguments.Where(arg => arg != CheckDatabaseFlag && arg != SeedDemoDataFlag).ToArray());
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
@@ -20,6 +26,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddImmunoCareHealthChecks();
 builder.AddImmunoCareTelemetry();
+builder.AddImmunoCareAuthentication();
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options => options.AddPolicy(FrontendCorsPolicy, policy =>
@@ -45,6 +52,11 @@ if (seedDemoData)
     return await SeedDemoDataCommand.RunAsync(app.Services);
 }
 
+if (createUserArguments is not null)
+{
+    return await CreateUserCommand.RunAsync(app.Services, createUserArguments);
+}
+
 // Unhandled exceptions are logged with their trace id and answered with a generic 500 problem.
 app.UseExceptionHandler();
 // Empty error responses (404, 405, …) get a problem-details body too.
@@ -53,7 +65,7 @@ app.UseSecurityHeaders();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 }
 
 if (!app.Environment.IsDevelopment())
@@ -72,12 +84,8 @@ if (frontendBundled)
 }
 
 app.UseCors(FrontendCorsPolicy);
-
-if (app.Environment.IsDevelopment())
-{
-    // Temporary: picks the client from configuration until login exists (Module 10).
-    app.UseMiddleware<DevelopmentClientSelectionMiddleware>();
-}
+// Access token → user and client for this request; everything not marked anonymous requires both.
+app.UseImmunoCareAuthentication();
 
 app.MapControllers();
 app.MapImmunoCareHealthEndpoints();
