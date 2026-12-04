@@ -12,6 +12,10 @@ var builder = WebApplication.CreateBuilder(
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
+
+// Every error response is RFC 9457 "problem details" JSON with a traceId to match the server log;
+// exception messages and stack traces never reach the client.
+builder.Services.AddProblemDetails();
 builder.Services.AddInfrastructure(builder.Configuration);
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
@@ -27,8 +31,21 @@ if (checkDatabase)
 
 if (seedDemoData)
 {
+    // Fictional demo clients and crew must never reach a real database.
+    if (!app.Environment.IsDevelopment())
+    {
+        Console.Error.WriteLine(
+            $"{SeedDemoDataFlag} only runs in the Development environment (current: {app.Environment.EnvironmentName}). Nothing was changed.");
+        return 1;
+    }
+
     return await SeedDemoDataCommand.RunAsync(app.Services);
 }
+
+// Unhandled exceptions are logged with their trace id and answered with a generic 500 problem.
+app.UseExceptionHandler();
+// Empty error responses (404, 405, …) get a problem-details body too.
+app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
 {
@@ -37,6 +54,13 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseCors(FrontendCorsPolicy);
+
+if (app.Environment.IsDevelopment())
+{
+    // Temporary: picks the client from configuration until login exists (Module 9).
+    app.UseMiddleware<DevelopmentClientSelectionMiddleware>();
+}
+
 app.MapControllers();
 
 await app.RunAsync();

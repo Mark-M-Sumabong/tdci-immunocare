@@ -8,9 +8,10 @@ internal sealed class ClinicConfiguration : IEntityTypeConfiguration<Clinic>
 {
     public void Configure(EntityTypeBuilder<Clinic> builder)
     {
-        builder.HasKey(c => c.Id);
+        // (ClientId, Id) lets dependent rows reference clinics of their own client only.
+        builder.HasAlternateKey(c => new { c.ClientId, c.Id });
         builder.Property(c => c.Name).HasMaxLength(150);
-        builder.HasIndex(c => c.Name).IsUnique();
+        builder.HasIndex(c => new { c.ClientId, c.Name }).IsUnique();
         builder.Property(c => c.City).HasMaxLength(100);
     }
 }

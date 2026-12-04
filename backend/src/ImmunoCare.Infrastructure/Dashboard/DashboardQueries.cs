@@ -1,3 +1,4 @@
+using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Dashboard;
 using ImmunoCare.Domain.Crew;
 using ImmunoCare.Domain.Medical;
@@ -7,10 +8,12 @@ using Microsoft.EntityFrameworkCore;
 namespace ImmunoCare.Infrastructure.Dashboard;
 
 /// <summary>
-/// Calculates the dashboard from the tables. Only active crew (and their records) count.
-/// "Today" and the period use the server's local time zone; timestamps are stored in UTC.
+/// Calculates the dashboard from the tables, for the current client only (the DbContext's
+/// query filters limit every query to it). Only active crew (and their records) count.
+/// "Today" and the period use the client's own time zone; timestamps are stored in UTC.
 /// </summary>
-internal sealed class DashboardQueries(ImmunoCareDbContext db, TimeProvider clock) : IDashboardQueries
+internal sealed class DashboardQueries(ImmunoCareDbContext db, TimeProvider clock, ICurrentClient currentClient)
+    : IDashboardQueries
 {
     public const int TrendMonths = 6;
     public const int CaseRows = 5;
@@ -22,10 +25,11 @@ internal sealed class DashboardQueries(ImmunoCareDbContext db, TimeProvider cloc
 
     public async Task<DashboardResponse> GetAsync(CancellationToken cancellationToken)
     {
-        var now = clock.GetUtcNow();
-        var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+        var calendar = await GetClientCalendarAsync(cancellationToken);
+        var now = calendar.Now;
+        var today = calendar.Today;
         var period = new DashboardPeriod(new DateOnly(today.Year, 1, 1), today);
-        var periodStart = StartOfDayUtc(period.From);
+        var periodStart = calendar.StartOfDayUtc(period.From);
         var thisMonth = new DateOnly(today.Year, today.Month, 1);
 
         // Crew and readiness.
@@ -82,7 +86,7 @@ internal sealed class DashboardQueries(ImmunoCareDbContext db, TimeProvider cloc
         var turnaround = await GetTurnaroundAsync(requests, now, cancellationToken);
 
         // Appointments and cases.
-        var appointments = await GetTodaysAppointmentsAsync(today, cancellationToken);
+        var appointments = await GetTodaysAppointmentsAsync(calendar, cancellationToken);
         var cases = await GetCasesAsync(cancellationToken);
 
         // Insight inputs.
@@ -151,6 +155,7 @@ internal sealed class DashboardQueries(ImmunoCareDbContext db, TimeProvider cloc
             .ToList();
 
         var insights = DashboardInsightRules.Build(new DashboardInsightInputs(
+            totalCrew,
             readyPercent,
             lastMonthReadyPercent,
             crewNeedingActionSoon,
@@ -193,10 +198,11 @@ internal sealed class DashboardQueries(ImmunoCareDbContext db, TimeProvider cloc
     }
 
     /// <summary>Today's appointments grouped by start time, clinic and type, earliest first.</summary>
-    private async Task<AppointmentDay> GetTodaysAppointmentsAsync(DateOnly today, CancellationToken cancellationToken)
+    private async Task<AppointmentDay> GetTodaysAppointmentsAsync(ClientCalendar calendar, CancellationToken cancellationToken)
     {
-        var start = StartOfDayUtc(today);
-        var end = StartOfDayUtc(today.AddDays(1));
+        var today = calendar.Today;
+        var start = calendar.StartOfDayUtc(today);
+        var end = calendar.StartOfDayUtc(today.AddDays(1));
 
         var rows = await db.Appointments.AsNoTracking()
             .Where(a => a.CrewMember.IsActive && a.ScheduledAt >= start && a.ScheduledAt < end)
@@ -204,12 +210,12 @@ internal sealed class DashboardQueries(ImmunoCareDbContext db, TimeProvider cloc
             .ToListAsync(cancellationToken);
 
         var slots = rows
-            .Select(a => new { Time = TimeOnly.FromDateTime(ToLocal(a.ScheduledAt)), a.ClinicId, a.ClinicName, a.Type })
+            .Select(a => new { Time = calendar.LocalTimeOf(a.ScheduledAt), a.ClinicId, a.ClinicName, a.Type })
             .GroupBy(a => (a.Time, a.ClinicId, a.ClinicName, a.Type))
             .OrderBy(g => g.Key.Time)
             .ThenBy(g => g.Key.ClinicName, StringComparer.Ordinal)
             .Select(g => new AppointmentSlot(
-                $"{g.Key.Time:HHmm}-{g.Key.ClinicId:N}-{g.Key.Type}",
+                $"{g.Key.Time:HHmm}-{g.Key.ClinicId}-{g.Key.Type}",
                 g.Key.Time.ToString("HH:mm"),
                 g.Count(),
                 DashboardLabels.AppointmentType(g.Key.Type),
@@ -249,9 +255,16 @@ internal sealed class DashboardQueries(ImmunoCareDbContext db, TimeProvider cloc
             c.DueDate)).ToList());
     }
 
-    private DateTimeOffset StartOfDayUtc(DateOnly date) =>
-        new(TimeZoneInfo.ConvertTimeToUtc(date.ToDateTime(TimeOnly.MinValue), clock.LocalTimeZone), TimeSpan.Zero);
+    /// <summary>The current client's calendar. "Now" stays in UTC, which Npgsql requires for timestamptz parameters.</summary>
+    private async Task<ClientCalendar> GetClientCalendarAsync(CancellationToken cancellationToken)
+    {
+        var clientId = currentClient.ClientId
+            ?? throw new InvalidOperationException("The dashboard needs a current client.");
+        var timeZoneId = await db.Clients.AsNoTracking()
+            .Where(c => c.Id == clientId)
+            .Select(c => c.TimeZoneId)
+            .SingleAsync(cancellationToken);
 
-    private DateTime ToLocal(DateTimeOffset instant) =>
-        TimeZoneInfo.ConvertTime(instant, clock.LocalTimeZone).DateTime;
+        return new ClientCalendar(TimeZoneInfo.FindSystemTimeZoneById(timeZoneId), clock.GetUtcNow());
+    }
 }

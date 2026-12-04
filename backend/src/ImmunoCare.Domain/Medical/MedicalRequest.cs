@@ -1,14 +1,15 @@
 using ImmunoCare.Domain.Clinics;
+using ImmunoCare.Domain.Common;
 using ImmunoCare.Domain.Crew;
 
 namespace ImmunoCare.Domain.Medical;
 
 /// <summary>A request for a medical exam or clearance, tracked from request to completion.</summary>
-public sealed class MedicalRequest
+public sealed class MedicalRequest : AuditableEntity, IClientOwned
 {
-    public Guid Id { get; set; }
+    public int ClientId { get; set; }
 
-    public Guid CrewMemberId { get; set; }
+    public int CrewMemberId { get; set; }
 
     public CrewMember CrewMember { get; set; } = null!;
 
@@ -17,7 +18,7 @@ public sealed class MedicalRequest
     public MedicalRequestStage Stage { get; set; }
 
     /// <summary>Clinic handling the request, once scheduled.</summary>
-    public Guid? ClinicId { get; set; }
+    public int? ClinicId { get; set; }
 
     public Clinic? Clinic { get; set; }
 

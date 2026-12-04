@@ -1,5 +1,6 @@
 using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Dashboard;
+using ImmunoCare.Infrastructure.Context;
 using ImmunoCare.Infrastructure.Dashboard;
 using ImmunoCare.Infrastructure.Persistence;
 using ImmunoCare.Infrastructure.Persistence.Seeding;
@@ -34,12 +35,19 @@ public static class DependencyInjection
             return new NpgsqlDataSourceBuilder(connectionString).Build();
         });
 
+        // One RequestContext per request, readable as both the current client and the current user.
+        services.AddScoped<RequestContext>();
+        services.AddScoped<ICurrentClient>(sp => sp.GetRequiredService<RequestContext>());
+        services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<RequestContext>());
+
+        services.AddScoped<AuditingInterceptor>();
         services.AddDbContext<ImmunoCareDbContext>((serviceProvider, options) =>
             options
                 .UseNpgsql(serviceProvider.GetRequiredService<NpgsqlDataSource>())
-                .UseSnakeCaseNamingConvention());
+                .AddInterceptors(serviceProvider.GetRequiredService<AuditingInterceptor>()));
 
         services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<IClientDirectory, ClientDirectory>();
         services.AddScoped<IDatabaseConnectivityCheck, DatabaseConnectivityCheck>();
         services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
         services.AddScoped<IDemoDataSeeder, DemoDataSeeder>();

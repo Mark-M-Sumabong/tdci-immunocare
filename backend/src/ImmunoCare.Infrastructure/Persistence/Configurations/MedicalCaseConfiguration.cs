@@ -8,9 +8,10 @@ internal sealed class MedicalCaseConfiguration : IEntityTypeConfiguration<Medica
 {
     public void Configure(EntityTypeBuilder<MedicalCase> builder)
     {
-        builder.HasKey(c => c.Id);
-        builder.HasOne(c => c.CrewMember).WithMany().HasForeignKey(c => c.CrewMemberId).OnDelete(DeleteBehavior.Restrict);
+        builder.ReferencesCrewMember(c => c.CrewMember, c => new { c.ClientId, c.CrewMemberId });
         builder.Property(c => c.Requirement).HasMaxLength(200);
-        builder.HasIndex(c => new { c.ResolvedAt, c.DueDate });
+        // Open cases by due date: the dashboard's case list and "due within 7 days".
+        builder.HasIndex(c => new { c.ClientId, c.DueDate }).HasFilter("\"ResolvedAt\" IS NULL");
+        builder.ToTable(t => t.HasCheckConstraint("CK_MedicalCases_ResolvedAt", "\"ResolvedAt\" IS NULL OR \"ResolvedAt\" >= \"OpenedAt\""));
     }
 }

@@ -1,4 +1,5 @@
 using ImmunoCare.Application.Abstractions;
+using ImmunoCare.Domain.Clients;
 using ImmunoCare.Domain.Clinics;
 using ImmunoCare.Domain.Crew;
 using ImmunoCare.Domain.Medical;
@@ -108,17 +109,43 @@ internal sealed class DemoDataSeeder(ImmunoCareDbContext db, TimeProvider clock)
 
     private static readonly TimeOnly[] LaterSlotTimes = [new(8, 0), new(10, 30), new(13, 30), new(15, 0)];
 
+    /// <summary>Fictional client that receives all the demo data.</summary>
+    public const string DemoClientCode = "DEMO";
+
+    /// <summary>Fictional client with no data: shows that clients are isolated and how an empty dashboard looks.</summary>
+    public const string EmptyClientCode = "NEWCO";
+
+    public const string DemoTimeZoneId = "Asia/Manila";
+
     private readonly Random _random = new(RandomSeed);
+    private int _clientId;
 
     public async Task<DemoSeedResult> SeedAsync(CancellationToken cancellationToken)
     {
-        if (await db.CrewMembers.AnyAsync(cancellationToken))
+        // Clients are not client-owned, so this check sees every client regardless of the current one.
+        if (await db.Clients.AnyAsync(cancellationToken))
         {
             return new DemoSeedResult(false, new Dictionary<string, int>());
         }
 
-        var now = clock.GetLocalNow();
+        // Demo data is laid out in the demo clients' own time zone (08:00 Manila time, not server time).
+        var now = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(DemoTimeZoneId));
         var today = DateOnly.FromDateTime(now.DateTime);
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        // Save the clients first: every other row needs a real ClientId.
+        var demo = new Client
+        {
+            Code = DemoClientCode, Name = "Demo Maritime Services (fictional)", TimeZoneId = DemoTimeZoneId,
+        };
+        var empty = new Client
+        {
+            Code = EmptyClientCode, Name = "New Client Co. (fictional, no data yet)", TimeZoneId = DemoTimeZoneId,
+        };
+        db.Clients.AddRange(demo, empty);
+        await db.SaveChangesAsync(cancellationToken);
+        _clientId = demo.Id;
 
         var clinics = CreateClinics();
         var crew = CreateCrew(today);
@@ -137,24 +164,24 @@ internal sealed class DemoDataSeeder(ImmunoCareDbContext db, TimeProvider clock)
         db.Appointments.AddRange(appointments);
         db.ReadinessSnapshots.AddRange(snapshots);
 
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return new DemoSeedResult(true, new Dictionary<string, int>
         {
-            ["clinics"] = clinics.Count,
-            ["crew_members"] = crew.Count,
-            ["medical_cases"] = cases.Count,
-            ["medical_certificates"] = certificates.Count,
-            ["medical_requests"] = requests.Count,
-            ["appointments"] = appointments.Count,
-            ["readiness_snapshots"] = snapshots.Count,
+            ["Clients"] = 2,
+            ["Clinics"] = clinics.Count,
+            ["CrewMembers"] = crew.Count,
+            ["MedicalCases"] = cases.Count,
+            ["MedicalCertificates"] = certificates.Count,
+            ["MedicalRequests"] = requests.Count,
+            ["Appointments"] = appointments.Count,
+            ["ReadinessSnapshots"] = snapshots.Count,
         });
     }
 
-    private static List<Clinic> CreateClinics() =>
-        ClinicSeeds.Select(c => new Clinic { Id = Guid.CreateVersion7(), Name = c.Name, City = c.City }).ToList();
+    private List<Clinic> CreateClinics() =>
+        ClinicSeeds.Select(c => new Clinic { ClientId = _clientId, Name = c.Name, City = c.City }).ToList();
 
     private List<CrewMember> CreateCrew(DateOnly today)
     {
@@ -166,7 +193,7 @@ internal sealed class DemoDataSeeder(ImmunoCareDbContext db, TimeProvider clock)
 
         var crew = statuses.Select((status, i) => new CrewMember
         {
-            Id = Guid.CreateVersion7(),
+            ClientId = _clientId,
             EmployeeNumber = $"CRW-{i + 1:D5}",
             FamilyName = Pick(FamilyNames),
             GivenName = Pick(GivenNames),
@@ -195,8 +222,8 @@ internal sealed class DemoDataSeeder(ImmunoCareDbContext db, TimeProvider clock)
             var kind = Pick(CaseKinds);
             cases.Add(new MedicalCase
             {
-                Id = Guid.CreateVersion7(),
-                CrewMemberId = member.Id,
+                ClientId = _clientId,
+                CrewMember = member,
                 Requirement = kind.Requirement,
                 Status = kind.Status,
                 DueDate = today.AddDays(_random.Next(-5, 22)), // a few already overdue
@@ -210,8 +237,8 @@ internal sealed class DemoDataSeeder(ImmunoCareDbContext db, TimeProvider clock)
             var opened = now.AddDays(-_random.Next(30, 180));
             cases.Add(new MedicalCase
             {
-                Id = Guid.CreateVersion7(),
-                CrewMemberId = member.Id,
+                ClientId = _clientId,
+                CrewMember = member,
                 Requirement = kind.Requirement,
                 Status = kind.Status,
                 DueDate = DateOnly.FromDateTime(opened.AddDays(21).DateTime),
@@ -233,30 +260,29 @@ internal sealed class DemoDataSeeder(ImmunoCareDbContext db, TimeProvider clock)
             .Where(c => c.ResolvedAt is null)
             .Select(c => c.Requirement switch
             {
-                "Expired Medical Certificate" => (c.CrewMemberId, CertificateType.MedicalCertificate),
-                "Expired Vaccination Record" => (c.CrewMemberId, CertificateType.Vaccination),
-                _ => ((Guid, CertificateType)?)null,
+                "Expired Medical Certificate" => (c.CrewMember, CertificateType.MedicalCertificate),
+                "Expired Vaccination Record" => (c.CrewMember, CertificateType.Vaccination),
+                _ => ((CrewMember, CertificateType)?)null,
             })
-            .OfType<(Guid, CertificateType)>()
+            .OfType<(CrewMember, CertificateType)>()
             .ToHashSet();
 
         var certificates = new List<MedicalCertificate>(crew.Count * CertificateRules.Length);
         foreach (var (type, validDays, validShare) in CertificateRules)
         {
             var expiredQuota = (int)Math.Round(crew.Count * (1 - validShare));
-            var forced = crew.Where(c => mustBeExpired.Contains((c.Id, type))).Select(c => c.Id).ToHashSet();
-            var expired = crew.Where(c => !forced.Contains(c.Id) && c.Readiness != MedicalReadiness.Ready)
+            var forced = crew.Where(c => mustBeExpired.Contains((c, type))).ToHashSet();
+            var expired = crew.Where(c => !forced.Contains(c) && c.Readiness != MedicalReadiness.Ready)
                 .Concat(crew.Where(c => c.Readiness == MedicalReadiness.Ready && !c.AvailableForDeployment))
                 .OrderBy(_ => _random.Next())
                 .Take(Math.Max(expiredQuota - forced.Count, 0))
-                .Select(c => c.Id)
                 .Concat(forced)
                 .ToHashSet();
 
             foreach (var member in crew)
             {
                 DateOnly issued, expires;
-                if (expired.Contains(member.Id))
+                if (expired.Contains(member))
                 {
                     expires = today.AddDays(-_random.Next(1, 121));
                     issued = expires.AddDays(-validDays);
@@ -269,8 +295,8 @@ internal sealed class DemoDataSeeder(ImmunoCareDbContext db, TimeProvider clock)
 
                 certificates.Add(new MedicalCertificate
                 {
-                    Id = Guid.CreateVersion7(),
-                    CrewMemberId = member.Id,
+                    ClientId = _clientId,
+                    CrewMember = member,
                     Type = type,
                     IssuedOn = issued,
                     ExpiresOn = expires,
@@ -296,11 +322,11 @@ internal sealed class DemoDataSeeder(ImmunoCareDbContext db, TimeProvider clock)
             var requestedAt = now.AddDays(-ageDays).AddHours(-_random.Next(0, 9));
             requests.Add(new MedicalRequest
             {
-                Id = Guid.CreateVersion7(),
-                CrewMemberId = member.Id,
+                ClientId = _clientId,
+                CrewMember = member,
                 Type = PickRequestType(),
                 Stage = MedicalRequestStage.Completed,
-                ClinicId = Pick(clinics).Id,
+                Clinic = Pick(clinics),
                 RequestedAt = requestedAt.ToUniversalTime(),
                 CompletedAt = requestedAt.AddDays(turnaroundDays).ToUniversalTime(),
             });
@@ -324,11 +350,11 @@ internal sealed class DemoDataSeeder(ImmunoCareDbContext db, TimeProvider clock)
             {
                 requests.Add(new MedicalRequest
                 {
-                    Id = Guid.CreateVersion7(),
-                    CrewMemberId = owners.Current.Id,
+                    ClientId = _clientId,
+                    CrewMember = owners.Current,
                     Type = PickRequestType(),
                     Stage = stage,
-                    ClinicId = stage == MedicalRequestStage.Requested ? null : Pick(clinics).Id,
+                    Clinic = stage == MedicalRequestStage.Requested ? null : Pick(clinics),
                     RequestedAt = now.AddDays(-_random.Next(minAge, maxAge + 1)).AddHours(-_random.Next(0, 9)).ToUniversalTime(),
                 });
             }
@@ -348,7 +374,7 @@ internal sealed class DemoDataSeeder(ImmunoCareDbContext db, TimeProvider clock)
             for (var i = 0; i < crewCount && scheduled.Count > 0; i++)
             {
                 var request = scheduled.Dequeue();
-                request.ClinicId = clinics[clinicIndex].Id;
+                request.Clinic = clinics[clinicIndex];
                 appointments.Add(NewAppointment(request, clinics[clinicIndex], type, today, time, now.Offset));
             }
         }
@@ -363,7 +389,7 @@ internal sealed class DemoDataSeeder(ImmunoCareDbContext db, TimeProvider clock)
                 for (var i = _random.Next(3, 13); i > 0 && scheduled.Count > 0; i--)
                 {
                     var request = scheduled.Dequeue();
-                    request.ClinicId = clinic.Id;
+                    request.Clinic = clinic;
                     appointments.Add(NewAppointment(request, clinic, type, today.AddDays(day), time, now.Offset));
                 }
             }
@@ -374,18 +400,18 @@ internal sealed class DemoDataSeeder(ImmunoCareDbContext db, TimeProvider clock)
         return appointments;
     }
 
-    private static Appointment NewAppointment(
+    private Appointment NewAppointment(
         MedicalRequest request, Clinic clinic, AppointmentType type, DateOnly date, TimeOnly time, TimeSpan offset) => new()
     {
-        Id = Guid.CreateVersion7(),
-        CrewMemberId = request.CrewMemberId,
-        ClinicId = clinic.Id,
+        ClientId = _clientId,
+        CrewMember = request.CrewMember,
+        Clinic = clinic,
         Type = type,
         ScheduledAt = new DateTimeOffset(date.ToDateTime(time), offset).ToUniversalTime(),
     };
 
     /// <summary>Month-end history for the six months before this one: readiness and compliance improving steadily.</summary>
-    private static List<ReadinessSnapshot> CreateSnapshots(DateOnly today)
+    private List<ReadinessSnapshot> CreateSnapshots(DateOnly today)
     {
         var thisMonth = new DateOnly(today.Year, today.Month, 1);
         int[] totals = [1180, 1188, 1195, 1201, 1205, 1209];
@@ -394,6 +420,7 @@ internal sealed class DemoDataSeeder(ImmunoCareDbContext db, TimeProvider clock)
 
         return Enumerable.Range(0, 6).Select(i => new ReadinessSnapshot
         {
+            ClientId = _clientId,
             Month = thisMonth.AddMonths(i - 6),
             TotalCrew = totals[i],
             MedicallyReady = (int)Math.Round(totals[i] * readyPercents[i] / 100m),

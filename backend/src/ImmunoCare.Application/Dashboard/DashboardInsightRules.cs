@@ -7,6 +7,7 @@ namespace ImmunoCare.Application.Dashboard;
 /// <param name="CrewNeedingActionSoon">Crew with an open case overdue or due within <paramref name="ActionWindowDays"/>.</param>
 /// <param name="StaleOpenRequests">Open requests raised more than <paramref name="StaleAfterDays"/> ago.</param>
 public sealed record DashboardInsightInputs(
+    int TotalCrew,
     double ReadyPercent,
     double? PreviousReadyPercent,
     int CrewNeedingActionSoon,
@@ -26,6 +27,12 @@ public static class DashboardInsightRules
 {
     public static IReadOnlyList<DashboardInsight> Build(DashboardInsightInputs input)
     {
+        // Without crew every rate is 0%, which would read as a risk; say what is really going on.
+        if (input.TotalCrew == 0)
+        {
+            return [new("no-crew", "info", "No crew registered yet", "(add crew members to see readiness and compliance insights)")];
+        }
+
         List<DashboardInsight?> insights =
         [
             Readiness(input),

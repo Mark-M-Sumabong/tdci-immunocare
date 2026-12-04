@@ -8,9 +8,8 @@ internal sealed class AppointmentConfiguration : IEntityTypeConfiguration<Appoin
 {
     public void Configure(EntityTypeBuilder<Appointment> builder)
     {
-        builder.HasKey(a => a.Id);
-        builder.HasOne(a => a.CrewMember).WithMany().HasForeignKey(a => a.CrewMemberId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne(a => a.Clinic).WithMany().HasForeignKey(a => a.ClinicId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(a => a.ScheduledAt);
+        builder.ReferencesCrewMember(a => a.CrewMember, a => new { a.ClientId, a.CrewMemberId });
+        builder.ReferencesClinic(a => a.Clinic, a => new { a.ClientId, a.ClinicId });
+        builder.HasIndex(a => new { a.ClientId, a.ScheduledAt });
     }
 }

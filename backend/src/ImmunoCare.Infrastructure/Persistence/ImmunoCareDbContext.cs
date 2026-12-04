@@ -1,4 +1,8 @@
+using System.Reflection;
+using ImmunoCare.Application.Abstractions;
+using ImmunoCare.Domain.Clients;
 using ImmunoCare.Domain.Clinics;
+using ImmunoCare.Domain.Common;
 using ImmunoCare.Domain.Crew;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Domain.Readiness;
@@ -9,10 +13,14 @@ namespace ImmunoCare.Infrastructure.Persistence;
 /// <summary>
 /// EF Core context for transactional persistence. Entity configurations
 /// (IEntityTypeConfiguration&lt;T&gt;) in this assembly are applied automatically.
-/// Table and column names are snake_case (configured in DependencyInjection).
+/// Naming follows the shared standard: quoted PascalCase tables and columns, integer keys.
+/// Every client-owned entity is filtered to <see cref="ICurrentClient"/> (none when unset).
 /// </summary>
-public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> options) : DbContext(options)
+public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> options, ICurrentClient currentClient)
+    : DbContext(options)
 {
+    public DbSet<Client> Clients => Set<Client>();
+
     public DbSet<CrewMember> CrewMembers => Set<CrewMember>();
 
     public DbSet<Clinic> Clinics => Set<Clinic>();
@@ -27,6 +35,9 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
 
     public DbSet<ReadinessSnapshot> ReadinessSnapshots => Set<ReadinessSnapshot>();
 
+    /// <summary>Read by the query filters each time a query runs.</summary>
+    private int? CurrentClientId => currentClient.ClientId;
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         // Store every enum as its name (e.g. 'ForAction'), so rows are readable in pgAdmin
@@ -37,5 +48,22 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ImmunoCareDbContext).Assembly);
+
+        var configureClientOwned = typeof(ImmunoCareDbContext)
+            .GetMethod(nameof(ConfigureClientOwned), BindingFlags.NonPublic | BindingFlags.Instance)!;
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes()
+                     .Where(t => typeof(IClientOwned).IsAssignableFrom(t.ClrType)))
+        {
+            configureClientOwned.MakeGenericMethod(entityType.ClrType).Invoke(this, [modelBuilder]);
+        }
+    }
+
+    /// <summary>Links the row to its client and hides other clients' rows from every query.</summary>
+    private void ConfigureClientOwned<T>(ModelBuilder modelBuilder)
+        where T : class, IClientOwned
+    {
+        var entity = modelBuilder.Entity<T>();
+        entity.HasOne<Client>().WithMany().HasForeignKey(e => e.ClientId).OnDelete(DeleteBehavior.Restrict);
+        entity.HasQueryFilter(e => e.ClientId == CurrentClientId);
     }
 }

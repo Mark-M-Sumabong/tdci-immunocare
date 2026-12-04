@@ -13,5 +13,9 @@ The dashboard is built from the mockup one module at a time. Each module is revi
 | 7a | Database and dummy data | 7 tables, first migration, demo-data seeder command | Built, awaiting review | [module-07a-database-demo-data.md](module-07a-database-demo-data.md) |
 | 7b | Dashboard API | `GET /api/dashboard`: every widget calculated from the tables, with tests | Built, awaiting review | [module-07b-dashboard-api.md](module-07b-dashboard-api.md) |
 | 7c | Frontend on live data | Dashboard loads from the API, with loading, error and refresh states | Built, awaiting review | [module-07c-frontend-live-data.md](module-07c-frontend-live-data.md) |
+| 8 | Database standards and clients | PascalCase names, integer keys, audit fields, `Clients` with per-client data separation | Built, awaiting review | [module-08-database-standards-clients.md](module-08-database-standards-clients.md) |
+| 9 | Authentication | Own login screen, users, secure passwords, tokens | Planned | — |
+| 10 | Role-based access | Roles, permissions, module access | Planned | — |
+| 11 | Audit logging | Change history: who changed what, when | Planned | — |
 
 For how the solution is structured, see [../architecture/application-architecture.md](../architecture/application-architecture.md).

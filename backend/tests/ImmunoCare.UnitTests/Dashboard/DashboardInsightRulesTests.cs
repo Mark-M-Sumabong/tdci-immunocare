@@ -11,6 +11,7 @@ public sealed class DashboardInsightRulesTests
     ];
 
     private static DashboardInsightInputs Inputs() => new(
+        TotalCrew: 1248,
         ReadyPercent: 78.7,
         PreviousReadyPercent: 78.3,
         CrewNeedingActionSoon: 21,
@@ -31,6 +32,17 @@ public sealed class DashboardInsightRulesTests
         var ids = DashboardInsightRules.Build(Inputs()).Select(insight => insight.Id);
 
         Assert.Equal(["readiness", "action-needed", "peme-trend", "stale-requests", "compliance-risk"], ids);
+    }
+
+    [Fact]
+    public void Build_WithoutCrew_SaysSoInsteadOfWarning()
+    {
+        var input = Inputs() with { TotalCrew = 0, ReadyPercent = 0, Compliance = [new("peme", "PEME Completion", 0)] };
+
+        var insight = Assert.Single(DashboardInsightRules.Build(input));
+
+        Assert.Equal(("no-crew", "info"), (insight.Id, insight.Kind));
+        Assert.Equal("No crew registered yet", insight.Text);
     }
 
     [Fact]

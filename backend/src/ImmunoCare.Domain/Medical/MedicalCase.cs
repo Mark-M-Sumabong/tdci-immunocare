@@ -1,13 +1,14 @@
+using ImmunoCare.Domain.Common;
 using ImmunoCare.Domain.Crew;
 
 namespace ImmunoCare.Domain.Medical;
 
 /// <summary>Something a crew member must resolve before being ready again (shown under "For Action").</summary>
-public sealed class MedicalCase
+public sealed class MedicalCase : AuditableEntity, IClientOwned
 {
-    public Guid Id { get; set; }
+    public int ClientId { get; set; }
 
-    public Guid CrewMemberId { get; set; }
+    public int CrewMemberId { get; set; }
 
     public CrewMember CrewMember { get; set; } = null!;
 

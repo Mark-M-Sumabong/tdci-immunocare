@@ -1,13 +1,14 @@
+using ImmunoCare.Domain.Common;
 using ImmunoCare.Domain.Crew;
 
 namespace ImmunoCare.Domain.Medical;
 
 /// <summary>A dated medical document; valid from <see cref="IssuedOn"/> until <see cref="ExpiresOn"/>.</summary>
-public sealed class MedicalCertificate
+public sealed class MedicalCertificate : AuditableEntity, IClientOwned
 {
-    public Guid Id { get; set; }
+    public int ClientId { get; set; }
 
-    public Guid CrewMemberId { get; set; }
+    public int CrewMemberId { get; set; }
 
     public CrewMember CrewMember { get; set; } = null!;
 

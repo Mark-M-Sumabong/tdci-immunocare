@@ -8,9 +8,8 @@ internal sealed class MedicalCertificateConfiguration : IEntityTypeConfiguration
 {
     public void Configure(EntityTypeBuilder<MedicalCertificate> builder)
     {
-        builder.HasKey(c => c.Id);
-        builder.HasOne(c => c.CrewMember).WithMany().HasForeignKey(c => c.CrewMemberId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(c => new { c.CrewMemberId, c.Type });
-        builder.ToTable(t => t.HasCheckConstraint("ck_medical_certificates_dates", "expires_on >= issued_on"));
+        builder.ReferencesCrewMember(c => c.CrewMember, c => new { c.ClientId, c.CrewMemberId });
+        builder.HasIndex(c => new { c.ClientId, c.Type, c.ExpiresOn });
+        builder.ToTable(t => t.HasCheckConstraint("CK_MedicalCertificates_Dates", "\"ExpiresOn\" >= \"IssuedOn\""));
     }
 }

@@ -30,6 +30,7 @@ docs/modules/                            Dashboard module log (one document per 
 
 Dependencies point inward: `Api → Application, Infrastructure`; `Infrastructure → Application, Domain`;
 `Application → Domain`. See [application architecture](docs/architecture/application-architecture.md).
+For what remains before production, see the [production readiness review](docs/architecture/production-readiness-review.md).
 
 ## Ports
 

@@ -1,11 +1,13 @@
+using ImmunoCare.Domain.Common;
+
 namespace ImmunoCare.Domain.Crew;
 
 /// <summary>A seafarer or employee whose medical readiness ImmunoCare tracks.</summary>
-public sealed class CrewMember
+public sealed class CrewMember : AuditableEntity, IClientOwned
 {
-    public Guid Id { get; set; }
+    public int ClientId { get; set; }
 
-    /// <summary>Company employee number; unique.</summary>
+    /// <summary>Company employee number; unique within the client.</summary>
     public required string EmployeeNumber { get; set; }
 
     public required string FamilyName { get; set; }

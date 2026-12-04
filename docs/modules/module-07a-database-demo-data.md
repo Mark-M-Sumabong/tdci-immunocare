@@ -7,6 +7,8 @@
 | **Depends on** | [Module 1](module-01-app-shell.md) to [Module 6](module-06-quick-access.md); PostgreSQL `immunocare` database |
 | **Next module** | 7b: Dashboard API |
 
+> **Superseded by [Module 8](module-08-database-standards-clients.md).** Module 8 rebuilt the schema to the shared standards: quoted PascalCase names, integer keys, audit fields, and a `ClientId` on every row. The table and column names and the "start over" SQL below are out of date. Use Module 8's instructions. The dummy data itself is unchanged.
+
 ## 1. Purpose
 
 Modules 1–6 show sample data stored in the frontend. Module 7 moves that data into PostgreSQL. It has three steps:

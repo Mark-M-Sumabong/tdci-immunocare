@@ -8,12 +8,13 @@ internal sealed class CrewMemberConfiguration : IEntityTypeConfiguration<CrewMem
 {
     public void Configure(EntityTypeBuilder<CrewMember> builder)
     {
-        builder.HasKey(c => c.Id);
+        // (ClientId, Id) lets dependent rows reference crew of their own client only.
+        builder.HasAlternateKey(c => new { c.ClientId, c.Id });
         builder.Property(c => c.EmployeeNumber).HasMaxLength(20);
-        builder.HasIndex(c => c.EmployeeNumber).IsUnique();
+        builder.HasIndex(c => new { c.ClientId, c.EmployeeNumber }).IsUnique();
         builder.Property(c => c.FamilyName).HasMaxLength(100);
         builder.Property(c => c.GivenName).HasMaxLength(100);
         builder.Property(c => c.Position).HasMaxLength(100);
-        builder.HasIndex(c => new { c.IsActive, c.Readiness });
+        builder.HasIndex(c => new { c.ClientId, c.IsActive, c.Readiness });
     }
 }
