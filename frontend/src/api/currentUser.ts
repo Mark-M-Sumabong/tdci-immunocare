@@ -7,6 +7,10 @@ export type CurrentUser = {
   displayName: string
   clientId: number
   clientName: string
+  /** Names of the user's roles, e.g. ["Medical Officer"]. */
+  roles: string[]
+  /** Permissions in the current access token: exactly what the API allows right now. */
+  permissions: string[]
 }
 
 export const CURRENT_USER_TIMEOUT_MS = 15_000
@@ -26,7 +30,13 @@ export async function getCurrentUser(signal: AbortSignal): Promise<CurrentUser> 
 
   const body: unknown = await response.json()
   const user = body as Partial<CurrentUser> | null
-  if (typeof user?.displayName !== 'string' || typeof user.clientName !== 'string' || typeof user.email !== 'string') {
+  if (
+    typeof user?.displayName !== 'string' ||
+    typeof user.clientName !== 'string' ||
+    typeof user.email !== 'string' ||
+    !Array.isArray(user.roles) ||
+    !Array.isArray(user.permissions)
+  ) {
     throw new Error('The API returned an unexpected response.')
   }
   return body as CurrentUser

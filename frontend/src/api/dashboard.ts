@@ -57,6 +57,10 @@ export async function getDashboard(signal: AbortSignal): Promise<DashboardData> 
   if ([502, 503, 504].includes(response.status)) {
     throw new Error('The API is unavailable. Make sure it is running.')
   }
+  if (response.status === 403) {
+    // The role changed since the menu was built (e.g. dashboard access removed); a new sign-in updates the menu.
+    throw new Error('The API refused: your role does not include the dashboard.')
+  }
   if (!response.ok) {
     throw new Error(`The API responded with HTTP ${response.status}.`)
   }

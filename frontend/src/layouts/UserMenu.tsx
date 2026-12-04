@@ -72,6 +72,7 @@ export function UserMenu() {
             <span className="user-menu__name">{user.displayName}</span>
             <span className="user-menu__detail">{user.email}</span>
             <span className="user-menu__detail">{user.clientName}</span>
+            <span className="user-menu__detail">{user.roles.length > 0 ? user.roles.join(', ') : 'No role assigned'}</span>
           </div>
           <button ref={firstItem} type="button" role="menuitem" className="user-menu__item" onClick={signOut}>
             <LogOut size={16} aria-hidden="true" />

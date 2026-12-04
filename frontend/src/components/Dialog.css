@@ -1,0 +1,93 @@
+.dialog {
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 20px 48px rgb(5 15 39 / 28%);
+}
+
+.dialog::backdrop {
+  background: rgb(5 15 39 / 45%);
+}
+
+.dialog__title {
+  margin: 0;
+  padding: 18px 20px 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--navy-800);
+}
+
+.dialog__body {
+  padding: 12px 20px;
+  overflow-y: auto;
+}
+
+.dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px 18px;
+  border-top: 1px solid var(--border);
+}
+
+/* Buttons used in dialogs and admin pages. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.button:hover:not(:disabled) {
+  border-color: var(--blue-500);
+}
+
+.button:focus-visible {
+  outline: 3px solid var(--blue-500);
+  outline-offset: 2px;
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.button--primary {
+  border-color: var(--blue-600);
+  background: var(--blue-600);
+  color: #fff;
+}
+
+.button--primary:hover:not(:disabled) {
+  border-color: var(--navy-700);
+  background: var(--navy-700);
+}
+
+.button--danger {
+  border-color: var(--red-600);
+  background: var(--red-600);
+  color: #fff;
+}
+
+.button--danger:hover:not(:disabled) {
+  border-color: #b91c1c;
+  background: #b91c1c;
+}
+
+.button--small {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 13px;
+}

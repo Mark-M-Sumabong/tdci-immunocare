@@ -1,6 +1,8 @@
 import { ChevronDown, ChevronRight, Zap } from 'lucide-react'
 import { useState } from 'react'
-import { navigation } from './navigation.ts'
+import { Permission, hasPermission } from '../auth/permissions.ts'
+import { useSession } from '../auth/sessionContext.ts'
+import { visibleNavigation } from './navigation.ts'
 
 type SidebarProps = {
   activeKey: string
@@ -11,13 +13,16 @@ type SidebarProps = {
 }
 
 export function Sidebar({ activeKey, open, onNavigate, onQuickAccess }: SidebarProps) {
+  const { user } = useSession()
   const [expanded, setExpanded] = useState<Record<string, boolean>>({ 'medical-requests': true })
+  // Only the modules this user's roles allow (module access); the API enforces the same permissions.
+  const items = visibleNavigation(user.permissions)
 
   return (
     <aside className={`sidebar${open ? ' sidebar--open' : ''}`}>
       <nav aria-label="Main navigation">
         <ul className="nav">
-          {navigation.map((item) => {
+          {items.map((item) => {
             const Icon = item.icon
             const childActive = item.children?.some((c) => c.key === activeKey) ?? false
             const isActive = item.key === activeKey
@@ -68,12 +73,15 @@ export function Sidebar({ activeKey, open, onNavigate, onQuickAccess }: SidebarP
         </ul>
       </nav>
 
-      <div className="sidebar__footer">
-        <button type="button" className="sidebar__quick" onClick={onQuickAccess}>
-          <Zap size={16} aria-hidden="true" />
-          Quick Access
-        </button>
-      </div>
+      {/* Quick Access lives on the dashboard, so it needs the dashboard. */}
+      {hasPermission(user.permissions, Permission.DashboardView) && (
+        <div className="sidebar__footer">
+          <button type="button" className="sidebar__quick" onClick={onQuickAccess}>
+            <Zap size={16} aria-hidden="true" />
+            Quick Access
+          </button>
+        </div>
+      )}
     </aside>
   )
 }

@@ -9,40 +9,69 @@ import {
   UsersRound,
   type LucideIcon,
 } from 'lucide-react'
+import { Permission, hasPermission, type PermissionCode } from '../auth/permissions.ts'
 
 export type NavChild = {
   key: string
   label: string
+  /** Shown only to users with this permission. */
+  permission: PermissionCode
 }
 
 export type NavItem = {
   key: string
   label: string
   icon: LucideIcon
+  /** Module access: shown only to users with this permission (a parent also needs a visible child). */
+  permission: PermissionCode
   children?: NavChild[]
 }
 
-/** Sidebar structure: Menu (level 1) items with optional sub-pages. */
+/** Sidebar structure: Menu (level 1) items with optional sub-pages, each with the permission it needs. */
 export const navigation: NavItem[] = [
-  { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, permission: Permission.DashboardView },
   {
     key: 'medical-requests',
     label: 'Medical Requests',
     icon: ClipboardList,
+    permission: Permission.MedicalRequestsView,
     children: [
-      { key: 'medical-requests/create', label: 'Create Request' },
-      { key: 'medical-requests/mine', label: 'My Requests' },
-      { key: 'medical-requests/team', label: 'Team Requests' },
-      { key: 'medical-requests/approvals', label: 'Approvals' },
+      { key: 'medical-requests/create', label: 'Create Request', permission: Permission.MedicalRequestsCreate },
+      { key: 'medical-requests/mine', label: 'My Requests', permission: Permission.MedicalRequestsView },
+      { key: 'medical-requests/team', label: 'Team Requests', permission: Permission.MedicalRequestsView },
+      { key: 'medical-requests/approvals', label: 'Approvals', permission: Permission.MedicalRequestsApprove },
     ],
   },
-  { key: 'crew-records', label: 'Crew Medical Records', icon: FolderHeart },
-  { key: 'clinics', label: 'Clinic Management', icon: Hospital },
-  { key: 'peme', label: 'PEME & Certificates', icon: BadgeCheck },
-  { key: 'workforce', label: 'Workforce Readiness', icon: UsersRound },
-  { key: 'reports', label: 'Reports & Analytics', icon: ChartColumn },
-  { key: 'settings', label: 'Settings & Administration', icon: Settings },
+  { key: 'crew-records', label: 'Crew Medical Records', icon: FolderHeart, permission: Permission.CrewRecordsView },
+  { key: 'clinics', label: 'Clinic Management', icon: Hospital, permission: Permission.ClinicsView },
+  { key: 'peme', label: 'PEME & Certificates', icon: BadgeCheck, permission: Permission.PemeView },
+  { key: 'workforce', label: 'Workforce Readiness', icon: UsersRound, permission: Permission.WorkforceView },
+  { key: 'reports', label: 'Reports & Analytics', icon: ChartColumn, permission: Permission.ReportsView },
+  { key: 'settings', label: 'Settings & Administration', icon: Settings, permission: Permission.UsersManage },
 ]
+
+/** The menu as this user may see it: items and sub-pages they lack the permission for are left out. */
+export function visibleNavigation(permissions: readonly string[]): NavItem[] {
+  return navigation
+    .filter((item) => hasPermission(permissions, item.permission))
+    .map((item) =>
+      item.children ? { ...item, children: item.children.filter((c) => hasPermission(permissions, c.permission)) } : item,
+    )
+    .filter((item) => !item.children || item.children.length > 0)
+}
+
+/** Whether the user may open the page with this navigation key (a top-level item or a sub-page). */
+export function canOpen(permissions: readonly string[], key: string): boolean {
+  return visibleNavigation(permissions).some(
+    (item) => (item.key === key && !item.children) || item.children?.some((c) => c.key === key),
+  )
+}
+
+/** The page to start on: the dashboard if allowed, otherwise the first page the user may open; null if none. */
+export function startPage(permissions: readonly string[]): string | null {
+  const first = visibleNavigation(permissions)[0]
+  return first ? (first.children?.[0]?.key ?? first.key) : null
+}
 
 /** Finds the display label for a navigation key (top-level or child). */
 export function findNavLabel(key: string): string {

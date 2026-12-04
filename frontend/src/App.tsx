@@ -1,11 +1,16 @@
 import { useState } from 'react'
+import { useSession } from './auth/sessionContext.ts'
 import { AppShell } from './layouts/AppShell.tsx'
-import { findNavLabel } from './layouts/navigation.ts'
+import { canOpen, findNavLabel, startPage } from './layouts/navigation.ts'
 import { ComingSoonPage } from './pages/ComingSoonPage.tsx'
 import { DashboardPage } from './pages/DashboardPage.tsx'
+import { NoAccessPage } from './pages/NoAccessPage.tsx'
+import { UsersPage } from './pages/UsersPage.tsx'
 
 export default function App() {
-  const [activeKey, setActiveKey] = useState('dashboard')
+  const { user } = useSession()
+  // The dashboard if the user's roles allow it, otherwise the first page they may open.
+  const [activeKey, setActiveKey] = useState(() => startPage(user.permissions) ?? 'dashboard')
   // Goes up by one each time the sidebar's Quick Access button is used; 0 means "no request".
   const [quickAccessRequest, setQuickAccessRequest] = useState(0)
 
@@ -19,13 +24,24 @@ export default function App() {
     setQuickAccessRequest((count) => count + 1)
   }
 
+  const page = () => {
+    // The menu only offers allowed pages; this also covers shortcuts and a user with no access at all.
+    if (!canOpen(user.permissions, activeKey)) {
+      return <NoAccessPage title={findNavLabel(activeKey)} hasAnyPage={startPage(user.permissions) !== null} />
+    }
+    switch (activeKey) {
+      case 'dashboard':
+        return <DashboardPage onNavigate={navigate} quickAccessRequest={quickAccessRequest} />
+      case 'settings':
+        return <UsersPage />
+      default:
+        return <ComingSoonPage title={findNavLabel(activeKey)} />
+    }
+  }
+
   return (
     <AppShell activeKey={activeKey} onNavigate={navigate} onQuickAccess={openQuickAccess}>
-      {activeKey === 'dashboard' ? (
-        <DashboardPage onNavigate={navigate} quickAccessRequest={quickAccessRequest} />
-      ) : (
-        <ComingSoonPage title={findNavLabel(activeKey)} />
-      )}
+      {page()}
     </AppShell>
   )
 }

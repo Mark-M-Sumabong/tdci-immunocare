@@ -11,6 +11,8 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useRef } from 'react'
+import { useSession } from '../../auth/sessionContext.ts'
+import { canOpen } from '../../layouts/navigation.ts'
 import './QuickAccess.css'
 
 type Shortcut = {
@@ -42,7 +44,10 @@ type QuickAccessProps = {
 
 /** "Quick Access": shortcut buttons to the most used pages. */
 export function QuickAccess({ onNavigate, focusRequest, className }: QuickAccessProps) {
+  const { user } = useSession()
   const barRef = useRef<HTMLElement>(null)
+  // Only shortcuts to pages this user may open.
+  const allowed = shortcuts.filter((shortcut) => canOpen(user.permissions, shortcut.target))
 
   useEffect(() => {
     if (focusRequest === 0) return
@@ -66,7 +71,7 @@ export function QuickAccess({ onNavigate, focusRequest, className }: QuickAccess
         <ChevronRight size={16} aria-hidden="true" />
       </h2>
       <ul className="quick__list">
-        {shortcuts.map((shortcut) => {
+        {allowed.map((shortcut) => {
           const Icon = shortcut.icon
           return (
             <li key={shortcut.label}>

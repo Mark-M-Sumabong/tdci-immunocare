@@ -5,7 +5,7 @@
 | **Status** | Built, awaiting review |
 | **Scope** | Backend: permissions, roles per client, permission checks on every API endpoint, user administration API |
 | **Depends on** | [Module 10a](module-10a-authentication-backend.md) (sign-in and tokens), [Module 8](module-08-database-standards-clients.md) (clients) |
-| **Next module** | 11b: Roles and permissions (frontend): menu filtered by permission, Users & Roles screen |
+| **Next module** | [11b: Roles and permissions (frontend)](module-11b-roles-permissions-frontend.md): menu by permission, Users & Roles screen |
 
 ## 1. Purpose and decisions
 
