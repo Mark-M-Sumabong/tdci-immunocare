@@ -1,5 +1,6 @@
-import { Bell, ChevronDown, Menu, MessageSquare, Search, ShieldPlus, X } from 'lucide-react'
+import { Bell, Menu, MessageSquare, Search, ShieldPlus, X } from 'lucide-react'
 import type { ApiHealth } from '../hooks/useApiHealth.ts'
+import { UserMenu } from './UserMenu.tsx'
 
 type TopBarProps = {
   sidebarOpen: boolean
@@ -73,14 +74,7 @@ export function TopBar({ sidebarOpen, onToggleSidebar, health, onRecheckHealth }
           <MessageSquare size={20} aria-hidden="true" />
         </button>
 
-        <button type="button" className="user">
-          <span className="user__avatar" aria-hidden="true">AU</span>
-          <span className="user__text">
-            <span className="user__name">Admin User</span>
-            <span className="user__role">HR / System Admin</span>
-          </span>
-          <ChevronDown size={16} aria-hidden="true" />
-        </button>
+        <UserMenu />
       </div>
     </header>
   )

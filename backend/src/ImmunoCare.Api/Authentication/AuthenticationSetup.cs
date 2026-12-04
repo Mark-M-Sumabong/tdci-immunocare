@@ -65,9 +65,10 @@ public static class AuthenticationSetup
         services.AddOpenIddict()
             .AddServer(options =>
             {
-                options.SetAuthorizationEndpointUris("connect/authorize")
-                    .SetTokenEndpointUris("connect/token")
-                    .SetEndSessionEndpointUris("connect/endsession");
+                options.SetAuthorizationEndpointUris(EndpointUris(settings, "connect/authorize"))
+                    .SetTokenEndpointUris(EndpointUris(settings, "connect/token"))
+                    .SetEndSessionEndpointUris(EndpointUris(settings, "connect/endsession"))
+                    .SetJsonWebKeySetEndpointUris(EndpointUris(settings, ".well-known/jwks"));
 
                 options.AllowAuthorizationCodeFlow()
                     .RequireProofKeyForCodeExchange()
@@ -81,6 +82,9 @@ public static class AuthenticationSetup
                     .SetAccessTokenLifetime(TimeSpan.FromMinutes(15))
                     .SetIdentityTokenLifetime(TimeSpan.FromMinutes(15))
                     .SetRefreshTokenLifetime(TimeSpan.FromHours(8));
+                // One working shift: each new refresh token keeps the first one's expiry, so an open tab
+                // cannot extend the session forever; after 8 hours the user signs in again.
+                options.DisableSlidingRefreshTokenExpiration();
 
                 if (!string.IsNullOrWhiteSpace(settings.Issuer))
                 {
@@ -141,6 +145,24 @@ public static class AuthenticationSetup
         app.UseAuthentication();
         app.UseMiddleware<CurrentUserMiddleware>();
         app.UseAuthorization();
+    }
+
+    /// <summary>
+    /// An endpoint's addresses. Requests are matched by the relative path. With a configured issuer (the
+    /// public address), the absolute address under it is listed first, so that is what discovery advertises
+    /// even when the API is reached through a proxy (the Vite dev server, a load balancer) at another address.
+    /// </summary>
+    private static Uri[] EndpointUris(AuthenticationSettings settings, string path)
+    {
+        var relative = new Uri(path, UriKind.Relative);
+        if (string.IsNullOrWhiteSpace(settings.Issuer))
+        {
+            return [relative];
+        }
+
+        // "https://host/app" and "https://host/app/" both mean the folder, so paths are added below it.
+        var issuer = new Uri(settings.Issuer.EndsWith('/') ? settings.Issuer : settings.Issuer + "/", UriKind.Absolute);
+        return [new Uri(issuer, path), relative];
     }
 
     private static RateLimitPartition<string> PerAddress(HttpContext context, int permitsPerMinute) =>

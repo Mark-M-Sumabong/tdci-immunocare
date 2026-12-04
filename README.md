@@ -127,8 +127,9 @@ cd frontend
 npm.cmd run dev
 ```
 
-Open `http://localhost:5174`. Every API call needs a signed-in user ([Module 10a](docs/modules/module-10a-authentication-backend.md));
-the sign-in page arrives with Module 10b.
+Open `http://localhost:5174` and sign in with a user created by `--create-user` (below). The Vite dev server
+forwards `/api`, `/connect` and `/.well-known` to the API, so the app, the API and sign-in share one address
+([Module 10b](docs/modules/module-10b-authentication-frontend.md)).
 In Visual Studio, open `ImmunoCare.slnx`, set `ImmunoCare.Api` as the startup project and pick the **https** profile.
 
 ## Adding features

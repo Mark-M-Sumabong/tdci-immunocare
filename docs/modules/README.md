@@ -16,7 +16,7 @@ The dashboard is built from the mockup one module at a time. Each module is revi
 | 8 | Database standards and clients | PascalCase names, integer keys, audit fields, `Clients` with per-client data separation | Built, awaiting review | [module-08-database-standards-clients.md](module-08-database-standards-clients.md) |
 | 9 | Cloud-ready foundation | Health probes, OpenTelemetry, security headers, one container image for AWS or Azure | Built, awaiting review | [module-09-cloud-ready-foundation.md](module-09-cloud-ready-foundation.md) |
 | 10a | Authentication (backend) | Own OIDC token server, users, secure passwords, lockout, rate limits; every endpoint closed by default | Built, awaiting review | [module-10a-authentication-backend.md](module-10a-authentication-backend.md) |
-| 10b | Authentication (frontend) | Sign-in page, automatic token renewal, sign-out, the real user in the top bar | Planned | — |
+| 10b | Authentication (frontend) | Sign-in page, automatic token renewal, sign-out, the real user in the top bar | Built, awaiting review | [module-10b-authentication-frontend.md](module-10b-authentication-frontend.md) |
 | 11 | Role-based access | Roles, permissions, module access | Planned | — |
 | 12 | Audit logging | Change history and read-access logging: who changed or viewed what, when | Planned | — |
 | 13 | Production foundation | Safe database migrations, real-database tests, CI security scans, production configuration | Planned | — |

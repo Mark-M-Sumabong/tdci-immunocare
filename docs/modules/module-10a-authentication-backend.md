@@ -5,7 +5,7 @@
 | **Status** | Built, awaiting review |
 | **Scope** | Backend: users, password sign-in, an OpenID Connect token server, access tokens on every API call |
 | **Depends on** | [Module 8](module-08-database-standards-clients.md) (clients), [Module 9](module-09-cloud-ready-foundation.md) (cloud-ready hosting) |
-| **Next module** | 10b: Authentication (frontend): sign-in page, token renewal, sign-out |
+| **Next module** | [10b: Authentication (frontend)](module-10b-authentication-frontend.md): sign-in page, token renewal, sign-out |
 
 ## 1. Purpose and decisions
 
@@ -14,7 +14,7 @@
 - **Every endpoint is closed by default.** An endpoint is open only if it is explicitly marked, and a test lists the open ones (section 4).
 - **Each user belongs to one client.** The token carries the client, and every query is limited to it ([Module 8](module-08-database-standards-clients.md)). The temporary Development setting that picked the DEMO client is removed.
 
-> **Between 10a and 10b** the dashboard in the browser shows "The API responded with HTTP 401", because there is no sign-in page yet. This is expected.
+> **Between 10a and 10b** the dashboard in the browser showed "The API responded with HTTP 401", because there was no sign-in page yet. [Module 10b](module-10b-authentication-frontend.md) adds it.
 
 ## 2. How signing in works
 
@@ -116,7 +116,7 @@ The command refuses weak passwords, unknown clients and duplicate emails, and ch
 | `SpaClient:RedirectUris` | `http://localhost:5174/auth/callback` | `https://<domain>/auth/callback` |
 | `SpaClient:PostLogoutRedirectUris` | `http://localhost:5174/` | `https://<domain>/` |
 | `SigningCertificate`, `EncryptionCertificate` (`Base64`, `Password`) | Not needed (self-signed development certificates in the Windows certificate store) | **Required**, from the secret store; the API refuses to start without them |
-| `Issuer` | Not needed | Optional, e.g. `https://<domain>/` |
+| `Issuer` | `http://localhost:5174/` (the Vite dev server; added in [10b](module-10b-authentication-frontend.md)) | Optional, e.g. `https://<domain>/`. Set it when the API is reached through a proxy at another address; discovery then advertises every endpoint under it |
 
 At startup the API creates or updates the app's registration (`immunocare-spa`, a public client with PKCE) from these settings.
 
@@ -164,7 +164,8 @@ Packages: `OpenIddict.AspNetCore` and `OpenIddict.EntityFrameworkCore` 7.10.1, `
 
 | Limit | Planned |
 |---|---|
-| No sign-in page yet; the dashboard shows HTTP 401 in the browser. | 10b |
+| ~~No sign-in page yet; the dashboard shows HTTP 401 in the browser.~~ | Done in [10b](module-10b-authentication-frontend.md) |
+| ~~Refresh tokens slid forward on every use, so the 8-hour session could be extended indefinitely.~~ | Fixed in [10b](module-10b-authentication-frontend.md) |
 | No roles or permissions: every signed-in user sees their client's whole dashboard. | Module 11 |
 | No self-service password reset or change; an administrator would reset by SQL for now. | With the user screens |
 | No multi-factor authentication. | Later; or via Entra ID / Cognito |

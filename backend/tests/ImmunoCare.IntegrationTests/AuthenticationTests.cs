@@ -8,6 +8,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using OpenIddict.Server;
 
 namespace ImmunoCare.IntegrationTests;
 
@@ -137,6 +139,23 @@ public sealed class AuthenticationTests(ApiFactory factory) : IClassFixture<ApiF
     }
 
     [Fact]
+    public async Task Discovery_WithPublicAddress_AdvertisesEndpointsThere()
+    {
+        // As behind the Vite dev proxy or a load balancer: the API is reached at another address.
+        using var client = factory.WithWebHostBuilder(builder =>
+                builder.UseSetting("Authentication:Issuer", "https://immunocare.example.com"))
+            .CreateClient();
+
+        var discovery = await client.GetFromJsonAsync<JsonElement>("/.well-known/openid-configuration");
+
+        Assert.Equal("https://immunocare.example.com/", discovery.GetProperty("issuer").GetString());
+        Assert.Equal("https://immunocare.example.com/connect/authorize", discovery.GetProperty("authorization_endpoint").GetString());
+        Assert.Equal("https://immunocare.example.com/connect/token", discovery.GetProperty("token_endpoint").GetString());
+        Assert.Equal("https://immunocare.example.com/connect/endsession", discovery.GetProperty("end_session_endpoint").GetString());
+        Assert.Equal("https://immunocare.example.com/.well-known/jwks", discovery.GetProperty("jwks_uri").GetString());
+    }
+
+    [Fact]
     public async Task Token_WithPasswordGrant_IsRejected()
     {
         using var client = CreateClient();
@@ -151,6 +170,16 @@ public sealed class AuthenticationTests(ApiFactory factory) : IClassFixture<ApiF
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("unsupported_grant_type", (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
+    }
+
+    [Fact]
+    public void Session_EndsAfterOneShift_EvenWhenRefreshedContinuously()
+    {
+        var server = factory.Services.GetRequiredService<IOptionsMonitor<OpenIddictServerOptions>>().CurrentValue;
+
+        Assert.Equal(TimeSpan.FromHours(8), server.RefreshTokenLifetime);
+        // Without this, every refresh would push the expiry 8 hours further and an open tab would never sign out.
+        Assert.True(server.DisableSlidingRefreshTokenExpiration);
     }
 
     /// <summary>

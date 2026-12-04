@@ -86,8 +86,26 @@ public sealed class ConnectController(IUserAccounts users, IOptions<Authenticati
 
     [HttpGet("~/connect/endsession")]
     [HttpPost("~/connect/endsession")]
-    public async Task<IActionResult> EndSession()
+    public async Task<IActionResult> EndSession(
+        [FromServices] IOpenIddictTokenManager tokens,
+        [FromServices] IOpenIddictAuthorizationManager authorizations,
+        CancellationToken cancellationToken)
     {
+        // Who is signing out: from the ID token the app sends (id_token_hint, validated by OpenIddict),
+        // or else from this browser's sign-in cookie.
+        var hint = await HttpContext.AuthenticateAsync(ServerScheme);
+        var session = await HttpContext.AuthenticateAsync(LoginSession.Scheme);
+        var subject = hint.Principal?.GetClaim(Claims.Subject) ?? session.Principal?.GetClaim(Claims.Subject);
+
+        if (subject is not null)
+        {
+            // Revoke every refresh token of the user, so tabs or devices still open cannot renew their
+            // access tokens: a shared computer is safe once anyone signs out. Their current access token
+            // (15 minutes at most) is the only thing left.
+            await tokens.RevokeBySubjectAsync(subject, cancellationToken);
+            await authorizations.RevokeBySubjectAsync(subject, cancellationToken);
+        }
+
         await HttpContext.SignOutAsync(LoginSession.Scheme);
         // OpenIddict redirects to the validated post_logout_redirect_uri, or to "/" without one.
         return SignOut(new AuthenticationProperties { RedirectUri = "/" }, ServerScheme);

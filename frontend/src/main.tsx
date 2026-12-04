@@ -1,6 +1,9 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
+import { AuthGate } from './auth/AuthGate.tsx'
+import { LOGIN_PATH, takeSignInNotice } from './auth/session.ts'
+import { LoginPage } from './pages/LoginPage.tsx'
 import './index.css'
 
 const root = document.getElementById('root')
@@ -8,8 +11,14 @@ if (!root) {
   throw new Error('Root element #root not found.')
 }
 
-createRoot(root).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+// The sign-in page is the only page shown without a session; everything else goes through AuthGate.
+const page =
+  window.location.pathname === LOGIN_PATH ? (
+    <LoginPage notice={takeSignInNotice()} />
+  ) : (
+    <AuthGate>
+      <App />
+    </AuthGate>
+  )
+
+createRoot(root).render(<StrictMode>{page}</StrictMode>)

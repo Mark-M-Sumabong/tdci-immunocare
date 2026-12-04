@@ -1,3 +1,4 @@
+import { apiFetch } from './apiFetch.ts'
 import type { AppointmentDay } from '../features/dashboard/appointmentSchedule.ts'
 import type { CasesForAction } from '../features/dashboard/casesForAction.ts'
 import type { ComplianceRate } from '../features/dashboard/complianceRates.ts'
@@ -47,7 +48,7 @@ function isDashboardData(body: unknown): body is DashboardData {
  * Rejects on network failure, timeout, non-success status or an unexpected body.
  */
 export async function getDashboard(signal: AbortSignal): Promise<DashboardData> {
-  const response = await fetch('/api/dashboard', {
+  const response = await apiFetch('/api/dashboard', {
     headers: { Accept: 'application/json' },
     signal: AbortSignal.any([signal, AbortSignal.timeout(DASHBOARD_TIMEOUT_MS)]),
   })

@@ -124,7 +124,7 @@ New packages: `OpenTelemetry.Extensions.Hosting`, `OpenTelemetry.Instrumentation
 
 | Limit | Planned |
 |---|---|
-| In Production the dashboard shows "HTTP 403" until users can sign in. | Module 10 |
+| ~~In Production the dashboard shows "HTTP 403" until users can sign in.~~ | Done: [10a](module-10a-authentication-backend.md) and [10b](module-10b-authentication-frontend.md) |
 | `AllowedHosts` is still `*`; set the real domain per environment. | When the cloud is chosen |
 | No alerts yet on error rate or latency. | When the cloud and its monitoring are chosen |
 | The image is built but not pushed or deployed anywhere. | Module 13 (deployment stages) |

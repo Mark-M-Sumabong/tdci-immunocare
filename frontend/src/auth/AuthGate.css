@@ -1,0 +1,51 @@
+.auth-gate {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--bg);
+}
+
+.auth-gate__status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.auth-gate__card {
+  max-width: 420px;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+
+.auth-gate__title {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.auth-gate__message {
+  margin: 0 0 20px;
+  color: var(--muted);
+}
+
+.auth-gate__button {
+  padding: 9px 18px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--blue-600);
+  color: #fff;
+  font-weight: 600;
+}
+
+.auth-gate__button:hover {
+  background: var(--navy-700);
+}
+
+.auth-gate__button:focus-visible {
+  outline: 3px solid var(--blue-100);
+  outline-offset: 2px;
+}

@@ -2,8 +2,9 @@ namespace ImmunoCare.Api.Hosting;
 
 /// <summary>
 /// Browser security headers on every response. The CSP allows only this site's own scripts, styles,
-/// images and API calls; the frontend loads nothing from other domains. When the OIDC login (Module 10)
-/// or a CDN is added, extend <see cref="ContentSecurityPolicy"/> here.
+/// images and API calls; the frontend loads nothing from other domains. Sign-in (Module 10) runs on the
+/// same domain, so it needs nothing extra. If an external sign-in provider (Entra ID, Cognito) or a CDN is
+/// added, extend <see cref="ContentSecurityPolicy"/> here.
 /// </summary>
 internal static class SecurityHeaders
 {

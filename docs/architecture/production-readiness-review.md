@@ -26,9 +26,9 @@
 | Error handling | ✅ Fixed | RFC 9457 problem JSON with traceId; no internal details leak (P0-6) |
 | Time zones | ✅ Fixed | Each client has its own time zone (P0-4) |
 | CI | 🟡 Partial | Build, test, lint and container image build |
-| Testing depth | 🟡 Partial | 58 tests; none against a real PostgreSQL, none for the frontend |
-| Frontend placeholders | 🟡 Partial | Hard-coded user name and notification count; inactive buttons |
-| Authentication and authorization | 🟡 Partial | Every endpoint needs an access token (Module 10a); sign-in page in 10b; roles in Module 11 |
+| Testing depth | 🟡 Partial | 86 backend tests; none against a real PostgreSQL; no automated frontend tests in CI yet |
+| Frontend placeholders | 🟡 Partial | Real signed-in user since 10b; notification count and some buttons still placeholders |
+| Authentication and authorization | 🟡 Partial | Sign-in done (Modules 10a and 10b); roles in Module 11 |
 | Data privacy controls | 🔴 Open | Needs decisions (P0-5) |
 | Deployment and migrations | 🟡 Partial | Cloud-neutral container image and health probes (Module 9); migration path still open (P0-3) |
 | Observability | 🟡 Partial | OpenTelemetry traces, metrics and logs; JSON logs in the container (Module 9). Alerts not set up yet |
@@ -37,7 +37,7 @@
 
 | # | Finding | Risk | Action | Status |
 |---|---|---|---|---|
-| P0-1 | **No authentication or authorization.** Anyone who can reach the API can read the dashboard. | Data exposure | Module 10 (own login on the OIDC standard, users, tokens) and Module 11 (roles and permissions). Add login rate limiting and account lockout from the start. | 🟡 Backend done (10a): OIDC token server, users, lockout, rate limits; API closed by default. Sign-in page: 10b. Roles: Module 11 |
+| P0-1 | **No authentication or authorization.** Anyone who can reach the API can read the dashboard. | Data exposure | Module 10 (own login on the OIDC standard, users, tokens) and Module 11 (roles and permissions). Add login rate limiting and account lockout from the start. | 🟡 Authentication done (10a, 10b): OIDC token server, users, lockout, rate limits, API closed by default, sign-in page, 8-hour session, sign-out revokes tokens. Roles: Module 11 |
 | P0-2 | **The dummy-data command could run in production**, creating fictional clients and crew in a real database. | Data corruption | Command refuses to run outside Development. | ✅ Fixed |
 | P0-3 | **No safe way to update the production database.** Migrations are only applied by the dummy-data command. The runtime database user owns the tables and could drop them. | Failed or unsafe deployments | Produce a reviewed, idempotent SQL script or EF migration bundle in CI and apply it as a deployment step. Use two database users: a **migration owner** (DDL) and a **runtime user** (data only). | Module 13 |
 | P0-4 | **"Today" followed the server's clock.** On a UTC server, a Manila client's day would start at 08:00 local time, putting appointments and due dates on the wrong day. | Wrong figures | `Clients.TimeZoneId`; every "today" is calculated in the client's zone. | ✅ Fixed |
@@ -56,7 +56,7 @@
 | P1-6 | **No tests against a real database.** Query filters, constraints and dashboard SQL were verified by hand. | Testcontainers PostgreSQL tests in CI, with an automated **client-separation test** as a must. Add frontend unit tests (Vitest) and a few end-to-end tests (Playwright). |
 | P1-7 | **CI is build and test only.** | Add dependency vulnerability scanning (Dependabot, `npm audit`, `dotnet list package --vulnerable`), CodeQL and secret scanning, a missing-migration check, a container build, and staging and production deployment stages. |
 | P1-8 | **Production configuration.** | Validate required settings at startup; tune the database pool and timeouts; use a secret store (e.g. Azure Key Vault or AWS Secrets Manager); set up separate dev, staging and production environments. |
-| P1-9 | **Frontend placeholders.** "Admin User" and the "12" notification count are hard-coded. Search, the date range, filters and "View All" links do nothing. | Wire up or hide them before go-live. Add a React error boundary so one failing widget can't blank the page. |
+| P1-9 | **Frontend placeholders.** The "12" notification count is hard-coded ("Admin User" replaced by the real user in 10b). Search, the date range, filters and "View All" links do nothing. | Wire up or hide them before go-live. Add a React error boundary so one failing widget can't blank the page. |
 | P1-10 | **Product naming.** The panel is titled "ImmunoCare AI Insights" but uses fixed rules. The header shows the SYNAPSE brand although ImmunoCare is independent of Synapse. | Rename the panel or add a note (important in a medical context); confirm the branding. |
 
 ## 5. P2: as usage grows
@@ -86,7 +86,7 @@
 | Done | P0-2, P0-4, P0-6 (with Module 8) |
 | Built (awaiting review) | Module 9: Cloud-ready foundation. P1-2, most of P1-1 and P1-3, security headers, container image |
 | Module 10a: Authentication (backend) | Built (awaiting review): own OIDC token server (OpenIddict), users, secure passwords, lockout, rate limits; every endpoint closed by default |
-| Module 10b: Authentication (frontend) | Sign-in page, automatic token renewal, sign-out, the real user in the top bar |
+| Module 10b: Authentication (frontend) | Built (awaiting review): sign-in page, automatic token renewal, sign-out that revokes the user's tokens, the real user in the top bar, 8-hour session limit enforced |
 | Module 11: Roles and permissions | RBAC: roles, permissions, module access |
 | Module 12: Audit and access logging | Change history plus read-access logging (part of P0-5) |
 | Module 13: Production foundation | P0-3, P1-6, P1-7, P1-8 |
