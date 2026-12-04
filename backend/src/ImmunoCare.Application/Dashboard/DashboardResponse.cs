@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace ImmunoCare.Application.Dashboard;
 
 // Response of GET /api/dashboard. Each record mirrors a frontend type in
@@ -51,7 +53,14 @@ public sealed record AppointmentSlot(string Id, string Time, int CrewCount, stri
 public sealed record CasesForAction(int TotalCount, IReadOnlyList<ActiveCaseItem> Items);
 
 /// <param name="Status">pending-results, for-renewal, in-process or for-review.</param>
-public sealed record ActiveCaseItem(string Id, CrewName Crew, string Requirement, string Status, DateOnly DueDate);
+/// <param name="CrewMemberId">Server-side only (not sent): whose record is shown, for the access log.</param>
+public sealed record ActiveCaseItem(
+    string Id,
+    CrewName Crew,
+    string Requirement,
+    string Status,
+    DateOnly DueDate,
+    [property: JsonIgnore] int CrewMemberId = 0);
 
 public sealed record CrewName(string FamilyName, string GivenName);
 

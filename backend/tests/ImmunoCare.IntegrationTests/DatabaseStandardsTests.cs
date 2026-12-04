@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using ImmunoCare.Domain.Auditing;
 using ImmunoCare.Domain.Clients;
 using ImmunoCare.Domain.Common;
 using ImmunoCare.Infrastructure.Persistence;
@@ -26,19 +27,43 @@ public sealed partial class DatabaseStandardsTests(ApiFactory factory) : IClassF
     }
 
     /// <summary>
-    /// ImmunoCare's own tables. The OpenIddict tables (OAuth applications, authorizations, tokens,
-    /// scopes) are the one deliberate exception: their design belongs to the library. They still use
-    /// PascalCase names and integer keys, but have no audit fields or client column.
+    /// ImmunoCare's own business tables. Two deliberate kinds of exception, both still with PascalCase names:
+    /// <list type="bullet">
+    /// <item>The OpenIddict tables (OAuth applications, authorizations, tokens, scopes): their design belongs to the library.</item>
+    /// <item>The log tables (AuditLogs, AccessLogs): append-only records of changes and access. A log has no changes
+    /// of its own (no audit fields), uses 64-bit keys for volume, and may hold rows without a client.</item>
+    /// </list>
     /// </summary>
-    private IReadOnlyList<IEntityType> EntityTypes() =>
-        AllEntityTypes().Where(e => e.ClrType.Namespace?.StartsWith("OpenIddict", StringComparison.Ordinal) != true).ToList();
+    private IReadOnlyList<IEntityType> EntityTypes() => AllEntityTypes().Where(e => !IsExempt(e)).ToList();
+
+    private static bool IsExempt(IEntityType entity) =>
+        entity.ClrType.Namespace?.StartsWith("OpenIddict", StringComparison.Ordinal) == true || IsLog(entity);
+
+    private static bool IsLog(IEntityType entity) => entity.ClrType.Namespace == typeof(AuditLog).Namespace;
 
     [Fact]
-    public void OnlyTheOpenIddictTablesAreExempt()
+    public void OnlyTheOpenIddictAndLogTablesAreExempt()
     {
         var exempt = AllEntityTypes().Except(EntityTypes()).Select(e => e.GetTableName()).Order().ToList();
 
-        Assert.Equal(["OpenIddictApplications", "OpenIddictAuthorizations", "OpenIddictScopes", "OpenIddictTokens"], exempt);
+        Assert.Equal(
+            ["AccessLogs", "AuditLogs", "OpenIddictApplications", "OpenIddictAuthorizations", "OpenIddictScopes", "OpenIddictTokens"],
+            exempt);
+    }
+
+    [Fact]
+    public void LogTables_HaveNoForeignKeysOrClientFilter_AndLongKeys()
+    {
+        // Entries must outlive the records they mention and never block a change; readers select the client explicitly.
+        var logs = AllEntityTypes().Where(IsLog).ToList();
+
+        Assert.Equal(2, logs.Count);
+        foreach (var entity in logs)
+        {
+            Assert.Empty(entity.GetForeignKeys());
+            Assert.Empty(entity.GetDeclaredQueryFilters());
+            Assert.Equal(typeof(long), Assert.Single(entity.FindPrimaryKey()!.Properties).ClrType);
+        }
     }
 
     [Fact]

@@ -16,3 +16,9 @@ public interface ICurrentUser
 {
     int? UserId { get; }
 }
+
+/// <summary>Where the current request came from, for the access log. Null outside a web request.</summary>
+public interface IRequestOrigin
+{
+    string? IpAddress { get; }
+}

@@ -1,8 +1,10 @@
 using ImmunoCare.Application.Abstractions;
+using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.Authentication;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.Dashboard;
 using ImmunoCare.Domain.Users;
+using ImmunoCare.Infrastructure.Auditing;
 using ImmunoCare.Infrastructure.Authentication;
 using ImmunoCare.Infrastructure.Authorization;
 using ImmunoCare.Infrastructure.Context;
@@ -45,13 +47,23 @@ public static class DependencyInjection
         services.AddScoped<RequestContext>();
         services.AddScoped<ICurrentClient>(sp => sp.GetRequiredService<RequestContext>());
         services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<RequestContext>());
+        services.AddScoped<IRequestOrigin>(sp => sp.GetRequiredService<RequestContext>());
 
         services.AddScoped<AuditingInterceptor>();
+        services.AddScoped<ChangeHistoryScope>();
+        services.AddScoped<ChangeHistoryInterceptor>();
         services.AddDbContext<ImmunoCareDbContext>((serviceProvider, options) =>
             options
                 .UseNpgsql(serviceProvider.GetRequiredService<NpgsqlDataSource>())
-                .AddInterceptors(serviceProvider.GetRequiredService<AuditingInterceptor>())
+                // In this order: audit fields first, then the change history records the final values.
+                .AddInterceptors(
+                    serviceProvider.GetRequiredService<AuditingInterceptor>(),
+                    serviceProvider.GetRequiredService<ChangeHistoryInterceptor>())
                 .UseOpenIddict<int>());
+
+        // Audit trail and access log (Module 12).
+        services.AddScoped<IAccessLog, AccessLogWriter>();
+        services.AddScoped<IAuditQueries, AuditQueries>();
 
         // OpenIddict keeps OAuth applications, authorizations and tokens in this database (integer keys).
         // The token server itself is configured in the Api.

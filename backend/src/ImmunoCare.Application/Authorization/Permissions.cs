@@ -30,6 +30,9 @@ public static class Permissions
     /// <summary>Settings &amp; Administration: users, their roles, activation and unlocking.</summary>
     public const string UsersManage = "users.manage";
 
+    /// <summary>Settings &amp; Administration: the audit trail (changes) and the access log (sign-ins, reads).</summary>
+    public const string AuditView = "audit.view";
+
     /// <summary>Every permission with a description for administrators, in menu order.</summary>
     public static readonly IReadOnlyList<PermissionInfo> All =
     [
@@ -46,6 +49,7 @@ public static class Permissions
         new(WorkforceView, "Workforce Readiness", "View workforce readiness"),
         new(ReportsView, "Reports & Analytics", "View reports and analytics"),
         new(UsersManage, "Settings & Administration", "Manage users and their roles"),
+        new(AuditView, "Settings & Administration", "View the audit trail and access log"),
     ];
 
     private static readonly HashSet<string> Codes = All.Select(p => p.Code).ToHashSet(StringComparer.Ordinal);

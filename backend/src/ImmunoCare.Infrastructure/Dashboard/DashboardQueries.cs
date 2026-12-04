@@ -239,6 +239,7 @@ internal sealed class DashboardQueries(ImmunoCareDbContext db, TimeProvider cloc
             .Select(c => new
             {
                 c.Id,
+                c.CrewMemberId,
                 c.CrewMember.FamilyName,
                 c.CrewMember.GivenName,
                 c.Requirement,
@@ -252,7 +253,8 @@ internal sealed class DashboardQueries(ImmunoCareDbContext db, TimeProvider cloc
             new CrewName(c.FamilyName, c.GivenName),
             c.Requirement,
             DashboardLabels.CaseStatus(c.Status),
-            c.DueDate)).ToList());
+            c.DueDate,
+            c.CrewMemberId)).ToList());
     }
 
     /// <summary>The current client's calendar. "Now" stays in UTC, which Npgsql requires for timestamptz parameters.</summary>

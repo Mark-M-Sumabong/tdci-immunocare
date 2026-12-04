@@ -1,6 +1,7 @@
 using ImmunoCare.Api.Authentication;
 using ImmunoCare.Api.Authorization;
 using ImmunoCare.Api.Contracts;
+using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,11 +14,18 @@ namespace ImmunoCare.Api.Controllers;
 [ApiController]
 [Route("api/users")]
 [RequirePermission(Permissions.UsersManage)]
-public sealed class UsersController(IUserAdministration administration) : ControllerBase
+public sealed class UsersController(IUserAdministration administration, IAccessLog accessLog) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<UserSummary>>> List(CancellationToken cancellationToken) =>
-        Ok(await administration.ListUsersAsync(cancellationToken));
+    public async Task<ActionResult<IReadOnlyList<UserSummary>>> List(CancellationToken cancellationToken)
+    {
+        var users = await administration.ListUsersAsync(cancellationToken);
+        // Names and email addresses are personal data: record who saw the list.
+        await accessLog.RecordAsync(
+            new AccessEntry(AccessEvents.UsersViewed, SubjectType: "User", SubjectIds: users.Select(u => u.Id).ToList()),
+            cancellationToken);
+        return Ok(users);
+    }
 
     /// <summary>Replaces the user's roles. The user's access changes at their next token refresh (15 minutes at most).</summary>
     [HttpPut("{userId:int}/roles")]

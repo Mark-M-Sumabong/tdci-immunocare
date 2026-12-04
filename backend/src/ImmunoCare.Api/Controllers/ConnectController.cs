@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Security.Claims;
 using ImmunoCare.Api.Authentication;
+using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.Authentication;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
@@ -89,6 +90,7 @@ public sealed class ConnectController(IUserAccounts users, IOptions<Authenticati
     public async Task<IActionResult> EndSession(
         [FromServices] IOpenIddictTokenManager tokens,
         [FromServices] IOpenIddictAuthorizationManager authorizations,
+        [FromServices] IAccessLog accessLog,
         CancellationToken cancellationToken)
     {
         // Who is signing out: from the ID token the app sends (id_token_hint, validated by OpenIddict),
@@ -104,6 +106,15 @@ public sealed class ConnectController(IUserAccounts users, IOptions<Authenticati
             // (15 minutes at most) is the only thing left.
             await tokens.RevokeBySubjectAsync(subject, cancellationToken);
             await authorizations.RevokeBySubjectAsync(subject, cancellationToken);
+
+            if (int.TryParse(subject, NumberStyles.None, CultureInfo.InvariantCulture, out var userId))
+            {
+                // The client comes from the ID token; without one, the access log takes the user's own client.
+                int? clientId = int.TryParse(hint.Principal?.GetClaim(ImmunoCareClaims.Client), NumberStyles.None, CultureInfo.InvariantCulture, out var id)
+                    ? id
+                    : null;
+                await accessLog.RecordAsync(new AccessEntry(AccessEvents.SignedOut, userId, clientId), cancellationToken);
+            }
         }
 
         await HttpContext.SignOutAsync(LoginSession.Scheme);

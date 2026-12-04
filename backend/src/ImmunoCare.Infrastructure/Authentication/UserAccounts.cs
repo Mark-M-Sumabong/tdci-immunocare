@@ -1,5 +1,6 @@
 using System.Net.Mail;
 using System.Security.Cryptography;
+using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.Authentication;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Domain.Users;
@@ -18,9 +19,14 @@ internal sealed class UserAccounts(
     ImmunoCareDbContext db,
     IPasswordHasher<User> hasher,
     ISystemRoleSync roleSync,
+    IAccessLog accessLog,
     TimeProvider clock,
     ILogger<UserAccounts> logger) : IUserAccounts
 {
+    /// <summary>A sign-in event of a known user, in their client.</summary>
+    private Task RecordAsync(string accessEvent, User user, string? detail, CancellationToken cancellationToken) =>
+        accessLog.RecordAsync(new AccessEntry(accessEvent, user.Id, user.ClientId, Detail: detail), cancellationToken);
+
     /// <summary>
     /// Verified when the email is unknown, so a wrong email takes as long as a wrong password
     /// and response times do not reveal which emails have accounts.
@@ -39,6 +45,8 @@ internal sealed class UserAccounts(
         if (user?.PasswordHash is null)
         {
             hasher.VerifyHashedPassword(null!, DummyHash, password);
+            // No user and no client: the typed email is not stored (it may be a mistyped password).
+            await accessLog.RecordAsync(new AccessEntry(AccessEvents.SignInFailed, Detail: "Unknown email"), cancellationToken);
             return null;
         }
 
@@ -46,6 +54,7 @@ internal sealed class UserAccounts(
         if (user.IsLockedOut(now))
         {
             logger.LogWarning("Sign-in refused for user {UserId}: account locked until {LockoutEndsAt}.", user.Id, user.LockoutEndsAt);
+            await RecordAsync(AccessEvents.SignInRefused, user, "Account locked", cancellationToken);
             return null;
         }
 
@@ -54,9 +63,11 @@ internal sealed class UserAccounts(
         {
             user.RecordFailedLogin(now);
             await SaveLoginStateAsync(user, newPasswordHash: null, cancellationToken);
+            await RecordAsync(AccessEvents.SignInFailed, user, "Wrong password", cancellationToken);
             if (user.IsLockedOut(now))
             {
                 logger.LogWarning("User {UserId} locked after {Attempts} wrong passwords.", user.Id, user.FailedLoginCount);
+                await RecordAsync(AccessEvents.AccountLocked, user, $"{user.FailedLoginCount} wrong passwords in a row", cancellationToken);
             }
 
             return null;
@@ -66,6 +77,7 @@ internal sealed class UserAccounts(
         if (account is null)
         {
             logger.LogWarning("Sign-in refused for user {UserId}: the user or the client is inactive.", user.Id);
+            await RecordAsync(AccessEvents.SignInRefused, user, "User or client inactive", cancellationToken);
             return null;
         }
 
@@ -73,6 +85,7 @@ internal sealed class UserAccounts(
         // Hashes made with older, weaker settings are upgraded while the password is at hand.
         var newHash = verification == PasswordVerificationResult.SuccessRehashNeeded ? hasher.HashPassword(user, password) : null;
         await SaveLoginStateAsync(user, newHash, cancellationToken);
+        await RecordAsync(AccessEvents.SignInSucceeded, user, null, cancellationToken);
         return account;
     }
 

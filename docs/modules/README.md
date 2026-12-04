@@ -19,7 +19,8 @@ The dashboard is built from the mockup one module at a time. Each module is revi
 | 10b | Authentication (frontend) | Sign-in page, automatic token renewal, sign-out, the real user in the top bar | Built, awaiting review | [module-10b-authentication-frontend.md](module-10b-authentication-frontend.md) |
 | 11a | Roles and permissions (backend) | Permissions, standard roles per client, a permission on every endpoint, user administration API | Built, awaiting review | [module-11a-roles-permissions-backend.md](module-11a-roles-permissions-backend.md) |
 | 11b | Roles and permissions (frontend) | Menu and shortcuts by permission, "no access" page, Users & Roles screen | Built, awaiting review | [module-11b-roles-permissions-frontend.md](module-11b-roles-permissions-frontend.md) |
-| 12 | Audit logging | Change history and read-access logging: who changed or viewed what, when | Planned | — |
+| 12a | Audit and access logging (backend) | Change history of every record, access log of sign-ins and of who saw which crew data, read-only audit API; logs cannot be changed | Built, awaiting review | [module-12a-audit-access-logging-backend.md](module-12a-audit-access-logging-backend.md) |
+| 12b | Audit screen (frontend) | Search the change history and the access log ("who saw crew member X") | Planned | — |
 | 13 | Production foundation | Safe database migrations, real-database tests, CI security scans, production configuration | Planned | — |
 
 For how the solution is structured, see [../architecture/application-architecture.md](../architecture/application-architecture.md).

@@ -1,5 +1,6 @@
 using System.Reflection;
 using ImmunoCare.Application.Abstractions;
+using ImmunoCare.Domain.Auditing;
 using ImmunoCare.Domain.Clients;
 using ImmunoCare.Domain.Clinics;
 using ImmunoCare.Domain.Common;
@@ -45,6 +46,12 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
 
     public DbSet<UserRole> UserRoles => Set<UserRole>();
+
+    /// <summary>Change history (append-only; not client-filtered, readers select the client explicitly).</summary>
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
+    /// <summary>Access events (append-only; not client-filtered, readers select the client explicitly).</summary>
+    public DbSet<AccessLog> AccessLogs => Set<AccessLog>();
 
     /// <summary>Read by the query filters each time a query runs.</summary>
     private int? CurrentClientId => currentClient.ClientId;

@@ -1,5 +1,6 @@
 using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Domain.Clients;
+using ImmunoCare.Infrastructure.Auditing;
 using ImmunoCare.Domain.Clinics;
 using ImmunoCare.Domain.Crew;
 using ImmunoCare.Domain.Medical;
@@ -15,7 +16,7 @@ namespace ImmunoCare.Infrastructure.Persistence.Seeding;
 /// requests carry real request/clearance dates for turnaround time.
 /// A fixed random seed makes every run produce the same data.
 /// </summary>
-internal sealed class DemoDataSeeder(ImmunoCareDbContext db, TimeProvider clock) : IDemoDataSeeder
+internal sealed class DemoDataSeeder(ImmunoCareDbContext db, TimeProvider clock, ChangeHistoryScope changeHistory) : IDemoDataSeeder
 {
     private const int RandomSeed = 20260625;
 
@@ -122,6 +123,9 @@ internal sealed class DemoDataSeeder(ImmunoCareDbContext db, TimeProvider clock)
 
     public async Task<DemoSeedResult> SeedAsync(CancellationToken cancellationToken)
     {
+        // Thousands of fictional rows: no change history entries for them (Development only).
+        changeHistory.Suppressed = true;
+
         // Clients are not client-owned, so this check sees every client regardless of the current one.
         if (await db.Clients.AnyAsync(cancellationToken))
         {

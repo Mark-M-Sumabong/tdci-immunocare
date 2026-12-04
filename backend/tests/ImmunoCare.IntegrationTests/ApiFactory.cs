@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using System.Collections.Concurrent;
 using ImmunoCare.Api.Authentication;
+using ImmunoCare.Application.Auditing;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -37,6 +39,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("ConnectionStrings:ImmunoCare", "Host=localhost;Database=immunocare_tests;Username=test;Password=test");
         builder.ConfigureTestServices(services =>
         {
+            // No database in tests: access events are kept in memory, where tests can read them.
+            services.AddSingleton<RecordingAccessLog>();
+            services.AddSingleton<IAccessLog>(sp => sp.GetRequiredService<RecordingAccessLog>());
+
             services.AddAuthentication()
                 .AddScheme<AuthenticationSchemeOptions, TestUser.Handler>(TestUser.Scheme, _ => { })
                 .AddPolicyScheme(TestUser.SelectorScheme, TestUser.SelectorScheme, options => options.ForwardDefaultSelector = context =>
@@ -92,5 +98,27 @@ public static class TestUser
             var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, TestUser.Scheme));
             return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, TestUser.Scheme)));
         }
+    }
+}
+
+/// <summary>The access log of a test host: entries are kept in memory instead of the database.</summary>
+public sealed class RecordingAccessLog : IAccessLog
+{
+    private readonly ConcurrentQueue<AccessEntry> entries = new();
+
+    public IReadOnlyList<AccessEntry> Entries => [.. entries];
+
+    /// <summary>Set to make every write fail, as when the database is unreachable.</summary>
+    public Exception? FailWith { get; set; }
+
+    public Task RecordAsync(AccessEntry entry, CancellationToken cancellationToken)
+    {
+        if (FailWith is not null)
+        {
+            throw FailWith;
+        }
+
+        entries.Enqueue(entry);
+        return Task.CompletedTask;
     }
 }

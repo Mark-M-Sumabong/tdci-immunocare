@@ -13,6 +13,9 @@ internal sealed class CurrentUserMiddleware(RequestDelegate next)
 {
     public Task InvokeAsync(HttpContext context, RequestContext requestContext)
     {
+        // For the access log. Behind a load balancer, forwarded headers (Module 9) make this the client's address.
+        requestContext.SetIpAddress(context.Connection.RemoteIpAddress?.ToString());
+
         var user = context.User;
         if (user.Identity?.IsAuthenticated == true
             && int.TryParse(user.FindFirst(Claims.Subject)?.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var userId)

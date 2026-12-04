@@ -1,0 +1,50 @@
+namespace ImmunoCare.Application.Auditing;
+
+/// <summary>Names of access events. Stored in the database: never rename one, add a new name instead.</summary>
+public static class AccessEvents
+{
+    public const string SignInSucceeded = "sign-in.succeeded";
+
+    /// <summary>Wrong password, or an email without an account (then without user and client).</summary>
+    public const string SignInFailed = "sign-in.failed";
+
+    /// <summary>Correct password, but the account is locked or inactive (see Detail).</summary>
+    public const string SignInRefused = "sign-in.refused";
+
+    /// <summary>The fifth wrong password in a row locked the account.</summary>
+    public const string AccountLocked = "account.locked";
+
+    public const string SignedOut = "sign-out";
+
+    /// <summary>The dashboard was shown; SubjectIds are the crew members named on it.</summary>
+    public const string DashboardViewed = "dashboard.viewed";
+
+    /// <summary>The user list was shown; SubjectIds are the users listed.</summary>
+    public const string UsersViewed = "users.viewed";
+
+    /// <summary>The audit trail or access log was read (who looked at the logs is logged too).</summary>
+    public const string AuditViewed = "audit.viewed";
+}
+
+/// <param name="Event">One of <see cref="AccessEvents"/>.</param>
+/// <param name="UserId">Defaults to the signed-in user of the request.</param>
+/// <param name="ClientId">Defaults to the request's client, else the user's client.</param>
+/// <param name="SubjectType">Kind of records seen, e.g. "CrewMember".</param>
+/// <param name="SubjectIds">Ids of the records seen.</param>
+/// <param name="Detail">Short extra information; never personal data or secrets.</param>
+public sealed record AccessEntry(
+    string Event,
+    int? UserId = null,
+    int? ClientId = null,
+    string? SubjectType = null,
+    IReadOnlyCollection<int>? SubjectIds = null,
+    string? Detail = null);
+
+/// <summary>
+/// Writes access events. Each call is written at once, outside any pending data change. When it fails the
+/// caller fails too (fail closed): personal data is never shown without a record that it was shown.
+/// </summary>
+public interface IAccessLog
+{
+    Task RecordAsync(AccessEntry entry, CancellationToken cancellationToken);
+}

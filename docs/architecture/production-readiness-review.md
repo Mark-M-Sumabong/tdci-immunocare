@@ -26,10 +26,10 @@
 | Error handling | ✅ Fixed | RFC 9457 problem JSON with traceId; no internal details leak (P0-6) |
 | Time zones | ✅ Fixed | Each client has its own time zone (P0-4) |
 | CI | 🟡 Partial | Build, test, lint and container image build |
-| Testing depth | 🟡 Partial | 119 backend tests; none against a real PostgreSQL; no automated frontend tests in CI yet |
+| Testing depth | 🟡 Partial | 131 backend tests; none against a real PostgreSQL; no automated frontend tests in CI yet |
 | Frontend placeholders | 🟡 Partial | Real signed-in user since 10b; notification count and some buttons still placeholders |
 | Authentication and authorization | 🟡 Partial | Sign-in done (Modules 10a and 10b); roles and permissions enforced by the API (11a), menu by permission and Users & Roles screen (11b) |
-| Data privacy controls | 🔴 Open | Needs decisions (P0-5) |
+| Data privacy controls | 🟡 Partial | Change history and read-access logging built (Module 12a); encryption, retention and DPO sign-off still need decisions (P0-5) |
 | Deployment and migrations | 🟡 Partial | Cloud-neutral container image and health probes (Module 9); migration path still open (P0-3) |
 | Observability | 🟡 Partial | OpenTelemetry traces, metrics and logs; JSON logs in the container (Module 9). Alerts not set up yet |
 
@@ -41,7 +41,7 @@
 | P0-2 | **The dummy-data command could run in production**, creating fictional clients and crew in a real database. | Data corruption | Command refuses to run outside Development. | ✅ Fixed |
 | P0-3 | **No safe way to update the production database.** Migrations are only applied by the dummy-data command. The runtime database user owns the tables and could drop them. | Failed or unsafe deployments | Produce a reviewed, idempotent SQL script or EF migration bundle in CI and apply it as a deployment step. Use two database users: a **migration owner** (DDL) and a **runtime user** (data only). | Module 13 |
 | P0-4 | **"Today" followed the server's clock.** On a UTC server, a Manila client's day would start at 08:00 local time, putting appointments and due dates on the wrong day. | Wrong figures | `Clients.TimeZoneId`; every "today" is calculated in the client's zone. | ✅ Fixed |
-| P0-5 | **Crew medical records are sensitive personal information** (Philippine Data Privacy Act of 2012). No privacy controls are decided yet. | Legal and compliance | Decide and implement: encryption at rest; TLS to the database (`SSL Mode=Require`); **read-access logging** (who viewed which crew member's records); a retention and deletion policy; encrypted backups with tested restores. Involve the Data Protection Officer. | **Decision needed** |
+| P0-5 | **Crew medical records are sensitive personal information** (Philippine Data Privacy Act of 2012). No privacy controls are decided yet. | Legal and compliance | Decide and implement: encryption at rest; TLS to the database (`SSL Mode=Require`); **read-access logging** (who viewed which crew member's records; built in Module 12a); a retention and deletion policy; encrypted backups with tested restores. Involve the Data Protection Officer. | **Decision needed** |
 | P0-6 | **No global error handling.** Failures returned empty 500 responses and weren't usefully logged. | Hard to support; possible leaks | Problem-details JSON for all errors, with a traceId that matches the log; generic 500 for crashes. | ✅ Fixed |
 
 ## 4. P1: before go-live
@@ -73,7 +73,7 @@
 
 - **Architecture:** a clean layered architecture, with the dependency direction respected.
 - **Client separation:** enforced on three layers and fails closed. `DatabaseStandardsTests` blocks any new table that breaks the naming, key, audit or client-separation standards.
-- **Database rules:** constraints and indexes, with every index led by `ClientId`. All timestamps are stored in UTC, and audit fields are filled in automatically.
+- **Database rules:** constraints and indexes, with every index led by `ClientId` (except two on the append-only log tables, which filter the client in the query). All timestamps are stored in UTC, and audit fields are filled in automatically.
 - **Configuration and access:** no secrets in the repository, and an allow-list CORS policy.
 - **Frontend resilience:** request timeouts, cancellation, and clear loading, error and refresh states.
 - **Accessibility:** screen-reader text and reduced-motion support.
@@ -89,13 +89,14 @@
 | Module 10b: Authentication (frontend) | Built (awaiting review): sign-in page, automatic token renewal, sign-out that revokes the user's tokens, the real user in the top bar, 8-hour session limit enforced |
 | Module 11a: Roles and permissions (backend) | Built (awaiting review): permissions, standard roles per client, a permission on every endpoint, user administration API |
 | Module 11b: Roles and permissions (frontend) | Built (awaiting review): menu and shortcuts by permission, "no access" page, Users & Roles screen |
-| Module 12: Audit and access logging | Change history plus read-access logging (part of P0-5) |
+| Module 12a: Audit and access logging (backend) | Built (awaiting review): change history of every record, access log of sign-ins and of who saw which crew data, append-only log tables, read-only audit API (part of P0-5) |
+| Module 12b: Audit screen (frontend) | Search the change history and the access log |
 | Module 13: Production foundation | P0-3, P1-6, P1-7, P1-8 |
 | Before go-live | P0-5 privacy sign-off, P1-1 hosting and backups, P1-4 month-end job, P1-9 and P1-10 cleanup |
 
 ## 8. Decisions needed from the dev lead or product owner
 
-1. **Privacy (P0-5):** encryption approach, retention period, and whether the Data Protection Officer must sign off.
+1. **Privacy (P0-5):** encryption approach, retention period (including how long to keep the change history, the access log and its IP addresses; see Module 12a), and whether the Data Protection Officer must sign off.
 2. **Readiness source of truth (P1-5):** calculated or manually maintained.
 3. **Hosting (P1-1):** cloud provider, managed PostgreSQL, single domain or separate API domain.
 4. **Branding (P1-10):** keep "Synapse" in the header? Rename "AI Insights"?
