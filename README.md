@@ -21,11 +21,12 @@ backend/src/ImmunoCare.Api/              HTTP entry point and composition root
 backend/src/ImmunoCare.Application/      Use cases and abstractions (references Domain)
 backend/src/ImmunoCare.Domain/           Core domain concepts (no dependencies)
 backend/src/ImmunoCare.Infrastructure/   EF Core DbContext, Npgsql data source, technical implementations
-backend/tests/                           Unit and integration test projects
+backend/tests/                           Unit, integration (API) and real-PostgreSQL test projects
 frontend/                                React application (installed and run separately)
 docs/architecture/                       Architecture notes
 docs/modules/                            Dashboard module log (one document per module)
-.github/workflows/ci.yml                 CI: backend build/test, frontend lint/build, container image build
+docs/operations/                         Guides for operators (database accounts and migrations)
+.github/workflows/ci.yml                 CI: backend build/test (with PostgreSQL), migration check, frontend lint/build, container image build
 Dockerfile                               Production image: API serving the built frontend (any cloud)
 ```
 
@@ -146,9 +147,13 @@ In Visual Studio, open `ImmunoCare.slnx`, set `ImmunoCare.Api` as the startup pr
 ## Continuous integration
 
 [`ci.yml`](.github/workflows/ci.yml) runs on pull requests and pushes to `main` and `develop`.
-The backend job builds in Release and runs the tests. The frontend job runs `npm ci`, lint and build.
-The container job builds the production image from the [`Dockerfile`](Dockerfile) (nothing is pushed).
-CI needs no PostgreSQL instance and no secrets.
+The backend job builds in Release and runs the tests, including the real-database tests against a throwaway
+PostgreSQL 18 service container. It fails when a model change has no migration, and attaches the idempotent
+`migrations.sql` to the run for review. The frontend job runs `npm ci`, lint and build. The container job builds
+the production image from the [`Dockerfile`](Dockerfile) (nothing is pushed). CI needs no secrets.
+
+Locally the real-database tests (`ImmunoCare.DatabaseTests`) are skipped unless `IMMUNOCARE_TEST_DATABASE` points to
+a login that may create databases and roles; see [database accounts](docs/operations/database-accounts.md#4-developer-machine).
 
 ## Container and cloud
 
@@ -167,3 +172,8 @@ docker run -p 8080:8080 -e ConnectionStrings__ImmunoCare="<connection string>" `
 
 Outside Development the API refuses to start without the token signing and encryption certificates.
 In the cloud all of these values come from the secret store, never from the image.
+
+**Database updates** run as a one-off job of the same image before each release, with the migration owner's account:
+`dotnet ImmunoCare.Api.dll --migrate` (settings `ConnectionStrings__ImmunoCareMigrations` and `Database__RuntimeRole`;
+no certificates needed). The API itself uses a runtime account that can't change the schema or the logs, and
+`/health/ready` stays unhealthy until the migrations are applied. See [database accounts and migrations](docs/operations/database-accounts.md).

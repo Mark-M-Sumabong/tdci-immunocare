@@ -82,6 +82,7 @@ public static class DependencyInjection
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IClientDirectory, ClientDirectory>();
+        services.AddSingleton<SchemaStatus>();
         services.AddScoped<IDatabaseConnectivityCheck, DatabaseConnectivityCheck>();
         services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
         services.AddScoped<IDemoDataSeeder, DemoDataSeeder>();

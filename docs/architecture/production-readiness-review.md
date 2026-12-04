@@ -11,7 +11,7 @@
 
 **Not production-ready yet. The foundation is sound.** The architecture, database design and client separation are production-grade and need no rework. The gaps are mainly operational and security capabilities that a dashboard on dummy data did not need yet: login, privacy controls, deployment, monitoring.
 
-- **Before real data:** six items (P0). Three are **already fixed**; the other three are planned as Modules 10–13, or need a decision outside the code.
+- **Before real data:** six items (P0). Four are **fixed** (P0-2, P0-3, P0-4, P0-6); P0-1 is built apart from two open points, and P0-5 needs privacy decisions outside the code.
 - **Before go-live:** ten items (P1).
 - **No P0 item requires redesigning existing modules.**
 
@@ -26,11 +26,11 @@
 | Error handling | ✅ Fixed | RFC 9457 problem JSON with traceId; no internal details leak (P0-6) |
 | Time zones | ✅ Fixed | Each client has its own time zone (P0-4) |
 | CI | 🟡 Partial | Build, test, lint and container image build |
-| Testing depth | 🟡 Partial | 137 backend tests; none against a real PostgreSQL; no automated frontend tests in CI yet |
+| Testing depth | 🟡 Partial | 138 backend tests, plus 17 against a real PostgreSQL 18 in CI (Module 13a), including client separation; no automated frontend tests yet (13b) |
 | Frontend placeholders | 🟡 Partial | Real signed-in user since 10b; notification count and some buttons still placeholders |
 | Authentication and authorization | 🟡 Partial | Sign-in done (Modules 10a and 10b); roles and permissions enforced by the API (11a), menu by permission and Users & Roles screen (11b) |
 | Data privacy controls | 🟡 Partial | Change history and read-access logging built (Module 12a); encryption, retention and DPO sign-off still need decisions (P0-5) |
-| Deployment and migrations | 🟡 Partial | Cloud-neutral container image and health probes (Module 9); migration path still open (P0-3) |
+| Deployment and migrations | ✅ Ready | Cloud-neutral container image and health probes (Module 9); `--migrate` deployment step with separate migration and runtime accounts, readiness waits for migrations (Module 13a, P0-3) |
 | Observability | 🟡 Partial | OpenTelemetry traces, metrics and logs; JSON logs in the container (Module 9). Alerts not set up yet |
 
 ## 3. P0: before any real data
@@ -39,7 +39,7 @@
 |---|---|---|---|---|
 | P0-1 | **No authentication or authorization.** Anyone who can reach the API can read the dashboard. | Data exposure | Module 10 (own login on the OIDC standard, users, tokens) and Module 11 (roles and permissions). Add login rate limiting and account lockout from the start. | 🟡 Authentication done (10a, 10b): OIDC token server, users, lockout, rate limits, API closed by default, sign-in page, 8-hour session, sign-out revokes tokens. Roles and permissions on every API endpoint (11a), menu by permission and Users & Roles screen (11b). Open: confirm role names; first-password handover for creating users from the screen |
 | P0-2 | **The dummy-data command could run in production**, creating fictional clients and crew in a real database. | Data corruption | Command refuses to run outside Development. | ✅ Fixed |
-| P0-3 | **No safe way to update the production database.** Migrations are only applied by the dummy-data command. The runtime database user owns the tables and could drop them. | Failed or unsafe deployments | Produce a reviewed, idempotent SQL script or EF migration bundle in CI and apply it as a deployment step. Use two database users: a **migration owner** (DDL) and a **runtime user** (data only). | Module 13 |
+| P0-3 | **No safe way to update the production database.** Migrations are only applied by the dummy-data command. The runtime database user owns the tables and could drop them. | Failed or unsafe deployments | Produce a reviewed, idempotent SQL script or EF migration bundle in CI and apply it as a deployment step. Use two database users: a **migration owner** (DDL) and a **runtime user** (data only). | ✅ Fixed (Module 13a): `--migrate` as a one-off deployment job with the owner account, which also sets the runtime account to data only (log tables append-only); CI attaches the idempotent `migrations.sql` for review; `/health/ready` waits for migrations. See [database-accounts.md](../operations/database-accounts.md) |
 | P0-4 | **"Today" followed the server's clock.** On a UTC server, a Manila client's day would start at 08:00 local time, putting appointments and due dates on the wrong day. | Wrong figures | `Clients.TimeZoneId`; every "today" is calculated in the client's zone. | ✅ Fixed |
 | P0-5 | **Crew medical records are sensitive personal information** (Philippine Data Privacy Act of 2012). No privacy controls are decided yet. | Legal and compliance | Decide and implement: encryption at rest; TLS to the database (`SSL Mode=Require`); **read-access logging** (who viewed which crew member's records; built in Module 12a); a retention and deletion policy; encrypted backups with tested restores. Involve the Data Protection Officer. | **Decision needed** |
 | P0-6 | **No global error handling.** Failures returned empty 500 responses and weren't usefully logged. | Hard to support; possible leaks | Problem-details JSON for all errors, with a traceId that matches the log; generic 500 for crashes. | ✅ Fixed |
@@ -53,8 +53,8 @@
 | P1-3 | **No observability.** | 🟡 Module 9 added OpenTelemetry traces, metrics and logs (OTLP) and JSON console logs. Still open: choose the central store and set alerts on error rate and latency. |
 | P1-4 | **Monthly readiness snapshots are not created.** The trend chart and "vs. last month" figures depend on them. | Scheduled month-end job, per client and in the client's time zone, safe to rerun. |
 | P1-5 | **Source of truth for readiness is undefined.** `Readiness` and `AvailableForDeployment` are stored values, so a crew member could show "Ready" with an expired certificate. | Decide whether they are **calculated** from certificates and cases, or set manually under rules, before building data entry. Add optimistic concurrency (row version) for edits. |
-| P1-6 | **No tests against a real database.** Query filters, constraints and dashboard SQL were verified by hand. | Testcontainers PostgreSQL tests in CI, with an automated **client-separation test** as a must. Add frontend unit tests (Vitest) and a few end-to-end tests (Playwright). |
-| P1-7 | **CI is build and test only.** | Add dependency vulnerability scanning (Dependabot, `npm audit`, `dotnet list package --vulnerable`), CodeQL and secret scanning, a missing-migration check, a container build, and staging and production deployment stages. |
+| P1-6 | **No tests against a real database.** Query filters, constraints and dashboard SQL were verified by hand. | Testcontainers PostgreSQL tests in CI, with an automated **client-separation test** as a must. Add frontend unit tests (Vitest) and a few end-to-end tests (Playwright). 🟡 Real-database tests done (Module 13a): 17 tests on PostgreSQL 18 in CI, without Docker (a service container), including client separation; frontend tests remain (13b). |
+| P1-7 | **CI is build and test only.** | Add dependency vulnerability scanning (Dependabot, `npm audit`, `dotnet list package --vulnerable`), CodeQL and secret scanning, a missing-migration check, a container build, and staging and production deployment stages. 🟡 Container build (Module 9) and missing-migration check (13a) done; scanning in 13b; deployment stages once the cloud is chosen. |
 | P1-8 | **Production configuration.** | Validate required settings at startup; tune the database pool and timeouts; use a secret store (e.g. Azure Key Vault or AWS Secrets Manager); set up separate dev, staging and production environments. |
 | P1-9 | **Frontend placeholders.** The "12" notification count is hard-coded ("Admin User" replaced by the real user in 10b). Search, the date range, filters and "View All" links do nothing. | Wire up or hide them before go-live. Add a React error boundary so one failing widget can't blank the page. |
 | P1-10 | **Product naming.** The panel is titled "ImmunoCare AI Insights" but uses fixed rules. The header shows the SYNAPSE brand although ImmunoCare is independent of Synapse. | Rename the panel or add a note (important in a medical context); confirm the branding. |
@@ -91,7 +91,8 @@
 | Module 11b: Roles and permissions (frontend) | Built (awaiting review): menu and shortcuts by permission, "no access" page, Users & Roles screen |
 | Module 12a: Audit and access logging (backend) | Built (awaiting review): change history of every record, access log of sign-ins and of who saw which crew data, append-only log tables, read-only audit API (part of P0-5) |
 | Module 12b: Audit Log screen | Built (awaiting review): search the access log and the change history, "who saw crew member X" |
-| Module 13: Production foundation | P0-3, P1-6, P1-7, P1-8 |
+| Module 13a: Database foundation | Built (awaiting review): P0-3, the real-database part of P1-6, the missing-migration check of P1-7 |
+| Module 13b: CI security and production configuration | The rest of P1-6 (frontend tests) and P1-7 (scanning), P1-8 |
 | Before go-live | P0-5 privacy sign-off, P1-1 hosting and backups, P1-4 month-end job, P1-9 and P1-10 cleanup |
 
 ## 8. Decisions needed from the dev lead or product owner

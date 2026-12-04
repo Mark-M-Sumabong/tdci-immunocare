@@ -21,6 +21,7 @@ The dashboard is built from the mockup one module at a time. Each module is revi
 | 11b | Roles and permissions (frontend) | Menu and shortcuts by permission, "no access" page, Users & Roles screen | Built, awaiting review | [module-11b-roles-permissions-frontend.md](module-11b-roles-permissions-frontend.md) |
 | 12a | Audit and access logging (backend) | Change history of every record, access log of sign-ins and of who saw which crew data, read-only audit API; logs cannot be changed | Built, awaiting review | [module-12a-audit-access-logging-backend.md](module-12a-audit-access-logging-backend.md) |
 | 12b | Audit Log screen | Search the access log and the change history ("who saw crew member X"); names next to ids, people search | Built, awaiting review | [module-12b-audit-screen.md](module-12b-audit-screen.md) |
-| 13 | Production foundation | Safe database migrations, real-database tests, CI security scans, production configuration | Planned | — |
+| 13a | Database foundation | Safe migrations as a deployment step (`--migrate`), separate migration and runtime accounts, readiness waits for migrations, tests against a real PostgreSQL in CI | Built, awaiting review | [module-13a-database-foundation.md](module-13a-database-foundation.md) |
+| 13b | CI security and production configuration | Dependency and code scanning, secret scanning, frontend tests, settings checked at startup, production configuration | Planned | — |
 
 For how the solution is structured, see [../architecture/application-architecture.md](../architecture/application-architecture.md).

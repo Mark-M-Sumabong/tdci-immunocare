@@ -3,7 +3,8 @@ using ImmunoCare.Application.Abstractions;
 namespace ImmunoCare.Api;
 
 /// <summary>
-/// Handles <c>--check-database</c>: opens one connection and exits without starting the HTTP server.
+/// Handles <c>--check-database</c>: opens one connection, checks that no migration is missing, and exits
+/// without starting the HTTP server.
 /// Output is deliberately generic so credentials and connection details are never printed.
 /// </summary>
 internal static class DatabaseCheckCommand
@@ -21,6 +22,12 @@ internal static class DatabaseCheckCommand
 
             Console.WriteLine("Database connectivity check succeeded.");
             return 0;
+        }
+        catch (DatabaseSchemaOutdatedException exception)
+        {
+            // Reachable: the message holds only a count, no connection details.
+            Console.Error.WriteLine(exception.Message);
+            return 1;
         }
         catch (Exception)
         {

@@ -17,6 +17,25 @@ jobs:
   backend:
     name: Backend
     runs-on: ubuntu-latest
+    # A throwaway PostgreSQL for the real-database tests (ImmunoCare.DatabaseTests). The credentials exist only
+    # inside this job's container; they protect nothing.
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: immunocare_ci
+          POSTGRES_PASSWORD: ci-throwaway
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U immunocare_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      IMMUNOCARE_TEST_DATABASE: Host=localhost;Port=5432;Username=immunocare_ci;Password=ci-throwaway;Database=postgres
+      # In CI a missing database fails the tests instead of skipping them.
+      IMMUNOCARE_REQUIRE_DATABASE_TESTS: 'true'
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -35,8 +54,34 @@ jobs:
       - name: Build
         run: dotnet build ImmunoCare.slnx --configuration Release --no-restore
 
-      - name: Test
+      - name: Test (unit, API and real PostgreSQL)
         run: dotnet test ImmunoCare.slnx --configuration Release --no-build --no-restore
+
+      # The EF tools build the API's services without a database; the connection string is never used.
+      - name: Check that every model change has a migration
+        env:
+          ASPNETCORE_ENVIRONMENT: Testing
+          ConnectionStrings__ImmunoCare: Host=localhost;Database=unused
+        run: >-
+          dotnet ef migrations has-pending-model-changes
+          --project backend/src/ImmunoCare.Infrastructure --startup-project backend/src/ImmunoCare.Api
+          --configuration Release --no-build
+
+      - name: Write the migration SQL script (for review)
+        env:
+          ASPNETCORE_ENVIRONMENT: Testing
+          ConnectionStrings__ImmunoCare: Host=localhost;Database=unused
+        run: >-
+          dotnet ef migrations script --idempotent
+          --project backend/src/ImmunoCare.Infrastructure --startup-project backend/src/ImmunoCare.Api
+          --configuration Release --no-build --output artifacts/migrations.sql
+
+      - name: Upload the migration SQL script
+        uses: actions/upload-artifact@v7
+        with:
+          name: migrations-sql
+          path: artifacts/migrations.sql
+          if-no-files-found: error
 
   frontend:
     name: Frontend

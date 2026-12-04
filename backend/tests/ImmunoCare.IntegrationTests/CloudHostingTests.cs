@@ -49,6 +49,18 @@ public sealed class CloudHostingTests(ApiFactory factory) : IClassFixture<ApiFac
         Assert.DoesNotContain(FakeDatabase.InternalDetail, body);
     }
 
+    [Fact]
+    public async Task Ready_Is503_WhenMigrationsAreMissing()
+    {
+        // A new version deployed before its migration ran gets no traffic.
+        using var client = CreateClient(new OutdatedDatabase());
+
+        var response = await client.GetAsync("/health/ready");
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Equal("Unhealthy", await response.Content.ReadAsStringAsync());
+    }
+
     [Theory]
     [InlineData("/api/health")]
     [InlineData("/health/live")]
@@ -131,6 +143,11 @@ public sealed class CloudHostingTests(ApiFactory factory) : IClassFixture<ApiFac
 
     private static string Header(HttpResponseMessage response, string name) =>
         response.Headers.TryGetValues(name, out var values) ? string.Join(",", values) : "";
+
+    private sealed class OutdatedDatabase : IDatabaseConnectivityCheck
+    {
+        public Task CheckAsync(CancellationToken cancellationToken) => throw new DatabaseSchemaOutdatedException(1);
+    }
 
     private sealed class FakeDatabase(bool reachable) : IDatabaseConnectivityCheck
     {

@@ -9,8 +9,8 @@ namespace ImmunoCare.Api.Hosting;
 /// <list type="bullet">
 /// <item><c>/health/live</c>: the process is running. Never touches the database, so a database outage
 /// does not make the platform restart healthy containers.</item>
-/// <item><c>/health/ready</c>: the instance can serve requests (database reachable). Traffic is only routed
-/// to ready instances.</item>
+/// <item><c>/health/ready</c>: the instance can serve requests (database reachable, and every migration this
+/// version needs applied). Traffic is only routed to ready instances.</item>
 /// </list>
 /// Responses are a plain "Healthy"/"Unhealthy" (503); no internal details are exposed.
 /// </summary>
@@ -41,6 +41,10 @@ internal static class HealthEndpoints
                 timeout.CancelAfter(Timeout);
                 await database.CheckAsync(timeout.Token);
                 return HealthCheckResult.Healthy();
+            }
+            catch (DatabaseSchemaOutdatedException exception)
+            {
+                return HealthCheckResult.Unhealthy("Database schema outdated.", exception);
             }
             catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {

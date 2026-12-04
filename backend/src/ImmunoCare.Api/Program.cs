@@ -14,8 +14,25 @@ var hostArguments = createUserAt >= 0 ? args[..createUserAt] : args;
 
 var checkDatabase = hostArguments.Contains(CheckDatabaseFlag);
 var seedDemoData = hostArguments.Contains(SeedDemoDataFlag);
+var migrate = hostArguments.Contains(MigrateCommand.Flag);
 var builder = WebApplication.CreateBuilder(
-    hostArguments.Where(arg => arg != CheckDatabaseFlag && arg != SeedDemoDataFlag).ToArray());
+    hostArguments.Where(arg => arg != CheckDatabaseFlag && arg != SeedDemoDataFlag && arg != MigrateCommand.Flag).ToArray());
+
+if (migrate)
+{
+    // The deployment step needs only the database services: no web host, no token certificates.
+    if (MigrateCommand.UseMigrationConnection(builder.Configuration, builder.Environment.IsDevelopment()) is { } migrateError)
+    {
+        Console.Error.WriteLine($"{migrateError} Nothing was changed.");
+        return 1;
+    }
+
+    await using var migrationServices = new ServiceCollection()
+        .AddLogging()
+        .AddInfrastructure(builder.Configuration)
+        .BuildServiceProvider();
+    return await MigrateCommand.RunAsync(migrationServices, builder.Configuration, builder.Environment.IsDevelopment());
+}
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
