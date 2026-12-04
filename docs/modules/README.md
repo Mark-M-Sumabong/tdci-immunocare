@@ -10,6 +10,8 @@ The dashboard is built from the mockup one module at a time. Each module is revi
 | 4 | Appointments, cases, compliance | Upcoming Appointments, Active Medical Cases table, PEME & Certificate Compliance | Built, awaiting review | [module-04-appointments-cases-compliance.md](module-04-appointments-cases-compliance.md) |
 | 5 | Trend, TAT, request types | Medical Readiness Trend, Turnaround Time (TAT), Top Medical Request Types | Built, awaiting review | [module-05-trend-tat-request-types.md](module-05-trend-tat-request-types.md) |
 | 6 | Quick Access | Quick Access shortcut bar; sidebar Quick Access button | Built, awaiting review | [module-06-quick-access.md](module-06-quick-access.md) |
-| 7 | Backend APIs | API endpoints that replace the sample data | Not started | — |
+| 7a | Database and dummy data | 7 tables, first migration, demo-data seeder command | Built, awaiting review | [module-07a-database-demo-data.md](module-07a-database-demo-data.md) |
+| 7b | Dashboard API | `GET /api/dashboard`: every widget calculated from the tables, with tests | Built, awaiting review | [module-07b-dashboard-api.md](module-07b-dashboard-api.md) |
+| 7c | Frontend on live data | Dashboard loads from the API, with loading, error and refresh states | Built, awaiting review | [module-07c-frontend-live-data.md](module-07c-frontend-live-data.md) |
 
 For how the solution is structured, see [../architecture/application-architecture.md](../architecture/application-architecture.md).

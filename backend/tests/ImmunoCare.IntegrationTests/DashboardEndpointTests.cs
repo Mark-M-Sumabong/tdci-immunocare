@@ -1,0 +1,77 @@
+using System.Net;
+using System.Text.Json;
+using ImmunoCare.Application.Dashboard;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ImmunoCare.IntegrationTests;
+
+/// <summary>
+/// Checks the HTTP contract of GET /api/dashboard with the database replaced by fixed figures.
+/// The SQL itself is checked against the seeded development database (see docs/modules/module-07b).
+/// </summary>
+public sealed class DashboardEndpointTests(ApiFactory factory) : IClassFixture<ApiFactory>
+{
+    private sealed class FixedDashboardQueries : IDashboardQueries
+    {
+        public static readonly DashboardResponse Response = new(
+            new DashboardPeriod(new DateOnly(2026, 1, 1), new DateOnly(2026, 6, 25)),
+            new DateTimeOffset(2026, 6, 25, 1, 0, 0, TimeSpan.Zero),
+            new DashboardSummary(1248, 3.2, 982, 201, 65, 37, 92, 96.6, null, 95),
+            new RequestPipelineCounts(316, 298, 201, 112, 982),
+            [new DashboardInsight("readiness", "positive", "Readiness at 78.7% (+0.4 pp)", null)],
+            new AppointmentDay(
+                new DateOnly(2026, 6, 25),
+                [new AppointmentSlot("0800-x-Peme", "08:00", 12, "PEME (Pre-Employment)", "HealthFirst Clinic – Pasay")]),
+            new CasesForAction(
+                65,
+                [new ActiveCaseItem("c1", new CrewName("Dela Cruz", "Mark"), "PEME – Incomplete Tests", "pending-results", new DateOnly(2026, 6, 28))]),
+            [new ComplianceRate("peme", "PEME Completion", 96.2)],
+            [new ReadinessTrendPoint("2026-06", 78.7, 95)],
+            new TurnaroundSummary(4.2, null, 30),
+            [new RequestTypeCount("peme", "PEME (Pre-Employment)", 423)]);
+
+        public Task<DashboardResponse> GetAsync(CancellationToken cancellationToken) => Task.FromResult(Response);
+    }
+
+    private HttpClient CreateClient() =>
+        factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+                services.AddScoped<IDashboardQueries, FixedDashboardQueries>()))
+            .CreateClient();
+
+    [Fact]
+    public async Task Get_ReturnsDashboardAsCamelCaseJson()
+    {
+        using var client = CreateClient();
+
+        var response = await client.GetAsync("/api/dashboard");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = json.RootElement;
+
+        Assert.Equal("2026-01-01", root.GetProperty("period").GetProperty("from").GetString());
+        Assert.Equal(1248, root.GetProperty("summary").GetProperty("totalCrew").GetInt32());
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("summary").GetProperty("medicalComplianceChangePoints").ValueKind);
+        Assert.Equal(316, root.GetProperty("pipeline").GetProperty("requested").GetInt32());
+        Assert.Equal("08:00", root.GetProperty("appointments").GetProperty("appointments")[0].GetProperty("time").GetString());
+        Assert.Equal("Dela Cruz", root.GetProperty("cases").GetProperty("items")[0].GetProperty("crew").GetProperty("familyName").GetString());
+        Assert.Equal("2026-06-28", root.GetProperty("cases").GetProperty("items")[0].GetProperty("dueDate").GetString());
+        Assert.Equal("pending-results", root.GetProperty("cases").GetProperty("items")[0].GetProperty("status").GetString());
+        Assert.Equal("2026-06", root.GetProperty("readinessTrend")[0].GetProperty("month").GetString());
+        Assert.Equal(4.2, root.GetProperty("turnaround").GetProperty("averageDays").GetDouble());
+        Assert.Equal("peme", root.GetProperty("requestTypes")[0].GetProperty("key").GetString());
+    }
+
+    [Fact]
+    public async Task Get_FromAllowedOrigin_IncludesCorsHeader()
+    {
+        using var client = CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/dashboard");
+        request.Headers.Add("Origin", ApiFactory.FrontendOrigin);
+
+        var response = await client.SendAsync(request);
+
+        Assert.Equal(ApiFactory.FrontendOrigin, Assert.Single(response.Headers.GetValues("Access-Control-Allow-Origin")));
+    }
+}

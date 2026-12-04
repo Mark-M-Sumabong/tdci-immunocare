@@ -2,10 +2,13 @@ using ImmunoCare.Api;
 using ImmunoCare.Infrastructure;
 
 const string CheckDatabaseFlag = "--check-database";
+const string SeedDemoDataFlag = "--seed-demo-data";
 const string FrontendCorsPolicy = "Frontend";
 
 var checkDatabase = args.Contains(CheckDatabaseFlag);
-var builder = WebApplication.CreateBuilder(args.Where(arg => arg != CheckDatabaseFlag).ToArray());
+var seedDemoData = args.Contains(SeedDemoDataFlag);
+var builder = WebApplication.CreateBuilder(
+    args.Where(arg => arg != CheckDatabaseFlag && arg != SeedDemoDataFlag).ToArray());
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
@@ -20,6 +23,11 @@ var app = builder.Build();
 if (checkDatabase)
 {
     return await DatabaseCheckCommand.RunAsync(app.Services);
+}
+
+if (seedDemoData)
+{
+    return await SeedDemoDataCommand.RunAsync(app.Services);
 }
 
 if (app.Environment.IsDevelopment())

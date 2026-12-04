@@ -15,16 +15,3 @@ export type AppointmentDay = {
   /** Appointments that day, earliest first. */
   appointments: Appointment[]
 }
-
-/**
- * Sample schedule from the dashboard mockup.
- * Module 7 will load the real schedule from the API.
- */
-export const sampleAppointmentDay: AppointmentDay = {
-  date: '2026-06-25',
-  appointments: [
-    { id: 'a1', time: '08:00', crewCount: 12, type: 'PEME (Pre-Employment)', clinic: 'HealthFirst Clinic – Pasay' },
-    { id: 'a2', time: '10:30', crewCount: 8, type: 'Medical Fit-to-Work', clinic: 'PrimeCare Medical Center' },
-    { id: 'a3', time: '13:30', crewCount: 15, type: 'Laboratory / Diagnostics', clinic: 'MetroHealth Clinic' },
-  ],
-}

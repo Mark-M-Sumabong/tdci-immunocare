@@ -1,8 +1,12 @@
 using ImmunoCare.Application.Abstractions;
+using ImmunoCare.Application.Dashboard;
+using ImmunoCare.Infrastructure.Dashboard;
 using ImmunoCare.Infrastructure.Persistence;
+using ImmunoCare.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 
 namespace ImmunoCare.Infrastructure;
@@ -31,9 +35,15 @@ public static class DependencyInjection
         });
 
         services.AddDbContext<ImmunoCareDbContext>((serviceProvider, options) =>
-            options.UseNpgsql(serviceProvider.GetRequiredService<NpgsqlDataSource>()));
+            options
+                .UseNpgsql(serviceProvider.GetRequiredService<NpgsqlDataSource>())
+                .UseSnakeCaseNamingConvention());
 
+        services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IDatabaseConnectivityCheck, DatabaseConnectivityCheck>();
+        services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
+        services.AddScoped<IDemoDataSeeder, DemoDataSeeder>();
+        services.AddScoped<IDashboardQueries, DashboardQueries>();
 
         return services;
     }

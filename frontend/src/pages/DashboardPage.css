@@ -22,6 +22,8 @@
 
 .page-header__tools {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 
@@ -40,6 +42,7 @@
 
 .date-range {
   padding: 0 12px;
+  white-space: nowrap;
 }
 
 .tool-button {
@@ -48,8 +51,115 @@
 }
 
 .date-range:hover,
-.tool-button:hover {
+.tool-button:hover:not(:disabled) {
   border-color: var(--blue-500);
+}
+
+.tool-button:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.page-header__updated {
+  align-self: center;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* ---------- Loading, error and refresh states ---------- */
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}
+
+.dashboard-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 320px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--muted);
+  text-align: center;
+}
+
+.dashboard-status p {
+  margin: 0;
+}
+
+.dashboard-status--error svg {
+  color: var(--red-600);
+}
+
+.dashboard-status__title {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.dashboard-status__retry,
+.dashboard-alert__retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--blue-500);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--blue-600);
+  font-weight: 600;
+}
+
+.dashboard-status__retry {
+  margin-top: 8px;
+}
+
+.dashboard-status__retry:hover,
+.dashboard-alert__retry:hover {
+  background: var(--blue-100);
+}
+
+.dashboard-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.dashboard-alert span {
+  flex: 1 1 240px;
+}
+
+.dashboard-alert__retry {
+  padding: 4px 10px;
+  border-color: #f87171;
+  color: #991b1b;
+}
+
+.dashboard-alert__retry:hover {
+  background: #fee2e2;
 }
 
 /* ---------- Grid (mirrors the mockup rows) ---------- */
@@ -60,7 +170,8 @@
 }
 
 .area-kpis,
-.area-quick {
+.area-quick,
+.area-full {
   grid-column: span 12;
 }
 

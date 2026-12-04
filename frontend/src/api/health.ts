@@ -2,7 +2,7 @@ export type HealthResponse = {
   status: string
 }
 
-const REQUEST_TIMEOUT_MS = 10_000
+export const HEALTH_TIMEOUT_MS = 10_000
 
 /**
  * Calls the API availability endpoint through the Vite /api proxy.
@@ -11,7 +11,7 @@ const REQUEST_TIMEOUT_MS = 10_000
 export async function getApiHealth(signal: AbortSignal): Promise<HealthResponse> {
   const response = await fetch('/api/health', {
     headers: { Accept: 'application/json' },
-    signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(HEALTH_TIMEOUT_MS)]),
   })
 
   if (!response.ok) {

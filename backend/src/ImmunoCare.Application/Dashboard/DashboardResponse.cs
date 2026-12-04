@@ -1,0 +1,67 @@
+namespace ImmunoCare.Application.Dashboard;
+
+// Response of GET /api/dashboard. Each record mirrors a frontend type in
+// frontend/src/features/dashboard/*.ts; JSON property names are camelCase.
+
+/// <summary>Everything the dashboard shows, calculated from the database in one call.</summary>
+public sealed record DashboardResponse(
+    DashboardPeriod Period,
+    DateTimeOffset GeneratedAt,
+    DashboardSummary Summary,
+    RequestPipelineCounts Pipeline,
+    IReadOnlyList<DashboardInsight> Insights,
+    AppointmentDay Appointments,
+    CasesForAction Cases,
+    IReadOnlyList<ComplianceRate> Compliance,
+    IReadOnlyList<ReadinessTrendPoint> ReadinessTrend,
+    TurnaroundSummary Turnaround,
+    IReadOnlyList<RequestTypeCount> RequestTypes);
+
+/// <summary>The dates the period-based figures cover: 1 January of this year to today.</summary>
+public sealed record DashboardPeriod(DateOnly From, DateOnly To);
+
+/// <summary>KPI cards and readiness donut.</summary>
+/// <param name="TotalCrewChangePercent">Against the end of last month; null without a monthly snapshot.</param>
+/// <param name="MedicalComplianceChangePoints">Against the end of last month, in percentage points; null without a snapshot.</param>
+public sealed record DashboardSummary(
+    int TotalCrew,
+    double? TotalCrewChangePercent,
+    int MedicallyReady,
+    int InProcess,
+    int ForAction,
+    int AppointmentsToday,
+    int ReadyForDeployment,
+    double MedicalCompliancePercent,
+    double? MedicalComplianceChangePoints,
+    double ReadinessTargetPercent);
+
+/// <summary>Open requests per stage now, and requests completed in the period.</summary>
+public sealed record RequestPipelineCounts(int Requested, int Scheduled, int InProgress, int ForReview, int Completed);
+
+/// <param name="Kind">positive, warning, trend, suggestion or info.</param>
+public sealed record DashboardInsight(string Id, string Kind, string Text, string? Detail);
+
+/// <summary>Today's appointments grouped into slots (same time, clinic and type).</summary>
+public sealed record AppointmentDay(DateOnly Date, IReadOnlyList<AppointmentSlot> Appointments);
+
+/// <param name="Time">Local start time, "HH:mm".</param>
+public sealed record AppointmentSlot(string Id, string Time, int CrewCount, string Type, string Clinic);
+
+/// <summary>The most urgent open cases, and how many are open in total.</summary>
+public sealed record CasesForAction(int TotalCount, IReadOnlyList<ActiveCaseItem> Items);
+
+/// <param name="Status">pending-results, for-renewal, in-process or for-review.</param>
+public sealed record ActiveCaseItem(string Id, CrewName Crew, string Requirement, string Status, DateOnly DueDate);
+
+public sealed record CrewName(string FamilyName, string GivenName);
+
+/// <param name="Key">peme, certificate, vaccination or training.</param>
+public sealed record ComplianceRate(string Key, string Label, double Percent);
+
+/// <param name="Month">"YYYY-MM".</param>
+public sealed record ReadinessTrendPoint(string Month, double ReadyPercent, double TargetPercent);
+
+/// <summary>Average days from request to clearance; null when no request was completed in that window.</summary>
+public sealed record TurnaroundSummary(double? AverageDays, double? PreviousAverageDays, int WindowDays);
+
+public sealed record RequestTypeCount(string Key, string Label, int Count);

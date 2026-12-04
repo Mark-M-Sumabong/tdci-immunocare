@@ -49,6 +49,11 @@ export function formatTime(time24: string): string {
   return timeFormat.format(new Date(2000, 0, 1, hours, minutes))
 }
 
+/** "2026-12-04T03:05:00Z" → "11:05 AM" in this computer's time zone. */
+export function formatTimestampTime(isoTimestamp: string): string {
+  return timeFormat.format(new Date(isoTimestamp))
+}
+
 /** 982 of 1248 → "78.7%", or "—" when total is 0. */
 export function formatShare(part: number, total: number): string {
   const percent = percentOf(part, total)

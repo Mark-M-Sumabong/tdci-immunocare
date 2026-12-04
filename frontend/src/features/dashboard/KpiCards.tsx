@@ -36,6 +36,11 @@ function shareOfTotal(part: number, total: number): string {
   return `(${formatShare(part, total)})`
 }
 
+/** A trend line, or none when there is nothing to compare with yet. */
+function trendOf(change: number | null, unit: Trend['unit'], comparison?: string): Trend | undefined {
+  return change === null ? undefined : { change, unit, comparison }
+}
+
 function buildKpis(summary: DashboardSummary): Kpi[] {
   const { totalCrew } = summary
 
@@ -46,7 +51,7 @@ function buildKpis(summary: DashboardSummary): Kpi[] {
       value: formatCount(totalCrew),
       icon: UsersRound,
       tone: 'navy',
-      trend: { change: summary.totalCrewChangePercent, unit: 'percent', comparison: 'vs. prior period' },
+      trend: trendOf(summary.totalCrewChangePercent, 'percent', 'vs. last month'),
     },
     {
       key: 'medically-ready',
@@ -92,7 +97,7 @@ function buildKpis(summary: DashboardSummary): Kpi[] {
       value: `${formatOneDecimal(summary.medicalCompliancePercent)}%`,
       icon: ShieldCheck,
       tone: 'green',
-      trend: { change: summary.medicalComplianceChangePoints, unit: 'points' },
+      trend: trendOf(summary.medicalComplianceChangePoints, 'points'),
     },
   ]
 }

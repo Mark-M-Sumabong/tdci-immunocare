@@ -9,10 +9,18 @@ type TurnaroundTimeProps = {
   className?: string
 }
 
-/** "Medical Process Turnaround Time (TAT)": average days to clearance and the change from last period. */
+/** "3.1" days, or "—" when there is no figure. */
+function days(value: number | null): string {
+  return value === null ? '—' : formatOneDecimal(value)
+}
+
+/** "Medical Process Turnaround Time (TAT)": average days to clearance and the change from the previous window. */
 export function TurnaroundTime({ tat, className }: TurnaroundTimeProps) {
-  // Change in percent vs. the previous period; fewer days is better.
-  const ratio = percentOf(tat.averageDays, tat.previousAverageDays)
+  // Change in percent vs. the previous window; fewer days is better.
+  const ratio =
+    tat.averageDays === null || tat.previousAverageDays === null
+      ? null
+      : percentOf(tat.averageDays, tat.previousAverageDays)
   const change = ratio === null ? null : Math.round(ratio - 100)
   const direction = change === null || change === 0 ? 'flat' : change < 0 ? 'down' : 'up'
   const arrow = { down: '▼', up: '▲', flat: '■' }[direction]
@@ -26,9 +34,9 @@ export function TurnaroundTime({ tat, className }: TurnaroundTimeProps) {
       className={`panel--center-body${className ? ` ${className}` : ''}`}
     >
       <div className="tat">
-        <div className="tat__main">
+        <div className="tat__main" title={`Requests completed in the last ${tat.windowDays} days`}>
           <p className="tat__value">
-            {formatOneDecimal(tat.averageDays)} <span className="tat__unit">Days</span>
+            {days(tat.averageDays)} <span className="tat__unit">Days</span>
           </p>
           <p className="tat__caption">
             Average TAT
@@ -48,8 +56,8 @@ export function TurnaroundTime({ tat, className }: TurnaroundTimeProps) {
             </p>
           )}
           <p className="tat__caption">
-            vs. Previous Period
-            <br />({formatOneDecimal(tat.previousAverageDays)} Days)
+            vs. Prior {tat.windowDays} Days
+            <br />({days(tat.previousAverageDays)} Days)
           </p>
         </div>
       </div>
