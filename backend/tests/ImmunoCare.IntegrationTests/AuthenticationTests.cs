@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ImmunoCare.Api.Authentication;
 using ImmunoCare.Application.Authentication;
+using ImmunoCare.Application.Authorization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
@@ -18,7 +19,8 @@ public sealed class AuthenticationTests(ApiFactory factory) : IClassFixture<ApiF
 {
     private const string GoodPassword = "correct horse battery staple";
 
-    private static readonly AuthenticatedUser Alice = new(7, 1, "Demo Maritime Services (fictional)", "alice@demo.example", "Alice Reyes");
+    private static readonly AuthenticatedUser Alice = new(
+        7, 1, "Demo Maritime Services (fictional)", "alice@demo.example", "Alice Reyes", ["Viewer"], [Permissions.DashboardView, Permissions.ReportsView]);
 
     private HttpClient CreateClient() =>
         factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
@@ -113,13 +115,26 @@ public sealed class AuthenticationTests(ApiFactory factory) : IClassFixture<ApiF
     [Fact]
     public async Task Me_ReturnsTheSignedInUser()
     {
-        using var client = CreateClient().SignedInAs(Alice.UserId, Alice.ClientId);
+        using var client = CreateClient().SignedInAs(Alice.UserId, Alice.ClientId, [.. Alice.Permissions]);
 
         var me = await client.GetFromJsonAsync<JsonElement>("/api/auth/me");
 
         Assert.Equal(Alice.UserId, me.GetProperty("userId").GetInt32());
         Assert.Equal("Alice Reyes", me.GetProperty("displayName").GetString());
         Assert.Equal("Demo Maritime Services (fictional)", me.GetProperty("clientName").GetString());
+        Assert.Equal(["Viewer"], Strings(me, "roles"));
+        Assert.Equal([Permissions.DashboardView, Permissions.ReportsView], Strings(me, "permissions"));
+    }
+
+    [Fact]
+    public async Task Me_ShowsThePermissionsOfTheAccessToken()
+    {
+        // The token is what the API enforces; a role change shows here once the token is refreshed.
+        using var client = CreateClient().SignedInAs(Alice.UserId, Alice.ClientId, Permissions.DashboardView);
+
+        var me = await client.GetFromJsonAsync<JsonElement>("/api/auth/me");
+
+        Assert.Equal([Permissions.DashboardView], Strings(me, "permissions"));
     }
 
     [Fact]

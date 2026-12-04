@@ -99,12 +99,14 @@ It never prints credentials or error details.
 dotnet tool restore
 dotnet ef database update --project backend/src/ImmunoCare.Infrastructure --startup-project backend/src/ImmunoCare.Api
 dotnet run --project backend/src/ImmunoCare.Api -- --seed-demo-data
-dotnet run --project backend/src/ImmunoCare.Api -- --create-user --client DEMO --email you@example.com --name "Your Name"
+dotnet run --project backend/src/ImmunoCare.Api -- --create-user --client DEMO --email you@example.com --name "Your Name" --role ADMINISTRATOR
 ```
 
 `--seed-demo-data` (Development only) adds the fictional DEMO client and its crew.
 `--create-user` asks for the password at a hidden prompt (twice; at least 12 characters, a passphrase is best).
 It is never typed on the command line, so it stays out of shell history.
+`--role` gives the user one of the client's standard roles: `ADMINISTRATOR`, `MEDICAL-OFFICER`, `CREWING-OFFICER` or `VIEWER`
+(see [Module 11a](docs/modules/module-11a-roles-permissions-backend.md)). An administrator then manages other users' roles through `/api/users`.
 
 ### 6. Trust the HTTPS development certificate (once per machine)
 

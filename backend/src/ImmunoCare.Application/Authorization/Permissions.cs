@@ -1,0 +1,59 @@
+namespace ImmunoCare.Application.Authorization;
+
+/// <summary>
+/// Everything a user can be allowed to do, one code per action. Permissions are fixed in code, because
+/// the code is what checks them; roles (stored per client) group them. Module access is the module's
+/// ".view" permission: without it the module is hidden in the menu and its API answers 403.
+/// Codes are stored in the database: never rename one, add a new code instead.
+/// </summary>
+public static class Permissions
+{
+    public const string DashboardView = "dashboard.view";
+
+    public const string MedicalRequestsView = "medical-requests.view";
+    public const string MedicalRequestsCreate = "medical-requests.create";
+    public const string MedicalRequestsApprove = "medical-requests.approve";
+
+    public const string CrewRecordsView = "crew-records.view";
+    public const string CrewRecordsEdit = "crew-records.edit";
+
+    public const string ClinicsView = "clinics.view";
+    public const string ClinicsManage = "clinics.manage";
+
+    public const string PemeView = "peme.view";
+    public const string PemeManage = "peme.manage";
+
+    public const string WorkforceView = "workforce.view";
+
+    public const string ReportsView = "reports.view";
+
+    /// <summary>Settings &amp; Administration: users, their roles, activation and unlocking.</summary>
+    public const string UsersManage = "users.manage";
+
+    /// <summary>Every permission with a description for administrators, in menu order.</summary>
+    public static readonly IReadOnlyList<PermissionInfo> All =
+    [
+        new(DashboardView, "Dashboard", "View the dashboard"),
+        new(MedicalRequestsView, "Medical Requests", "View medical requests"),
+        new(MedicalRequestsCreate, "Medical Requests", "Create medical requests"),
+        new(MedicalRequestsApprove, "Medical Requests", "Approve or reject medical requests"),
+        new(CrewRecordsView, "Crew Medical Records", "View crew medical records"),
+        new(CrewRecordsEdit, "Crew Medical Records", "Edit crew medical records"),
+        new(ClinicsView, "Clinic Management", "View clinics and contracts"),
+        new(ClinicsManage, "Clinic Management", "Add and edit clinics and contracts"),
+        new(PemeView, "PEME & Certificates", "View PEME results and certificates"),
+        new(PemeManage, "PEME & Certificates", "Record PEME results and certificates"),
+        new(WorkforceView, "Workforce Readiness", "View workforce readiness"),
+        new(ReportsView, "Reports & Analytics", "View reports and analytics"),
+        new(UsersManage, "Settings & Administration", "Manage users and their roles"),
+    ];
+
+    private static readonly HashSet<string> Codes = All.Select(p => p.Code).ToHashSet(StringComparer.Ordinal);
+
+    public static bool IsKnown(string code) => Codes.Contains(code);
+}
+
+/// <param name="Code">Stored and checked value, e.g. "dashboard.view".</param>
+/// <param name="Module">The menu module the permission belongs to.</param>
+/// <param name="Description">What it allows, for administrators.</param>
+public sealed record PermissionInfo(string Code, string Module, string Description);

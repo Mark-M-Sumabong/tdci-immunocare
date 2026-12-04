@@ -40,6 +40,12 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
 
     public DbSet<User> Users => Set<User>();
 
+    public DbSet<Role> Roles => Set<Role>();
+
+    public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
+
+    public DbSet<UserRole> UserRoles => Set<UserRole>();
+
     /// <summary>Read by the query filters each time a query runs.</summary>
     private int? CurrentClientId => currentClient.ClientId;
 

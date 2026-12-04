@@ -1,14 +1,15 @@
 using System.Text;
 using ImmunoCare.Application.Authentication;
+using ImmunoCare.Application.Authorization;
 
 namespace ImmunoCare.Api;
 
 /// <summary>
-/// Handles <c>--create-user --client DEMO --email name@example.com --name "Full Name"</c>:
-/// creates a user who signs in with a password, then exits without starting the HTTP server.
+/// Handles <c>--create-user --client DEMO --email name@example.com --name "Full Name" --role ADMINISTRATOR</c>:
+/// creates a user with one role who signs in with a password, then exits without starting the HTTP server.
 /// The password is typed at a hidden prompt (twice), never passed on the command line, so it does
 /// not end up in shell history or process lists. This is how the first users of a new environment
-/// are created, until user management screens exist.
+/// are created; administrators then manage roles and access through /api/users.
 /// </summary>
 internal static class CreateUserCommand
 {
@@ -19,9 +20,11 @@ internal static class CreateUserCommand
         var client = ValueOf(arguments, "--client");
         var email = ValueOf(arguments, "--email");
         var name = ValueOf(arguments, "--name");
-        if (client is null || email is null || name is null)
+        var role = ValueOf(arguments, "--role");
+        if (client is null || email is null || name is null || role is null)
         {
-            Console.Error.WriteLine($"Usage: {Flag} --client <CLIENT CODE> --email <EMAIL> --name \"<FULL NAME>\"");
+            Console.Error.WriteLine($"Usage: {Flag} --client <CLIENT CODE> --email <EMAIL> --name \"<FULL NAME>\" --role <ROLE CODE>");
+            Console.Error.WriteLine($"Standard roles: {string.Join(", ", SystemRoles.All.Select(r => r.Code))}.");
             return 2;
         }
 
@@ -38,15 +41,18 @@ internal static class CreateUserCommand
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
             await using var scope = services.CreateAsyncScope();
             var accounts = scope.ServiceProvider.GetRequiredService<IUserAccounts>();
-            var result = await accounts.CreateAsync(new NewUser(client, email, name, password), timeout.Token);
+            var result = await accounts.CreateAsync(new NewUser(client, email, name, password, role), timeout.Token);
 
             switch (result.Outcome)
             {
                 case CreateUserOutcome.Created:
-                    Console.WriteLine($"User {result.UserId} created in client {client.ToUpperInvariant()}.");
+                    Console.WriteLine($"User {result.UserId} created in client {client.ToUpperInvariant()} with role {role.ToUpperInvariant()}.");
                     return 0;
                 case CreateUserOutcome.ClientNotFound:
                     Console.Error.WriteLine($"No active client with code {client}. Nothing was changed.");
+                    return 1;
+                case CreateUserOutcome.RoleNotFound:
+                    Console.Error.WriteLine($"Client {client.ToUpperInvariant()} has no role {role}. Standard roles: {string.Join(", ", SystemRoles.All.Select(r => r.Code))}. Nothing was changed.");
                     return 1;
                 case CreateUserOutcome.InvalidEmail:
                     Console.Error.WriteLine("The email address is not valid. Nothing was changed.");

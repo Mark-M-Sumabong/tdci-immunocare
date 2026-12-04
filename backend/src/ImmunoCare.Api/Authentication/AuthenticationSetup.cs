@@ -1,5 +1,6 @@
 using System.Security.Cryptography.X509Certificates;
 using System.Threading.RateLimiting;
+using ImmunoCare.Api.Authorization;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using OpenIddict.Validation.AspNetCore;
@@ -116,6 +117,11 @@ public static class AuthenticationSetup
                 .RequireClaim(ImmunoCareClaims.Client)
                 .Build();
         });
+        // [RequirePermission(...)] on top of that: the access token must carry the permission.
+        services.AddSingleton<IAuthorizationHandler, PermissionHandler>();
+        services.AddSingleton<IAuthorizationHandler, ClientHandler>();
+        services.AddHostedService<SystemRoleRegistration>();
+        services.AddScoped<ISessionRevocation, SessionRevocation>();
 
         services.AddRateLimiter(options =>
         {

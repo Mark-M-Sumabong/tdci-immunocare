@@ -1,4 +1,6 @@
+using ImmunoCare.Api.Authorization;
 using ImmunoCare.Application.Abstractions;
+using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.Dashboard;
 using Microsoft.AspNetCore.Mvc;
 
@@ -7,6 +9,7 @@ namespace ImmunoCare.Api.Controllers;
 /// <summary>Every figure on the dashboard, calculated from the current client's data.</summary>
 [ApiController]
 [Route("api/dashboard")]
+[RequirePermission(Permissions.DashboardView)]
 public sealed class DashboardController(IDashboardQueries queries, ICurrentClient currentClient) : ControllerBase
 {
     [HttpGet]

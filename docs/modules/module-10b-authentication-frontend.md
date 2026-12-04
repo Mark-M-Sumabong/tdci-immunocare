@@ -67,7 +67,7 @@ The Vite dev server now also forwards `/connect` and `/.well-known` to the API. 
 To sign in locally, create your user once. You type the password at a hidden prompt:
 
 ```powershell
-dotnet run --project backend/src/ImmunoCare.Api --launch-profile https -- --create-user --client DEMO --email you@example.com --name "Your Name"
+dotnet run --project backend/src/ImmunoCare.Api --launch-profile https -- --create-user --client DEMO --email you@example.com --name "Your Name" --role ADMINISTRATOR
 ```
 
 Then start the API and `npm run dev`, and open http://localhost:5174.

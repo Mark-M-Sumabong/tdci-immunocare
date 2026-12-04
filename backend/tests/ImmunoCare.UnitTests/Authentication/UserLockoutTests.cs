@@ -74,4 +74,21 @@ public sealed class UserLockoutTests
     [InlineData("alice@demo.example", "ALICE@DEMO.EXAMPLE")]
     public void Email_IsNormalizedForLookups(string email, string expected) =>
         Assert.Equal(expected, User.NormalizeEmail(email));
+
+    [Fact]
+    public void Unlock_EndsTheLockoutAndStartsANewCount()
+    {
+        var user = NewUser();
+        for (var i = 0; i < User.MaxFailedLogins; i++)
+        {
+            user.RecordFailedLogin(Now);
+        }
+
+        user.Unlock();
+
+        Assert.False(user.IsLockedOut(Now));
+        Assert.Equal(0, user.FailedLoginCount);
+        user.RecordFailedLogin(Now);
+        Assert.False(user.IsLockedOut(Now));
+    }
 }

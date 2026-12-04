@@ -117,7 +117,8 @@ public sealed class ConnectController(IUserAccounts users, IOptions<Authenticati
         identity.SetClaim(Claims.Subject, user.UserId.ToString(CultureInfo.InvariantCulture))
             .SetClaim(Claims.Name, user.DisplayName)
             .SetClaim(Claims.Email, user.Email)
-            .SetClaim(ImmunoCareClaims.Client, user.ClientId.ToString(CultureInfo.InvariantCulture));
+            .SetClaim(ImmunoCareClaims.Client, user.ClientId.ToString(CultureInfo.InvariantCulture))
+            .SetClaims(ImmunoCareClaims.Permission, [.. user.Permissions]);
         identity.SetScopes(scopes);
         identity.SetResources(ImmunoCareClaims.ApiAudience);
         identity.SetDestinations(claim => claim.Type switch
@@ -125,6 +126,7 @@ public sealed class ConnectController(IUserAccounts users, IOptions<Authenticati
             Claims.Name when identity.HasScope(Scopes.Profile) => [Destinations.AccessToken, Destinations.IdentityToken],
             Claims.Email when identity.HasScope(Scopes.Email) => [Destinations.AccessToken, Destinations.IdentityToken],
             ImmunoCareClaims.Client => [Destinations.AccessToken, Destinations.IdentityToken],
+            // Permissions (like everything else not listed) go only into the access token, which only the API reads.
             _ => [Destinations.AccessToken],
         });
         return new ClaimsPrincipal(identity);

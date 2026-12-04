@@ -17,7 +17,8 @@ The dashboard is built from the mockup one module at a time. Each module is revi
 | 9 | Cloud-ready foundation | Health probes, OpenTelemetry, security headers, one container image for AWS or Azure | Built, awaiting review | [module-09-cloud-ready-foundation.md](module-09-cloud-ready-foundation.md) |
 | 10a | Authentication (backend) | Own OIDC token server, users, secure passwords, lockout, rate limits; every endpoint closed by default | Built, awaiting review | [module-10a-authentication-backend.md](module-10a-authentication-backend.md) |
 | 10b | Authentication (frontend) | Sign-in page, automatic token renewal, sign-out, the real user in the top bar | Built, awaiting review | [module-10b-authentication-frontend.md](module-10b-authentication-frontend.md) |
-| 11 | Role-based access | Roles, permissions, module access | Planned | — |
+| 11a | Roles and permissions (backend) | Permissions, standard roles per client, a permission on every endpoint, user administration API | Built, awaiting review | [module-11a-roles-permissions-backend.md](module-11a-roles-permissions-backend.md) |
+| 11b | Roles and permissions (frontend) | Menu filtered by permission, Users & Roles screen | Planned | — |
 | 12 | Audit logging | Change history and read-access logging: who changed or viewed what, when | Planned | — |
 | 13 | Production foundation | Safe database migrations, real-database tests, CI security scans, production configuration | Planned | — |
 

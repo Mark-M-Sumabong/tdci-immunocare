@@ -1,6 +1,7 @@
 using System.Net.Mail;
 using System.Security.Cryptography;
 using ImmunoCare.Application.Authentication;
+using ImmunoCare.Application.Authorization;
 using ImmunoCare.Domain.Users;
 using ImmunoCare.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
@@ -16,6 +17,7 @@ namespace ImmunoCare.Infrastructure.Authentication;
 internal sealed class UserAccounts(
     ImmunoCareDbContext db,
     IPasswordHasher<User> hasher,
+    ISystemRoleSync roleSync,
     TimeProvider clock,
     ILogger<UserAccounts> logger) : IUserAccounts
 {
@@ -74,12 +76,43 @@ internal sealed class UserAccounts(
         return account;
     }
 
-    public Task<AuthenticatedUser?> FindActiveAsync(int userId, CancellationToken cancellationToken) =>
-        db.Users.IgnoreQueryFilters()
+    public async Task<AuthenticatedUser?> FindActiveAsync(int userId, CancellationToken cancellationToken)
+    {
+        var account = await db.Users.IgnoreQueryFilters()
             .Where(u => u.Id == userId && u.IsActive)
             .Join(db.Clients.Where(c => c.IsActive), u => u.ClientId, c => c.Id,
-                (u, c) => new AuthenticatedUser(u.Id, c.Id, c.Name, u.Email, u.DisplayName))
+                (u, c) => new { u.Id, ClientId = c.Id, ClientName = c.Name, u.Email, u.DisplayName })
             .SingleOrDefaultAsync(cancellationToken);
+        if (account is null)
+        {
+            return null;
+        }
+
+        // No client is selected yet at sign-in, so the filter is bypassed and the client is matched explicitly.
+        var roles = await db.UserRoles.IgnoreQueryFilters()
+            .Where(ur => ur.UserId == account.Id && ur.ClientId == account.ClientId)
+            .Select(ur => new
+            {
+                ur.Role!.Name,
+                Permissions = ur.Role.Permissions.Select(p => p.Permission).ToList(),
+            })
+            .ToListAsync(cancellationToken);
+
+        // Only codes this version of the application knows are granted.
+        var permissions = roles.SelectMany(r => r.Permissions)
+            .Where(Permissions.IsKnown)
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        return new AuthenticatedUser(
+            account.Id,
+            account.ClientId,
+            account.ClientName,
+            account.Email,
+            account.DisplayName,
+            roles.Select(r => r.Name).Order(StringComparer.Ordinal).ToList(),
+            permissions);
+    }
 
     public async Task<CreateUserResult> CreateAsync(NewUser newUser, CancellationToken cancellationToken)
     {
@@ -111,6 +144,18 @@ internal sealed class UserAccounts(
             return new CreateUserResult(CreateUserOutcome.EmailTaken);
         }
 
+        // The client's standard roles exist before its first user is given one.
+        await roleSync.SyncClientAsync(clientId.Value, cancellationToken);
+        var roleCode = newUser.RoleCode.Trim().ToUpperInvariant();
+        var roleId = await db.Roles.IgnoreQueryFilters()
+            .Where(r => r.ClientId == clientId.Value && r.Code == roleCode)
+            .Select(r => (int?)r.Id)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (roleId is null)
+        {
+            return new CreateUserResult(CreateUserOutcome.RoleNotFound);
+        }
+
         var user = new User
         {
             ClientId = clientId.Value,
@@ -119,6 +164,7 @@ internal sealed class UserAccounts(
             DisplayName = newUser.DisplayName.Trim(),
         };
         user.PasswordHash = hasher.HashPassword(user, newUser.Password);
+        user.Roles.Add(new UserRole { ClientId = clientId.Value, RoleId = roleId.Value });
         db.Users.Add(user);
         await db.SaveChangesAsync(cancellationToken);
         return new CreateUserResult(CreateUserOutcome.Created, user.Id);

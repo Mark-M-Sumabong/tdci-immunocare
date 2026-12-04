@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.Dashboard;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -53,7 +54,7 @@ public sealed class DashboardEndpointTests(ApiFactory factory) : IClassFixture<A
         using var client = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
                 services.AddScoped<IDashboardQueries, FailingDashboardQueries>()))
             .CreateClient()
-            .SignedInAs(userId: 7);
+            .SignedInAs(7, 1, Permissions.DashboardView);
 
         var response = await client.GetAsync("/api/dashboard");
 
@@ -68,7 +69,7 @@ public sealed class DashboardEndpointTests(ApiFactory factory) : IClassFixture<A
     [Fact]
     public async Task UnknownRoute_ReturnsProblemJson()
     {
-        using var client = CreateClient().SignedInAs(userId: 7);
+        using var client = CreateClient().SignedInAs(7, 1, Permissions.DashboardView);
 
         var response = await client.GetAsync("/api/does-not-exist");
 
@@ -91,7 +92,7 @@ public sealed class DashboardEndpointTests(ApiFactory factory) : IClassFixture<A
     [Fact]
     public async Task Get_ByUserWithoutClient_IsForbidden()
     {
-        using var client = CreateClient().SignedInAs(userId: 7, clientId: null);
+        using var client = CreateClient().SignedInAs(7, null, Permissions.DashboardView);
 
         var response = await client.GetAsync("/api/dashboard");
 
@@ -101,7 +102,7 @@ public sealed class DashboardEndpointTests(ApiFactory factory) : IClassFixture<A
     [Fact]
     public async Task Get_ReturnsDashboardAsCamelCaseJson()
     {
-        using var client = CreateClient().SignedInAs(userId: 7);
+        using var client = CreateClient().SignedInAs(7, 1, Permissions.DashboardView);
 
         var response = await client.GetAsync("/api/dashboard");
 
@@ -125,7 +126,7 @@ public sealed class DashboardEndpointTests(ApiFactory factory) : IClassFixture<A
     [Fact]
     public async Task Get_FromAllowedOrigin_IncludesCorsHeader()
     {
-        using var client = CreateClient().SignedInAs(userId: 7);
+        using var client = CreateClient().SignedInAs(7, 1, Permissions.DashboardView);
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/dashboard");
         request.Headers.Add("Origin", ApiFactory.FrontendOrigin);
 

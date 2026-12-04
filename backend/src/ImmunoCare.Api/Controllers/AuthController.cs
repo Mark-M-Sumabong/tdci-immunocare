@@ -54,6 +54,8 @@ public sealed class AuthController(IUserAccounts users) : ControllerBase
             return Problem(title: "Account not active", statusCode: StatusCodes.Status401Unauthorized);
         }
 
-        return new CurrentUserResponse(user.UserId, user.Email, user.DisplayName, user.ClientId, user.ClientName);
+        // Permissions from the access token (what the API enforces now), roles from the database (for display).
+        var permissions = User.FindAll(ImmunoCareClaims.Permission).Select(c => c.Value).Distinct().Order(StringComparer.Ordinal).ToList();
+        return new CurrentUserResponse(user.UserId, user.Email, user.DisplayName, user.ClientId, user.ClientName, user.Roles, permissions);
     }
 }

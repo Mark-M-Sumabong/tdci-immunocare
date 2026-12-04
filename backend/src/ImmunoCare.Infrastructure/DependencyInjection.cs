@@ -1,8 +1,10 @@
 using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Authentication;
+using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.Dashboard;
 using ImmunoCare.Domain.Users;
 using ImmunoCare.Infrastructure.Authentication;
+using ImmunoCare.Infrastructure.Authorization;
 using ImmunoCare.Infrastructure.Context;
 using ImmunoCare.Infrastructure.Dashboard;
 using ImmunoCare.Infrastructure.Persistence;
@@ -63,6 +65,8 @@ public static class DependencyInjection
         services.Configure<PasswordHasherOptions>(options => options.IterationCount = 210_000);
         services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
         services.AddScoped<IUserAccounts, UserAccounts>();
+        services.AddScoped<ISystemRoleSync, SystemRoleSync>();
+        services.AddScoped<IUserAdministration, UserAdministration>();
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IClientDirectory, ClientDirectory>();

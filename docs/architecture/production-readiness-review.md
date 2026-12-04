@@ -26,9 +26,9 @@
 | Error handling | ✅ Fixed | RFC 9457 problem JSON with traceId; no internal details leak (P0-6) |
 | Time zones | ✅ Fixed | Each client has its own time zone (P0-4) |
 | CI | 🟡 Partial | Build, test, lint and container image build |
-| Testing depth | 🟡 Partial | 86 backend tests; none against a real PostgreSQL; no automated frontend tests in CI yet |
+| Testing depth | 🟡 Partial | 119 backend tests; none against a real PostgreSQL; no automated frontend tests in CI yet |
 | Frontend placeholders | 🟡 Partial | Real signed-in user since 10b; notification count and some buttons still placeholders |
-| Authentication and authorization | 🟡 Partial | Sign-in done (Modules 10a and 10b); roles in Module 11 |
+| Authentication and authorization | 🟡 Partial | Sign-in done (Modules 10a and 10b); roles and permissions enforced by the API (11a); menu and admin screen in 11b |
 | Data privacy controls | 🔴 Open | Needs decisions (P0-5) |
 | Deployment and migrations | 🟡 Partial | Cloud-neutral container image and health probes (Module 9); migration path still open (P0-3) |
 | Observability | 🟡 Partial | OpenTelemetry traces, metrics and logs; JSON logs in the container (Module 9). Alerts not set up yet |
@@ -37,7 +37,7 @@
 
 | # | Finding | Risk | Action | Status |
 |---|---|---|---|---|
-| P0-1 | **No authentication or authorization.** Anyone who can reach the API can read the dashboard. | Data exposure | Module 10 (own login on the OIDC standard, users, tokens) and Module 11 (roles and permissions). Add login rate limiting and account lockout from the start. | 🟡 Authentication done (10a, 10b): OIDC token server, users, lockout, rate limits, API closed by default, sign-in page, 8-hour session, sign-out revokes tokens. Roles: Module 11 |
+| P0-1 | **No authentication or authorization.** Anyone who can reach the API can read the dashboard. | Data exposure | Module 10 (own login on the OIDC standard, users, tokens) and Module 11 (roles and permissions). Add login rate limiting and account lockout from the start. | 🟡 Authentication done (10a, 10b): OIDC token server, users, lockout, rate limits, API closed by default, sign-in page, 8-hour session, sign-out revokes tokens. Roles and permissions on every API endpoint (11a); screens in 11b |
 | P0-2 | **The dummy-data command could run in production**, creating fictional clients and crew in a real database. | Data corruption | Command refuses to run outside Development. | ✅ Fixed |
 | P0-3 | **No safe way to update the production database.** Migrations are only applied by the dummy-data command. The runtime database user owns the tables and could drop them. | Failed or unsafe deployments | Produce a reviewed, idempotent SQL script or EF migration bundle in CI and apply it as a deployment step. Use two database users: a **migration owner** (DDL) and a **runtime user** (data only). | Module 13 |
 | P0-4 | **"Today" followed the server's clock.** On a UTC server, a Manila client's day would start at 08:00 local time, putting appointments and due dates on the wrong day. | Wrong figures | `Clients.TimeZoneId`; every "today" is calculated in the client's zone. | ✅ Fixed |
@@ -87,7 +87,8 @@
 | Built (awaiting review) | Module 9: Cloud-ready foundation. P1-2, most of P1-1 and P1-3, security headers, container image |
 | Module 10a: Authentication (backend) | Built (awaiting review): own OIDC token server (OpenIddict), users, secure passwords, lockout, rate limits; every endpoint closed by default |
 | Module 10b: Authentication (frontend) | Built (awaiting review): sign-in page, automatic token renewal, sign-out that revokes the user's tokens, the real user in the top bar, 8-hour session limit enforced |
-| Module 11: Roles and permissions | RBAC: roles, permissions, module access |
+| Module 11a: Roles and permissions (backend) | Built (awaiting review): permissions, standard roles per client, a permission on every endpoint, user administration API |
+| Module 11b: Roles and permissions (frontend) | Menu filtered by permission, Users & Roles screen |
 | Module 12: Audit and access logging | Change history plus read-access logging (part of P0-5) |
 | Module 13: Production foundation | P0-3, P1-6, P1-7, P1-8 |
 | Before go-live | P0-5 privacy sign-off, P1-1 hosting and backups, P1-4 month-end job, P1-9 and P1-10 cleanup |
@@ -98,3 +99,4 @@
 2. **Readiness source of truth (P1-5):** calculated or manually maintained.
 3. **Hosting (P1-1):** cloud provider, managed PostgreSQL, single domain or separate API domain.
 4. **Branding (P1-10):** keep "Synapse" in the header? Rename "AI Insights"?
+5. **Roles (Module 11a):** confirm the four standard roles and their permissions, and whether roles without access to crew medical records should see crew names on the dashboard.

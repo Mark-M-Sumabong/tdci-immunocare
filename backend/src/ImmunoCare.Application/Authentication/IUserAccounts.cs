@@ -1,14 +1,26 @@
 namespace ImmunoCare.Application.Authentication;
 
-/// <summary>An active user of an active client, as needed to issue tokens.</summary>
-public sealed record AuthenticatedUser(int UserId, int ClientId, string ClientName, string Email, string DisplayName);
+/// <summary>
+/// An active user of an active client, as needed to issue tokens. <see cref="Permissions"/> is every
+/// permission granted by any of the user's roles; it goes into the access token.
+/// </summary>
+public sealed record AuthenticatedUser(
+    int UserId,
+    int ClientId,
+    string ClientName,
+    string Email,
+    string DisplayName,
+    IReadOnlyList<string> Roles,
+    IReadOnlyList<string> Permissions);
 
-public sealed record NewUser(string ClientCode, string Email, string DisplayName, string Password);
+/// <param name="RoleCode">Code of one of the client's roles, e.g. "ADMINISTRATOR".</param>
+public sealed record NewUser(string ClientCode, string Email, string DisplayName, string Password, string RoleCode);
 
 public enum CreateUserOutcome
 {
     Created,
     ClientNotFound,
+    RoleNotFound,
     InvalidEmail,
     EmailTaken,
     WeakPassword,
@@ -25,7 +37,10 @@ public interface IUserAccounts
     /// </summary>
     Task<AuthenticatedUser?> ValidateCredentialsAsync(string email, string password, CancellationToken cancellationToken);
 
-    /// <summary>The user if they (and their client) are still active; checked again on every token refresh.</summary>
+    /// <summary>
+    /// The user if they (and their client) are still active, with their current roles and permissions;
+    /// checked again on every token refresh, so role changes and deactivation take effect there.
+    /// </summary>
     Task<AuthenticatedUser?> FindActiveAsync(int userId, CancellationToken cancellationToken);
 
     Task<CreateUserResult> CreateAsync(NewUser user, CancellationToken cancellationToken);

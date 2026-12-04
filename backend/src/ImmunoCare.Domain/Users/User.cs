@@ -45,6 +45,9 @@ public sealed class User : AuditableEntity, IClientOwned
     /// <summary>The user's id ("sub") at <see cref="ExternalIssuer"/>. Reserved.</summary>
     public string? ExternalSubject { get; set; }
 
+    /// <summary>The user's roles; their permissions decide what the user may see and do.</summary>
+    public ICollection<UserRole> Roles { get; } = [];
+
     public static string NormalizeEmail(string email) => email.Trim().ToUpperInvariant();
 
     public bool IsLockedOut(DateTimeOffset now) => LockoutEndsAt > now;
@@ -64,6 +67,13 @@ public sealed class User : AuditableEntity, IClientOwned
         {
             LockoutEndsAt = now + LockoutDuration;
         }
+    }
+
+    /// <summary>An administrator ends a lockout early; the count of wrong passwords starts again.</summary>
+    public void Unlock()
+    {
+        FailedLoginCount = 0;
+        LockoutEndsAt = null;
     }
 
     public void RecordSuccessfulLogin(DateTimeOffset now)

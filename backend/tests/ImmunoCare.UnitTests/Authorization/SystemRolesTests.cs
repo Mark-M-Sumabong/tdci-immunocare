@@ -1,0 +1,88 @@
+using System.Text.RegularExpressions;
+using ImmunoCare.Application.Authorization;
+
+namespace ImmunoCare.UnitTests.Authorization;
+
+public sealed partial class SystemRolesTests
+{
+    // Same patterns as the database check constraints CK_Roles_Code and CK_RolePermissions_Permission.
+    [GeneratedRegex("^[A-Z0-9][A-Z0-9-]*$")]
+    private static partial Regex RoleCode();
+
+    [GeneratedRegex(@"^[a-z][a-z-]*\.[a-z][a-z-]*$")]
+    private static partial Regex PermissionCode();
+
+    [Fact]
+    public void PermissionCodes_AreUniqueAndFitTheDatabaseRule()
+    {
+        var codes = Permissions.All.Select(p => p.Code).ToList();
+
+        Assert.Equal(codes.Count, codes.Distinct().Count());
+        Assert.All(codes, code => Assert.Matches(PermissionCode(), code));
+    }
+
+    [Fact]
+    public void RoleCodes_AreUniqueAndFitTheDatabaseRule()
+    {
+        var codes = SystemRoles.All.Select(r => r.Code).ToList();
+
+        Assert.Equal(codes.Count, codes.Distinct().Count());
+        Assert.All(codes, code => Assert.Matches(RoleCode(), code));
+    }
+
+    [Fact]
+    public void SystemRoles_GrantOnlyKnownPermissions_WithoutDuplicates()
+    {
+        foreach (var role in SystemRoles.All)
+        {
+            Assert.All(role.Permissions, p => Assert.True(Permissions.IsKnown(p), $"{role.Code}: unknown permission {p}"));
+            Assert.Equal(role.Permissions.Count, role.Permissions.Distinct().Count());
+        }
+    }
+
+    [Fact]
+    public void Administrator_HasEveryPermission()
+    {
+        var administrator = SystemRoles.Find(SystemRoles.Administrator)!;
+
+        Assert.Equal(Permissions.All.Select(p => p.Code).Order(), administrator.Permissions.Order());
+    }
+
+    [Fact]
+    public void OnlyTheAdministrator_ManagesUsers()
+    {
+        var managers = SystemRoles.All.Where(r => r.Permissions.Contains(Permissions.UsersManage)).Select(r => r.Code);
+
+        Assert.Equal([SystemRoles.Administrator], managers);
+    }
+
+    [Fact]
+    public void CrewMedicalRecords_AreLimitedToMedicalRoles()
+    {
+        // Sensitive personal information (Data Privacy Act): only roles doing medical work see the records.
+        var readers = SystemRoles.All.Where(r => r.Permissions.Contains(Permissions.CrewRecordsView)).Select(r => r.Code).Order();
+
+        Assert.Equal([SystemRoles.Administrator, SystemRoles.MedicalOfficer], readers);
+    }
+
+    [Fact]
+    public void EveryRole_CanOpenTheDashboard()
+    {
+        Assert.All(SystemRoles.All, role => Assert.Contains(Permissions.DashboardView, role.Permissions));
+    }
+
+    [Theory]
+    [InlineData("administrator")]
+    [InlineData(" Administrator ")]
+    [InlineData("ADMINISTRATOR")]
+    public void Find_IgnoresCaseAndSpaces(string code)
+    {
+        Assert.Equal(SystemRoles.Administrator, SystemRoles.Find(code)?.Code);
+    }
+
+    [Fact]
+    public void Find_UnknownRole_IsNull()
+    {
+        Assert.Null(SystemRoles.Find("SUPERUSER"));
+    }
+}

@@ -55,11 +55,14 @@ public static class TestUser
     public const string Scheme = "Test";
     public const string SelectorScheme = "TestOrAccessToken";
 
-    /// <summary>Header value: "userId:clientId", or "userId:" for a user without a client claim.</summary>
-    public static HttpClient SignedInAs(this HttpClient client, int userId, int? clientId = 1)
+    /// <summary>
+    /// Header value: "userId:clientId:permission,permission"; an empty client means a user without a client
+    /// claim. The permissions are what the access token would carry (none unless given).
+    /// </summary>
+    public static HttpClient SignedInAs(this HttpClient client, int userId, int? clientId = 1, params string[] permissions)
     {
         client.DefaultRequestHeaders.Remove(Header);
-        client.DefaultRequestHeaders.Add(Header, $"{userId}:{clientId}");
+        client.DefaultRequestHeaders.Add(Header, $"{userId}:{clientId}:{string.Join(",", permissions)}");
         return client;
     }
 
@@ -78,6 +81,12 @@ public static class TestUser
             if (parts.Length > 1 && parts[1].Length > 0)
             {
                 claims.Add(new Claim(ImmunoCareClaims.Client, parts[1]));
+            }
+
+            if (parts.Length > 2)
+            {
+                claims.AddRange(parts[2].Split(',', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(permission => new Claim(ImmunoCareClaims.Permission, permission)));
             }
 
             var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, TestUser.Scheme));
