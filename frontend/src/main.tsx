@@ -5,6 +5,7 @@ import { AuthGate } from './auth/AuthGate.tsx'
 import { LOGIN_PATH, takeSignInNotice } from './auth/session.ts'
 import { LoginPage } from './pages/LoginPage.tsx'
 import './index.css'
+import './components/buttons.css'
 
 const root = document.getElementById('root')
 if (!root) {

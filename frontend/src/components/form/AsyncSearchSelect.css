@@ -1,0 +1,119 @@
+.async-select__box {
+  position: relative;
+}
+
+.async-select__search-icon {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  color: var(--muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.async-select__input {
+  padding-right: 60px;
+  padding-left: 32px;
+}
+
+.async-select__spinner {
+  position: absolute;
+  top: 50%;
+  right: 36px;
+  margin-top: -8px;
+  color: var(--blue-500);
+  animation: async-select-spin 0.9s linear infinite;
+}
+
+@keyframes async-select-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .async-select__spinner {
+    animation: none;
+  }
+}
+
+.async-select__clear {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  transform: translateY(-50%);
+}
+
+.async-select__clear:hover {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.async-select__clear:focus-visible {
+  outline: 3px solid var(--blue-500);
+  outline-offset: 1px;
+}
+
+.async-select__popup {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  max-height: 300px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 12px 28px rgb(5 15 39 / 16%);
+}
+
+.async-select__list {
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+}
+
+.async-select__list:empty {
+  display: none;
+}
+
+.async-select__option {
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.async-select__option--active {
+  background: var(--blue-100);
+}
+
+.async-select__option--selected {
+  font-weight: 700;
+  color: var(--blue-600);
+}
+
+.async-select__more {
+  border-top: 1px solid var(--border);
+  font-weight: 600;
+  color: var(--blue-600);
+  text-align: center;
+}
+
+.async-select__message {
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--muted);
+}
+
+.async-select__message--error {
+  color: var(--red-600);
+}

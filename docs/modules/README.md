@@ -24,4 +24,16 @@ The dashboard is built from the mockup one module at a time. Each module is revi
 | 13a | Database foundation | Safe migrations as a deployment step (`--migrate`), separate migration and runtime accounts, readiness waits for migrations, tests against a real PostgreSQL in CI | Built, awaiting review | [module-13a-database-foundation.md](module-13a-database-foundation.md) |
 | 13b | CI security and production configuration | Dependency and code scanning, secret scanning, frontend tests, settings checked at startup, production configuration | Planned | — |
 
+## Create Medical Request
+
+Built in eight modules (0–7), each reviewed before the next. The API contract and data model are in [../architecture/medical-request-draft.md](../architecture/medical-request-draft.md); Modules 0–3 (contract, domain, database, API) are documented there.
+
+| # | Module | Contents | Status | Document |
+|---|---|---|---|---|
+| 0–3 | Contract, domain, database, API | Draft requests, request numbers, lookups, `/api/medical-requests` endpoints, denial logging | Committed | [medical-request-draft.md](../architecture/medical-request-draft.md) |
+| 4 | Shared wizard and form components | Stepper, progress, footer; card and pill radio groups, server-side search box, text area with counter | Built, awaiting review | [medical-request-04-shared-components.md](medical-request-04-shared-components.md) |
+| 5 | Wizard skeleton | The Create Request page, route, steps and services | Planned | — |
+| 6 | Step 1 and side panels | Request details form, Request Summary, AI Assist, Save as Draft | Planned | — |
+| 7 | Verification and docs | End-to-end checks and the final report | Planned | — |
+
 For how the solution is structured, see [../architecture/application-architecture.md](../architecture/application-architecture.md).
