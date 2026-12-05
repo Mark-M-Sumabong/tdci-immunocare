@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Contract accepted with the proposed answers to section 7 (2026-12-05). Modules 1–2 committed in b466eb5, Module 3 (API) in 96501fa, Module 4 in 587f948, Module 5 in c58f25b. Module 6 (Step 1 form) built, awaiting review; uncommitted. Frontend modules are documented in [docs/modules](../modules/README.md#create-medical-request) |
+| **Status** | Contract accepted with the proposed answers to section 7 (2026-12-05). Modules 1–2 committed in b466eb5, Module 3 (API) in 96501fa, Module 4 in 587f948, Module 5 in c58f25b, Module 6 in ca24fd2. Module 7 (sections 8–10: what was built, verification, open TODOs) built, awaiting review. Frontend modules are documented in [docs/modules](../modules/README.md#create-medical-request) |
 | **Scope** | Step 1 "Request Details" of the 5-step Create Medical Request wizard, saving and reloading a draft, the lookups Step 1 needs, and a static recommendations stub |
 | **Out of scope** | Steps 2–5, submitting a request, approvals, attachments, notifications, real AI |
 | **Template feature** | User administration (Module 11): `UsersController` → `IUserAdministration` → `UserAdministration`; `frontend/src/api/administration.ts` and `UsersPage.tsx` |
@@ -322,3 +322,117 @@ Text is trimmed, and empty text is stored as null.
 4. **Standard purposes and units.** The lists in 2.2 are a proposal for the product owner.
 5. **Backfilling demo rows.** The migration fills the new required columns of the existing demo requests (2.1). This is acceptable only because there is no production data yet.
 6. **Denial logging (Module 3)** covers every permission-protected endpoint, not just these. A user's repeated 403s, such as a stale menu, each produce a log row.
+
+## 8. What was built (Modules 1–6)
+
+### 8.1 Schema
+
+One EF Core migration, `20261205021332_MedicalRequestDrafts`:
+- **`MedicalRequests` extended** as in 2.1: request number, request type and its Other text, purpose, assignment, priority, requesting unit, target date, remarks. `RequestedAt` becomes nullable, `Stage` gains `Draft`, and a check constraint ties the two together. Existing demo rows are filled in by the migration.
+- **New tables:** `MedicalRequestPurposes`, `RequestingUnits`, `Vessels`, `CrewDeployments`, `RequestNumberCounters` (2.2). All are client-owned with same-client composite foreign keys, and all except the counters are in the change history.
+
+### 8.2 Endpoints
+
+All under `/api/medical-requests`, and all requiring `medical-requests.view` **and** `medical-requests.create` (section 4):
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `lookups/crew?search=&page=&pageSize=` | Crew search, 20 per page (at most 50); logs `crew.searched` |
+| GET | `lookups/purposes` | Active purposes |
+| GET | `lookups/requesting-units` | Active requesting units |
+| GET | `lookups/deployments?crewMemberId=` | The crew member's Planned and Onboard assignments |
+| GET | `recommendations?crewMemberId=&purposeId=` | AI Assist stub (fixed rules per purpose) |
+| POST | `drafts` | Create a draft; assigns the request number |
+| PUT | `drafts/{id}` | Update a draft; needs the current `version` (409 `stale-version` or `not-a-draft`) |
+| GET | `drafts/{id}` | Reopen a draft (creator only); logs `medical-request.viewed` |
+
+### 8.3 Permissions
+
+**No permissions were created or granted.** The existing `medical-requests.view` and `medical-requests.create` cover everything (section 3). New audit events: `access.denied` (every 403 on any endpoint), `crew.searched`, `medical-request.viewed`.
+
+### 8.4 Files
+
+**Backend** (`backend/src/ImmunoCare.*`):
+- Domain: `Medical/` (`MedicalRequestKind`, `MedicalRequestPriority`, `MedicalRequestPurpose`, `RequestingUnit`, `RequestNumber`; `MedicalRequest` and `MedicalRequestStage` changed), `Deployments/` (`Vessel`, `CrewDeployment`, `DeploymentStatus`).
+- Application: `MedicalRequests/` (draft input, validator, draft service, lookups, recommendations, standard lookups); `Auditing/IAccessLog` gains three events.
+- Infrastructure: `MedicalRequests/` (draft store, lookups, request numbers, standard lookup sync), `Persistence/` (`ClientCalendars`, `LikePattern`, `RequestNumberCounter`, deployment configuration, the migration). The dashboard and audit queries ignore drafts and label the new events; the demo seeder fills the new columns.
+- Api: `MedicalRequestsController`, `Authorization/DenialLogging`, `Hosting/StandardLookupRegistration`, `Hosting/ValidationErrors`.
+- Tests: unit (`MedicalRequests/*`: drafts, validator, service, lookups, request numbers), integration (`MedicalRequestEndpointTests`), real PostgreSQL (`MedicalRequestDraftStoreTests`, client separation).
+
+**Frontend** (`frontend/src/`):
+- Shared components: `components/wizard/` (Stepper, WizardProgress, WizardFooter), `components/form/` (card and pill radio groups, AsyncSearchSelect, TextareaWithCounter, SelectField, TextField, field labels and messages), `components/buttons.css`. See [Module 4](../modules/medical-request-04-shared-components.md).
+- Feature: `features/medical-requests/` (types, services and mocks, i18n seeds, and the `create/` page with its wizard, Step 1 fields and schema, draft saving and panels). See [Module 5](../modules/medical-request-05-wizard-skeleton.md) and [Module 6](../modules/medical-request-06-step1-form.md).
+- `i18n/i18n.ts` (i18next, the only new dependency). `App.tsx` routes `medical-requests/create` and reopens `?draft=` links.
+
+## 9. Verification
+
+### 9.1 Automated (the CI checks, run locally)
+
+From the repository root:
+
+```powershell
+dotnet tool restore
+dotnet restore ImmunoCare.slnx
+dotnet build ImmunoCare.slnx --configuration Release --no-restore
+dotnet test ImmunoCare.slnx --configuration Release --no-build --no-restore
+$env:ASPNETCORE_ENVIRONMENT = 'Testing'; $env:ConnectionStrings__ImmunoCare = 'Host=localhost;Database=unused'
+dotnet ef migrations has-pending-model-changes --project backend/src/ImmunoCare.Infrastructure --startup-project backend/src/ImmunoCare.Api --configuration Release --no-build
+```
+
+```powershell
+cd frontend
+npm.cmd ci          # stop the Vite dev server first: it locks a native file, and npm ci then fails half-way
+npm.cmd run lint
+npm.cmd run build
+```
+
+**Result on 2026-12-06** (commit ca24fd2 plus the Module 7 changes):
+- The build is clean. 110 unit and 116 integration tests pass. There are no pending model changes. Frontend lint and build pass.
+- The 25 real-PostgreSQL tests skip locally unless `IMMUNOCARE_TEST_DATABASE` points at a server where a test login may create databases. CI runs them against a throwaway PostgreSQL 18, and they pass there.
+- The container image build (`docker build`) runs only in CI.
+- CI is green on every module commit.
+
+### 9.2 Manual end-to-end
+
+Start the API (`dotnet run --project backend/src/ImmunoCare.Api --launch-profile https`) and the frontend (`npm.cmd run dev`). Sign in at `http://localhost:5174` as an Administrator, Medical Officer or Crewing Officer, then:
+
+1. **Open** Medical Requests → Create Request. "Step 1 of 5" shows, and AI Assist asks for a crew member and a purpose.
+2. **Click Next on the empty form.** Five fields show errors (Priority defaults to Standard), and focus moves to Request type.
+3. **Search crew.** Type part of a name. Results show name, employee number and position, 20 at a time. Choose one: the assignment list fills with their Planned and Onboard assignments.
+4. **Fill the form:** purpose, requested by, a target date (past dates are refused) and remarks (with a counter). AI Assist shows recommendations for the purpose, and the summary fills in.
+5. **Save as Draft.** The status line shows "Draft MR-2026-… saved at …", the address gains `?draft=<id>`, and the summary shows the number and Draft. In pgAdmin the row has `Stage` = `Draft` and `RequestedAt` null. The dashboard's figures don't change.
+6. **Reload the draft.** Reload the page: the same draft opens with the same values.
+7. **Conflict.** Open the same link in a second tab and save there, then save in the first tab. The stale-version banner appears, and Reload shows the second tab's values.
+8. **Next.** Step 2 opens (a placeholder). Back returns to Step 1 with the values intact.
+9. **Leave.** Change a field and click Cancel: "Leave without saving?" appears.
+10. **Permissions.** As a Viewer, the menu item is missing. Calling an endpoint directly answers 403 and writes `access.denied`, which shows on the Audit page.
+
+### 9.3 API end-to-end result (2026-12-06)
+
+The flow behind steps 1–8 was run against the local API as an Administrator. The script used an access token from a real sign-in; the password was typed by the user in a separate window.
+
+**26 of 26 checks passed:**
+- **Lookups:** purposes (6), requesting units (4), recommendations (4 items, package not yet available).
+- **Crew search:** paging, search by part of a name, search text over 100 characters and page size over 50 refused.
+- **Validation:** an empty draft gets the six field errors by camelCase key. A past date, Other without a description, remarks over 500 characters and an unreadable date are each refused on their field.
+- **Save:** request number `MR-2026-001910`/`001911`, status Draft. The dashboard's figures don't change (only `generatedAt` differs between reads).
+- **Reopen:** the same values and version, and the `?draft=` link serves the app.
+- **Update and conflicts:** an update with the current version passes. The old version is refused with 409 `stale-version` and changes nothing. An update without a version is refused.
+- **Not found and audit:** an unknown draft gets 404. `crew.searched` and `medical-request.viewed` are logged.
+
+**Not covered by this run:**
+- **Assignments:** the developer database was seeded before Module 2, so it has no vessels or assignments (the seeder fills only an empty database). The assignment rules are covered by the integration and database tests.
+- **The screen itself:** focus, banners and layout still need a look in the browser.
+
+Two drafts with the remark "E2E test draft" remain in the developer database.
+
+## 10. Open TODOs
+
+- **TODO(recommendations):** AI Assist answers with fixed rules per purpose (`MedicalRequestRecommendations`). Real recommendations and the recommended package come later. The TODO is marked in the controller, the application service and the frontend service.
+- **Steps 2–5** (Service & Coverage, Clinic & Schedule, Review & Attach, Submit) are placeholders. Submitting (Draft → Requested, setting `RequestedAt`) is not built.
+- **Not guarded:** leaving through the sidebar menu with unsaved changes. Cancel and closing the tab are guarded.
+- **Reopened drafts with inactive references:** an assignment that is no longer Planned or Onboard, or a deactivated purpose or unit, keeps its stored value. Its name doesn't show, and saving again is refused with a field error.
+- **Partial drafts** are not supported (7.1). Drafts are visible only to their creator (7.2).
+- **Discarding a draft** (`Cancelled`) and a "My drafts" list come with My Requests.
+- **Other languages:** only English seeds exist, and AI Assist shows the API's English text.
+- **Developer databases seeded before Module 2** have no vessels or assignments, so the assignment list is always empty there. Reseed (drop and recreate the database, then `--seed-demo-data`) to get demo assignments.

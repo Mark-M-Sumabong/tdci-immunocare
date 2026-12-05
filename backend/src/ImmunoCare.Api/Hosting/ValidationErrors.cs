@@ -36,8 +36,8 @@ internal static class ValidationErrors
     /// <summary>Moves each error to its JSON field name; "$.field…" errors also get a plain message.</summary>
     internal static void Rename(ModelStateDictionary modelState)
     {
-        var withErrors = modelState.Where(e => e.Value.Errors.Count > 0)
-            .Select(e => (e.Key, Messages: e.Value.Errors.Select(x => x.ErrorMessage).ToList()))
+        var withErrors = modelState.Where(e => e.Value is { Errors.Count: > 0 })
+            .Select(e => (e.Key, Messages: e.Value!.Errors.Select(x => x.ErrorMessage).ToList()))
             .ToList();
         modelState.Clear();
         foreach (var (key, messages) in withErrors)

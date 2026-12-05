@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Built, awaiting review |
+| **Status** | Committed in ca24fd2 |
 | **Scope** | Frontend: the Request Details form, Save as Draft and Next against the real draft API, reopening a draft from the address, the Request Summary and AI Assist panels, i18next texts |
 | **Depends on** | [Module 5](medical-request-05-wizard-skeleton.md) (wizard, form, services), [Module 4](medical-request-04-shared-components.md) (components), Module 3 (the API, in [medical-request-draft.md](../architecture/medical-request-draft.md)) |
 | **Next module** | 7: full verification, end-to-end check, final report |

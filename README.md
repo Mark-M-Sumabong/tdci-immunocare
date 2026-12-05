@@ -1,9 +1,15 @@
 # Synapse ImmunoCare
 
 Synapse ImmunoCare is a new application built on the same architecture as TDC Platform.
-It is currently a technical baseline: a React page calls an ASP.NET Core API health
-endpoint, and Infrastructure provides PostgreSQL access through EF Core and Dapper.
-No business features, tables or migrations exist yet.
+A React frontend calls an ASP.NET Core API, which stores data in PostgreSQL through EF Core and Dapper.
+
+## Features
+
+| Feature | Documentation |
+| --- | --- |
+| Sign-in, roles and permissions, user administration, audit trail | [Module log](docs/modules/README.md) |
+| Medical dashboard | [Module log](docs/modules/README.md) |
+| Create Medical Request (Step 1 and drafts; Steps 2–5 to follow) | [Draft contract, data model and verification](docs/architecture/medical-request-draft.md) |
 
 ## Technology stack
 
@@ -24,7 +30,7 @@ backend/src/ImmunoCare.Infrastructure/   EF Core DbContext, Npgsql data source, 
 backend/tests/                           Unit, integration (API) and real-PostgreSQL test projects
 frontend/                                React application (installed and run separately)
 docs/architecture/                       Architecture notes
-docs/modules/                            Dashboard module log (one document per module)
+docs/modules/                            Module log (one document per module)
 docs/operations/                         Guides for operators (database accounts and migrations)
 .github/workflows/ci.yml                 CI: backend build/test (with PostgreSQL), migration check, frontend lint/build, container image build
 Dockerfile                               Production image: API serving the built frontend (any cloud)
