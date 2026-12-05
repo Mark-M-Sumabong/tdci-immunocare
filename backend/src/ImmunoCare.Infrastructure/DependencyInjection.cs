@@ -97,6 +97,11 @@ public static class DependencyInjection
         services.AddScoped<IMedicalRequestLookups, MedicalRequestLookups>();
         services.AddScoped<IMedicalRequestRecommendations, MedicalRequestRecommendationService>();
         services.AddScoped<IStandardLookupSync, StandardLookupSync>();
+        services.AddScoped<IServiceCoverageStore, ServiceCoverageStore>();
+        services.AddScoped<IServiceCoverageDrafts, ServiceCoverageDraftService>();
+        services.AddScoped<IServiceCoverageLookups, ServiceCoverageLookups>();
+        services.AddScoped<IPackageRecommendations, PackageRecommendationService>();
+        services.AddScoped<IStandardServiceCoverageSync, StandardServiceCoverageSync>();
 
         return services;
     }

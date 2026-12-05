@@ -22,7 +22,8 @@ internal sealed class DemoDataSeeder(
     ImmunoCareDbContext db,
     TimeProvider clock,
     ChangeHistoryScope changeHistory,
-    IStandardLookupSync standardLookups) : IDemoDataSeeder
+    IStandardLookupSync standardLookups,
+    IStandardServiceCoverageSync standardServiceCoverage) : IDemoDataSeeder
 {
     private const int RandomSeed = 20260625;
 
@@ -174,6 +175,8 @@ internal sealed class DemoDataSeeder(
         // Every client gets the standard purposes and requesting units.
         await standardLookups.SyncClientAsync(demo.Id, cancellationToken);
         await standardLookups.SyncClientAsync(empty.Id, cancellationToken);
+        await standardServiceCoverage.SyncClientAsync(demo.Id, cancellationToken);
+        await standardServiceCoverage.SyncClientAsync(empty.Id, cancellationToken);
         var purposeIds = await db.MedicalRequestPurposes.IgnoreQueryFilters()
             .Where(p => p.ClientId == demo.Id).ToDictionaryAsync(p => p.Code, p => p.Id, cancellationToken);
         var hrUnitId = await db.RequestingUnits.IgnoreQueryFilters()
@@ -201,6 +204,9 @@ internal sealed class DemoDataSeeder(
         db.RequestNumberCounters.AddRange(counters);
         db.Vessels.AddRange(vessels);
         db.CrewDeployments.AddRange(deployments);
+        // The demo client's coverage policy (fictional): company covered by default. The empty client has none,
+        // like a real client whose policy hasn't been decided (docs/architecture/medical-request-draft.md, 11.10).
+        db.CoveragePolicies.Add(new CoveragePolicy { ClientId = demo.Id, CoverageType = CoverageType.CompanyCovered });
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -217,6 +223,7 @@ internal sealed class DemoDataSeeder(
             ["ReadinessSnapshots"] = snapshots.Count,
             ["Vessels"] = vessels.Count,
             ["CrewDeployments"] = deployments.Count,
+            ["CoveragePolicies"] = 1,
         });
     }
 

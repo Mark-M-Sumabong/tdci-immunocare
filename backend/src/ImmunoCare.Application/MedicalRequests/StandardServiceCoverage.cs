@@ -56,3 +56,16 @@ public sealed record StandardPackage(
 
 /// <param name="IsConditional">"If required".</param>
 public sealed record StandardInclusion(string Name, bool IsConditional);
+
+/// <summary>
+/// Adds the standard service types and packages (<see cref="StandardServiceCoverage"/>) a client is missing, by
+/// code. Existing rows are never changed, and a package's service types and inclusions are written only when the
+/// package itself is added, so a client's own edits are kept. Run after <see cref="IStandardLookupSync"/>: a package
+/// refers to its purpose. Safe to run any number of times.
+/// </summary>
+public interface IStandardServiceCoverageSync
+{
+    Task SyncAllClientsAsync(CancellationToken cancellationToken);
+
+    Task SyncClientAsync(int clientId, CancellationToken cancellationToken);
+}

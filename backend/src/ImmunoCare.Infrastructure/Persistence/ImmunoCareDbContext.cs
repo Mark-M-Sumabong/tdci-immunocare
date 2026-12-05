@@ -39,6 +39,18 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
     /// <summary>Last request number per client and year (changed through SQL only; see RequestNumbers).</summary>
     public DbSet<RequestNumberCounter> RequestNumberCounters => Set<RequestNumberCounter>();
 
+    public DbSet<MedicalServiceType> MedicalServiceTypes => Set<MedicalServiceType>();
+
+    public DbSet<MedicalPackage> MedicalPackages => Set<MedicalPackage>();
+
+    public DbSet<MedicalPackageServiceType> MedicalPackageServiceTypes => Set<MedicalPackageServiceType>();
+
+    public DbSet<MedicalPackageInclusion> MedicalPackageInclusions => Set<MedicalPackageInclusion>();
+
+    public DbSet<MedicalRequestService> MedicalRequestServices => Set<MedicalRequestService>();
+
+    public DbSet<CoveragePolicy> CoveragePolicies => Set<CoveragePolicy>();
+
     public DbSet<Vessel> Vessels => Set<Vessel>();
 
     public DbSet<CrewDeployment> CrewDeployments => Set<CrewDeployment>();
@@ -78,8 +90,6 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ImmunoCareDbContext).Assembly);
-        // Step 2 (Service & Coverage): mapped by the Module 2 migration, which removes this line.
-        modelBuilder.Ignore<Domain.Medical.MedicalRequestService>();
 
         var configureClientOwned = typeof(ImmunoCareDbContext)
             .GetMethod(nameof(ConfigureClientOwned), BindingFlags.NonPublic | BindingFlags.Instance)!;

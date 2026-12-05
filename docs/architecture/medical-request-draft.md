@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Contract accepted with the proposed answers to section 7 (2026-12-05). Modules 1–2 committed in b466eb5, Module 3 (API) in 96501fa, Module 4 in 587f948, Module 5 in c58f25b, Module 6 in ca24fd2. Module 7 in 7952473: Step 1 complete. **Step 2 (Service & Coverage): contract in section 11, accepted with the proposed answers to 11.10 (2026-12-06). Module 1 (domain and application) built, awaiting review.** Frontend modules are documented in [docs/modules](../modules/README.md#create-medical-request) |
+| **Status** | Contract accepted with the proposed answers to section 7 (2026-12-05). Modules 1–2 committed in b466eb5, Module 3 (API) in 96501fa, Module 4 in 587f948, Module 5 in c58f25b, Module 6 in ca24fd2. Module 7 in 7952473: Step 1 complete. **Step 2 (Service & Coverage): contract in section 11, accepted with the proposed answers to 11.10 (2026-12-06). Module 1 (domain and application) committed in 307947e. Module 2 (database: tables, seed, migration `MedicalRequestServiceCoverage` and the stores) built, awaiting review.** Frontend modules are documented in [docs/modules](../modules/README.md#create-medical-request) |
 | **Scope** | Step 1 "Request Details" of the 5-step Create Medical Request wizard, saving and reloading a draft, the lookups Step 1 needs, and a static recommendations stub |
 | **Out of scope** | Steps 2–5, submitting a request, approvals, attachments, notifications, real AI |
 | **Template feature** | User administration (Module 11): `UsersController` → `IUserAdministration` → `UserAdministration`; `frontend/src/api/administration.ts` and `UsersPage.tsx` |
@@ -388,7 +388,7 @@ npm.cmd run build
 
 **Result on 2026-12-06** (commit ca24fd2 plus the Module 7 changes):
 - The build is clean. 110 unit and 116 integration tests pass. There are no pending model changes. Frontend lint and build pass.
-- The 25 real-PostgreSQL tests skip locally unless `IMMUNOCARE_TEST_DATABASE` points at a server where a test login may create databases. CI runs them against a throwaway PostgreSQL 18, and they pass there.
+- The real-PostgreSQL tests (35 after Step 2, Module 2) skip locally unless `IMMUNOCARE_TEST_DATABASE` points at a server where a test login may create databases. CI runs them against a throwaway PostgreSQL 18, and they pass there.
 - The container image build (`docker build`) runs only in CI.
 - CI is green on every module commit.
 
@@ -481,7 +481,7 @@ The standard service types and the PEME package are added for every client by th
 |---|---|---|
 | `PackageId` | int? | A package of the same client |
 | `CoverageType` | enum? (`CompanyCovered`, `PartiallyCovered`, `SelfPay`) | Null until chosen |
-| `CompanySharePercent` | smallint? | 1–99 (check constraint); stored only with `PartiallyCovered`, otherwise null |
+| `CompanySharePercent` | integer? | 1–99 (check constraint); stored only with `PartiallyCovered`, otherwise null |
 | `CoverageOverriddenFromPolicy` | bool, default false | **Set by the server**, never taken from the body: true when a policy default exists and the chosen coverage (or share) differs from it |
 
 **Policy lookup** (`coverage-default`): the active policy for the purpose, else the client's default row, else none (no preselection, no hint). The crew member is checked (404 if not visible) but not used yet, since no crew attributes exist to base a policy on. `TODO(coverage-policy)`: per-crew rules (contract type, rank) when that data exists.
