@@ -179,7 +179,7 @@ public sealed class ChangeHistoryTests(TestDatabase database)
         await db.SaveChangesAsync();
 
         var row = await database.ScalarAsync<string>($"""
-            SELECT "Action" || ' ' || "ClientId" || ' ' || "UserId" || ' ' || ("Changes" ->> 'Name')
+            SELECT "Action" || ' ' || "ClientId" || ' ' || "UserId" || ' ' || ("Changes" -> 'Name' ->> 'new')
             FROM "AuditLogs" WHERE "EntityType" = 'Clinics' AND "EntityId" = {clinic.Id}
             """);
         Assert.Equal($"Insert {database.NewClientId} {database.DemoUserId} History Test Clinic", row);
