@@ -78,6 +78,8 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ImmunoCareDbContext).Assembly);
+        // Step 2 (Service & Coverage): mapped by the Module 2 migration, which removes this line.
+        modelBuilder.Ignore<Domain.Medical.MedicalRequestService>();
 
         var configureClientOwned = typeof(ImmunoCareDbContext)
             .GetMethod(nameof(ConfigureClientOwned), BindingFlags.NonPublic | BindingFlags.Instance)!;

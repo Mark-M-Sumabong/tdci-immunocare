@@ -49,6 +49,24 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
 
     public string? Remarks { get; set; }
 
+    /// <summary>The medical services selected in Step 2 (none until then).</summary>
+    public List<MedicalRequestService> Services { get; set; } = [];
+
+    /// <summary>The procedure or package chosen in Step 2, if any.</summary>
+    public int? PackageId { get; set; }
+
+    /// <summary>Who pays (Step 2); null until chosen.</summary>
+    public CoverageType? CoverageType { get; set; }
+
+    /// <summary>The company's share in percent (1–99); only with <see cref="Medical.CoverageType.PartiallyCovered"/>.</summary>
+    public int? CompanySharePercent { get; set; }
+
+    /// <summary>
+    /// True when the client has a coverage policy for this request and the chosen coverage differs from it. Worked
+    /// out by the application from the policy, never taken from the browser.
+    /// </summary>
+    public bool CoverageOverriddenFromPolicy { get; set; }
+
     /// <summary>Clinic handling the request, once scheduled.</summary>
     public int? ClinicId { get; set; }
 
@@ -89,6 +107,69 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
 
         Apply(details, clientToday);
     }
+
+    /// <summary>
+    /// Replaces Step 2's services, package and coverage. Only drafts can be changed. These checks hold in both
+    /// validation modes; the stricter "advance" rules (a service chosen, the package valid, the coverage complete)
+    /// are checked by the application before it calls this, because they need the client's data.
+    /// </summary>
+    public void UpdateServiceCoverage(ServiceCoverageDetails details)
+    {
+        if (Stage != MedicalRequestStage.Draft)
+        {
+            throw new InvalidOperationException($"Request {RequestNumber} is {Stage}, not a draft; it can no longer be edited.");
+        }
+
+        if (details.Services.Any(s => s.ServiceTypeId <= 0) || details.PackageId <= 0)
+        {
+            throw new ArgumentException("A reference is missing.", nameof(details));
+        }
+
+        if (details.Services.Select(s => s.ServiceTypeId).Distinct().Count() != details.Services.Count)
+        {
+            throw new ArgumentException("A service type is selected twice.", nameof(details));
+        }
+
+        if (details.Services.Any(s => MedicalRequestText.Normalize(s.OtherText)?.Length > MedicalRequestService.OtherTextMaxLength))
+        {
+            throw new ArgumentException("A service description is too long.", nameof(details));
+        }
+
+        if (details.CoverageType is { } coverage && !Enum.IsDefined(coverage))
+        {
+            throw new ArgumentException("Unknown coverage type.", nameof(details));
+        }
+
+        var share = details.CoverageType == Medical.CoverageType.PartiallyCovered ? details.CompanySharePercent : null;
+        if (share is < MinCompanySharePercent or > MaxCompanySharePercent)
+        {
+            throw new ArgumentException($"The company share must be between {MinCompanySharePercent} and {MaxCompanySharePercent}%.", nameof(details));
+        }
+
+        // Keep the rows of services that stay selected, so the change history shows only what really changed.
+        var selected = details.Services.ToDictionary(s => s.ServiceTypeId, s => MedicalRequestText.Normalize(s.OtherText));
+        Services.RemoveAll(s => !selected.ContainsKey(s.ServiceTypeId));
+        foreach (var (serviceTypeId, otherText) in selected)
+        {
+            var existing = Services.Find(s => s.ServiceTypeId == serviceTypeId);
+            if (existing is null)
+            {
+                Services.Add(new MedicalRequestService { ClientId = ClientId, ServiceTypeId = serviceTypeId, OtherText = otherText });
+            }
+            else if (existing.OtherText != otherText)
+            {
+                existing.OtherText = otherText;
+            }
+        }
+
+        PackageId = details.PackageId;
+        CoverageType = details.CoverageType;
+        CompanySharePercent = share;
+        CoverageOverriddenFromPolicy = details.CoverageType is not null && details.OverriddenFromPolicy;
+    }
+
+    public const int MinCompanySharePercent = 1;
+    public const int MaxCompanySharePercent = 99;
 
     private void Apply(MedicalRequestDraftDetails details, DateOnly clientToday)
     {
@@ -147,6 +228,21 @@ public sealed record MedicalRequestDraftDetails(
     int RequestingUnitId,
     DateOnly TargetCompletionDate,
     string? Remarks);
+
+/// <summary>
+/// Step 2's values for a draft, already validated against the client's data. <see cref="SelectedService.OtherText"/>
+/// is set only for a service type that needs a description.
+/// </summary>
+/// <param name="OverriddenFromPolicy">The chosen coverage differs from the client's policy default (11.3).</param>
+public sealed record ServiceCoverageDetails(
+    IReadOnlyList<SelectedService> Services,
+    int? PackageId,
+    CoverageType? CoverageType,
+    int? CompanySharePercent,
+    bool OverriddenFromPolicy);
+
+/// <summary>A selected service type, with the description for "Other Medical".</summary>
+public sealed record SelectedService(int ServiceTypeId, string? OtherText);
 
 /// <summary>How free text is stored: trimmed, and empty text as null.</summary>
 public static class MedicalRequestText

@@ -14,6 +14,14 @@ internal sealed class MedicalRequestConfiguration : IEntityTypeConfiguration<Med
         builder.Property(r => r.RequestTypeOtherText).HasMaxLength(MedicalRequest.RequestTypeOtherTextMaxLength);
         builder.Property(r => r.Remarks).HasMaxLength(MedicalRequest.RemarksMaxLength);
 
+        // Step 2 (Service & Coverage): the domain has these since Module 1; their tables and columns arrive with the
+        // Module 2 migration, which replaces these lines with their mapping.
+        builder.Ignore(r => r.Services);
+        builder.Ignore(r => r.PackageId);
+        builder.Ignore(r => r.CoverageType);
+        builder.Ignore(r => r.CompanySharePercent);
+        builder.Ignore(r => r.CoverageOverriddenFromPolicy);
+
         // PostgreSQL's xmin system column: changes on every update, so a stale save is detected.
         builder.Property(r => r.Version).IsRowVersion();
 

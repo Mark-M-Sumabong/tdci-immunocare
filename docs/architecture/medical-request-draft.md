@@ -1,8 +1,8 @@
-# Create Medical Request: Step 1 and Drafts (API Contract)
+# Create Medical Request: Drafts, Step 1 and Step 2 (API Contract)
 
 | | |
 |---|---|
-| **Status** | Contract accepted with the proposed answers to section 7 (2026-12-05). Modules 1–2 committed in b466eb5, Module 3 (API) in 96501fa, Module 4 in 587f948, Module 5 in c58f25b, Module 6 in ca24fd2. Module 7 (sections 8–10: what was built, verification, open TODOs) built, awaiting review. Frontend modules are documented in [docs/modules](../modules/README.md#create-medical-request) |
+| **Status** | Contract accepted with the proposed answers to section 7 (2026-12-05). Modules 1–2 committed in b466eb5, Module 3 (API) in 96501fa, Module 4 in 587f948, Module 5 in c58f25b, Module 6 in ca24fd2. Module 7 in 7952473: Step 1 complete. **Step 2 (Service & Coverage): contract in section 11, accepted with the proposed answers to 11.10 (2026-12-06). Module 1 (domain and application) built, awaiting review.** Frontend modules are documented in [docs/modules](../modules/README.md#create-medical-request) |
 | **Scope** | Step 1 "Request Details" of the 5-step Create Medical Request wizard, saving and reloading a draft, the lookups Step 1 needs, and a static recommendations stub |
 | **Out of scope** | Steps 2–5, submitting a request, approvals, attachments, notifications, real AI |
 | **Template feature** | User administration (Module 11): `UsersController` → `IUserAdministration` → `UserAdministration`; `frontend/src/api/administration.ts` and `UsersPage.tsx` |
@@ -436,3 +436,167 @@ Two drafts with the remark "E2E test draft" remain in the developer database.
 - **Discarding a draft** (`Cancelled`) and a "My drafts" list come with My Requests.
 - **Other languages:** only English seeds exist, and AI Assist shows the API's English text.
 - **Developer databases seeded before Module 2** have no vessels or assignments, so the assignment list is always empty there. Reseed (drop and recreate the database, then `--seed-demo-data`) to get demo assignments.
+
+## 11. Step 2: Service & Coverage
+
+Step 2 adds the medical services, the package and the coverage to a draft. This section is Module 0 of the Step 2 task. **Accepted on 2026-12-06 with the proposed answers to 11.10.**
+
+### 11.1 What exists today
+
+| Needed for | Existing data | Finding |
+|---|---|---|
+| Service types | None. The closest are the six **purposes** (2.2) and the dashboard's `MedicalRequestType` enum | New table. Its standard rows use **the same codes as the purposes**, so a purpose can preselect its service without a mapping table |
+| Packages and inclusions | None | New tables |
+| Coverage / entitlement policy | None. `CrewMembers` has no employment type, contract or rank category (only a free-text `Position`), and `Clients` has no policy settings | **No policy data exists.** A minimal model is proposed in 11.3; its values are a business decision (11.10) |
+| Recommendations | `RecommendationRules` (4.8): fixed rules per purpose code, `packageAvailable: false` | The package recommendation is a second stub beside it |
+
+The Step 1 conventions apply unchanged (section 1): one database with `ClientId` from the token instead of `SynapseClient_{Code}`, `[RequirePermission]` instead of the Level 3 evaluator, the change-history interceptor for success auditing, `access.denied` for denials, and EF Core migrations with the idempotent script CI publishes for review. **Names follow Step 1:** the task's `employeeId` is `crewMemberId` and `deploymentAssignmentId` is `deploymentId`.
+
+### 11.2 Assumptions from the task
+
+| Assumption | Proposal |
+|---|---|
+| Partially Covered reveals "Company share %" (1–99), crew share = the remainder | Confirmed as proposed; stored as `CompanySharePercent`, shown as "Company 70% · Crew 30%" |
+| Request Summary gains Services, Package and Coverage rows | Yes: three rows, shown as "—" until chosen |
+| Purpose → preselected services | The service type with **the same code** as the purpose (PEME → PEME, … OTHER → Other Medical). Applied only while the draft has no services yet, so a returning user's choice is never overwritten |
+
+### 11.3 Data model
+
+All new tables are client-owned, with the standard audit fields and same-client composite foreign keys, and are in the change history.
+
+| Table | Columns | Standard rows (English) |
+|---|---|---|
+| `MedicalServiceTypes` | `Code` (unique per client), `Name`, `Description`, `RequiresOtherText`, `SortOrder`, `IsActive` | Name and description, as on the cards: `PEME` PEME / Pre-Employment Medical Examination; `FIT-TO-WORK` Fit to Work / Return to Work / Fitness Check; `PERIODIC` Periodic Medical / Annual / Regular; `VACCINATION` Vaccination / Immunization; `DIAGNOSTIC` Diagnostic Tests / X-ray, ECG, Lab, etc.; `OTHER` Other Medical / Specify, with `RequiresOtherText` |
+| `MedicalPackages` | `Code` (unique per client), `Name`, `Description`, `PurposeId` (null = any purpose), `SortOrder`, `IsActive` | `PEME-SEAFARER-STD` Standard PEME Package – Seafarer (STCW / Flag State Compliant), purpose PEME |
+| `MedicalPackageServiceTypes` | `PackageId`, `ServiceTypeId`; unique pair | PEME package → PEME |
+| `MedicalPackageInclusions` | `PackageId`, `Name` (200), `IsConditional` ("if required"), `SortOrder` | Medical History & Physical Exam; Laboratory Tests (CBC, Urinalysis, etc.); Chest X-ray; ECG; Vision & Hearing Test; Drug & Alcohol Test (conditional); Seafarer Medical Certificate (STCW / Flag State); Digital Results to ImmunoCare |
+| `MedicalRequestServices` | `MedicalRequestId`, `ServiceTypeId`, `OtherText` (200, only for a type with `RequiresOtherText`); unique pair | — |
+| `CoveragePolicies` (**proposed minimal model**) | `PurposeId` (null = the client's default), `CoverageType`, `CompanySharePercent` (only for PartiallyCovered), `IsActive`; at most one active row per client and purpose | See 11.10, question 1 |
+
+The standard service types and the PEME package are added for every client by the migration and by the start-up sync, exactly like purposes and units (2.2): the sync only adds missing codes and never changes a client's edited rows.
+
+**`MedicalRequests` gains:**
+
+| Column | Type | Rule |
+|---|---|---|
+| `PackageId` | int? | A package of the same client |
+| `CoverageType` | enum? (`CompanyCovered`, `PartiallyCovered`, `SelfPay`) | Null until chosen |
+| `CompanySharePercent` | smallint? | 1–99 (check constraint); stored only with `PartiallyCovered`, otherwise null |
+| `CoverageOverriddenFromPolicy` | bool, default false | **Set by the server**, never taken from the body: true when a policy default exists and the chosen coverage (or share) differs from it |
+
+**Policy lookup** (`coverage-default`): the active policy for the purpose, else the client's default row, else none (no preselection, no hint). The crew member is checked (404 if not visible) but not used yet, since no crew attributes exist to base a policy on. `TODO(coverage-policy)`: per-crew rules (contract type, rank) when that data exists.
+
+### 11.4 Rules: draft mode and advance mode
+
+| Rule | Draft (Save as Draft) | Advance (Next) |
+|---|---|---|
+| Each service type exists, is active, belongs to the client (a duplicate id counts once) | ✓ | ✓ |
+| Other text at most 200 characters; ignored and stored as null unless Other is selected | ✓ | ✓ |
+| Package exists and belongs to the client | ✓ | ✓ |
+| Company share 1–99 when given; ignored unless PartiallyCovered | ✓ | ✓ |
+| At least one service | — | ✓ |
+| Other selected → its text is required | — | ✓ |
+| Package is required (see 11.10, question 2) and valid for the services and the purpose | — | ✓ |
+| Coverage is required; PartiallyCovered requires the share | — | ✓ |
+
+**Package validity (proposed):** a package is valid when it is active, its `PurposeId` is null or the draft's purpose, and **all of its service types are among the selected services**. The package list (`lookups/packages`) offers exactly the valid packages.
+
+A Step 1 change of purpose doesn't touch Step 2's values. If the package is no longer valid, Step 2 shows the clearing notice and Next refuses it.
+
+### 11.5 Endpoints
+
+Same base path, conventions and permissions as section 4 (`medical-requests.view` **and** `medical-requests.create`).
+
+**`GET lookups/service-types`**
+```json
+[ { "id": 1, "code": "PEME", "name": "PEME", "description": "Pre-Employment Medical Examination", "requiresOtherText": false },
+  { "id": 6, "code": "OTHER", "name": "Other Medical", "description": "Specify", "requiresOtherText": true } ]
+```
+
+**`GET lookups/packages?serviceTypeIds=1,4&purposeId=1`**: the valid packages for that selection (11.4), by sort order.
+```json
+[ { "id": 3, "code": "PEME-SEAFARER-STD", "name": "Standard PEME Package – Seafarer (STCW / Flag State Compliant)", "serviceTypeIds": [1] } ]
+```
+
+**`GET lookups/packages/{id}`**: one package with its inclusions; 404 if not visible.
+```json
+{ "id": 3, "code": "PEME-SEAFARER-STD", "name": "Standard PEME Package – Seafarer (STCW / Flag State Compliant)",
+  "description": null, "purposeId": 1, "serviceTypeIds": [1],
+  "inclusions": [ { "name": "Medical History & Physical Exam", "conditional": false },
+                  { "name": "Drug & Alcohol Test", "conditional": true } ] }
+```
+
+**`GET coverage-default?crewMemberId=458&purposeId=1`**: 404 if the crew member or purpose isn't visible.
+```json
+{ "coverageType": "CompanyCovered", "companySharePercent": null, "source": "purpose" }
+```
+`source` is `purpose` or `client`. When no policy applies: `{ "coverageType": null, "companySharePercent": null, "source": null }`.
+
+**`PUT drafts/{id}/service-coverage`**: replaces Step 2's values.
+```json
+{ "version": 884213, "mode": "advance",
+  "serviceTypeIds": [1], "otherServiceText": null,
+  "packageId": 3, "coverageType": "PartiallyCovered", "companySharePercent": 70 }
+```
+- `mode`: `draft` or `advance` (11.4).
+- **200 OK:** `{ "id", "requestNumber", "status", "version" }` as in 4.6.
+- **400**, **404**, **409** `stale-version` / `not-a-draft`: as in 4.6.
+
+**`GET drafts/{id}`** (4.7) gains:
+```json
+"services": [ { "serviceTypeId": 1, "code": "PEME", "name": "PEME" } ],
+"otherServiceText": null,
+"package": { "id": 3, "name": "Standard PEME Package – Seafarer (STCW / Flag State Compliant)" },
+"coverageType": "PartiallyCovered", "companySharePercent": 70, "coverageOverriddenFromPolicy": true,
+"serviceCoverageComplete": true
+```
+`serviceCoverageComplete` says whether Step 2 passes the advance rules, so a reopened draft can mark Step 2 as done in the stepper. Deactivated lookups still show their names.
+
+**`GET recommendations/package?crewMemberId=458&purposeId=1&deploymentId=31`**: a static-rules stub, `TODO(recommendations)`. `deploymentId` is optional and checked (404 if it isn't the crew member's).
+```json
+{ "package": { "id": 3, "name": "Standard PEME Package – Seafarer (STCW / Flag State Compliant)" },
+  "serviceTypeIds": [1],
+  "explanation": "This package meets STCW and common flag state requirements for your deployment type.",
+  "highlights": [ { "code": "compliant", "text": "Complete and compliant for seafarer onboarding" },
+                  { "code": "turnaround", "text": "Typical turnaround: 2–4 working days" },
+                  { "code": "coverage", "text": "Covers required exams, tests and certification" } ] }
+```
+`package` is null (and the lists empty) when no rule applies: the panel's empty state. Rule for now: purpose PEME → the standard PEME package.
+
+### 11.6 Validation keys
+
+| Key | Messages (English) |
+|---|---|
+| `serviceTypeIds` | Choose at least one medical service. / A selected service is not available. |
+| `otherServiceText` | Describe the other medical service. / At most 200 characters. |
+| `packageId` | Choose a procedure or package. / This package does not match the selected services. / This package is not available. |
+| `coverageType` | Choose the coverage. |
+| `companySharePercent` | Enter the company share. / The company share must be between 1 and 99%. |
+| `mode`, `version` | Required (no field on screen) |
+
+### 11.7 Permissions and audit
+
+- **No new permissions and no new grants.** Step 2 uses `medical-requests.view` and `medical-requests.create`, like Step 1.
+- **Success audit:** the change-history interceptor writes every changed column of `MedicalRequests` and every added or removed `MedicalRequestServices` row in the same transaction. A coverage change away from the policy default appears there as `CoverageType` and `CoverageOverriddenFromPolicy` changes (see 11.10, question 4).
+- **Denials:** `access.denied`, as for every endpoint (section 3).
+
+### 11.8 Endpoint naming
+
+The step gets its own action, **`UpdateServiceCoverage`** (`PUT drafts/{id}/service-coverage`), instead of widening `UpdateDraft`. `PUT drafts/{id}` replaces every Step 1 field, so adding Step 2 to it would make each step resend the other's values, and its two validation modes don't apply to Step 1.
+
+### 11.9 Changes to what Step 1 built (need approval)
+
+1. **`GET drafts/{id}`** gains the Step 2 fields (additive; Step 1 clients ignore them).
+2. **Frontend form:** the shared form gains Step 2's values, and `useDraftSaving.save()` becomes step-aware: it calls the endpoint of the current step, in `draft` mode for Save as Draft and `advance` mode for Next.
+3. **`wizardConfig.ts`** gains a `railPanel` per step, so Step 2 shows Package Recommendation instead of AI Assist.
+4. **`SelectableCardGroup`** gains a multi-select mode (Module 4); Step 1's single-select use is unchanged.
+5. **Reopening a draft** marks Step 2 as reached when `serviceCoverageComplete` is true.
+6. **AI Assist (Step 1)** keeps `packageAvailable: false`; its "View Recommended Package" button stays disabled. The package is recommended on Step 2.
+
+### 11.10 Decisions (accepted as proposed, 2026-12-06)
+
+1. **Coverage policy values.** Without data there is nothing to preselect. Proposal: the `CoveragePolicies` table above, with demo rows **in the demo seeder only** (fictional client): client default Company Covered. Real clients get no rows until someone decides their policy (an admin UI is out of scope), so they see no preselection and no hint.
+2. **Services without a package.** Only the PEME package is seeded, so Fit to Work, Vaccination and the others have none. Proposal: in advance mode the package is required **only when at least one valid package exists** for the selection; otherwise the step shows "No package for these services" and Next is allowed.
+3. **The certification inclusion's name.** The mockup's text isn't readable; proposed "Seafarer Medical Certificate (STCW / Flag State)".
+4. **Audit of a policy override.** Proposal: the change history (11.7) is the audit; no separate event. Alternative: also write a dedicated `medical-request.coverage-overridden` event.
+5. **`AGENTS.md`** doesn't exist in this repository; these modules follow the docs and the Step 1 conventions.
