@@ -31,8 +31,8 @@ Built in eight modules (0–7), each reviewed before the next. The API contract 
 | # | Module | Contents | Status | Document |
 |---|---|---|---|---|
 | 0–3 | Contract, domain, database, API | Draft requests, request numbers, lookups, `/api/medical-requests` endpoints, denial logging | Committed | [medical-request-draft.md](../architecture/medical-request-draft.md) |
-| 4 | Shared wizard and form components | Stepper, progress, footer; card and pill radio groups, server-side search box, text area with counter | Built, awaiting review | [medical-request-04-shared-components.md](medical-request-04-shared-components.md) |
-| 5 | Wizard skeleton | The Create Request page, route, steps and services | Planned | — |
+| 4 | Shared wizard and form components | Stepper, progress, footer; card and pill radio groups, server-side search box, text area with counter | Committed | [medical-request-04-shared-components.md](medical-request-04-shared-components.md) |
+| 5 | Wizard skeleton | The Create Request page, five steps (placeholders), shared form, API services and mocks | Built, awaiting review | [medical-request-05-wizard-skeleton.md](medical-request-05-wizard-skeleton.md) |
 | 6 | Step 1 and side panels | Request details form, Request Summary, AI Assist, Save as Draft | Planned | — |
 | 7 | Verification and docs | End-to-end checks and the final report | Planned | — |
 

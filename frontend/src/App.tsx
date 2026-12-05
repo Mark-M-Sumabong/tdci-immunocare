@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useSession } from './auth/sessionContext.ts'
+import { CreateMedicalRequestPage } from './features/medical-requests/create/CreateMedicalRequestPage.tsx'
 import { AppShell } from './layouts/AppShell.tsx'
 import { canOpen, findNavLabel, startPage } from './layouts/navigation.ts'
 import { ComingSoonPage } from './pages/ComingSoonPage.tsx'
@@ -33,6 +34,9 @@ export default function App() {
     switch (activeKey) {
       case 'dashboard':
         return <DashboardPage onNavigate={navigate} quickAccessRequest={quickAccessRequest} />
+      case 'medical-requests/create':
+        // Cancel goes back to where the user can see their requests; until My Requests exists, the start page.
+        return <CreateMedicalRequestPage onCancel={() => navigate(startPage(user.permissions) ?? 'dashboard')} />
       case 'settings/users':
         return <UsersPage />
       case 'settings/audit':
