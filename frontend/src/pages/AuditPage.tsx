@@ -38,6 +38,9 @@ const EVENT_LABELS: Record<string, string> = {
   'dashboard.viewed': 'Viewed the dashboard',
   'users.viewed': 'Viewed the user list',
   'audit.viewed': 'Read the audit log',
+  'access.denied': 'Was refused access',
+  'crew.searched': 'Searched crew',
+  'medical-request.viewed': 'Opened a medical request',
 }
 
 /** Tables in the change history (entity types), with a label for the screen. */

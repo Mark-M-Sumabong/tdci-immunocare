@@ -34,7 +34,8 @@ if (migrate)
     return await MigrateCommand.RunAsync(migrationServices, builder.Configuration, builder.Environment.IsDevelopment());
 }
 
-builder.Services.AddControllers();
+// Validation errors name fields as the JSON does (camelCase), so forms can show each error next to its field.
+builder.Services.AddControllers().UseJsonNamesInValidationErrors();
 builder.Services.AddOpenApi();
 
 // Every error response is RFC 9457 "problem details" JSON with a traceId to match the server log;
@@ -42,6 +43,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddImmunoCareHealthChecks();
+builder.Services.AddHostedService<StandardLookupRegistration>();
 builder.AddImmunoCareTelemetry();
 builder.AddImmunoCareAuthentication();
 

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Contract accepted with the proposed answers to section 7 (2026-12-05). Modules 1 (domain and application) and 2 (database) built and tested, awaiting review; uncommitted |
+| **Status** | Contract accepted with the proposed answers to section 7 (2026-12-05). Modules 1 (domain and application) and 2 (database) committed in b466eb5. Module 3 (API) built and tested, awaiting review; uncommitted |
 | **Scope** | Step 1 "Request Details" of the 5-step Create Medical Request wizard, saving and reloading a draft, the lookups Step 1 needs, and a static recommendations stub |
 | **Out of scope** | Steps 2–5, submitting a request, approvals, attachments, notifications, real AI |
 | **Template feature** | User administration (Module 11): `UsersController` → `IUserAdministration` → `UserAdministration`; `frontend/src/api/administration.ts` and `UsersPage.tsx` |
@@ -120,6 +120,7 @@ The task's `Submitted` is the existing `Requested`. Whether approval is a separa
 | Lookups, recommendations, create, update and get draft | `medical-requests.create` |
 
 - Today Administrator, Medical Officer and Crewing Officer have both permissions. Viewer has neither.
+- **Refusals are logged.** Every 403 to a signed-in user, on any endpoint, writes `access.denied` with the route template and the missing permission, e.g. `GET api/users: needs users.manage` (never ids, query values or search text). If that write fails the user still gets 403 and the error goes to the server log: a refusal shows no data, so it doesn't fail closed. 401s aren't logged here; sign-ins have their own events.
 - **Who may open a draft:** only its creator (`CreatedBy` = the signed-in user). Other users, including other users of the same client, get 404. Drafts are work in progress. A shared "team drafts" view can come with My Requests and Team Requests.
 
 ## 4. Endpoints
@@ -281,7 +282,7 @@ A **static-rules stub** (`TODO(recommendations)`). The answer depends only on th
 
 ## 5. Validation (shared by the API and the Step 1 form)
 
-All the keys below are camelCase JSON field names. **Module 3** makes the API's automatic validation use the same names (`SystemTextJsonValidationMetadataProvider`), so the `errors` keys always match the form fields.
+All the keys below are camelCase JSON field names. **Module 3** makes the API's automatic validation use the same names, so the `errors` keys always match the form fields: every automatic 400 renames its keys to the camelCase JSON name (`ValidationErrors` in the API project; MVC's `SystemTextJsonValidationMetadataProvider` doesn't rename errors of record constructor parameters). A value the JSON reader can't convert, such as `"targetCompletionDate": "next friday"`, is reported under its field (`targetCompletionDate`, not `$.targetCompletionDate`) with "This value is not valid."; an unreadable body is reported under `$`. An empty POST or PUT body is answered with every missing field.
 
 | Key | Rule | Message (English) |
 |---|---|---|

@@ -53,6 +53,9 @@ Not recorded as changes:
 | `dashboard.viewed` | The dashboard was shown | `CrewMember`: the crew members named on it |
 | `users.viewed` | The user list was shown | `User`: the users listed |
 | `audit.viewed` | Someone read the change history or the access log (with the filter used) | — |
+| `access.denied` | A signed-in user got 403 (`Detail`: route template and missing permission). Added with Create Medical Request, Module 3 | — |
+| `crew.searched` | The Create Medical Request crew search ran (the search text is not logged). Module 3 | `CrewMember`: the crew members returned |
+| `medical-request.viewed` | A medical request draft was opened. Module 3 | `CrewMember`: its crew member |
 
 Every entry also records the user, the client, the IP address and the trace id.
 
