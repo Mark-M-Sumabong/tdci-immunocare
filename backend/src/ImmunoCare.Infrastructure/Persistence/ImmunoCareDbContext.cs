@@ -5,6 +5,7 @@ using ImmunoCare.Domain.Clients;
 using ImmunoCare.Domain.Clinics;
 using ImmunoCare.Domain.Common;
 using ImmunoCare.Domain.Crew;
+using ImmunoCare.Domain.Deployments;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Domain.Readiness;
 using ImmunoCare.Domain.Users;
@@ -30,6 +31,17 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
     public DbSet<Clinic> Clinics => Set<Clinic>();
 
     public DbSet<MedicalRequest> MedicalRequests => Set<MedicalRequest>();
+
+    public DbSet<MedicalRequestPurpose> MedicalRequestPurposes => Set<MedicalRequestPurpose>();
+
+    public DbSet<RequestingUnit> RequestingUnits => Set<RequestingUnit>();
+
+    /// <summary>Last request number per client and year (changed through SQL only; see RequestNumbers).</summary>
+    public DbSet<RequestNumberCounter> RequestNumberCounters => Set<RequestNumberCounter>();
+
+    public DbSet<Vessel> Vessels => Set<Vessel>();
+
+    public DbSet<CrewDeployment> CrewDeployments => Set<CrewDeployment>();
 
     public DbSet<Appointment> Appointments => Set<Appointment>();
 

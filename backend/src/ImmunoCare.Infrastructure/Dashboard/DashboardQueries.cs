@@ -12,7 +12,7 @@ namespace ImmunoCare.Infrastructure.Dashboard;
 /// query filters limit every query to it). Only active crew (and their records) count.
 /// "Today" and the period use the client's own time zone; timestamps are stored in UTC.
 /// </summary>
-internal sealed class DashboardQueries(ImmunoCareDbContext db, TimeProvider clock, ICurrentClient currentClient)
+internal sealed class DashboardQueries(ImmunoCareDbContext db, ClientCalendars calendars)
     : IDashboardQueries
 {
     public const int TrendMonths = 6;
@@ -25,7 +25,7 @@ internal sealed class DashboardQueries(ImmunoCareDbContext db, TimeProvider cloc
 
     public async Task<DashboardResponse> GetAsync(CancellationToken cancellationToken)
     {
-        var calendar = await GetClientCalendarAsync(cancellationToken);
+        var calendar = await calendars.GetAsync(cancellationToken);
         var now = calendar.Now;
         var today = calendar.Today;
         var period = new DashboardPeriod(new DateOnly(today.Year, 1, 1), today);
@@ -68,7 +68,8 @@ internal sealed class DashboardQueries(ImmunoCareDbContext db, TimeProvider cloc
             validCrewByType.Values.Sum(), totalCrew * Enum.GetValues<CertificateType>().Length);
 
         // Requests.
-        var requests = db.MedicalRequests.AsNoTracking().Where(r => r.CrewMember.IsActive);
+        // Drafts are not requests yet: they count nowhere.
+        var requests = db.MedicalRequests.AsNoTracking().Where(r => r.CrewMember.IsActive && r.Stage != MedicalRequestStage.Draft);
         var openByStage = await requests
             .Where(r => r.Stage != MedicalRequestStage.Completed)
             .GroupBy(r => r.Stage)
@@ -180,7 +181,7 @@ internal sealed class DashboardQueries(ImmunoCareDbContext db, TimeProvider cloc
 
         var completed = await requests
             .Where(r => r.CompletedAt >= previousStart)
-            .Select(r => new { r.RequestedAt, CompletedAt = r.CompletedAt!.Value })
+            .Select(r => new { RequestedAt = r.RequestedAt!.Value, CompletedAt = r.CompletedAt!.Value })
             .ToListAsync(cancellationToken);
 
         double? AverageDays(Func<DateTimeOffset, bool> inWindow)
@@ -255,18 +256,5 @@ internal sealed class DashboardQueries(ImmunoCareDbContext db, TimeProvider cloc
             DashboardLabels.CaseStatus(c.Status),
             c.DueDate,
             c.CrewMemberId)).ToList());
-    }
-
-    /// <summary>The current client's calendar. "Now" stays in UTC, which Npgsql requires for timestamptz parameters.</summary>
-    private async Task<ClientCalendar> GetClientCalendarAsync(CancellationToken cancellationToken)
-    {
-        var clientId = currentClient.ClientId
-            ?? throw new InvalidOperationException("The dashboard needs a current client.");
-        var timeZoneId = await db.Clients.AsNoTracking()
-            .Where(c => c.Id == clientId)
-            .Select(c => c.TimeZoneId)
-            .SingleAsync(cancellationToken);
-
-        return new ClientCalendar(TimeZoneInfo.FindSystemTimeZoneById(timeZoneId), clock.GetUtcNow());
     }
 }

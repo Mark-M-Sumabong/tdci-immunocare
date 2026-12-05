@@ -3,6 +3,8 @@ using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.Authentication;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.Dashboard;
+using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Infrastructure.MedicalRequests;
 using ImmunoCare.Domain.Users;
 using ImmunoCare.Infrastructure.Auditing;
 using ImmunoCare.Infrastructure.Authentication;
@@ -86,7 +88,15 @@ public static class DependencyInjection
         services.AddScoped<IDatabaseConnectivityCheck, DatabaseConnectivityCheck>();
         services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
         services.AddScoped<IDemoDataSeeder, DemoDataSeeder>();
+        services.AddScoped<ClientCalendars>();
         services.AddScoped<IDashboardQueries, DashboardQueries>();
+
+        // Create Medical Request: drafts and the choices Step 1 offers.
+        services.AddScoped<IMedicalRequestDraftStore, MedicalRequestDraftStore>();
+        services.AddScoped<IMedicalRequestDrafts, MedicalRequestDraftService>();
+        services.AddScoped<IMedicalRequestLookups, MedicalRequestLookups>();
+        services.AddScoped<IMedicalRequestRecommendations, MedicalRequestRecommendationService>();
+        services.AddScoped<IStandardLookupSync, StandardLookupSync>();
 
         return services;
     }

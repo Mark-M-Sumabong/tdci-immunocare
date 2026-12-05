@@ -1,0 +1,155 @@
+using ImmunoCare.Application.Abstractions;
+using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Domain.Deployments;
+using ImmunoCare.Domain.Medical;
+using ImmunoCare.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace ImmunoCare.Infrastructure.MedicalRequests;
+
+/// <summary>
+/// Drafts in the database. Every query is limited to the current client by the DbContext's filters, and to the
+/// current user's own drafts here: another user's draft is reported as not found. The change history of each
+/// save is written in the same transaction by the change-history interceptor (Module 12a).
+/// </summary>
+internal sealed class MedicalRequestDraftStore(
+    ImmunoCareDbContext db,
+    ClientCalendars calendars,
+    ICurrentClient currentClient,
+    ICurrentUser currentUser) : IMedicalRequestDraftStore
+{
+    public async Task<DateOnly> GetClientTodayAsync(CancellationToken cancellationToken) =>
+        (await calendars.GetAsync(cancellationToken)).Today;
+
+    public async Task<DraftReferenceFacts> CheckReferencesAsync(ParsedDraft draft, CancellationToken cancellationToken)
+    {
+        var crewMemberAvailable = await db.CrewMembers.AnyAsync(c => c.Id == draft.CrewMemberId && c.IsActive, cancellationToken);
+        var reportingType = await db.MedicalRequestPurposes
+            .Where(p => p.Id == draft.PurposeId && p.IsActive)
+            .Select(p => (MedicalRequestType?)p.ReportingType)
+            .SingleOrDefaultAsync(cancellationToken);
+        var unitAvailable = await db.RequestingUnits.AnyAsync(u => u.Id == draft.RequestingUnitId && u.IsActive, cancellationToken);
+        var deploymentMatches = draft.DeploymentId is not { } deploymentId
+            || await db.CrewDeployments.AnyAsync(
+                d => d.Id == deploymentId
+                     && d.CrewMemberId == draft.CrewMemberId
+                     && (d.Status == DeploymentStatus.Planned || d.Status == DeploymentStatus.Onboard),
+                cancellationToken);
+
+        return new DraftReferenceFacts(crewMemberAvailable, reportingType, unitAvailable, deploymentMatches);
+    }
+
+    public async Task<DraftSaved> CreateAsync(MedicalRequestDraftDetails details, DateOnly clientToday, CancellationToken cancellationToken)
+    {
+        var clientId = currentClient.ClientId ?? throw new InvalidOperationException("Creating a draft needs a current client.");
+        if (currentUser.UserId is null)
+        {
+            throw new InvalidOperationException("Creating a draft needs a signed-in user.");
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var number = await RequestNumbers.NextAsync(db, clientId, clientToday.Year, cancellationToken);
+        var request = MedicalRequest.CreateDraft(number, details, clientToday);
+        db.MedicalRequests.Add(request);
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return Saved(request);
+    }
+
+    public async Task<DraftUpdateOutcome> UpdateAsync(
+        int id,
+        uint version,
+        MedicalRequestDraftDetails details,
+        DateOnly clientToday,
+        CancellationToken cancellationToken)
+    {
+        var request = await OwnRequests().SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
+        if (request is null)
+        {
+            return new DraftUpdateOutcome(DraftSaveOutcome.NotFound);
+        }
+
+        if (request.Stage != MedicalRequestStage.Draft)
+        {
+            return new DraftUpdateOutcome(DraftSaveOutcome.NotADraft);
+        }
+
+        if (request.Version != version)
+        {
+            return new DraftUpdateOutcome(DraftSaveOutcome.StaleVersion);
+        }
+
+        // The UPDATE carries "WHERE xmin = version": a save by someone else in between makes it fail.
+        db.Entry(request).Property(r => r.Version).OriginalValue = version;
+        request.UpdateDraft(details, clientToday);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return new DraftUpdateOutcome(DraftSaveOutcome.StaleVersion);
+        }
+
+        return new DraftUpdateOutcome(DraftSaveOutcome.Saved, Saved(request));
+    }
+
+    public async Task<MedicalRequestDraftView?> GetAsync(int id, CancellationToken cancellationToken)
+    {
+        var row = await (
+                from r in OwnRequests().AsNoTracking()
+                where r.Id == id && r.Stage == MedicalRequestStage.Draft
+                // The lookups are client-filtered too, and their foreign keys include ClientId.
+                join p in db.MedicalRequestPurposes on r.PurposeId equals p.Id
+                join u in db.RequestingUnits on r.RequestingUnitId equals u.Id
+                select new
+                {
+                    Request = r,
+                    r.CrewMember.FamilyName,
+                    r.CrewMember.GivenName,
+                    r.CrewMember.EmployeeNumber,
+                    PurposeName = p.Name,
+                    UnitName = u.Name,
+                    Deployment = db.CrewDeployments
+                        .Where(d => d.Id == r.DeploymentId)
+                        .Select(d => new { d.Id, VesselName = d.Vessel.Name, d.JoiningDate, d.Status })
+                        .SingleOrDefault(),
+                })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (row is null)
+        {
+            return null;
+        }
+
+        var draft = row.Request;
+        return new MedicalRequestDraftView(
+            draft.Id,
+            draft.RequestNumber,
+            draft.Stage,
+            draft.Version,
+            draft.RequestType,
+            draft.RequestTypeOtherText,
+            new CrewReference(draft.CrewMemberId, MedicalRequestDisplay.CrewMember(row.FamilyName, row.GivenName, row.EmployeeNumber)),
+            new NamedReference(draft.PurposeId, row.PurposeName),
+            row.Deployment is { } d
+                ? new DeploymentReference(d.Id, d.VesselName, d.JoiningDate, d.Status, MedicalRequestDisplay.Deployment(d.VesselName, d.Status, d.JoiningDate))
+                : null,
+            draft.Priority,
+            new NamedReference(draft.RequestingUnitId, row.UnitName),
+            draft.TargetCompletionDate,
+            draft.Remarks,
+            draft.CreatedAt,
+            draft.ModifiedAt);
+    }
+
+    /// <summary>The current user's requests (none without a signed-in user).</summary>
+    private IQueryable<MedicalRequest> OwnRequests()
+    {
+        var userId = currentUser.UserId;
+        return db.MedicalRequests.Where(r => userId != null && r.CreatedBy == userId);
+    }
+
+    private static DraftSaved Saved(MedicalRequest request) =>
+        new(request.Id, request.RequestNumber, request.Stage, request.Version);
+}

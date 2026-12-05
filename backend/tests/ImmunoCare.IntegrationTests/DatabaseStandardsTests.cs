@@ -74,7 +74,10 @@ public sealed partial class DatabaseStandardsTests(ApiFactory factory) : IClassF
             var table = entity.GetTableName()!;
             Assert.Matches(PascalCase(), table);
             var store = StoreObjectIdentifier.Table(table, entity.GetSchema());
-            Assert.All(entity.GetProperties(), p => Assert.Matches(PascalCase(), p.GetColumnName(store)!));
+            // The one exception: concurrency tokens map to PostgreSQL's own system column xmin (not a real column).
+            Assert.All(
+                entity.GetProperties().Where(p => !(p.IsConcurrencyToken && p.GetColumnName(store) == "xmin")),
+                p => Assert.Matches(PascalCase(), p.GetColumnName(store)!));
         }
     }
 

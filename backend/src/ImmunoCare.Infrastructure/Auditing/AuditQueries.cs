@@ -113,13 +113,9 @@ internal sealed class AuditQueries(ImmunoCareDbContext db, ICurrentClient curren
         return [.. users, .. crew];
     }
 
-    private const string Escape = "\\";
+    private const string Escape = LikePattern.Escape;
 
-    /// <summary>Searches for the text as typed: % and _ are not wildcards.</summary>
-    private static string EscapeLike(string text) =>
-        text.Replace(Escape, Escape + Escape, StringComparison.Ordinal)
-            .Replace("%", Escape + "%", StringComparison.Ordinal)
-            .Replace("_", Escape + "_", StringComparison.Ordinal);
+    private static string EscapeLike(string text) => LikePattern.EscapeText(text);
 
     /// <summary>
     /// Readable names of the users and crew members on a page, from the client-filtered tables (so never another

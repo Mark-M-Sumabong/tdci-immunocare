@@ -1,9 +1,15 @@
 namespace ImmunoCare.Domain.Medical;
 
-/// <summary>Workflow stages of a medical request, in order.</summary>
+/// <summary>
+/// Lifecycle of a medical request, in order. The API calls this the request's "status".
+/// Stored by name: new values can be added anywhere, but never rename one.
+/// </summary>
 public enum MedicalRequestStage
 {
-    /// <summary>Raised by HR or crewing, not yet booked.</summary>
+    /// <summary>Being prepared in the Create Medical Request wizard; not submitted, and not counted on the dashboard.</summary>
+    Draft,
+
+    /// <summary>Raised by HR or crewing (submitted), not yet booked.</summary>
     Requested,
 
     /// <summary>Booked with a clinic.</summary>

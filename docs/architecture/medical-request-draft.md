@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Contract accepted with the proposed answers to section 7 (2026-12-05). Module 1 (domain and application) built, awaiting review; it is committed together with Module 2's migration |
+| **Status** | Contract accepted with the proposed answers to section 7 (2026-12-05). Modules 1 (domain and application) and 2 (database) built and tested, awaiting review; uncommitted |
 | **Scope** | Step 1 "Request Details" of the 5-step Create Medical Request wizard, saving and reloading a draft, the lookups Step 1 needs, and a static recommendations stub |
 | **Out of scope** | Steps 2–5, submitting a request, approvals, attachments, notifications, real AI |
 | **Template feature** | User administration (Module 11): `UsersController` → `IUserAdministration` → `UserAdministration`; `frontend/src/api/administration.ts` and `UsersPage.tsx` |
@@ -73,15 +73,16 @@ The demo seeder is updated to match.
 
 | Table | Columns | Standard rows (English) |
 |---|---|---|
-| `MedicalRequestPurposes` | `Code` (unique per client), `Name`, `ReportingType` (the `Type` enum), `SortOrder`, `IsActive` | `PEME` PEME (Pre-Employment Medical Examination) → `Peme`; `FIT-TO-WORK` Fit-to-Work → `FitToWork`; `PERIODIC` Periodic Medical Examination → `Periodic`; `VACCINATION` Vaccination → `Other`; `DIAGNOSTIC` Diagnostic → `SpecialExam` (the dashboard's "Special Exam / Diagnostics"); `OTHER` Other → `Other` |
-| `RequestingUnits` | `Code` (unique per client), `Name`, `SortOrder`, `IsActive` | HR – Manning & Deployment; Crewing Operations; Medical Department; Fleet Personnel |
+| `MedicalRequestPurposes` | `Code` (unique per client), `Name`, `ReportingType` (the `Type` enum), `SortOrder`, `IsActive` | `PEME` PEME (Pre-Employment Medical Examination) → `Peme`; `FIT-TO-WORK` Fit-to-Work Clearance → `FitToWork`; `PERIODIC` Periodic Medical Examination → `Periodic`; `VACCINATION` Vaccination / Immunization → `Other`; `DIAGNOSTIC` Diagnostic Tests → `SpecialExam` (the dashboard's "Special Exam / Diagnostics"); `OTHER` Other Medical Service → `Other` |
+| `RequestingUnits` | `Code` (unique per client), `Name`, `SortOrder`, `IsActive` | `HR-MANNING` HR – Manning & Deployment; `CREWING-OPS` Crewing Operations; `MEDICAL` Medical Department; `FLEET-PERSONNEL` Fleet Personnel |
 | `Vessels` | `Name`, `ImoNumber` (unique per client, optional), `IsActive` | Demo data only |
 | `CrewDeployments` | `CrewMemberId`, `VesselId`, `Position`, `JoiningDate` (date), `Status` (`Planned`, `Onboard`, `Completed`, `Cancelled`) | Demo data only |
-| `RequestNumberCounters` | `ClientId`, `Year`, `LastNumber`; key (`ClientId`, `Year`) | Created on first use |
+| `RequestNumberCounters` | `ClientId`, `Year`, `LastNumber` (≥ 1); unique (`ClientId`, `Year`). Has the usual `Id` and audit fields, which the counter statement sets itself; not in the change history | Created on first use; the migration creates one per client and year for existing requests |
 
 - `MedicalRequestType` (the dashboard categories) is unchanged. The dashboard already has a "Special Exam / Diagnostics" category, so Diagnostic is counted there and Vaccination under Others.
 - In code, the request's kind (the "Request Type" cards) is the enum `MedicalRequestKind`, so it can't be confused with `MedicalRequestType`, the dashboard category. Its column and JSON field are still `RequestType`.
-- The standard purposes and units are inserted for every existing client by the migration. Clients created later get them from a start-up sync, the same way roles are synced (`ISystemRoleSync`). The sync only adds missing codes and never changes rows a client has edited.
+- The standard purposes and units are inserted for every existing client by the migration. Clients created later get them from a start-up sync (`IStandardLookupSync`, built in Module 2, called at start-up from Module 3), the same way roles are synced (`ISystemRoleSync`). The sync only adds missing codes and never changes rows a client has edited.
+- **Existing requests (migration `MedicalRequestDrafts`).** Every existing request gets `RequestType` = `MedicalService`, `Priority` = `Standard`, the standard purpose matching its `Type`, the HR – Manning & Deployment unit, a target date of its requested date (client time zone) + 7 days, and a request number in order of `RequestedAt` within each client and year. The script is idempotent and was checked against a copy of the demo data (1,909 requests numbered, no duplicates).
 
 ### 2.3 Status
 
@@ -100,8 +101,9 @@ The task's `Submitted` is the existing `Requested`. Whether approval is a separa
 - `yyyy` is the year in the client's time zone when the draft is created. `nnnnnn` restarts at 1 each year, and is zero-padded to 6 digits (it keeps counting past 999999).
 - **Generation is safe under concurrent requests.** It happens in the same transaction as the insert:
   ```sql
-  INSERT INTO "RequestNumberCounters" ("ClientId", "Year", "LastNumber") VALUES (@client, @year, 1)
-  ON CONFLICT ("ClientId", "Year") DO UPDATE SET "LastNumber" = "RequestNumberCounters"."LastNumber" + 1
+  INSERT INTO "RequestNumberCounters" ("ClientId", "Year", "LastNumber", "CreatedAt") VALUES (@client, @year, 1, now())
+  ON CONFLICT ("ClientId", "Year") DO UPDATE
+      SET "LastNumber" = "RequestNumberCounters"."LastNumber" + 1, "ModifiedAt" = now()
   RETURNING "LastNumber";
   ```
   - The row lock serialises concurrent creates of one client and year for a few milliseconds only.

@@ -1,8 +1,10 @@
 using ImmunoCare.Application.Abstractions;
+using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Domain.Clients;
 using ImmunoCare.Infrastructure.Auditing;
 using ImmunoCare.Domain.Clinics;
 using ImmunoCare.Domain.Crew;
+using ImmunoCare.Domain.Deployments;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Domain.Readiness;
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +18,11 @@ namespace ImmunoCare.Infrastructure.Persistence.Seeding;
 /// requests carry real request/clearance dates for turnaround time.
 /// A fixed random seed makes every run produce the same data.
 /// </summary>
-internal sealed class DemoDataSeeder(ImmunoCareDbContext db, TimeProvider clock, ChangeHistoryScope changeHistory) : IDemoDataSeeder
+internal sealed class DemoDataSeeder(
+    ImmunoCareDbContext db,
+    TimeProvider clock,
+    ChangeHistoryScope changeHistory,
+    IStandardLookupSync standardLookups) : IDemoDataSeeder
 {
     private const int RandomSeed = 20260625;
 
@@ -99,6 +105,17 @@ internal sealed class DemoDataSeeder(ImmunoCareDbContext db, TimeProvider clock,
         ("Northport Medical Center", "Manila"),
     ];
 
+    // Fictional demo vessels; the IMO numbers are made up (7 digits, not real ships).
+    private static readonly (string Name, string Imo)[] VesselSeeds =
+    [
+        ("MV Ocean Star", "9000001"),
+        ("MV Pacific Dawn", "9000002"),
+        ("MV Coral Horizon", "9000003"),
+        ("MT Visayan Pride", "9000004"),
+        ("MV Northern Light", "9000005"),
+        ("MV Silver Tide", "9000006"),
+    ];
+
     // Today's appointment slots (mockup): local time, clinic index, type, crew count.
     private static readonly (TimeOnly Time, int Clinic, AppointmentType Type, int Crew)[] TodaySlots =
     [
@@ -119,6 +136,9 @@ internal sealed class DemoDataSeeder(ImmunoCareDbContext db, TimeProvider clock,
     public const string DemoTimeZoneId = "Asia/Manila";
 
     private readonly Random _random = new(RandomSeed);
+
+    // A second generator for the data added in the medical-request module, so the original figures stay the same.
+    private readonly Random _requestRandom = new(RandomSeed + 1);
     private int _clientId;
 
     public async Task<DemoSeedResult> SeedAsync(CancellationToken cancellationToken)
@@ -151,6 +171,14 @@ internal sealed class DemoDataSeeder(ImmunoCareDbContext db, TimeProvider clock,
         await db.SaveChangesAsync(cancellationToken);
         _clientId = demo.Id;
 
+        // Every client gets the standard purposes and requesting units.
+        await standardLookups.SyncClientAsync(demo.Id, cancellationToken);
+        await standardLookups.SyncClientAsync(empty.Id, cancellationToken);
+        var purposeIds = await db.MedicalRequestPurposes.IgnoreQueryFilters()
+            .Where(p => p.ClientId == demo.Id).ToDictionaryAsync(p => p.Code, p => p.Id, cancellationToken);
+        var hrUnitId = await db.RequestingUnits.IgnoreQueryFilters()
+            .Where(u => u.ClientId == demo.Id && u.Code == StandardLookups.HrManningCode).Select(u => u.Id).SingleAsync(cancellationToken);
+
         var clinics = CreateClinics();
         var crew = CreateCrew(today);
         var cases = CreateCases(crew, now, today);
@@ -158,6 +186,9 @@ internal sealed class DemoDataSeeder(ImmunoCareDbContext db, TimeProvider clock,
         var requests = CreateRequests(crew, clinics, now);
         var appointments = CreateAppointments(requests, clinics, now, today);
         var snapshots = CreateSnapshots(today);
+        var counters = CompleteRequestDetails(requests, purposeIds, hrUnitId);
+        var vessels = CreateVessels();
+        var deployments = CreateDeployments(crew, vessels, today);
 
         db.ChangeTracker.AutoDetectChangesEnabled = false;
         db.Clinics.AddRange(clinics);
@@ -167,6 +198,9 @@ internal sealed class DemoDataSeeder(ImmunoCareDbContext db, TimeProvider clock,
         db.MedicalRequests.AddRange(requests);
         db.Appointments.AddRange(appointments);
         db.ReadinessSnapshots.AddRange(snapshots);
+        db.RequestNumberCounters.AddRange(counters);
+        db.Vessels.AddRange(vessels);
+        db.CrewDeployments.AddRange(deployments);
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -181,6 +215,8 @@ internal sealed class DemoDataSeeder(ImmunoCareDbContext db, TimeProvider clock,
             ["MedicalRequests"] = requests.Count,
             ["Appointments"] = appointments.Count,
             ["ReadinessSnapshots"] = snapshots.Count,
+            ["Vessels"] = vessels.Count,
+            ["CrewDeployments"] = deployments.Count,
         });
     }
 
@@ -431,6 +467,84 @@ internal sealed class DemoDataSeeder(ImmunoCareDbContext db, TimeProvider clock,
             CompliancePercent = compliance[i],
             TargetPercent = 95m,
         }).ToList();
+    }
+
+    /// <summary>
+    /// The Step 1 details of the demo requests (all submitted, none drafts): the purpose matching their category,
+    /// HR as the requester, a few urgent ones, a target a week after the request, and request numbers in request
+    /// order per Manila year. Returns the matching request-number counters.
+    /// </summary>
+    private List<RequestNumberCounter> CompleteRequestDetails(
+        List<MedicalRequest> requests,
+        IReadOnlyDictionary<string, int> purposeIds,
+        int requestingUnitId)
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(DemoTimeZoneId);
+        var counters = new List<RequestNumberCounter>();
+        foreach (var year in requests
+                     .Select(r => (Request: r, Local: TimeZoneInfo.ConvertTime(r.RequestedAt!.Value, zone)))
+                     .OrderBy(r => r.Local)
+                     .GroupBy(r => r.Local.Year))
+        {
+            var sequence = 0;
+            foreach (var (request, local) in year)
+            {
+                request.RequestNumber = RequestNumber.Format(year.Key, ++sequence);
+                request.RequestType = MedicalRequestKind.MedicalService;
+                request.PurposeId = purposeIds[StandardLookups.PurposeCodeFor(request.Type)];
+                request.RequestingUnitId = requestingUnitId;
+                request.Priority = _requestRandom.NextDouble() switch
+                {
+                    < 0.03 => MedicalRequestPriority.Critical,
+                    < 0.15 => MedicalRequestPriority.Urgent,
+                    _ => MedicalRequestPriority.Standard,
+                };
+                request.TargetCompletionDate = DateOnly.FromDateTime(local.DateTime).AddDays(7);
+            }
+
+            counters.Add(new RequestNumberCounter { ClientId = _clientId, Year = year.Key, LastNumber = sequence });
+        }
+
+        return counters;
+    }
+
+    private List<Vessel> CreateVessels() =>
+        VesselSeeds.Select(v => new Vessel { ClientId = _clientId, Name = v.Name, ImoNumber = v.Imo }).ToList();
+
+    /// <summary>
+    /// Crew available for deployment have a planned joining in the next two months; some other ready crew are on
+    /// board; a few have finished assignments (which can no longer be chosen for a request).
+    /// </summary>
+    private List<CrewDeployment> CreateDeployments(List<CrewMember> crew, List<Vessel> vessels, DateOnly today)
+    {
+        var deployments = new List<CrewDeployment>();
+
+        CrewDeployment Assign(CrewMember member, DeploymentStatus status, DateOnly joiningDate) => new()
+        {
+            ClientId = _clientId,
+            CrewMember = member,
+            Vessel = vessels[_requestRandom.Next(vessels.Count)],
+            Position = member.Position,
+            JoiningDate = joiningDate,
+            Status = status,
+        };
+
+        foreach (var member in crew.Where(c => c.AvailableForDeployment))
+        {
+            deployments.Add(Assign(member, DeploymentStatus.Planned, today.AddDays(_requestRandom.Next(7, 61))));
+        }
+
+        foreach (var member in crew.Where(c => c.Readiness == MedicalReadiness.Ready && !c.AvailableForDeployment).Take(300))
+        {
+            deployments.Add(Assign(member, DeploymentStatus.Onboard, today.AddDays(-_requestRandom.Next(10, 200))));
+        }
+
+        foreach (var member in crew.Where(c => c.Readiness != MedicalReadiness.Ready).Take(100))
+        {
+            deployments.Add(Assign(member, DeploymentStatus.Completed, today.AddDays(-_requestRandom.Next(250, 500))));
+        }
+
+        return deployments;
     }
 
     private T Pick<T>(IReadOnlyList<T> items) => items[_random.Next(items.Count)];
