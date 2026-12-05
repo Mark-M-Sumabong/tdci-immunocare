@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Contract accepted with the proposed answers to section 7 (2026-12-05). Modules 1 (domain and application) and 2 (database) committed in b466eb5. Module 3 (API) built and tested, awaiting review; uncommitted |
+| **Status** | Contract accepted with the proposed answers to section 7 (2026-12-05). Modules 1–2 committed in b466eb5, Module 3 (API) in 96501fa, Module 4 in 587f948, Module 5 in c58f25b. Module 6 (Step 1 form) built, awaiting review; uncommitted. Frontend modules are documented in [docs/modules](../modules/README.md#create-medical-request) |
 | **Scope** | Step 1 "Request Details" of the 5-step Create Medical Request wizard, saving and reloading a draft, the lookups Step 1 needs, and a static recommendations stub |
 | **Out of scope** | Steps 2–5, submitting a request, approvals, attachments, notifications, real AI |
 | **Template feature** | User administration (Module 11): `UsersController` → `IUserAdministration` → `UserAdministration`; `frontend/src/api/administration.ts` and `UsersPage.tsx` |
@@ -22,7 +22,7 @@ The task was written against Synapse platform conventions. On 2026-12-05 the use
 | Employees | `CrewMembers` (the contract says `crewMember`, not `employee`) |
 | Deployment data | Doesn't exist yet. **New (Module 2):** `Vessels` and `CrewDeployments`, chosen by the user |
 | Drafts | **Extend the existing `MedicalRequests` table** (chosen by the user), so a request keeps one record from draft to completion |
-| Frontend libraries | Only `i18next` and `react-i18next` are added (chosen by the user). The date input, searchable select, form validation and toast are written in-house |
+| Frontend libraries | Only `i18next` is added (chosen by the user; `react-i18next` was dropped in Module 6 because a plain `t()` is enough while there is one language). The date input, searchable select, form validation and toast are written in-house |
 
 ## 2. Data model
 
@@ -276,7 +276,7 @@ A **static-rules stub** (`TODO(recommendations)`). The answer depends only on th
 }
 ```
 
-- The frontend shows the item **codes** through i18n keys; `text` is the English fallback.
+- The frontend shows each item's `text`, because it carries specifics (such as the turnaround days) that a fixed key can't. The `code` is kept for when other languages need their own text.
 - `items` is empty when there are no rules for the purpose, which is the panel's empty state.
 - `packageAvailable: false` disables "View Recommended Package" until Step 2 exists.
 
@@ -312,6 +312,7 @@ Text is trimmed, and empty text is stored as null.
 - 409 `stale-version` → "Changed elsewhere", offering to reload.
 - 404 → "This draft is not available".
 - 403 → hide the actions.
+- Client-side, the Step 1 form checks the same rules before saving (`requestDetailsSchema.ts`), so the server's 400 is a fallback. See [Module 6](../modules/medical-request-06-step1-form.md).
 
 ## 7. Open questions
 

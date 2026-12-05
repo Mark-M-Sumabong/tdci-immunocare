@@ -1,11 +1,23 @@
 import { createContext, useContext } from 'react'
 import type { MedicalRequestServices } from '../../services/index.ts'
-import type { FieldErrors } from '../../types/medicalRequest.ts'
+import type { DeploymentOption, FieldErrors, LookupOption } from '../../types/medicalRequest.ts'
 import type { DraftIdentity, RequestDetailsValues } from './formModel.ts'
+
+/** The lists Step 1 chooses from. Purposes and units load once; deployments load for the chosen crew member. */
+export type FormLookups = {
+  purposes: LookupOption[]
+  requestingUnits: LookupOption[]
+  /** The chosen crew member's Planned and Onboard deployments (empty without a crew member). */
+  deployments: DeploymentOption[]
+  loadingDeployments: boolean
+  /** Why a list couldn't be loaded, or null. */
+  error: string | null
+}
 
 /**
  * Everything the wizard's steps and panels share: the values being edited, field errors (from the form's own checks
- * or the API's 400), the saved draft, and the services to call. Provided by MedicalRequestFormProvider.
+ * or the API's 400), the saved draft, the lists to choose from and the services to call. Provided by
+ * MedicalRequestFormProvider.
  */
 export type MedicalRequestForm = {
   values: RequestDetailsValues
@@ -19,6 +31,9 @@ export type MedicalRequestForm = {
   draft: DraftIdentity | null
   /** Records a successful save (or a loaded draft) and marks the form unchanged. */
   setSaved: (draft: DraftIdentity) => void
+  lookups: FormLookups
+  /** Today in the browser's time zone ("yyyy-MM-dd"): the earliest target date. */
+  today: string
   services: MedicalRequestServices
 }
 

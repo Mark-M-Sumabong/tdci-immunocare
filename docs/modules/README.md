@@ -32,8 +32,8 @@ Built in eight modules (0–7), each reviewed before the next. The API contract 
 |---|---|---|---|---|
 | 0–3 | Contract, domain, database, API | Draft requests, request numbers, lookups, `/api/medical-requests` endpoints, denial logging | Committed | [medical-request-draft.md](../architecture/medical-request-draft.md) |
 | 4 | Shared wizard and form components | Stepper, progress, footer; card and pill radio groups, server-side search box, text area with counter | Committed | [medical-request-04-shared-components.md](medical-request-04-shared-components.md) |
-| 5 | Wizard skeleton | The Create Request page, five steps (placeholders), shared form, API services and mocks | Built, awaiting review | [medical-request-05-wizard-skeleton.md](medical-request-05-wizard-skeleton.md) |
-| 6 | Step 1 and side panels | Request details form, Request Summary, AI Assist, Save as Draft | Planned | — |
+| 5 | Wizard skeleton | The Create Request page, five steps (placeholders), shared form, API services and mocks | Committed | [medical-request-05-wizard-skeleton.md](medical-request-05-wizard-skeleton.md) |
+| 6 | Step 1 form, Request Summary, AI Assist | Request Details fields and validation, Save as Draft and Next on the real API, stale-version reload, reopening `?draft=`, i18next texts | Built, awaiting review | [medical-request-06-step1-form.md](medical-request-06-step1-form.md) |
 | 7 | Verification and docs | End-to-end checks and the final report | Planned | — |
 
 For how the solution is structured, see [../architecture/application-architecture.md](../architecture/application-architecture.md).

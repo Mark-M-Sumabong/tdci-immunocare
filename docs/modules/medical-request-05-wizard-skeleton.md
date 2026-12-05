@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Built, awaiting review |
+| **Status** | Committed in c58f25b |
 | **Scope** | Frontend: the Create Request page with its five steps (placeholders), the shared form, the API services and their mocks |
 | **Depends on** | [Module 4](medical-request-04-shared-components.md) (wizard and form components), Module 3 (the API, in [medical-request-draft.md](../architecture/medical-request-draft.md)) |
 | **Next module** | 6: Step 1 form, Request Summary and AI Assist |

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Built, awaiting review |
+| **Status** | Committed in 587f948 |
 | **Scope** | Frontend only: generic components for multi-step forms. Nothing uses them yet; Module 5 builds the wizard page with them |
 | **Depends on** | Nothing new (React, lucide-react icons, the design tokens in `index.css`) |
 | **Contract** | [../architecture/medical-request-draft.md](../architecture/medical-request-draft.md) |

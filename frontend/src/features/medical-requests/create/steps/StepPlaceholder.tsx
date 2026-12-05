@@ -1,4 +1,5 @@
 import { Construction } from 'lucide-react'
+import { t } from '../../../../i18n/i18n.ts'
 import { StepSection } from './StepSection.tsx'
 
 type StepPlaceholderProps = {
@@ -12,7 +13,7 @@ export function StepPlaceholder({ title, description }: StepPlaceholderProps) {
     <StepSection title={title} description={description}>
       <div className="wizard-step__placeholder">
         <Construction size={28} aria-hidden="true" />
-        <p>This step has not been built yet.</p>
+        <p>{t('medicalRequests.create.placeholder.notBuilt')}</p>
       </div>
     </StepSection>
   )

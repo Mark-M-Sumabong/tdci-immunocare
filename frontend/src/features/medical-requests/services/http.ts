@@ -1,3 +1,4 @@
+import { describeApiError } from '../../../api/apiError.ts'
 import { apiFetch } from '../../../api/apiFetch.ts'
 import type { ConflictCode, FieldErrors } from '../types/medicalRequest.ts'
 
@@ -39,6 +40,11 @@ export class ApiProblem extends Error {
     this.conflictCode = options.conflictCode ?? null
     this.traceId = options.traceId ?? null
   }
+}
+
+/** A sentence for the screen about any failed call: the API's own message for an ApiProblem, else a generic one. */
+export function describeProblem(error: unknown): string {
+  return error instanceof ApiProblem ? error.message : describeApiError(error, MEDICAL_REQUESTS_TIMEOUT_MS)
 }
 
 type ProblemBody = {

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useSession } from './auth/sessionContext.ts'
 import { CreateMedicalRequestPage } from './features/medical-requests/create/CreateMedicalRequestPage.tsx'
+import { readDraftIdFromUrl } from './features/medical-requests/create/draftUrl.ts'
 import { AppShell } from './layouts/AppShell.tsx'
 import { canOpen, findNavLabel, startPage } from './layouts/navigation.ts'
 import { ComingSoonPage } from './pages/ComingSoonPage.tsx'
@@ -9,10 +10,14 @@ import { NoAccessPage } from './pages/NoAccessPage.tsx'
 import { AuditPage } from './pages/AuditPage.tsx'
 import { UsersPage } from './pages/UsersPage.tsx'
 
+const CREATE_REQUEST = 'medical-requests/create'
+
 export default function App() {
   const { user } = useSession()
-  // The dashboard if the user's roles allow it, otherwise the first page they may open.
-  const [activeKey, setActiveKey] = useState(() => startPage(user.permissions) ?? 'dashboard')
+  // A draft link (?draft=<id>) opens Create Request; otherwise the dashboard if the user's roles allow it, else the first page they may open.
+  const [activeKey, setActiveKey] = useState(() =>
+    readDraftIdFromUrl() !== null && canOpen(user.permissions, CREATE_REQUEST) ? CREATE_REQUEST : (startPage(user.permissions) ?? 'dashboard'),
+  )
   // Goes up by one each time the sidebar's Quick Access button is used; 0 means "no request".
   const [quickAccessRequest, setQuickAccessRequest] = useState(0)
 
@@ -34,7 +39,7 @@ export default function App() {
     switch (activeKey) {
       case 'dashboard':
         return <DashboardPage onNavigate={navigate} quickAccessRequest={quickAccessRequest} />
-      case 'medical-requests/create':
+      case CREATE_REQUEST:
         // Cancel goes back to where the user can see their requests; until My Requests exists, the start page.
         return <CreateMedicalRequestPage onCancel={() => navigate(startPage(user.permissions) ?? 'dashboard')} />
       case 'settings/users':
