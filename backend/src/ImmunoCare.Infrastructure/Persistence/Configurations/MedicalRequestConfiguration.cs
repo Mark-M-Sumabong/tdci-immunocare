@@ -25,6 +25,13 @@ internal sealed class MedicalRequestConfiguration : IEntityTypeConfiguration<Med
             .OnDelete(DeleteBehavior.Restrict);
         builder.Property(r => r.CoverageOverriddenFromPolicy).HasDefaultValue(false);
 
+        // Step 3 (Clinic & Schedule): the domain has these since Module 1; their columns arrive with the Module 2
+        // migration, which replaces these lines with their mapping.
+        builder.Ignore(r => r.AppointmentDate);
+        builder.Ignore(r => r.AppointmentStartTime);
+        builder.Ignore(r => r.AppointmentTimeZoneId);
+        builder.Ignore(r => r.ScheduleWarningsAcknowledged);
+
         // PostgreSQL's xmin system column: changes on every update, so a stale save is detected.
         builder.Property(r => r.Version).IsRowVersion();
 

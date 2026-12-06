@@ -90,6 +90,11 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ImmunoCareDbContext).Assembly);
+        // Step 3 (Clinic & Schedule): mapped by the Module 2 migration, which removes these lines.
+        modelBuilder.Ignore<Domain.Clinics.ClinicAccreditation>();
+        modelBuilder.Ignore<Domain.Clinics.ClinicServiceType>();
+        modelBuilder.Ignore<Domain.Clinics.ClinicOperatingHours>();
+        modelBuilder.Ignore<Domain.Clinics.ClinicClosure>();
 
         var configureClientOwned = typeof(ImmunoCareDbContext)
             .GetMethod(nameof(ConfigureClientOwned), BindingFlags.NonPublic | BindingFlags.Instance)!;

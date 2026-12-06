@@ -83,6 +83,34 @@ public sealed record MedicalRequestDraftView(
     /// <summary>Step 2 passes the advance rules, so a reopened draft can mark it as done.</summary>
     public bool ServiceCoverageComplete { get; init; }
 
+    // Step 3 (section 12.9): filled by WithClinicSchedule; empty for a draft whose Step 3 isn't started.
+    public ClinicReference? Clinic { get; init; }
+
+    public DateOnly? AppointmentDate { get; init; }
+
+    /// <summary><c>HH:mm</c> on the clinic's clock.</summary>
+    public string? AppointmentStartTime { get; init; }
+
+    public string? AppointmentTimeZoneId { get; init; }
+
+    public bool ScheduleWarningsAcknowledged { get; init; }
+
+    public IReadOnlyList<ScheduleWarning> ScheduleWarnings { get; init; } = [];
+
+    /// <summary>Step 3 passes the advance rules except slot capacity, so a reopened draft can mark it as done.</summary>
+    public bool ClinicScheduleComplete { get; init; }
+
+    public MedicalRequestDraftView WithClinicSchedule(ClinicScheduleView clinicSchedule) => this with
+    {
+        Clinic = clinicSchedule.Clinic,
+        AppointmentDate = clinicSchedule.AppointmentDate,
+        AppointmentStartTime = clinicSchedule.AppointmentStartTime,
+        AppointmentTimeZoneId = clinicSchedule.AppointmentTimeZoneId,
+        ScheduleWarningsAcknowledged = clinicSchedule.ScheduleWarningsAcknowledged,
+        ScheduleWarnings = clinicSchedule.ScheduleWarnings,
+        ClinicScheduleComplete = clinicSchedule.ClinicScheduleComplete,
+    };
+
     public MedicalRequestDraftView WithServiceCoverage(ServiceCoverageView serviceCoverage) => this with
     {
         Services = serviceCoverage.Services,

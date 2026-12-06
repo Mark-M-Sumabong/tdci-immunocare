@@ -67,10 +67,28 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
     /// </summary>
     public bool CoverageOverriddenFromPolicy { get; set; }
 
-    /// <summary>Clinic handling the request, once scheduled.</summary>
+    /// <summary>Clinic handling the request: chosen in Step 3 of a draft.</summary>
     public int? ClinicId { get; set; }
 
     public Clinic? Clinic { get; set; }
+
+    /// <summary>The appointment's date on the clinic's calendar (Step 3); null until chosen.</summary>
+    public DateOnly? AppointmentDate { get; set; }
+
+    /// <summary>The appointment's start time on the clinic's clock; set together with <see cref="AppointmentDate"/>.</summary>
+    public TimeOnly? AppointmentStartTime { get; set; }
+
+    /// <summary>
+    /// The IANA zone the appointment's date and time are in: the clinic's zone, copied when the schedule is saved so
+    /// the stored time stays unambiguous if the clinic's zone changes later. Null without an appointment.
+    /// </summary>
+    public string? AppointmentTimeZoneId { get; set; }
+
+    /// <summary>
+    /// The user acknowledged the schedule warnings (Step 3). True only while the saved schedule has warnings; each
+    /// Step 3 save replaces it.
+    /// </summary>
+    public bool ScheduleWarningsAcknowledged { get; set; }
 
     /// <summary>When the request was submitted; null while it is a draft.</summary>
     public DateTimeOffset? RequestedAt { get; set; }
@@ -171,6 +189,47 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
     public const int MinCompanySharePercent = 1;
     public const int MaxCompanySharePercent = 99;
 
+    /// <summary>
+    /// Replaces Step 3's clinic and appointment. Only drafts can be changed. These checks hold in both validation
+    /// modes; the stricter "advance" rules (an open, available slot at an accredited clinic offering the services,
+    /// warnings acknowledged) are checked by the application before it calls this, because they need the client's
+    /// data and the clock.
+    /// </summary>
+    public void UpdateClinicSchedule(ClinicScheduleDetails details)
+    {
+        if (Stage != MedicalRequestStage.Draft)
+        {
+            throw new InvalidOperationException($"Request {RequestNumber} is {Stage}, not a draft; it can no longer be edited.");
+        }
+
+        if (details.ClinicId <= 0)
+        {
+            throw new ArgumentException("A reference is missing.", nameof(details));
+        }
+
+        if (details.AppointmentDate.HasValue != details.AppointmentStartTime.HasValue)
+        {
+            throw new ArgumentException("An appointment needs both a date and a start time.", nameof(details));
+        }
+
+        var hasAppointment = details.AppointmentDate.HasValue;
+        if (hasAppointment && details.ClinicId is null)
+        {
+            throw new ArgumentException("An appointment needs a clinic.", nameof(details));
+        }
+
+        if (hasAppointment && string.IsNullOrWhiteSpace(details.TimeZoneId))
+        {
+            throw new ArgumentException("An appointment needs the clinic's time zone.", nameof(details));
+        }
+
+        ClinicId = details.ClinicId;
+        AppointmentDate = details.AppointmentDate;
+        AppointmentStartTime = details.AppointmentStartTime;
+        AppointmentTimeZoneId = hasAppointment ? details.TimeZoneId : null;
+        ScheduleWarningsAcknowledged = hasAppointment && details.WarningsAcknowledged;
+    }
+
     private void Apply(MedicalRequestDraftDetails details, DateOnly clientToday)
     {
         // The application validates first and reports field errors; these checks make an invalid draft impossible
@@ -243,6 +302,18 @@ public sealed record ServiceCoverageDetails(
 
 /// <summary>A selected service type, with the description for "Other Medical".</summary>
 public sealed record SelectedService(int ServiceTypeId, string? OtherText);
+
+/// <summary>
+/// Step 3's values for a draft, already validated against the client's data. The date and time are on the clinic's
+/// clock (<paramref name="TimeZoneId"/>, the clinic's zone).
+/// </summary>
+/// <param name="WarningsAcknowledged">The user acknowledged warnings, and the schedule has some (section 12.8).</param>
+public sealed record ClinicScheduleDetails(
+    int? ClinicId,
+    DateOnly? AppointmentDate,
+    TimeOnly? AppointmentStartTime,
+    string? TimeZoneId,
+    bool WarningsAcknowledged);
 
 /// <summary>How free text is stored: trimmed, and empty text as null.</summary>
 public static class MedicalRequestText

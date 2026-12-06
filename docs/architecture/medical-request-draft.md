@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Contract accepted with the proposed answers to section 7 (2026-12-05). Modules 1–2 committed in b466eb5, Module 3 (API) in 96501fa, Module 4 in 587f948, Module 5 in c58f25b, Module 6 in ca24fd2. Module 7 in 7952473: Step 1 complete. **Step 2 (Service & Coverage): contract in section 11, accepted with the proposed answers to 11.10 (2026-12-06). Module 1 (domain and application) committed in 307947e. Module 2 (database) committed in 9bb521d. Module 3 (API) committed in 7119df4, Module 4 (shared components) in 6a0853d. Module 5 (the Step 2 screen) in a9cc197. Module 6 (verification, sections 11.11–11.14) done, awaiting review.** Frontend modules are documented in [docs/modules](../modules/README.md#create-medical-request) |
+| **Status** | Contract accepted with the proposed answers to section 7 (2026-12-05). Modules 1–2 committed in b466eb5, Module 3 (API) in 96501fa, Module 4 in 587f948, Module 5 in c58f25b, Module 6 in ca24fd2. Module 7 in 7952473: Step 1 complete. **Step 2 (Service & Coverage): contract in section 11, accepted with the proposed answers to 11.10 (2026-12-06). Module 1 (domain and application) committed in 307947e. Module 2 (database) committed in 9bb521d. Module 3 (API) committed in 7119df4, Module 4 (shared components) in 6a0853d. Module 5 (the Step 2 screen) in a9cc197. Module 6 (verification, sections 11.11–11.14) in 4e68e56: Step 2 complete. Step 3 (Clinic & Schedule): contract in section 12, accepted 2026-12-06.** Frontend modules are documented in [docs/modules](../modules/README.md#create-medical-request) |
 | **Scope** | Step 1 "Request Details" of the 5-step Create Medical Request wizard, saving and reloading a draft, the lookups Step 1 needs, and a static recommendations stub |
 | **Out of scope** | Steps 2–5, submitting a request, approvals, attachments, notifications, real AI |
 | **Template feature** | User administration (Module 11): `UsersController` → `IUserAdministration` → `UserAdministration`; `frontend/src/api/administration.ts` and `UsersPage.tsx` |
@@ -689,3 +689,228 @@ The run's two drafts (remark "E2E test draft (Step 2)", ids 1913 and 1914) were 
 - **Not in 11.9:** Next names the next step on every step, and a changed value now clears its error when the value and error keys differ (kept on 2026-12-06).
 - **Validation before the version:** a stale request with invalid fields gets 400, not 409, on both steps. The user fixes the fields, then sees the conflict on the next save.
 - **No separate override event:** the change history is the audit of a policy override (11.10, question 4).
+
+## 12. Step 3: Clinic & Schedule
+
+Step 3 adds the clinic and the appointment (date and start time) to a draft. This section is Module 0 of the Step 3 task: the audit, the decisions and the contract. **Accepted on 2026-12-06 with all six proposed decisions (12.12).**
+
+The Step 1 conventions apply unchanged (section 1): one database with `ClientId` from the token instead of `SynapseClient_{Code}` and SynapsePlatform, and `[RequirePermission]` instead of the Level 3 evaluator and module availability check. Ownership comes from the `ClientId` query filter and same-client foreign keys. Success is audited by the change-history interceptor and denials by `access.denied`. Schema changes are EF Core migrations, with the idempotent script CI publishes for review. `AGENTS.md` still doesn't exist.
+
+### 12.1 What exists today
+
+| Needed for | Existing data | Finding |
+|---|---|---|
+| Clinics | `Clinics`: `ClientId`, `Name` (unique per client), `City`. **Client-owned**; documented as "a clinic the client has accredited". The demo seeder adds 8 fictional clinics | Extend this table; don't add a second one |
+| The request's clinic | `MedicalRequests.ClinicId` (nullable, same-client foreign key). Demo requests past Requested already have one | Reuse it as Step 3's clinic |
+| Bookings | `Appointments` (`ClinicId`, `CrewMemberId`, `Type`, `ScheduledAt` in UTC). **Not linked to requests**; the dashboard's "appointments today" reads it. Demo data only | Not used for capacity (12.3) |
+| Time | `Clients.TimeZoneId` (IANA, e.g. `Asia/Manila`) and `ClientCalendar` decide the client's "today". Dates without time are `DateOnly` (`TargetCompletionDate`, `JoiningDate`) | Follow this (12.5) |
+| Operating hours, slots, closures, services offered, accreditations, contact details | None | New (12.2) |
+| Ratings, review counts, completion rate, photos and logos | None. No reviews and no file storage exist | Hidden (12.6) |
+| Turnaround | Only as text: AI Assist's fixed rules ("2–4 working days" for PEME) and the package recommendation's highlight | New package column (12.7) |
+| Permissions | `clinics.view` and `clinics.manage` exist for the future Clinic Management module | Not used by Step 3 (12.9) |
+
+### 12.2 Decision 1: where clinics live
+
+**Recommendation: keep clinics client-owned and extend the existing `Clinics` table.** There is no SynapsePlatform database or global catalog in ImmunoCare. Even permissions are constants in code, not a published catalog. A global clinic catalog with client copies would be a new architecture: a second database or a publication job, for one screen. With client-owned rows, the accreditation is simply the client's own record of the clinic, so "accredited for this company" is a column, not a link table. A shared catalog can come later, if clinics are ever shared between clients, by adding a `CatalogClinicId`.
+
+**Data model (all client-owned, same-client composite foreign keys, in the change history):**
+
+| Table | Columns | Notes |
+|---|---|---|
+| `Clinics` (extended) | + `Address` (300), `Phone` (50), `Email` (254), `TimeZoneId` (IANA, default the client's), `SlotLengthMinutes` (default 30; 10–240), `CapacityPerSlot` (default 4; 1–100), `IsAccredited` (bool), `IsActive` (bool) | Existing rows are migrated as accredited and active (they are, by definition), with the client's time zone. They have no services or hours yet, so Step 3 doesn't offer them (12.4) |
+| `ClinicAccreditations` | `ClinicId`, `Code` (40, e.g. `DOH`, `MARINA`), `Name` (100); unique (`ClinicId`, `Code`) | The tags on the card and the accreditation filter |
+| `ClinicServiceTypes` | `ClinicId`, `ServiceTypeId` (Step 2's `MedicalServiceTypes`); unique pair | What the clinic can deliver |
+| `ClinicOperatingHours` | `ClinicId`, `DayOfWeek` (0–6), `OpensAt`, `ClosesAt` (local times, `OpensAt < ClosesAt`) | **Several rows per day allowed**, so a lunch break is two intervals. Overlaps are refused |
+| `ClinicClosures` | `ClinicId`, `Date`, `Reason` (100, optional); unique (`ClinicId`, `Date`) | Holidays and other closed days |
+
+The spec's `CompanyClinicAccreditations` is not needed, because the clinic row is already the company's own (the flags are on it). `ClinicSlotSettings` becomes two columns on `Clinics`, because there is exactly one setting per clinic.
+
+**"Can deliver the selection":** the clinic offers **every** service type selected in Step 2. A valid package's service types are always among the selected ones (11.4), so the package is covered too. No separate `ClinicPackages` table is needed.
+
+**`MedicalRequests` gains:**
+
+| Column | Type | Rule |
+|---|---|---|
+| `ClinicId` | (exists) | A clinic of the same client |
+| `AppointmentDate` | date? | Clinic-local calendar date |
+| `AppointmentStartTime` | time? | Clinic-local start time; together with the date, or both null |
+| `AppointmentTimeZoneId` | text? | **Copied from the clinic when the schedule is saved**, so the stored time stays unambiguous even if the clinic's zone is changed later |
+| `ScheduleWarningsAcknowledged` | bool, default false | Taken from the body on every save (each save replaces all of Step 3), and stored as true only while the saved schedule has warnings. The screen clears its checkbox whenever the clinic, date or time changes |
+
+`MedicalPackages` gains `TypicalTurnaroundWorkingDays` (int?, 1–30). The PEME package gets 4 (12.7).
+
+**Indexes:** (`ClientId`, `ClinicId`, `AppointmentDate`) on `MedicalRequests`, to count bookings; (`ClientId`, `IsActive`, `IsAccredited`) on `Clinics`. The existing (`ClientId`, `Name`) index serves the name search. Clinic lists per client are small (tens), so `ILIKE` needs no trigram index.
+
+### 12.3 Decision 2: the availability model
+
+- **Slots** are generated per day from the clinic's intervals for that weekday. Starting at each `OpensAt`, there is one slot every `SlotLengthMinutes`, as long as the slot ends by `ClosesAt`. Example: 08:00–12:00 and 13:00–17:00 with 30 minutes gives 08:00 … 11:30 and 13:00 … 16:30.
+- **Closed day:** no intervals that weekday, or a `ClinicClosures` row.
+- **Bookings** are the requests of the client with the same clinic, date and start time whose `Stage` is **not Draft**. Drafts are preferences and hold nothing (12.4). The request being edited never counts against itself. `Appointments` isn't counted: it isn't linked to requests, and counting both would double-count once Step 5 books.
+- **Slot status:** `available` (bookings < capacity), `full` (bookings ≥ capacity), `past` (today in the clinic's zone and the start time has passed).
+- **Day status** (monthly view): `closed`; `past`; `unavailable` (after the joining date, 12.8); `full` (every slot full or past); otherwise `available`.
+
+### 12.4 Decision 3: holding a slot
+
+- **No holds or reservations.** In a draft the slot is a preference. It is checked again on every Next (advance mode) and will be checked again at submission (Step 5).
+- **Next when the slot has filled:** 400 with `appointmentStartTime: "This time is no longer available."`. The screen refreshes the slots, clears the time and explains.
+- **Preventing double booking at submission (Step 5, not built now).** Submission runs in one transaction:
+  1. Take a transaction-scoped PostgreSQL advisory lock on (client, clinic, date, start time): `pg_advisory_xact_lock`.
+  2. Count the non-draft bookings for that slot.
+  3. If below capacity, change the stage to Requested; otherwise refuse.
+
+  Two submissions for the same slot are serialised by the lock, so capacity can't be exceeded, and other slots aren't blocked. Nothing in this step's model has to change for it: the counted columns and the index above are what Step 5 needs. Holds (temporary reservations with an expiry) can be added later as a separate table if you approve them.
+
+### 12.5 Decision 4: time zones
+
+- **Stored:** the clinic-local wall time (`AppointmentDate` + `AppointmentStartTime`) plus the IANA zone it is in (`AppointmentTimeZoneId`), not a UTC instant. An appointment is a time on the clinic's clock, and storing the zone keeps it convertible to UTC when needed (for example by Step 5 to create an `Appointment`, whose `ScheduledAt` is UTC).
+- **Clinic zone:** `Clinics.TimeZoneId`, set to the client's zone when a clinic is created or migrated.
+- **"Today" and "past"** for slots use the clinic's zone. Comparisons with the target completion and joining dates (client calendar dates) compare dates directly. For a clinic in the client's own zone, which is every clinic today, there is no difference.
+- **Displayed** as the clinic's local time with no conversion: "Fri, Feb 20, 2026 · 09:00 AM". The zone's abbreviation is shown only when the clinic's zone differs from the client's.
+- **API format:** `date` as `YYYY-MM-DD`, `startTime` as `HH:mm` (24-hour). The browser formats it for display.
+
+### 12.6 Decision 5: ratings, reviews, completion rate, photos
+
+- **No real data exists** for ratings, review counts or completion rates, so they are **not shown** and not in the API. `TODO(clinic-metrics)` marks the card, the details panel and the AI Assist checklist.
+- **No fake ratings are seeded.**
+- **No photos or logos:** there is no file storage. Cards and details show the clinic's initials instead. `TODO(clinic-media)`.
+- The AI Assist "High completion rate" line is hidden for the same reason.
+
+### 12.7 Decision 6: warning thresholds
+
+| Warning (key) | Rule | Value |
+|---|---|---|
+| `turnaround-after-target` | The appointment date plus the package's `TypicalTurnaroundWorkingDays` (Monday–Friday, no holiday calendar) falls after Step 1's target completion date | PEME package: 4 working days. **No package, or no turnaround: no warning** |
+| `close-to-joining` | The appointment is fewer than **X** days before the deployment's joining date | **X = 3 calendar days**, a setting (`MedicalRequests:MinDaysBeforeJoining`, default 3) rather than a per-client column, since no client settings exist yet |
+
+Both are warnings only. Next refuses them until the user acknowledges them, and nothing else.
+
+### 12.8 Rules: draft mode and advance mode
+
+| Rule | Draft (Save as Draft) | Advance (Next) |
+|---|---|---|
+| The clinic exists in the client | ✓ | ✓ |
+| Date and time are well formed; both or neither | ✓ | ✓ |
+| A clinic, a date and a time are given | — | ✓ |
+| The clinic is active and accredited | — | ✓ |
+| The clinic offers every selected Step 2 service | — | ✓ |
+| The date isn't in the past (clinic zone) | — | ✓ |
+| The date isn't after the deployment's joining date (when Step 1 has a deployment) | — | ✓ |
+| The day is open (operating hours, no closure) | — | ✓ |
+| The time is one of that day's slots (hours, slot length) | — | ✓ |
+| The slot has capacity (non-draft bookings < capacity) | — | ✓ |
+| Every computed warning is acknowledged | — | ✓ |
+
+Each save replaces all of Step 3, including `scheduleWarningsAcknowledged`, and the screen clears its checkbox whenever the clinic, date or time changes, so an acknowledgement never carries over to a different schedule. **Step 3 needs Step 2 complete:** advance mode on Step 3 refuses a draft whose Step 2 isn't (`serviceTypeIds` error). Draft mode doesn't.
+
+### 12.9 Endpoints
+
+Same base path, conventions and permissions as section 4: `medical-requests.view` **and** `medical-requests.create`. Step 3 doesn't use `clinics.view`, which belongs to the future Clinic Management module, so **no grants change**. Every lookup applies the client filter, and clinic lookups only ever return **active, accredited** clinics of the session's client. Any other clinic id answers 404.
+
+**`GET lookups/clinics?search=&city=&accreditation=&serviceTypeIds=1,4&packageId=3&page=1&pageSize=10`**
+- `search` (≤ 100) matches the name, city or an accreditation code or name, ignoring case.
+- `city` and `accreditation` (a code) filter exactly.
+- `serviceTypeIds` keeps clinics offering all of them. `packageId` adds the package's service types.
+- Page size 10, at most 50. Ordered by name.
+- `filters` lists the cities and accreditations of the eligible clinics, for the filter popover.
+```json
+{ "items": [ { "id": 7, "name": "HealthFirst Medical Center", "city": "Pasay City", "accredited": true,
+               "accreditations": [ { "code": "DOH", "name": "DOH" }, { "code": "MARINA", "name": "MARINA" } ],
+               "serviceTypes": [ { "id": 1, "code": "PEME", "name": "PEME" } ] } ],
+  "page": 1, "pageSize": 10, "hasMore": false,
+  "filters": { "cities": ["Makati City", "Parañaque City", "Pasay City"], "accreditations": [ { "code": "DOH", "name": "DOH" } ] } }
+```
+
+**`GET lookups/clinics/{id}`**: details. `hours` lists each weekday's intervals; `hoursSummary` is left to the browser.
+```json
+{ "id": 7, "name": "HealthFirst Medical Center", "city": "Pasay City", "address": "…", "phone": "…", "email": "…",
+  "accredited": true, "active": true, "timeZoneId": "Asia/Manila", "slotLengthMinutes": 30,
+  "accreditations": [ … ], "serviceTypes": [ … ],
+  "hours": [ { "dayOfWeek": 1, "opensAt": "07:00", "closesAt": "12:00" }, { "dayOfWeek": 1, "opensAt": "13:00", "closesAt": "17:00" } ] }
+```
+
+**`GET lookups/clinics/{id}/availability?month=2026-02&draftId=1913`**: every day of the month. `draftId` (optional, the caller's own draft) adds the joining-date limit and excludes the draft's own booking.
+```json
+{ "month": "2026-02", "days": [ { "date": "2026-02-01", "status": "closed" }, { "date": "2026-02-20", "status": "available" } ] }
+```
+`status`: `available`, `full`, `closed`, `past` or `unavailable` (after the joining date).
+
+**`GET lookups/clinics/{id}/slots?date=2026-02-20&draftId=1913`**
+```json
+{ "date": "2026-02-20", "slots": [ { "startTime": "08:00", "status": "available" }, { "startTime": "08:30", "status": "full" } ] }
+```
+`status`: `available`, `full` or `past`. A closed day gives an empty list.
+
+**`PUT drafts/{id}/clinic-schedule`**
+```json
+{ "version": 884213, "mode": "advance", "clinicId": 7, "appointmentDate": "2026-02-20", "appointmentStartTime": "09:00",
+  "scheduleWarningsAcknowledged": true }
+```
+- **200 OK:** `{ "id", "requestNumber", "status", "version", "warnings": [ … ] }`. `warnings` are the current schedule's computed warnings, also in draft mode, so the screen can show them right after a save.
+- **400:** field errors (12.10). In advance mode, unacknowledged warnings are also a 400: the error key is `scheduleWarningsAcknowledged`, and the response's `warnings` lists them.
+- **404, 409** `stale-version` / `not-a-draft`: as in 4.6.
+
+Each warning: `{ "code": "turnaround-after-target", "message": "…", "date": "2026-02-26" }`. `date` is the projected completion date or the joining date.
+
+**`GET drafts/{id}`** (4.7) gains:
+```json
+"clinic": { "id": 7, "name": "HealthFirst Medical Center", "city": "Pasay City" },
+"appointmentDate": "2026-02-20", "appointmentStartTime": "09:00", "appointmentTimeZoneId": "Asia/Manila",
+"scheduleWarningsAcknowledged": true, "scheduleWarnings": [ … ], "clinicScheduleComplete": true
+```
+`clinicScheduleComplete` says whether Step 3 passes the advance rules **except slot capacity**, which is checked live on Next. It marks Step 3 as reached in the stepper when a draft is reopened. Names show even for a clinic deactivated since.
+
+**`GET recommendations/schedule?draftId=1913`**: a static-rules stub, `TODO(recommendations)`.
+- **Suggestion:** the earliest available slot, within the next 60 days, at an active, accredited clinic offering every selected service, that raises no warning. Ties go to the clinic name.
+- **Checklist for the draft's current schedule:**
+  - `shortest-wait`: no eligible clinic has an earlier available date;
+  - `accredited-for-services`: the clinic offers every selected service and is accredited;
+  - `within-target`: no warning.
+  - The completion-rate item is omitted (`TODO(clinic-metrics)`).
+- `optimal` is true when every item holds. `suggestion` is null when the schedule is optimal or nothing qualifies.
+```json
+{ "optimal": false,
+  "checks": [ { "code": "shortest-wait", "ok": false, "text": "Shortest waiting time" },
+              { "code": "accredited-for-services", "ok": true, "text": "Accredited for PEME" },
+              { "code": "within-target", "ok": true, "text": "Within target completion date (Mar 15, 2026)" } ],
+  "suggestion": { "clinic": { "id": 7, "name": "HealthFirst Medical Center", "city": "Pasay City" },
+                  "date": "2026-02-18", "startTime": "08:00", "explanation": "Earliest available slot at an accredited clinic for the selected services." } }
+```
+With no schedule yet, `checks` is empty, `optimal` is false and `suggestion` is the earliest slot. A draft without a complete Step 2 gets an empty answer, the panel's empty state.
+
+**Endpoint naming:** a new action, **`UpdateClinicSchedule`**, beside `UpdateServiceCoverage`, for the same reason as 11.8. `PUT drafts/{id}` replaces all of Step 1, and Step 3 has its own validation modes.
+
+### 12.10 Validation and warning keys
+
+| Key | Messages (English) |
+|---|---|
+| `clinicId` | Choose a clinic. / This clinic is not available. / This clinic does not offer all the selected services. |
+| `appointmentDate` | Choose a date. / Enter a valid date. / The date is in the past. / The date is after the crew member's joining date. / The clinic is closed on this date. |
+| `appointmentStartTime` | Choose a time. / Enter a valid time. / Choose one of the clinic's time slots. / This time is no longer available. |
+| `scheduleWarningsAcknowledged` | Review and acknowledge the schedule warnings. |
+| `serviceTypeIds` | Complete Service & Coverage first. (advance mode, Step 2 incomplete) |
+| `mode`, `version` | Required (no field on screen) |
+
+| Warning code | Message (English) |
+|---|---|
+| `turnaround-after-target` | With a typical turnaround of {days} working days, results are expected on {date}, after the target completion date ({target}). |
+| `close-to-joining` | The appointment is less than {days} days before the joining date ({date}). |
+
+Frontend keys go under `medicalRequests.create.clinicSchedule.*`, with the same texts.
+
+### 12.11 Changes to what earlier steps built (need approval)
+
+1. **`Clinics`** gains the columns in 12.2. Existing rows become accredited and active, with the client's time zone and default slot settings. Nothing else changes.
+2. **`MedicalPackages`** gains `TypicalTurnaroundWorkingDays`. The migration sets 4 on the standard PEME package of every client, where it is still null.
+3. **`GET drafts/{id}`** gains the Step 3 fields (additive).
+4. **The demo seeder:** the three sample clinics from the task replace three of the existing demo clinics. **HealthFirst Medical Center**, Pasay City, takes over "HealthFirst Clinic – Pasay"; **MetroHealth Diagnostic Center**, Parañaque City, takes over "MetroHealth Clinic"; **WellCare Family Medical Clinic**, Makati City, takes over "PrimeCare Medical Center". Each gets fictional contact details, hours, services and accreditations, marked as development seed data. The dashboard's demo appointment names change accordingly. **A developer database seeded earlier** gets them through a new Development-only command, `--seed-demo-clinics`. It is idempotent and touches only the demo client's clinics, adding or updating these three by name.
+5. **Frontend** (Module 4): `RequestSummaryPanel` takes its rows from `wizardConfig.ts`. Steps 1–2 keep their current rows.
+6. **Frontend:** `useDraftSaving` and the wizard learn the third part (`clinicSchedule`), as Step 2 did.
+
+### 12.12 Decisions (accepted as proposed, 2026-12-06)
+
+1. **Clinics client-owned** (12.2) rather than a global catalog: approve?
+2. **Bookings counted from non-draft requests only**, not from `Appointments` (12.3): approve?
+3. **No holds**, with the advisory-lock plan for Step 5 (12.4): approve?
+4. **Thresholds** (12.7): 4 working days for the PEME package, X = 3 days as a setting: approve, or other values?
+5. **Seed data** (12.11, item 4): rename three demo clinics, plus `--seed-demo-clinics` for existing developer databases: approve?
+6. **Default slot settings** for existing clinics, 30 minutes × 4 per slot: approve?

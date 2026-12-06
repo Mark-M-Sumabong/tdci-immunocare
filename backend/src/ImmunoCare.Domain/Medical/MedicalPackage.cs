@@ -26,6 +26,15 @@ public sealed class MedicalPackage : AuditableEntity, IClientOwned
 
     public int SortOrder { get; set; }
 
+    public const int MinTurnaroundWorkingDays = 1;
+    public const int MaxTurnaroundWorkingDays = 30;
+
+    /// <summary>
+    /// Typical working days (Monday–Friday) from the appointment until results are ready; null when unknown. Step 3
+    /// warns when the appointment plus this falls after the target completion date.
+    /// </summary>
+    public int? TypicalTurnaroundWorkingDays { get; set; }
+
     /// <summary>Inactive packages are no longer offered; requests that already have one keep it.</summary>
     public bool IsActive { get; set; } = true;
 

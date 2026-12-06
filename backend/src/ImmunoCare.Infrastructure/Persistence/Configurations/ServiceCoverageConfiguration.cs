@@ -29,6 +29,8 @@ internal sealed class MedicalPackageConfiguration : IEntityTypeConfiguration<Med
         builder.HasIndex(p => new { p.ClientId, p.Code }).IsUnique();
         builder.Property(p => p.Name).HasMaxLength(MedicalPackage.NameMaxLength);
         builder.Property(p => p.Description).HasMaxLength(MedicalPackage.DescriptionMaxLength);
+        // Step 3: mapped by the Step 3 Module 2 migration, which replaces this line.
+        builder.Ignore(p => p.TypicalTurnaroundWorkingDays);
         // Optional: a package for any purpose has none (PostgreSQL skips the check while it is null).
         builder.HasOne<MedicalRequestPurpose>().WithMany()
             .HasForeignKey(p => new { p.ClientId, p.PurposeId })
