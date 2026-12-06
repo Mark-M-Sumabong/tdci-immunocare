@@ -173,7 +173,7 @@ public sealed class ChangeHistoryTests(TestDatabase database)
         await using var services = TestDatabase.Services(database.RuntimeConnectionString);
         await using var scope = TestDatabase.Request(services, database.NewClientId, database.DemoUserId);
         var db = scope.ServiceProvider.GetRequiredService<ImmunoCareDbContext>();
-        var clinic = new Clinic { Name = "History Test Clinic", City = "Cebu" };
+        var clinic = new Clinic { Name = "History Test Clinic", City = "Cebu", TimeZoneId = "Asia/Manila" };
         db.Clinics.Add(clinic);
 
         await db.SaveChangesAsync();
@@ -194,7 +194,7 @@ public sealed class ChangeHistoryTests(TestDatabase database)
         await using var scope = TestDatabase.Request(services, database.NewClientId, database.DemoUserId);
         var db = scope.ServiceProvider.GetRequiredService<ImmunoCareDbContext>();
         // Employee numbers are unique within a client: the second insert fails, so the whole save is undone.
-        db.Clinics.Add(new Clinic { Name = "Rolled Back Clinic", City = "Cebu" });
+        db.Clinics.Add(new Clinic { Name = "Rolled Back Clinic", City = "Cebu", TimeZoneId = "Asia/Manila" });
         db.CrewMembers.Add(ClientSeparationTests.NewCrewMember(number));
         db.CrewMembers.Add(ClientSeparationTests.NewCrewMember(number));
 

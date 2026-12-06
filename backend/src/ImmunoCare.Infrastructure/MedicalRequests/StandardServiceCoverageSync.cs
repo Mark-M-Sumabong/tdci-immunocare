@@ -75,6 +75,7 @@ internal sealed class StandardServiceCoverageSync(ImmunoCareDbContext db) : ISta
                 Name = standard.Name,
                 PurposeId = purposeId,
                 SortOrder = standard.SortOrder,
+                TypicalTurnaroundWorkingDays = standard.TypicalTurnaroundWorkingDays,
                 ServiceTypes = standard.ServiceTypeCodes
                     .Select(code => new MedicalPackageServiceType { ClientId = clientId, ServiceTypeId = typeIds[code] })
                     .ToList(),

@@ -47,4 +47,14 @@ Built in seven modules (0–6). The contract, data model and API are in section 
 | 5 | Service & Coverage screen | Step 2 fields, prefill, package inclusions, Package Recommendation panel, Summary rows, step-aware saving | Committed | [medical-request-step2-05-service-coverage.md](medical-request-step2-05-service-coverage.md) |
 | 6 | Verification and docs | CI checks run locally, end to end against the local API, what was built, open TODOs | Done, awaiting review | [medical-request-draft.md, sections 11.11–11.14](../architecture/medical-request-draft.md#1111-what-was-built-step-2-modules-16) |
 
+### Step 3: Clinic & Schedule
+
+Built in seven modules (0–6). The contract, data model and API are in section 12 of [../architecture/medical-request-draft.md](../architecture/medical-request-draft.md).
+
+| # | Module | Contents | Status | Document |
+|---|---|---|---|---|
+| 0 | Contract | Audit, six decisions, endpoints, validation and warning keys | Accepted | [medical-request-draft.md, section 12](../architecture/medical-request-draft.md#12-step-3-clinic--schedule) |
+| 1 | Domain and application | Clinic details, slots, the appointment on the request, validation modes, warnings, availability, lookups, recommendation | Committed | [medical-request-draft.md, section 12](../architecture/medical-request-draft.md#12-step-3-clinic--schedule) |
+| 2 | Database | `ClinicSchedule` migration, four clinic tables, appointment columns, PEME turnaround, sample clinics and `--seed-demo-clinics` | Built, awaiting review | [medical-request-draft.md, section 12.2](../architecture/medical-request-draft.md#122-decision-1-where-clinics-live) |
+
 For how the solution is structured, see [../architecture/application-architecture.md](../architecture/application-architecture.md).

@@ -23,7 +23,8 @@ internal sealed class DemoDataSeeder(
     TimeProvider clock,
     ChangeHistoryScope changeHistory,
     IStandardLookupSync standardLookups,
-    IStandardServiceCoverageSync standardServiceCoverage) : IDemoDataSeeder
+    IStandardServiceCoverageSync standardServiceCoverage,
+    IDemoClinicSeeder demoClinics) : IDemoDataSeeder
 {
     private const int RandomSeed = 20260625;
 
@@ -93,12 +94,13 @@ internal sealed class DemoDataSeeder(
         "Chief Cook", "Messman", "Fitter",
     ];
 
-    // Fictional demo clinics.
+    // Fictional demo clinics. The first three are Step 3's sample clinics: DemoClinicSeeder gives them their
+    // details (section 12.11, item 4). The others have no hours or services, so Step 3 doesn't offer them.
     private static readonly (string Name, string City)[] ClinicSeeds =
     [
-        ("HealthFirst Clinic – Pasay", "Pasay"),
-        ("PrimeCare Medical Center", "Makati"),
-        ("MetroHealth Clinic", "Manila"),
+        (DemoClinicSeeder.Clinics[0].Name, DemoClinicSeeder.Clinics[0].City),
+        (DemoClinicSeeder.Clinics[1].Name, DemoClinicSeeder.Clinics[1].City),
+        (DemoClinicSeeder.Clinics[2].Name, DemoClinicSeeder.Clinics[2].City),
         ("SeaMed Diagnostics", "Cebu City"),
         ("Harbor Medical Center", "Iloilo City"),
         ("MariStar Health Clinic", "Davao City"),
@@ -209,6 +211,10 @@ internal sealed class DemoDataSeeder(
         db.CoveragePolicies.Add(new CoveragePolicy { ClientId = demo.Id, CoverageType = CoverageType.CompanyCovered });
 
         await db.SaveChangesAsync(cancellationToken);
+
+        // Step 3's sample clinics: contact details, hours, services, accreditations and closures.
+        db.ChangeTracker.AutoDetectChangesEnabled = true;
+        await demoClinics.SeedAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return new DemoSeedResult(true, new Dictionary<string, int>
@@ -228,7 +234,7 @@ internal sealed class DemoDataSeeder(
     }
 
     private List<Clinic> CreateClinics() =>
-        ClinicSeeds.Select(c => new Clinic { ClientId = _clientId, Name = c.Name, City = c.City }).ToList();
+        ClinicSeeds.Select(c => new Clinic { ClientId = _clientId, Name = c.Name, City = c.City, TimeZoneId = DemoTimeZoneId }).ToList();
 
     private List<CrewMember> CreateCrew(DateOnly today)
     {

@@ -718,9 +718,9 @@ The Step 1 conventions apply unchanged (section 1): one database with `ClientId`
 | Table | Columns | Notes |
 |---|---|---|
 | `Clinics` (extended) | + `Address` (300), `Phone` (50), `Email` (254), `TimeZoneId` (IANA, default the client's), `SlotLengthMinutes` (default 30; 10–240), `CapacityPerSlot` (default 4; 1–100), `IsAccredited` (bool), `IsActive` (bool) | Existing rows are migrated as accredited and active (they are, by definition), with the client's time zone. They have no services or hours yet, so Step 3 doesn't offer them (12.4) |
-| `ClinicAccreditations` | `ClinicId`, `Code` (40, e.g. `DOH`, `MARINA`), `Name` (100); unique (`ClinicId`, `Code`) | The tags on the card and the accreditation filter |
+| `ClinicAccreditations` | `ClinicId`, `Code` (40, e.g. `DOH`, `MARINA`; upper-case letters, digits and hyphens), `Name` (100); unique (`ClinicId`, `Code`) | The tags on the card and the accreditation filter |
 | `ClinicServiceTypes` | `ClinicId`, `ServiceTypeId` (Step 2's `MedicalServiceTypes`); unique pair | What the clinic can deliver |
-| `ClinicOperatingHours` | `ClinicId`, `DayOfWeek` (0–6), `OpensAt`, `ClosesAt` (local times, `OpensAt < ClosesAt`) | **Several rows per day allowed**, so a lunch break is two intervals. Overlaps are refused |
+| `ClinicOperatingHours` | `ClinicId`, `DayOfWeek` (stored as its name, e.g. `Monday`, like every enum), `OpensAt`, `ClosesAt` (local times, `OpensAt < ClosesAt`); unique (`ClinicId`, `DayOfWeek`, `OpensAt`) | **Several rows per day allowed**, so a lunch break is two intervals. Overlaps are refused by the application (`ClinicSlots.AreValid`); a database exclusion constraint would need the `btree_gist` extension |
 | `ClinicClosures` | `ClinicId`, `Date`, `Reason` (100, optional); unique (`ClinicId`, `Date`) | Holidays and other closed days |
 
 The spec's `CompanyClinicAccreditations` is not needed, because the clinic row is already the company's own (the flags are on it). `ClinicSlotSettings` becomes two columns on `Clinics`, because there is exactly one setting per clinic.
@@ -739,7 +739,9 @@ The spec's `CompanyClinicAccreditations` is not needed, because the clinic row i
 
 `MedicalPackages` gains `TypicalTurnaroundWorkingDays` (int?, 1–30). The PEME package gets 4 (12.7).
 
-**Indexes:** (`ClientId`, `ClinicId`, `AppointmentDate`) on `MedicalRequests`, to count bookings; (`ClientId`, `IsActive`, `IsAccredited`) on `Clinics`. The existing (`ClientId`, `Name`) index serves the name search. Clinic lists per client are small (tens), so `ILIKE` needs no trigram index.
+**Indexes:** (`ClientId`, `ClinicId`, `AppointmentDate`) on `MedicalRequests`, to count bookings (it replaces the foreign key's index on (`ClientId`, `ClinicId`), which it starts with); (`ClientId`, `IsActive`, `IsAccredited`) on `Clinics`.
+
+**Database checks (Module 2):** slot length 10–240 and capacity 1–100; a clinic always has a time zone (no default, not empty); the package turnaround 1–30; on `MedicalRequests`, `CK_MedicalRequests_Appointment` keeps the appointment whole (date and time together, with the zone and a clinic; an acknowledgement only with an appointment). Every new table refers to the clinic and the service type with `ClientId`, so a link to another client's row is refused. The existing (`ClientId`, `Name`) index serves the name search. Clinic lists per client are small (tens), so `ILIKE` needs no trigram index.
 
 ### 12.3 Decision 2: the availability model
 

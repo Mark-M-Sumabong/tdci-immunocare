@@ -25,12 +25,9 @@ internal sealed class MedicalRequestConfiguration : IEntityTypeConfiguration<Med
             .OnDelete(DeleteBehavior.Restrict);
         builder.Property(r => r.CoverageOverriddenFromPolicy).HasDefaultValue(false);
 
-        // Step 3 (Clinic & Schedule): the domain has these since Module 1; their columns arrive with the Module 2
-        // migration, which replaces these lines with their mapping.
-        builder.Ignore(r => r.AppointmentDate);
-        builder.Ignore(r => r.AppointmentStartTime);
-        builder.Ignore(r => r.AppointmentTimeZoneId);
-        builder.Ignore(r => r.ScheduleWarningsAcknowledged);
+        // Step 3 (Clinic & Schedule): the appointment, as clinic-local wall time plus the clinic's zone (section 12.5).
+        builder.Property(r => r.AppointmentTimeZoneId).HasMaxLength(Domain.Clinics.Clinic.TimeZoneIdMaxLength);
+        builder.Property(r => r.ScheduleWarningsAcknowledged).HasDefaultValue(false);
 
         // PostgreSQL's xmin system column: changes on every update, so a stale save is detected.
         builder.Property(r => r.Version).IsRowVersion();
@@ -57,6 +54,8 @@ internal sealed class MedicalRequestConfiguration : IEntityTypeConfiguration<Med
         builder.HasIndex(r => new { r.ClientId, r.CompletedAt });
         // "My drafts" (and later My Requests): a user's requests by status.
         builder.HasIndex(r => new { r.ClientId, r.CreatedBy, r.Stage });
+        // Step 3: bookings per clinic, day and slot (section 12.3).
+        builder.HasIndex(r => new { r.ClientId, r.ClinicId, r.AppointmentDate });
 
         builder.ToTable(t =>
         {
@@ -71,6 +70,14 @@ internal sealed class MedicalRequestConfiguration : IEntityTypeConfiguration<Med
             t.HasCheckConstraint(
                 "CK_MedicalRequests_CoverageOverriddenFromPolicy",
                 "NOT \"CoverageOverriddenFromPolicy\" OR \"CoverageType\" IS NOT NULL");
+            // Step 3: a date and a start time together, with a clinic and the zone they are in; an acknowledgement
+            // only with an appointment.
+            t.HasCheckConstraint(
+                "CK_MedicalRequests_Appointment",
+                "(\"AppointmentDate\" IS NULL) = (\"AppointmentStartTime\" IS NULL) "
+                + "AND (\"AppointmentDate\" IS NULL) = (\"AppointmentTimeZoneId\" IS NULL) "
+                + "AND (\"AppointmentDate\" IS NULL OR \"ClinicId\" IS NOT NULL) "
+                + "AND (\"AppointmentDate\" IS NOT NULL OR NOT \"ScheduleWarningsAcknowledged\")");
         });
     }
 }

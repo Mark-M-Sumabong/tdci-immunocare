@@ -110,6 +110,8 @@ dotnet run --project backend/src/ImmunoCare.Api -- --create-user --client DEMO -
 ```
 
 `--seed-demo-data` (Development only) adds the fictional DEMO client and its crew.
+A database seeded before Create Medical Request Step 3 gets the three sample clinics (hours, services, accreditations)
+with `dotnet run --project backend/src/ImmunoCare.Api -- --seed-demo-clinics` (Development only; changes only the DEMO client's clinics, and can be run again).
 `--create-user` asks for the password at a hidden prompt (twice; at least 12 characters, a passphrase is best).
 It is never typed on the command line, so it stays out of shell history.
 `--role` gives the user one of the client's standard roles: `ADMINISTRATOR`, `MEDICAL-OFFICER`, `CREWING-OFFICER` or `VIEWER`

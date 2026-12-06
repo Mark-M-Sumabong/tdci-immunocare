@@ -14,9 +14,11 @@ var hostArguments = createUserAt >= 0 ? args[..createUserAt] : args;
 
 var checkDatabase = hostArguments.Contains(CheckDatabaseFlag);
 var seedDemoData = hostArguments.Contains(SeedDemoDataFlag);
+var seedDemoClinics = hostArguments.Contains(SeedDemoClinicsCommand.Flag);
 var migrate = hostArguments.Contains(MigrateCommand.Flag);
 var builder = WebApplication.CreateBuilder(
-    hostArguments.Where(arg => arg != CheckDatabaseFlag && arg != SeedDemoDataFlag && arg != MigrateCommand.Flag).ToArray());
+    hostArguments.Where(arg =>
+        arg != CheckDatabaseFlag && arg != SeedDemoDataFlag && arg != SeedDemoClinicsCommand.Flag && arg != MigrateCommand.Flag).ToArray());
 
 if (migrate)
 {
@@ -69,6 +71,19 @@ if (seedDemoData)
     }
 
     return await SeedDemoDataCommand.RunAsync(app.Services);
+}
+
+if (seedDemoClinics)
+{
+    // Fictional sample clinics must never reach a real database either.
+    if (!app.Environment.IsDevelopment())
+    {
+        Console.Error.WriteLine(
+            $"{SeedDemoClinicsCommand.Flag} only runs in the Development environment (current: {app.Environment.EnvironmentName}). Nothing was changed.");
+        return 1;
+    }
+
+    return await SeedDemoClinicsCommand.RunAsync(app.Services);
 }
 
 if (createUserArguments is not null)

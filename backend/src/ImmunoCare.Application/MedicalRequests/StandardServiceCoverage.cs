@@ -10,6 +10,9 @@ public static class StandardServiceCoverage
 {
     public const string SeafarerPemePackageCode = "PEME-SEAFARER-STD";
 
+    /// <summary>The PEME package's typical turnaround (section 12.7): results 4 working days after the appointment.</summary>
+    public const int PemeTurnaroundWorkingDays = 4;
+
     public static readonly IReadOnlyList<StandardServiceType> ServiceTypes =
     [
         new(StandardLookups.PemeCode, "PEME", "Pre-Employment Medical Examination", false, 10),
@@ -37,7 +40,8 @@ public static class StandardServiceCoverage
                 new("Drug & Alcohol Test", true),
                 new("Seafarer Medical Certificate (STCW / Flag State)", false),
                 new("Digital Results to ImmunoCare", false),
-            ]),
+            ],
+            PemeTurnaroundWorkingDays),
     ];
 }
 
@@ -46,13 +50,15 @@ public sealed record StandardServiceType(string Code, string Name, string Descri
 /// <param name="PurposeCode">The only purpose the package is for; null for any.</param>
 /// <param name="ServiceTypeCodes">The service types the package covers.</param>
 /// <param name="Inclusions">In display order.</param>
+/// <param name="TypicalTurnaroundWorkingDays">Working days from the appointment to the results; null when unknown.</param>
 public sealed record StandardPackage(
     string Code,
     string Name,
     string? PurposeCode,
     IReadOnlyList<string> ServiceTypeCodes,
     int SortOrder,
-    IReadOnlyList<StandardInclusion> Inclusions);
+    IReadOnlyList<StandardInclusion> Inclusions,
+    int? TypicalTurnaroundWorkingDays = null);
 
 /// <param name="IsConditional">"If required".</param>
 public sealed record StandardInclusion(string Name, bool IsConditional);

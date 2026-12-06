@@ -29,8 +29,6 @@ internal sealed class MedicalPackageConfiguration : IEntityTypeConfiguration<Med
         builder.HasIndex(p => new { p.ClientId, p.Code }).IsUnique();
         builder.Property(p => p.Name).HasMaxLength(MedicalPackage.NameMaxLength);
         builder.Property(p => p.Description).HasMaxLength(MedicalPackage.DescriptionMaxLength);
-        // Step 3: mapped by the Step 3 Module 2 migration, which replaces this line.
-        builder.Ignore(p => p.TypicalTurnaroundWorkingDays);
         // Optional: a package for any purpose has none (PostgreSQL skips the check while it is null).
         builder.HasOne<MedicalRequestPurpose>().WithMany()
             .HasForeignKey(p => new { p.ClientId, p.PurposeId })
@@ -44,7 +42,15 @@ internal sealed class MedicalPackageConfiguration : IEntityTypeConfiguration<Med
             .HasForeignKey(i => new { i.ClientId, i.PackageId })
             .HasPrincipalKey(p => new { p.ClientId, p.Id })
             .OnDelete(DeleteBehavior.Cascade);
-        builder.ToTable(t => t.HasCheckConstraint("CK_MedicalPackages_Code", "\"Code\" ~ '^[A-Z0-9-]+$'"));
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint("CK_MedicalPackages_Code", "\"Code\" ~ '^[A-Z0-9-]+$'");
+            // Step 3: the typical turnaround behind the turnaround-after-target warning (section 12.7).
+            t.HasCheckConstraint(
+                "CK_MedicalPackages_TypicalTurnaroundWorkingDays",
+                $"\"TypicalTurnaroundWorkingDays\" IS NULL OR \"TypicalTurnaroundWorkingDays\" BETWEEN "
+                + $"{MedicalPackage.MinTurnaroundWorkingDays} AND {MedicalPackage.MaxTurnaroundWorkingDays}");
+        });
     }
 }
 

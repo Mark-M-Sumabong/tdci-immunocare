@@ -88,6 +88,7 @@ public static class DependencyInjection
         services.AddScoped<IDatabaseConnectivityCheck, DatabaseConnectivityCheck>();
         services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
         services.AddScoped<IDemoDataSeeder, DemoDataSeeder>();
+        services.AddScoped<IDemoClinicSeeder, DemoClinicSeeder>();
         services.AddScoped<ClientCalendars>();
         services.AddScoped<IDashboardQueries, DashboardQueries>();
 
