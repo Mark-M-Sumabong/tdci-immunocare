@@ -29,6 +29,7 @@ public sealed class MedicalRequestEndpointTests(ApiFactory factory) : IClassFixt
 
     private readonly FakeStore store = new();
     private readonly FakeLookups lookups = new();
+    private readonly FakeServiceCoverageStore serviceCoverage = new();
 
     private WebApplicationFactory<Program> Host() =>
         factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
@@ -36,6 +37,7 @@ public sealed class MedicalRequestEndpointTests(ApiFactory factory) : IClassFixt
             services.AddScoped<IMedicalRequestDraftStore>(_ => store);
             services.AddScoped<IMedicalRequestLookups>(_ => lookups);
             services.AddScoped<IMedicalRequestRecommendations, FakeRecommendations>();
+            services.AddScoped<IServiceCoverageStore>(_ => serviceCoverage);
         }));
 
     private static RecordingAccessLog Log(WebApplicationFactory<Program> host) => host.Services.GetRequiredService<RecordingAccessLog>();
@@ -402,6 +404,14 @@ public sealed class MedicalRequestEndpointTests(ApiFactory factory) : IClassFixt
     public async Task GetDraft_ReturnsItWithLabels_AndLogsItsCrewMember()
     {
         using var host = Host();
+        serviceCoverage.View = new ServiceCoverageView(
+            [new SelectedServiceView(FakeServiceCoverageStore.Peme, "PEME", "PEME")],
+            null,
+            new NamedReference(FakeServiceCoverageStore.PemePackage, "Standard PEME Package"),
+            CoverageType.PartiallyCovered,
+            70,
+            true,
+            true);
         using var client = Creator(host);
 
         var draft = await client.GetFromJsonAsync<JsonElement>($"/api/medical-requests/drafts/{DraftId}");
@@ -409,6 +419,14 @@ public sealed class MedicalRequestEndpointTests(ApiFactory factory) : IClassFixt
         Assert.Equal("Santos, Jhiron (Crew ID: CRW-01458)", draft.GetProperty("crewMember").GetProperty("displayName").GetString());
         Assert.Equal("MedicalService", draft.GetProperty("requestType").GetString());
         Assert.Equal("Planned", draft.GetProperty("deployment").GetProperty("status").GetString());
+        // Step 2 (section 11.5).
+        Assert.Equal("PEME", Assert.Single(draft.GetProperty("services").EnumerateArray()).GetProperty("code").GetString());
+        Assert.Equal(FakeServiceCoverageStore.PemePackage, draft.GetProperty("package").GetProperty("id").GetInt32());
+        Assert.Equal("PartiallyCovered", draft.GetProperty("coverageType").GetString());
+        Assert.Equal(70, draft.GetProperty("companySharePercent").GetInt32());
+        Assert.True(draft.GetProperty("coverageOverriddenFromPolicy").GetBoolean());
+        Assert.True(draft.GetProperty("serviceCoverageComplete").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, draft.GetProperty("otherServiceText").ValueKind);
         var entry = Assert.Single(Log(host).Entries);
         Assert.Equal((AccessEvents.MedicalRequestViewed, SubjectTypes.CrewMember), (entry.Event, entry.SubjectType));
         Assert.Equal([Crew], entry.SubjectIds!);

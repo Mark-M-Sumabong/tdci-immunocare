@@ -48,7 +48,7 @@ public sealed record DeploymentReference(
     [property: JsonConverter(typeof(JsonStringEnumConverter<DeploymentStatus>))] DeploymentStatus Status,
     string Label);
 
-/// <summary>A draft as stored, with display labels for the Request Summary panel (GET .../drafts/{id}).</summary>
+/// <summary>A draft as stored, with display labels for the Request Summary panel and Step 2's values (GET .../drafts/{id}).</summary>
 public sealed record MedicalRequestDraftView(
     int Id,
     string RequestNumber,
@@ -64,7 +64,36 @@ public sealed record MedicalRequestDraftView(
     DateOnly TargetCompletionDate,
     string? Remarks,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? ModifiedAt);
+    DateTimeOffset? ModifiedAt)
+{
+    // Step 2 (section 11.5): filled by WithServiceCoverage; empty for a draft whose Step 2 isn't started.
+    public IReadOnlyList<SelectedServiceView> Services { get; init; } = [];
+
+    public string? OtherServiceText { get; init; }
+
+    public NamedReference? Package { get; init; }
+
+    [JsonConverter(typeof(JsonStringEnumConverter<Domain.Medical.CoverageType>))]
+    public Domain.Medical.CoverageType? CoverageType { get; init; }
+
+    public int? CompanySharePercent { get; init; }
+
+    public bool CoverageOverriddenFromPolicy { get; init; }
+
+    /// <summary>Step 2 passes the advance rules, so a reopened draft can mark it as done.</summary>
+    public bool ServiceCoverageComplete { get; init; }
+
+    public MedicalRequestDraftView WithServiceCoverage(ServiceCoverageView serviceCoverage) => this with
+    {
+        Services = serviceCoverage.Services,
+        OtherServiceText = serviceCoverage.OtherServiceText,
+        Package = serviceCoverage.Package,
+        CoverageType = serviceCoverage.CoverageType,
+        CompanySharePercent = serviceCoverage.CompanySharePercent,
+        CoverageOverriddenFromPolicy = serviceCoverage.CoverageOverriddenFromPolicy,
+        ServiceCoverageComplete = serviceCoverage.ServiceCoverageComplete,
+    };
+}
 
 /// <summary>
 /// Create, change and read medical request drafts (permission medical-requests.create). Implemented by

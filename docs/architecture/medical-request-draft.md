@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Contract accepted with the proposed answers to section 7 (2026-12-05). Modules 1–2 committed in b466eb5, Module 3 (API) in 96501fa, Module 4 in 587f948, Module 5 in c58f25b, Module 6 in ca24fd2. Module 7 in 7952473: Step 1 complete. **Step 2 (Service & Coverage): contract in section 11, accepted with the proposed answers to 11.10 (2026-12-06). Module 1 (domain and application) committed in 307947e. Module 2 (database: tables, seed, migration `MedicalRequestServiceCoverage` and the stores) built, awaiting review.** Frontend modules are documented in [docs/modules](../modules/README.md#create-medical-request) |
+| **Status** | Contract accepted with the proposed answers to section 7 (2026-12-05). Modules 1–2 committed in b466eb5, Module 3 (API) in 96501fa, Module 4 in 587f948, Module 5 in c58f25b, Module 6 in ca24fd2. Module 7 in 7952473: Step 1 complete. **Step 2 (Service & Coverage): contract in section 11, accepted with the proposed answers to 11.10 (2026-12-06). Module 1 (domain and application) committed in 307947e. Module 2 (database) committed in 9bb521d. Module 3 (API: the section 11.5 endpoints on `MedicalRequestsController`) built, awaiting review.** Frontend modules are documented in [docs/modules](../modules/README.md#create-medical-request) |
 | **Scope** | Step 1 "Request Details" of the 5-step Create Medical Request wizard, saving and reloading a draft, the lookups Step 1 needs, and a static recommendations stub |
 | **Out of scope** | Steps 2–5, submitting a request, approvals, attachments, notifications, real AI |
 | **Template feature** | User administration (Module 11): `UsersController` → `IUserAdministration` → `UserAdministration`; `frontend/src/api/administration.ts` and `UsersPage.tsx` |
@@ -513,7 +513,7 @@ Same base path, conventions and permissions as section 4 (`medical-requests.view
   { "id": 6, "code": "OTHER", "name": "Other Medical", "description": "Specify", "requiresOtherText": true } ]
 ```
 
-**`GET lookups/packages?serviceTypeIds=1,4&purposeId=1`**: the valid packages for that selection (11.4), by sort order.
+**`GET lookups/packages?serviceTypeIds=1,4&purposeId=1`**: the valid packages for that selection (11.4), by sort order. `serviceTypeIds` is comma-separated (empty gives an empty list); a part that isn't a positive whole number is a 400 under `serviceTypeIds`, and a missing `purposeId` a 400 under `purposeId`.
 ```json
 [ { "id": 3, "code": "PEME-SEAFARER-STD", "name": "Standard PEME Package – Seafarer (STCW / Flag State Compliant)", "serviceTypeIds": [1] } ]
 ```

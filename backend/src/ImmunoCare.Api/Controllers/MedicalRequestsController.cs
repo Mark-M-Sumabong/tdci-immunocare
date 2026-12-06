@@ -10,9 +10,10 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 namespace ImmunoCare.Api.Controllers;
 
 /// <summary>
-/// Create Medical Request, Step 1 (docs/architecture/medical-request-draft.md, section 4): the choices the form
-/// offers, recommendations, and the user's own drafts. Every endpoint needs both medical-requests.view and
-/// medical-requests.create. Showing crew members is logged before the data is returned (fail closed).
+/// Create Medical Request (docs/architecture/medical-request-draft.md): Step 1 (section 4) and Step 2, Service &amp;
+/// Coverage (section 11.5). The choices the form offers, recommendations, and the user's own drafts. Every endpoint
+/// needs both medical-requests.view and medical-requests.create. Showing crew members is logged before the data is
+/// returned (fail closed). Each save's change history is written in its transaction by the interceptor.
 /// </summary>
 [ApiController]
 [Route("api/medical-requests")]
@@ -22,6 +23,9 @@ public sealed class MedicalRequestsController(
     IMedicalRequestDrafts drafts,
     IMedicalRequestLookups lookups,
     IMedicalRequestRecommendations recommendations,
+    IServiceCoverageDrafts serviceCoverage,
+    IServiceCoverageLookups serviceCoverageLookups,
+    IPackageRecommendations packageRecommendations,
     IAccessLog accessLog) : ControllerBase
 {
     public const string StaleVersionCode = "stale-version";
@@ -84,9 +88,73 @@ public sealed class MedicalRequestsController(
     {
         var recommendation = await recommendations.GetAsync(crewMemberId!.Value, purposeId!.Value, cancellationToken);
         return recommendation is null
-            ? Problem(title: "Not found", detail: "The crew member or purpose is not available.", statusCode: StatusCodes.Status404NotFound)
+            ? NotAvailable("The crew member or purpose is not available.")
             : Ok(recommendation);
     }
+
+    /// <summary>Step 2: the active service types, by sort order.</summary>
+    [HttpGet("lookups/service-types")]
+    public async Task<ActionResult<IReadOnlyList<ServiceTypeOption>>> ServiceTypes(CancellationToken cancellationToken) =>
+        Ok(await serviceCoverageLookups.ListServiceTypesAsync(cancellationToken));
+
+    /// <summary>Step 2: the packages valid for the selected services and purpose. <c>serviceTypeIds</c> is comma-separated.</summary>
+    [HttpGet("lookups/packages")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<IReadOnlyList<PackageOption>>> Packages(
+        [FromQuery] string? serviceTypeIds,
+        [FromQuery] int? purposeId,
+        CancellationToken cancellationToken)
+    {
+        var errors = new FieldErrors();
+        var ids = ParseIds(serviceTypeIds);
+        if (ids is null)
+        {
+            errors.Add(ServiceCoverageFields.ServiceTypeIds, ServiceCoverageValidator.ServiceUnavailable);
+        }
+
+        var query = PackageQuery.Create(ids ?? [], purposeId, errors);
+        return query is null ? Invalid(errors) : Ok(await serviceCoverageLookups.ListPackagesAsync(query, cancellationToken));
+    }
+
+    /// <summary>Step 2: one package with its inclusions. 404 when it isn't in the client.</summary>
+    [HttpGet("lookups/packages/{id:int}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PackageDetails>> Package(int id, CancellationToken cancellationToken) =>
+        await serviceCoverageLookups.GetPackageAsync(id, cancellationToken) is { } package
+            ? Ok(package)
+            : NotAvailable("This package is not available.");
+
+    /// <summary>Step 2: the coverage the client's policy preselects. 404 when the crew member or purpose is not visible.</summary>
+    [HttpGet("coverage-default")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<CoverageDefaultView>> CoverageDefault(
+        [FromQuery, Required] int? crewMemberId,
+        [FromQuery, Required] int? purposeId,
+        CancellationToken cancellationToken) =>
+        await serviceCoverageLookups.GetCoverageDefaultAsync(crewMemberId!.Value, purposeId!.Value, cancellationToken) is { } coverage
+            ? Ok(coverage)
+            : NotAvailable("The crew member or purpose is not available.");
+
+    /// <summary>
+    /// Step 2, TODO(recommendations): fixed rules per purpose. 404 when the crew member or purpose is not visible, or
+    /// the deployment isn't the crew member's.
+    /// </summary>
+    [HttpGet("recommendations/package")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PackageRecommendation>> PackageRecommendation(
+        [FromQuery, Required] int? crewMemberId,
+        [FromQuery, Required] int? purposeId,
+        [FromQuery] int? deploymentId,
+        CancellationToken cancellationToken) =>
+        await packageRecommendations.GetAsync(crewMemberId!.Value, purposeId!.Value, deploymentId, cancellationToken) is { } recommendation
+            ? Ok(recommendation)
+            : NotAvailable("The crew member, purpose or deployment is not available.");
 
     /// <summary>Creates a draft and gives it its request number. An empty body is answered with every missing field.</summary>
     [HttpPost("drafts")]
@@ -112,6 +180,21 @@ public sealed class MedicalRequestsController(
         return result.Outcome == DraftSaveOutcome.Saved ? Ok(result.Saved) : Answer(result);
     }
 
+    /// <summary>
+    /// Replaces Step 2 (services, package, coverage) of the caller's own draft, checked in <c>mode</c>: <c>draft</c>
+    /// (Save as Draft) or <c>advance</c> (Next). <c>version</c> must be the one the draft was loaded with.
+    /// </summary>
+    [HttpPut("drafts/{id:int}/service-coverage")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<DraftSaved>> UpdateServiceCoverage(int id, ServiceCoverageInput? request, CancellationToken cancellationToken)
+    {
+        var result = await serviceCoverage.UpdateAsync(id, request ?? EmptyServiceCoverage, cancellationToken);
+        return result.Outcome == DraftSaveOutcome.Saved ? Ok(result.Saved) : Answer(result);
+    }
+
     /// <summary>The caller's own draft with display labels. Other users' drafts and other clients' requests are 404.</summary>
     [HttpGet("drafts/{id:int}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -124,6 +207,8 @@ public sealed class MedicalRequestsController(
             return DraftNotFound();
         }
 
+        // Step 2's values; empty if the draft stopped being visible in between (it is then gone or submitted).
+        draft = draft.WithServiceCoverage(await serviceCoverage.GetAsync(id, cancellationToken) ?? ServiceCoverageView.Empty);
         await accessLog.RecordAsync(
             new AccessEntry(
                 AccessEvents.MedicalRequestViewed,
@@ -135,6 +220,25 @@ public sealed class MedicalRequestsController(
     }
 
     private static readonly MedicalRequestDraftInput EmptyInput = new(null, null, null, null, null, null, null, null, null);
+
+    private static readonly ServiceCoverageInput EmptyServiceCoverage = new(null, null, null, null, null, null, null);
+
+    /// <summary>"1,4" as ids; empty for no value; null when a part isn't a whole number.</summary>
+    private static List<int>? ParseIds(string? commaSeparated)
+    {
+        var ids = new List<int>();
+        foreach (var part in (commaSeparated ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (!int.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+            {
+                return null;
+            }
+
+            ids.Add(id);
+        }
+
+        return ids;
+    }
 
     /// <summary>A create has no version; one sent anyway is ignored.</summary>
     private static MedicalRequestDraftInput WithoutVersion(MedicalRequestDraftInput? request) =>
@@ -173,6 +277,9 @@ public sealed class MedicalRequestsController(
 
     private ObjectResult DraftNotFound() =>
         Problem(title: "Draft not found", detail: "This draft is not available.", statusCode: StatusCodes.Status404NotFound);
+
+    private ObjectResult NotAvailable(string detail) =>
+        Problem(title: "Not found", detail: detail, statusCode: StatusCodes.Status404NotFound);
 
     /// <summary>A 409 problem with a <c>code</c> the frontend can act on.</summary>
     private ObjectResult Conflict(string code, string title, string detail)

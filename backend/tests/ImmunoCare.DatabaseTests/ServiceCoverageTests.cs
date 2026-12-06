@@ -133,7 +133,7 @@ public sealed class ServiceCoverageTests(TestDatabase database) : IAsyncLifetime
         var details = await lookups.GetPackageAsync(pemePackageId, CancellationToken.None);
         Assert.Equal(8, details!.Inclusions.Count);
         Assert.Equal("Medical History & Physical Exam", details.Inclusions[0].Name);
-        Assert.True(Assert.Single(details.Inclusions, i => i.Conditional).Name.StartsWith("Drug", StringComparison.Ordinal));
+        Assert.StartsWith("Drug", Assert.Single(details.Inclusions, i => i.Conditional).Name, StringComparison.Ordinal);
     }
 
     [DatabaseFact]

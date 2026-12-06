@@ -65,6 +65,9 @@ public interface IServiceCoverageDrafts
 {
     /// <summary>Replaces Step 2's values, checked in the input's mode. <see cref="ServiceCoverageInput.Version"/> is required.</summary>
     Task<DraftSaveResult> UpdateAsync(int draftId, ServiceCoverageInput input, CancellationToken cancellationToken);
+
+    /// <summary>Step 2's part of GET .../drafts/{id}; null when the draft isn't visible.</summary>
+    Task<ServiceCoverageView?> GetAsync(int draftId, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -110,4 +113,7 @@ public sealed class ServiceCoverageDraftService(IServiceCoverageStore store) : I
         var outcome = await store.UpdateAsync(draftId, input.Version!.Value, details, cancellationToken);
         return new DraftSaveResult(outcome.Outcome, outcome.Saved);
     }
+
+    public Task<ServiceCoverageView?> GetAsync(int draftId, CancellationToken cancellationToken) =>
+        store.GetViewAsync(draftId, cancellationToken);
 }
