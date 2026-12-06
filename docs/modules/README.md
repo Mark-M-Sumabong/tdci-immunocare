@@ -44,6 +44,7 @@ Built in seven modules (0–6). The contract, data model and API are in section 
 |---|---|---|---|---|
 | 0–3 | Contract, domain, database, API | Service types, packages and inclusions, coverage policies, `service-coverage` endpoints | Committed | [medical-request-draft.md, section 11](../architecture/medical-request-draft.md#11-step-2-service--coverage) |
 | 4 | Shared components | Multi-select cards, ChecklistGrid | Committed | [medical-request-04-shared-components.md, section 7](medical-request-04-shared-components.md#7-step-2-additions-step-2-module-4) |
-| 5 | Service & Coverage screen | Step 2 fields, prefill, package inclusions, Package Recommendation panel, Summary rows, step-aware saving | Built, awaiting review | [medical-request-step2-05-service-coverage.md](medical-request-step2-05-service-coverage.md) |
+| 5 | Service & Coverage screen | Step 2 fields, prefill, package inclusions, Package Recommendation panel, Summary rows, step-aware saving | Committed | [medical-request-step2-05-service-coverage.md](medical-request-step2-05-service-coverage.md) |
+| 6 | Verification and docs | CI checks run locally, end to end against the local API, what was built, open TODOs | Done, awaiting review | [medical-request-draft.md, sections 11.11–11.14](../architecture/medical-request-draft.md#1111-what-was-built-step-2-modules-16) |
 
 For how the solution is structured, see [../architecture/application-architecture.md](../architecture/application-architecture.md).

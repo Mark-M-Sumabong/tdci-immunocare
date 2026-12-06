@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Contract accepted with the proposed answers to section 7 (2026-12-05). Modules 1–2 committed in b466eb5, Module 3 (API) in 96501fa, Module 4 in 587f948, Module 5 in c58f25b, Module 6 in ca24fd2. Module 7 in 7952473: Step 1 complete. **Step 2 (Service & Coverage): contract in section 11, accepted with the proposed answers to 11.10 (2026-12-06). Module 1 (domain and application) committed in 307947e. Module 2 (database) committed in 9bb521d. Module 3 (API) committed in 7119df4, Module 4 (shared components) in 6a0853d. Module 5 (the Step 2 screen) built, awaiting review.** Frontend modules are documented in [docs/modules](../modules/README.md#create-medical-request) |
+| **Status** | Contract accepted with the proposed answers to section 7 (2026-12-05). Modules 1–2 committed in b466eb5, Module 3 (API) in 96501fa, Module 4 in 587f948, Module 5 in c58f25b, Module 6 in ca24fd2. Module 7 in 7952473: Step 1 complete. **Step 2 (Service & Coverage): contract in section 11, accepted with the proposed answers to 11.10 (2026-12-06). Module 1 (domain and application) committed in 307947e. Module 2 (database) committed in 9bb521d. Module 3 (API) committed in 7119df4, Module 4 (shared components) in 6a0853d. Module 5 (the Step 2 screen) in a9cc197. Module 6 (verification, sections 11.11–11.14) done, awaiting review.** Frontend modules are documented in [docs/modules](../modules/README.md#create-medical-request) |
 | **Scope** | Step 1 "Request Details" of the 5-step Create Medical Request wizard, saving and reloading a draft, the lookups Step 1 needs, and a static recommendations stub |
 | **Out of scope** | Steps 2–5, submitting a request, approvals, attachments, notifications, real AI |
 | **Template feature** | User administration (Module 11): `UsersController` → `IUserAdministration` → `UserAdministration`; `frontend/src/api/administration.ts` and `UsersPage.tsx` |
@@ -600,3 +600,92 @@ The step gets its own action, **`UpdateServiceCoverage`** (`PUT drafts/{id}/serv
 3. **The certification inclusion's name.** The mockup's text isn't readable; proposed "Seafarer Medical Certificate (STCW / Flag State)".
 4. **Audit of a policy override.** Proposal: the change history (11.7) is the audit; no separate event. Alternative: also write a dedicated `medical-request.coverage-overridden` event.
 5. **`AGENTS.md`** doesn't exist in this repository; these modules follow the docs and the Step 1 conventions.
+
+### 11.11 What was built (Step 2, Modules 1–6)
+
+**Schema.** One EF Core migration, `20261205183320_MedicalRequestServiceCoverage`:
+- **New tables** (11.3): `MedicalServiceTypes`, `MedicalPackages`, `MedicalPackageServiceTypes`, `MedicalPackageInclusions`, `MedicalRequestServices`, `CoveragePolicies`. All are client-owned, with same-client composite foreign keys, and in the change history.
+- **`MedicalRequests` gains** `PackageId`, `CoverageType`, `CompanySharePercent` (check constraint 1–99, only with `PartiallyCovered`) and `CoverageOverriddenFromPolicy` (default false).
+- **Standard rows:** the migration adds the six service types and the PEME package with its inclusions to every existing client (idempotent SQL); the start-up sync adds them to new clients and never changes edited rows. `CoveragePolicies` gets a row only from the demo seeder (client default Company Covered, 11.10 question 1).
+
+**Endpoints** (under `/api/medical-requests`, all requiring `medical-requests.view` **and** `medical-requests.create`):
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `lookups/service-types` | Active service types (the cards) |
+| GET | `lookups/packages?serviceTypeIds=&purposeId=` | Packages valid for the selection and purpose (11.4) |
+| GET | `lookups/packages/{id}` | One package with its inclusions |
+| GET | `coverage-default?crewMemberId=&purposeId=` | The policy's coverage (all null without a policy) |
+| GET | `recommendations/package?crewMemberId=&purposeId=&deploymentId=` | Package Recommendation stub, `TODO(recommendations)` |
+| PUT | `drafts/{id}/service-coverage` | Save Step 2 in `draft` or `advance` mode (needs the current `version`) |
+| GET | `drafts/{id}` | Unchanged route; now also returns Step 2 (11.5) |
+
+**Permissions.** No new permissions, grants or audit events. Success is audited by the change history (11.7); a 403 writes `access.denied`.
+
+**Files.**
+- Backend:
+  - Domain `Medical/`: `CoverageType`, `CoveragePolicy`, `MedicalServiceType`, `MedicalPackage`, `MedicalRequestService`; `MedicalRequest` changed.
+  - Application `MedicalRequests/`: `ServiceCoverage`, `ServiceCoverageInput`, `ServiceCoverageValidator`, `ServiceCoverageLookups`, `PackageRecommendations`, `StandardServiceCoverage`; `MedicalRequestDrafts` changed.
+  - Infrastructure: `MedicalRequests/` (`ServiceCoverageStore`, `ServiceCoverageLookups`, `StandardServiceCoverageSync`), `Persistence/Configurations/ServiceCoverageConfiguration`, the migration, and changes to the DbContext, DI and demo seeder.
+  - Api: `MedicalRequestsController` and `StandardLookupRegistration` changed.
+  - Tests: unit `ServiceCoverageDomainTests`, `ServiceCoverageServiceTests`, `ServiceCoverageValidatorTests`; integration `ServiceCoverageEndpointTests`; real PostgreSQL `ServiceCoverageTests`.
+- Frontend:
+  - Shared components: `ChoiceGroupBase`, multi-select `SelectableCardGroup`, `ChecklistGrid` ([Module 4](../modules/medical-request-04-shared-components.md#7-step-2-additions-step-2-module-4)).
+  - Step 2 screen: `create/steps/ServiceCoverageStep/`, `PackageRecommendationPanel`, `useServiceCoverageData`, plus changes to the wizard, form model, draft saving, services and i18n ([Step 2 Module 5](../modules/medical-request-step2-05-service-coverage.md)).
+
+### 11.12 Verification
+
+**Automated:** the commands in 9.1. Add the real-PostgreSQL tests by pointing them at a throwaway server where the login may create databases:
+
+```powershell
+$env:IMMUNOCARE_TEST_DATABASE = 'Host=localhost;Port=5439;Database=postgres;Username=postgres'
+$env:IMMUNOCARE_REQUIRE_DATABASE_TESTS = 'true'
+dotnet test ImmunoCare.slnx --configuration Release --no-build --no-restore
+```
+
+**Result on 2026-12-06** (commit a9cc197):
+- The Release build has one warning, ASP0000 in `Program.cs`, which predates Step 2 (Module 13a).
+- Tests: 167 unit, 144 integration and 35 real-PostgreSQL tests pass (the last on a throwaway PostgreSQL 18 server).
+- No pending model changes. The idempotent migration script generates.
+- Frontend `npm ci`, lint and build pass.
+
+**Updating a developer database:** `dotnet run --project backend/src/ImmunoCare.Api -- --migrate` (Development uses the user-secrets connection). Databases seeded before Step 2 get the service types and the PEME package from the migration, but **no coverage policy**, so Step 2 preselects no coverage there and shows no policy hint.
+
+**Manual end to end.** Start the API and the frontend as in 9.2, sign in as an Administrator, Medical Officer or Crewing Officer, then:
+
+1. **Prefill.** On Step 1 choose purpose PEME and click **Next: Service & Coverage**. Step 2 opens with PEME checked, and the address gains `?draft=<id>` (Step 1 was saved). With a policy, its coverage is chosen and "Based on company policy" shows.
+2. **Package.** Next without a package says "Choose a procedure or package." Choose the Standard PEME Package: its 8 inclusions show in three columns, Drug & Alcohol Test marked "If required".
+3. **Recommendation.** Uncheck PEME: the package is cleared with a notice. **Apply recommendation** checks PEME and selects the package again, keeping other services.
+4. **Policy override.** With a policy (the demo database), choose another coverage: "Changed from policy default (…)" shows. After saving, `GET drafts/{id}` has `coverageOverriddenFromPolicy: true`, and Audit → Changes shows `CoverageType` and `CoverageOverriddenFromPolicy` on the request.
+5. **Share rule.** Partially Covered: Next asks for the share; 0 or 100 is refused even by Save as Draft; 70 shows "Company 70% · Crew 30%".
+6. **Other.** Check Other Medical: Next asks for its description (at most 200 characters).
+7. **Save and reload.** Save as Draft, then reload the page. Click Service & Coverage in the stepper: every Step 2 value is back.
+8. **Step 3.** Next opens the Clinic & Schedule placeholder, with Steps 1 and 2 completed.
+9. **Permissions.** As a Viewer, `PUT drafts/{id}/service-coverage` answers 403 and writes `access.denied`.
+
+**Result on 2026-12-06** against the local API and developer database, as an Administrator, in a visible Edge window (the user signed in; the script used the app's own token in memory). **42 of 43 checks passed:**
+- **Lookups:** 6 service types, every purpose with a service type of the same code; the PEME package for PEME, none for Vaccination alone; 8 inclusions; malformed `serviceTypeIds` refused; the package recommendation.
+- **Screen:** steps 1–3 and 5–8 above, with no console errors.
+- **Saved values:** `GET drafts/{id}` returned PEME, the package, Partially Covered 70% and `serviceCoverageComplete: true`.
+- **Change history:** `CoverageType` (Partially Covered, then Self-Pay), `CompanySharePercent` 70 and the `MedicalRequestServices` row were recorded on the draft.
+- **API rules on a second draft:** advance-mode required fields; a package that doesn't match; Vaccination accepted without a package (none exists); share 100 and Other text over 200 refused; an empty draft-mode save.
+- **The one failure was the test's:** its stale-version request also had invalid fields, so the API answered 400 for the fields before comparing versions (as on Step 1). The stale version with a valid body is covered by the endpoint and real-PostgreSQL tests.
+- **Not covered by this run:** step 4 with a policy, and step 9. The developer database has no `CoveragePolicies` row (seeded before Step 2), so no hint or note appeared and `coverageOverriddenFromPolicy` stayed false, as it should. The flag with a policy is covered by the real-PostgreSQL tests, and the 403 by the endpoint tests.
+
+Two drafts with the remark "E2E test draft (Step 2)" remain in the developer database (`MR-2026-001913`, id 1913, and id 1914).
+
+### 11.13 Open TODOs (Step 2)
+
+- **TODO(recommendations):** the Package Recommendation is a fixed rule (PEME → the standard PEME package). The crew member and deployment are already in the API.
+- **TODO(coverage-policy):** policies exist per client and purpose only. Rules per crew member (contract type, rank) need data that doesn't exist yet. There is no admin screen for policies: real clients have none until someone decides them.
+- **Only one package** (PEME) is seeded; other services continue without one (11.10, question 2).
+- **Deactivated service types or packages** saved in a draft aren't offered on the screen; the draft still shows them, and Next refuses them.
+- **A reopened draft's stale package** is cleared, with the notice, as soon as the package list loads, even while Step 1 is shown.
+- **The share box** has no numeric keyboard on phones (`inputMode` on the shared `TextField`).
+- **Steps 3–5** remain placeholders; submitting is not built (section 10).
+
+### 11.14 Points to review
+
+- **Not in 11.9:** Next names the next step on every step, and a changed value now clears its error when the value and error keys differ (kept on 2026-12-06).
+- **Validation before the version:** a stale request with invalid fields gets 400, not 409, on both steps. The user fixes the fields, then sees the conflict on the next save.
+- **No separate override event:** the change history is the audit of a policy override (11.10, question 4).

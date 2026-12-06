@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Built, awaiting review |
+| **Status** | Committed (a9cc197) |
 | **Contract** | [medical-request-draft.md, section 11](../architecture/medical-request-draft.md#11-step-2-service--coverage) |
 | **Builds on** | Step 2 Modules 3 (API) and 4 ([shared components, section 7](medical-request-04-shared-components.md#7-step-2-additions-step-2-module-4)) |
 
@@ -47,7 +47,7 @@ Server errors land on the fields with the same keys; a stale version offers a re
 
 - `npm run lint`, the type check and `npm run build` pass.
 - The real page on mock services in headless Edge (a temporary page, deleted afterwards), **38 checks**: Step 1 → Next prefills PEME and Company Covered with the policy hint; the Summary rows; Next without a package is refused; choosing the package shows its 8 inclusions with "If required", three columns; Partially Covered shows the policy-change note, needs a share, refuses 0 even as a draft, shows the split; Other needs its text; unchecking PEME clears the package with a notice; Apply recommendation restores it and shows "applied"; Back to Step 1 and the stepper back to Step 2 keep every value; Save as Draft saves; Next reaches the Step 3 placeholder with Step 2 completed; one column of inclusions on a phone; no console errors.
-- **Against the local API:** pending. The dev database must first be migrated to `MedicalRequestServiceCoverage` (see the report).
+- **Against the local API** (Step 2 Module 6): the screen on the real API and developer database passed, apart from the policy note, which needs a coverage policy that database doesn't have. See [section 11.12](../architecture/medical-request-draft.md#1112-verification).
 
 ## 5. Open points
 
