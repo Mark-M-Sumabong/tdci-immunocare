@@ -73,3 +73,34 @@ All paths are relative to `frontend/src/`.
 
 - **No automated component tests** until the frontend has a test runner (13b). The keyboard behaviour above is the checklist for the manual test in Module 7.
 - The stepper lets users go back to steps they have reached, never forward past them. Whether Step 1 must be saved before moving on is decided in Module 6.
+
+## 7. Step 2 additions (Step 2, Module 4)
+
+Built for Step 2 (Service & Coverage; contract section 11 of [medical-request-draft.md](../architecture/medical-request-draft.md)). Step 1's components behave as before.
+
+### 7.1 `SelectableCardGroup` multi-select
+
+- `multiple` turns the cards into **checkboxes**: `value` is an array and `onChange` receives the new selection, always in the order of `options`, whatever order the cards were clicked in. Without `multiple` nothing changes: one card is chosen with radio semantics (Step 1's Request Type).
+- Keyboard: Tab moves to each card and Space checks or unchecks it (native checkboxes). The group is a fieldset named by its legend; it doesn't get `role="radiogroup"` or `aria-required` (neither applies to a checkbox group), and the required marker stays in the legend. The error and hint are attached to every checkbox with `aria-describedby`, as for radios.
+- `ChoiceGroupBase.tsx` now holds the markup for both kinds; `RadioGroupBase` is a thin wrapper over it, so `PillRadioGroup` is unchanged.
+
+### 7.2 `ChecklistGrid` (`components/ChecklistGrid.tsx`)
+
+- A read-only list of lines, each with a green check icon and an optional short tag (e.g. "If required" for a conditional package inclusion). Used for the package inclusions and the recommendation highlights in Module 5.
+- Props: `items` (`{ id, label, tag? }`, translated by the caller), `columns` (default 2; one column below 560 px), and `label` or `labelledBy` to name the list.
+- A real `<ul>`, so screen readers announce the number of items; the icon is hidden from them and the tag is read as part of its line. The tag's colours (dark amber on light amber) have about 7:1 contrast.
+
+### 7.3 Files
+
+| File | Role |
+|---|---|
+| `components/form/ChoiceGroupBase.tsx` | New: radio or checkbox group markup |
+| `components/form/RadioGroupBase.tsx` | Now a wrapper over `ChoiceGroupBase` |
+| `components/form/SelectableCardGroup.tsx` | Gains `multiple` |
+| `components/form/radioGroup.ts` | Gains `ChoiceGroupCommonProps` and `CheckboxGroupProps` |
+| `components/ChecklistGrid.tsx`, `ChecklistGrid.css` | New: checklist |
+
+### 7.4 Verification
+
+- `npm run lint`, the type check and `npm run build` pass.
+- Checked in headless Edge on a temporary page (deleted afterwards), 20 checks: single-select cards keep radio semantics (`radiogroup`, `aria-required`, arrow keys choose); multi-select cards are checkboxes (no `radiogroup` role, error in `aria-describedby`, Tab and Space toggle, selection kept in option order, 3 columns wide and 1 on a phone); pills unchanged; the checklist is a named list with its tag read in the line, 2 columns wide and 1 on a phone.
