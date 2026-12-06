@@ -424,7 +424,7 @@ The flow behind steps 1–8 was run against the local API as an Administrator. T
 - **Assignments:** the developer database was seeded before Module 2, so it has no vessels or assignments (the seeder fills only an empty database). The assignment rules are covered by the integration and database tests.
 - **The screen itself:** focus, banners and layout still need a look in the browser.
 
-Two drafts with the remark "E2E test draft" remain in the developer database.
+The run's two drafts (remark "E2E test draft") were deleted from the developer database afterwards (2026-12-06).
 
 ## 10. Open TODOs
 
@@ -672,7 +672,7 @@ dotnet test ImmunoCare.slnx --configuration Release --no-build --no-restore
 - **The one failure was the test's:** its stale-version request also had invalid fields, so the API answered 400 for the fields before comparing versions (as on Step 1). The stale version with a valid body is covered by the endpoint and real-PostgreSQL tests.
 - **Not covered by this run:** step 4 with a policy, and step 9. The developer database has no `CoveragePolicies` row (seeded before Step 2), so no hint or note appeared and `coverageOverriddenFromPolicy` stayed false, as it should. The flag with a policy is covered by the real-PostgreSQL tests, and the 403 by the endpoint tests.
 
-Two drafts with the remark "E2E test draft (Step 2)" remain in the developer database (`MR-2026-001913`, id 1913, and id 1914).
+The run's two drafts (remark "E2E test draft (Step 2)", ids 1913 and 1914) were deleted from the developer database afterwards (2026-12-06).
 
 ### 11.13 Open TODOs (Step 2)
 
