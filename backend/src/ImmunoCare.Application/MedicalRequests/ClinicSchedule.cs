@@ -31,6 +31,19 @@ public sealed record StoredClinicSchedule(
 /// <summary>The answer to a Step 3 save: the usual result plus the schedule's warnings (also on success).</summary>
 public sealed record ClinicScheduleSaveResult(DraftSaveResult Result, IReadOnlyList<ScheduleWarning> Warnings);
 
+/// <summary>The 200 answer of PUT .../drafts/{id}/clinic-schedule: the saved draft and its schedule's warnings.</summary>
+public sealed record ClinicScheduleSaved(
+    int Id,
+    string RequestNumber,
+    [property: System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<Domain.Medical.MedicalRequestStage>))]
+    Domain.Medical.MedicalRequestStage Status,
+    uint Version,
+    IReadOnlyList<ScheduleWarning> Warnings)
+{
+    public static ClinicScheduleSaved Of(DraftSaved saved, IReadOnlyList<ScheduleWarning> warnings) =>
+        new(saved.Id, saved.RequestNumber, saved.Status, saved.Version, warnings);
+}
+
 /// <summary>
 /// Saves and reads Step 3 of a draft (PUT .../drafts/{id}/clinic-schedule; permission medical-requests.create).
 /// Implemented by <see cref="ClinicScheduleDraftService"/>; the data access is behind <see cref="IClinicScheduleStore"/>.

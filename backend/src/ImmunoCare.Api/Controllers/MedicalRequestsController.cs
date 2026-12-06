@@ -11,7 +11,7 @@ namespace ImmunoCare.Api.Controllers;
 
 /// <summary>
 /// Create Medical Request (docs/architecture/medical-request-draft.md): Step 1 (section 4) and Step 2, Service &amp;
-/// Coverage (section 11.5). The choices the form offers, recommendations, and the user's own drafts. Every endpoint
+/// Coverage (section 11.5); Step 3, Clinic &amp; Schedule (section 12.9). The choices the form offers, recommendations, and the user's own drafts. Every endpoint
 /// needs both medical-requests.view and medical-requests.create. Showing crew members is logged before the data is
 /// returned (fail closed). Each save's change history is written in its transaction by the interceptor.
 /// </summary>
@@ -26,6 +26,10 @@ public sealed class MedicalRequestsController(
     IServiceCoverageDrafts serviceCoverage,
     IServiceCoverageLookups serviceCoverageLookups,
     IPackageRecommendations packageRecommendations,
+    IClinicScheduleDrafts clinicSchedule,
+    IClinicLookups clinicLookups,
+    IClinicAvailability clinicAvailability,
+    IScheduleRecommendations scheduleRecommendations,
     IAccessLog accessLog) : ControllerBase
 {
     public const string StaleVersionCode = "stale-version";
@@ -156,6 +160,119 @@ public sealed class MedicalRequestsController(
             ? Ok(recommendation)
             : NotAvailable("The crew member, purpose or deployment is not available.");
 
+    /// <summary>
+    /// Step 3: the active, accredited clinics of the client that offer every service in <c>serviceTypeIds</c>
+    /// (comma-separated) and the package's, by name. <c>filters</c> lists the cities and accreditations of all of them.
+    /// </summary>
+    [HttpGet("lookups/clinics")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<ClinicPage>> Clinics(
+        [FromQuery] string? search,
+        [FromQuery] string? city,
+        [FromQuery] string? accreditation,
+        [FromQuery] string? serviceTypeIds,
+        [FromQuery] int? packageId,
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
+        CancellationToken cancellationToken)
+    {
+        var errors = new FieldErrors();
+        var ids = ParseIds(serviceTypeIds);
+        if (ids is null)
+        {
+            errors.Add(ClinicScheduleFields.ServiceTypeIds, ServiceCoverageValidator.ServiceUnavailable);
+        }
+
+        var query = ClinicQuery.Create(search, city, accreditation, ids ?? [], packageId, page, pageSize, errors);
+        return query is null ? Invalid(errors) : Ok(await clinicLookups.ListAsync(query, cancellationToken));
+    }
+
+    /// <summary>Step 3: an offered clinic's details. 404 for a clinic that isn't active and accredited in the client.</summary>
+    [HttpGet("lookups/clinics/{id:int}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ClinicDetails>> Clinic(int id, CancellationToken cancellationToken) =>
+        await clinicLookups.GetAsync(id, cancellationToken) is { } clinic
+            ? Ok(clinic)
+            : NotAvailable(ClinicScheduleValidator.ClinicUnavailable);
+
+    /// <summary>
+    /// Step 3: every day of <c>month</c> (<c>yyyy-MM</c>) with its status. <c>draftId</c>, one of the caller's own
+    /// drafts, adds its joining-date limit and leaves out its own booking.
+    /// </summary>
+    [HttpGet("lookups/clinics/{id:int}/availability")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<MonthAvailabilityView>> ClinicAvailability(
+        int id,
+        [FromQuery] string? month,
+        [FromQuery] int? draftId,
+        CancellationToken cancellationToken)
+    {
+        var errors = new FieldErrors();
+        var firstOfMonth = ClinicScheduleFormats.ParseMonth(month);
+        if (firstOfMonth is not { } first || first.Year < MinYear || first.Year > MaxYear)
+        {
+            errors.Add(ClinicScheduleFields.Month, EnterValidMonth);
+        }
+
+        CheckDraftId(draftId, errors);
+        if (!errors.IsEmpty)
+        {
+            return Invalid(errors);
+        }
+
+        return await clinicAvailability.GetMonthAsync(id, firstOfMonth!.Value, draftId, cancellationToken) is { } availability
+            ? Ok(availability)
+            : NotAvailable(ClinicUnavailableOrDraft);
+    }
+
+    /// <summary>Step 3: the slots of <c>date</c> with their status; empty when the clinic is closed that day.</summary>
+    [HttpGet("lookups/clinics/{id:int}/slots")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<DaySlotsView>> ClinicSlots(
+        int id,
+        [FromQuery] string? date,
+        [FromQuery] int? draftId,
+        CancellationToken cancellationToken)
+    {
+        var errors = new FieldErrors();
+        var day = ParseDate(date);
+        if (day is not { } valid || valid.Year < MinYear || valid.Year > MaxYear)
+        {
+            errors.Add(ClinicScheduleFields.Date, ClinicScheduleValidator.EnterValidDate);
+        }
+
+        CheckDraftId(draftId, errors);
+        if (!errors.IsEmpty)
+        {
+            return Invalid(errors);
+        }
+
+        return await clinicAvailability.GetSlotsAsync(id, day!.Value, draftId, cancellationToken) is { } slots
+            ? Ok(slots)
+            : NotAvailable(ClinicUnavailableOrDraft);
+    }
+
+    /// <summary>
+    /// Step 3, TODO(recommendations): the earliest suitable slot and the checklist for the draft's schedule. 404 when
+    /// the draft isn't the caller's; an empty answer while Step 2 is incomplete.
+    /// </summary>
+    [HttpGet("recommendations/schedule")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ScheduleRecommendation>> ScheduleRecommendation(
+        [FromQuery, Required] int? draftId,
+        CancellationToken cancellationToken) =>
+        await scheduleRecommendations.GetAsync(draftId!.Value, cancellationToken) is { } recommendation
+            ? Ok(recommendation)
+            : DraftNotFound();
+
     /// <summary>Creates a draft and gives it its request number. An empty body is answered with every missing field.</summary>
     [HttpPost("drafts")]
     [ProducesResponseType(StatusCodes.Status201Created)]
@@ -195,6 +312,27 @@ public sealed class MedicalRequestsController(
         return result.Outcome == DraftSaveOutcome.Saved ? Ok(result.Saved) : Answer(result);
     }
 
+    /// <summary>
+    /// Replaces Step 3 (clinic, appointment date and start time, warnings acknowledged) of the caller's own draft,
+    /// checked in <c>mode</c>: <c>draft</c> (Save as Draft) or <c>advance</c> (Next). <c>version</c> must be the one
+    /// the draft was loaded with. Both the 200 and a 400 carry the schedule's computed <c>warnings</c>.
+    /// </summary>
+    [HttpPut("drafts/{id:int}/clinic-schedule")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ClinicScheduleSaved>> UpdateClinicSchedule(int id, ClinicScheduleInput? request, CancellationToken cancellationToken)
+    {
+        var (result, warnings) = await clinicSchedule.UpdateAsync(id, request ?? EmptyClinicSchedule, cancellationToken);
+        return result.Outcome switch
+        {
+            DraftSaveOutcome.Saved => Ok(ClinicScheduleSaved.Of(result.Saved!, warnings)),
+            DraftSaveOutcome.Invalid => Invalid(result.Errors!, warnings),
+            _ => Answer(result),
+        };
+    }
+
     /// <summary>The caller's own draft with display labels. Other users' drafts and other clients' requests are 404.</summary>
     [HttpGet("drafts/{id:int}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -207,8 +345,9 @@ public sealed class MedicalRequestsController(
             return DraftNotFound();
         }
 
-        // Step 2's values; empty if the draft stopped being visible in between (it is then gone or submitted).
-        draft = draft.WithServiceCoverage(await serviceCoverage.GetAsync(id, cancellationToken) ?? ServiceCoverageView.Empty);
+        // Steps 2 and 3; empty if the draft stopped being visible in between (it is then gone or submitted).
+        draft = draft.WithServiceCoverage(await serviceCoverage.GetAsync(id, cancellationToken) ?? ServiceCoverageView.Empty)
+            .WithClinicSchedule(await clinicSchedule.GetAsync(id, cancellationToken) ?? ClinicScheduleView.Empty);
         await accessLog.RecordAsync(
             new AccessEntry(
                 AccessEvents.MedicalRequestViewed,
@@ -222,6 +361,26 @@ public sealed class MedicalRequestsController(
     private static readonly MedicalRequestDraftInput EmptyInput = new(null, null, null, null, null, null, null, null, null);
 
     private static readonly ServiceCoverageInput EmptyServiceCoverage = new(null, null, null, null, null, null, null);
+
+    private static readonly ClinicScheduleInput EmptyClinicSchedule = new(null, null, null, null, null, null);
+
+    // Months and dates outside these years are refused, so the date arithmetic behind them can't overflow.
+    private const int MinYear = 2000;
+    private const int MaxYear = 2100;
+    private const string EnterValidMonth = "Enter a valid month.";
+    private const string ClinicUnavailableOrDraft = "The clinic or draft is not available.";
+
+    private static void CheckDraftId(int? draftId, FieldErrors errors)
+    {
+        if (draftId is <= 0)
+        {
+            errors.Add(ClinicScheduleFields.DraftId, "The draft is not available.");
+        }
+    }
+
+    /// <summary>Reads <c>yyyy-MM-dd</c>; null when the text isn't exactly that.</summary>
+    private static DateOnly? ParseDate(string? text) =>
+        DateOnly.TryParseExact(text?.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
 
     /// <summary>"1,4" as ids; empty for no value; null when a part isn't a whole number.</summary>
     private static List<int>? ParseIds(string? commaSeparated)
@@ -260,6 +419,23 @@ public sealed class MedicalRequestsController(
     };
 
     private ActionResult Invalid(FieldErrors errors) => Invalid(errors.ToDictionary());
+
+    /// <summary>A Step 3 400: the field errors plus the schedule's <c>warnings</c>, so the screen can list them.</summary>
+    private ObjectResult Invalid(IReadOnlyDictionary<string, string[]> errors, IReadOnlyList<ScheduleWarning> warnings)
+    {
+        var modelState = new ModelStateDictionary();
+        foreach (var (field, messages) in errors)
+        {
+            foreach (var message in messages)
+            {
+                modelState.AddModelError(field, message);
+            }
+        }
+
+        var problem = ProblemDetailsFactory.CreateValidationProblemDetails(HttpContext, modelState, StatusCodes.Status400BadRequest);
+        problem.Extensions["warnings"] = warnings;
+        return new BadRequestObjectResult(problem) { ContentTypes = { "application/problem+json" } };
+    }
 
     private ActionResult Invalid(IReadOnlyDictionary<string, string[]> errors)
     {

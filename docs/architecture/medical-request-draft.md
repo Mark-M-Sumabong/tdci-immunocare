@@ -881,6 +881,22 @@ With no schedule yet, `checks` is empty, `optimal` is false and `suggestion` is 
 
 **Endpoint naming:** a new action, **`UpdateClinicSchedule`**, beside `UpdateServiceCoverage`, for the same reason as 11.8. `PUT drafts/{id}` replaces all of Step 1, and Step 3 has its own validation modes.
 
+**As built (Module 3):**
+- **Infrastructure:** `ClinicScheduleStore` (Step 3 of drafts, bookings, offered clinics) and `ClinicLookups` (list and details). Both rely on the client filter, and drafts are limited to the caller's own.
+- **Bookings:** counted in one grouped query over every request of the client past Draft: clinic, date and start time, without the draft being edited.
+- **Step 2 complete:** worked out from the saved Step 2 values with Step 2's own advance rules, as `serviceCoverageComplete` is.
+- **Clinic list:**
+  - `filters` covers every clinic that offers the services, before `search`, `city` and `accreditation` are applied.
+  - A `packageId` that isn't the client's gives an empty page.
+  - Service types on the cards are the active ones, by sort order.
+- **Query checks:**
+  - `month` must be `yyyy-MM` and `date` `yyyy-MM-dd`, with the year from 2000 to 2100, so the date arithmetic can't overflow ("Enter a valid month." / "Enter a valid date.").
+  - `draftId` must be positive.
+  - A `draftId` that isn't the caller's own answers 404, like a clinic that isn't offered.
+- **Warnings in the response:** every 400 from `PUT drafts/{id}/clinic-schedule` carries `warnings`, not only the unacknowledged-warnings case.
+- **Settings:** `MedicalRequests:MinDaysBeforeJoining` is read once at startup (default 3); a negative value stops the startup.
+- **Audit:** a save's change history (including `ScheduleWarningsAcknowledged`) is written in its transaction by the interceptor. Denials are `access.denied`. The clinic lookups show no crew data, so they aren't access-logged.
+
 ### 12.10 Validation and warning keys
 
 | Key | Messages (English) |

@@ -26,6 +26,9 @@ public static class DependencyInjection
 {
     public const string ConnectionStringName = "ImmunoCare";
 
+    /// <summary>The configuration section of the Create Medical Request settings.</summary>
+    public const string ClinicScheduleSettingsSection = "MedicalRequests";
+
     /// <summary>
     /// Registers one shared <see cref="NpgsqlDataSource"/> (use it directly with Dapper),
     /// the EF Core context on top of it, and infrastructure services.
@@ -103,6 +106,20 @@ public static class DependencyInjection
         services.AddScoped<IServiceCoverageLookups, ServiceCoverageLookups>();
         services.AddScoped<IPackageRecommendations, PackageRecommendationService>();
         services.AddScoped<IStandardServiceCoverageSync, StandardServiceCoverageSync>();
+
+        // Step 3: Clinic & Schedule. MedicalRequests:MinDaysBeforeJoining sets the close-to-joining warning (section 12.7).
+        var scheduleSettings = configuration.GetSection(ClinicScheduleSettingsSection).Get<ClinicScheduleSettings>() ?? new ClinicScheduleSettings();
+        if (scheduleSettings.MinDaysBeforeJoining < 0)
+        {
+            throw new InvalidOperationException($"{ClinicScheduleSettingsSection}:MinDaysBeforeJoining must be 0 or more.");
+        }
+
+        services.AddSingleton(scheduleSettings);
+        services.AddScoped<IClinicScheduleStore, ClinicScheduleStore>();
+        services.AddScoped<IClinicScheduleDrafts, ClinicScheduleDraftService>();
+        services.AddScoped<IClinicLookups, ClinicLookups>();
+        services.AddScoped<IClinicAvailability, ClinicAvailabilityService>();
+        services.AddScoped<IScheduleRecommendations, ScheduleRecommendationService>();
 
         return services;
     }

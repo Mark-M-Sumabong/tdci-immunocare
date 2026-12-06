@@ -30,6 +30,7 @@ public sealed class MedicalRequestEndpointTests(ApiFactory factory) : IClassFixt
     private readonly FakeStore store = new();
     private readonly FakeLookups lookups = new();
     private readonly FakeServiceCoverageStore serviceCoverage = new();
+    private readonly FakeClinicScheduleStore clinicSchedule = new(DraftId);
 
     private WebApplicationFactory<Program> Host() =>
         factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
@@ -38,6 +39,7 @@ public sealed class MedicalRequestEndpointTests(ApiFactory factory) : IClassFixt
             services.AddScoped<IMedicalRequestLookups>(_ => lookups);
             services.AddScoped<IMedicalRequestRecommendations, FakeRecommendations>();
             services.AddScoped<IServiceCoverageStore>(_ => serviceCoverage);
+            services.AddScoped<IClinicScheduleStore>(_ => clinicSchedule);
         }));
 
     private static RecordingAccessLog Log(WebApplicationFactory<Program> host) => host.Services.GetRequiredService<RecordingAccessLog>();
@@ -412,6 +414,8 @@ public sealed class MedicalRequestEndpointTests(ApiFactory factory) : IClassFixt
             70,
             true,
             true);
+        // Friday 27 February 2026: two days before the fake draft's joining date.
+        clinicSchedule.Saved = (FakeClinicScheduleStore.HealthFirst, new DateOnly(2026, 2, 27), new TimeOnly(9, 0));
         using var client = Creator(host);
 
         var draft = await client.GetFromJsonAsync<JsonElement>($"/api/medical-requests/drafts/{DraftId}");
@@ -427,6 +431,15 @@ public sealed class MedicalRequestEndpointTests(ApiFactory factory) : IClassFixt
         Assert.True(draft.GetProperty("coverageOverriddenFromPolicy").GetBoolean());
         Assert.True(draft.GetProperty("serviceCoverageComplete").GetBoolean());
         Assert.Equal(JsonValueKind.Null, draft.GetProperty("otherServiceText").ValueKind);
+        // Step 3 (section 12.9).
+        Assert.Equal("HealthFirst Medical Center", draft.GetProperty("clinic").GetProperty("name").GetString());
+        Assert.Equal(("2026-02-27", "09:00", "Asia/Manila"), (
+            draft.GetProperty("appointmentDate").GetString(),
+            draft.GetProperty("appointmentStartTime").GetString(),
+            draft.GetProperty("appointmentTimeZoneId").GetString()));
+        Assert.Equal(ScheduleWarnings.CloseToJoining, Assert.Single(draft.GetProperty("scheduleWarnings").EnumerateArray()).GetProperty("code").GetString());
+        Assert.False(draft.GetProperty("scheduleWarningsAcknowledged").GetBoolean());
+        Assert.False(draft.GetProperty("clinicScheduleComplete").GetBoolean());
         var entry = Assert.Single(Log(host).Entries);
         Assert.Equal((AccessEvents.MedicalRequestViewed, SubjectTypes.CrewMember), (entry.Event, entry.SubjectType));
         Assert.Equal([Crew], entry.SubjectIds!);
