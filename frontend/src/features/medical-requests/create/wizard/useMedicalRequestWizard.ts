@@ -10,11 +10,13 @@ export type MedicalRequestWizard = {
   back: () => void
   /** Opens a step already reached; later steps are ignored. */
   goTo: (index: number) => void
+  /** Marks steps up to `index` as reached (e.g. those a reopened draft has completed). */
+  reach: (index: number) => void
 }
 
 /**
  * Which step of the wizard is shown. It only moves; deciding whether the user may move on (validating and saving
- * Step 1) is up to the page, which calls next() once that has succeeded.
+ * the step) is up to the wizard component, which calls next() once that has succeeded.
  */
 export function useMedicalRequestWizard(stepCount: number): MedicalRequestWizard {
   const [currentIndex, setCurrentIndex] = useState(0)
@@ -37,5 +39,6 @@ export function useMedicalRequestWizard(stepCount: number): MedicalRequestWizard
         setCurrentIndex(index)
       }
     },
+    reach: (index) => setReachedIndex((reached) => Math.max(reached, Math.min(index, lastIndex))),
   }
 }

@@ -1,18 +1,48 @@
 import { createContext, useContext } from 'react'
 import type { MedicalRequestServices } from '../../services/index.ts'
-import type { DeploymentOption, FieldErrors, LookupOption } from '../../types/medicalRequest.ts'
-import type { DraftIdentity, RequestDetailsValues } from './formModel.ts'
+import type {
+  CoverageDefault,
+  DeploymentOption,
+  FieldErrors,
+  LookupOption,
+  PackageOption,
+  ServiceTypeOption,
+} from '../../types/medicalRequest.ts'
+import type { DraftIdentity, FormPart, MedicalRequestValues } from './formModel.ts'
 
-/** The lists Step 1 chooses from. Purposes and units load once; deployments load for the chosen crew member. */
+/**
+ * The lists the form chooses from. Purposes, units and service types load once; deployments load for the chosen
+ * crew member.
+ */
 export type FormLookups = {
   purposes: LookupOption[]
   requestingUnits: LookupOption[]
   /** The chosen crew member's Planned and Onboard deployments (empty without a crew member). */
   deployments: DeploymentOption[]
   loadingDeployments: boolean
+  /** Step 2's service cards. */
+  serviceTypes: ServiceTypeOption[]
   /** Why a list couldn't be loaded, or null. */
   error: string | null
 }
+
+/** Step 2's data that follows the form's values. */
+export type ServiceCoverageData = {
+  /** The packages valid for the selected services and the purpose (empty without services). */
+  packages: PackageOption[]
+  loadingPackages: boolean
+  packagesError: string | null
+  /** Set when a chosen package stopped matching the services and was cleared. */
+  packageNotice: string | null
+  dismissPackageNotice: () => void
+  /** Clears the package because the services changed (with the notice). */
+  clearPackage: () => void
+  /** The client's coverage policy for the crew member and purpose; null while loading, unknown or failed. */
+  coverageDefault: CoverageDefault | null
+}
+
+/** What has been prefilled on Step 2 already, so a choice the user cleared is not filled in again. */
+export type Prefilled = { services: boolean; coverage: boolean }
 
 /**
  * Everything the wizard's steps and panels share: the values being edited, field errors (from the form's own checks
@@ -20,18 +50,23 @@ export type FormLookups = {
  * MedicalRequestFormProvider.
  */
 export type MedicalRequestForm = {
-  values: RequestDetailsValues
-  setValue: <K extends keyof RequestDetailsValues>(key: K, value: RequestDetailsValues[K]) => void
+  values: MedicalRequestValues
+  setValue: <K extends keyof MedicalRequestValues>(key: K, value: MedicalRequestValues[K]) => void
   /** Replaces every value at once, e.g. when a draft is loaded. Clears errors and marks the form unchanged. */
-  resetValues: (values: RequestDetailsValues) => void
+  resetValues: (values: MedicalRequestValues) => void
   errors: FieldErrors
   setErrors: (errors: FieldErrors) => void
   /** True once any value changed since the form was loaded or last saved. */
   dirty: boolean
+  /** Which parts have unsaved changes (each is saved by its own step). */
+  dirtyParts: Record<FormPart, boolean>
   draft: DraftIdentity | null
-  /** Records a successful save (or a loaded draft) and marks the form unchanged. */
-  setSaved: (draft: DraftIdentity) => void
+  /** Records a successful save of one part (or, without a part, a loaded draft) and marks it unchanged. */
+  setSaved: (draft: DraftIdentity, part?: FormPart) => void
   lookups: FormLookups
+  serviceCoverage: ServiceCoverageData
+  prefilled: Prefilled
+  markPrefilled: (kind: keyof Prefilled) => void
   /** Today in the browser's time zone ("yyyy-MM-dd"): the earliest target date. */
   today: string
   services: MedicalRequestServices

@@ -1,24 +1,46 @@
 import type {
+  CoverageDefault,
   CrewOption,
   DeploymentOption,
   DraftInput,
   DraftSaved,
   DraftView,
   LookupOption,
+  PackageDetails,
+  PackageRecommendation,
   Recommendation,
+  ServiceCoverageInput,
+  ServiceTypeOption,
 } from '../types/medicalRequest.ts'
 import { ApiProblem } from './http.ts'
 import type { MedicalRequestServices } from './index.ts'
 
+type StoredDraft = {
+  saved: DraftSaved
+  input: DraftInput
+  serviceCoverage: ServiceCoverageInput
+  createdAt: string
+  modifiedAt: string | null
+}
+
+const NO_SERVICE_COVERAGE: ServiceCoverageInput = {
+  serviceTypeIds: [],
+  otherServiceText: null,
+  packageId: null,
+  coverageType: null,
+  companySharePercent: null,
+}
+
 /**
  * In-memory stand-ins for the Create Medical Request API, for tests and for building screens without the API. The
  * data is fictional. Drafts get real-looking request numbers, versions go up on each save, and a PUT with an old
- * version is refused with the same 'stale-version' conflict as the API.
+ * version is refused with the same 'stale-version' conflict as the API. Step 2 is stored as sent (the mocks don't
+ * repeat the API's validation); the policy default is Company Covered, as for the demo client.
  */
 export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } = {}): MedicalRequestServices {
   const delayMs = options.delayMs ?? 0
   const crew = options.crew ?? MOCK_CREW
-  const drafts = new Map<number, { saved: DraftSaved; input: DraftInput; createdAt: string; modifiedAt: string | null }>()
+  const drafts = new Map<number, StoredDraft>()
   let nextId = 1000
   let nextNumber = 1
 
@@ -30,14 +52,28 @@ export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } 
     return value()
   }
 
-  const view = (id: number): DraftView => {
-    const stored = drafts.get(id)
-    if (!stored) {
+  const stored = (id: number): StoredDraft => {
+    const draft = drafts.get(id)
+    if (!draft) {
       throw new ApiProblem('not-found', 404, 'This draft is not available.')
     }
-    const { saved, input } = stored
+    return draft
+  }
+
+  const checkVersion = (draft: StoredDraft, version: number) => {
+    if (draft.saved.version !== version) {
+      throw new ApiProblem('conflict', 409, 'This draft was changed since you opened it. Reload it to see the latest version.', {
+        conflictCode: 'stale-version',
+      })
+    }
+  }
+
+  const view = (id: number): DraftView => {
+    const { saved, input, serviceCoverage, createdAt, modifiedAt } = stored(id)
     const member = crew.find((c) => c.id === input.crewMemberId)
     const deployment = MOCK_DEPLOYMENTS.find((d) => d.id === input.deploymentId) ?? null
+    const pkg = MOCK_PACKAGES.find((p) => p.id === serviceCoverage.packageId) ?? null
+    const services = MOCK_SERVICE_TYPES.filter((s) => serviceCoverage.serviceTypeIds.includes(s.id))
     return {
       ...saved,
       requestType: input.requestType ?? 'MedicalService',
@@ -55,8 +91,21 @@ export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } 
       requestingUnit: named(MOCK_UNITS, input.requestingUnitId),
       targetCompletionDate: input.targetCompletionDate ?? '',
       remarks: input.remarks,
-      createdAt: stored.createdAt,
-      modifiedAt: stored.modifiedAt,
+      createdAt,
+      modifiedAt,
+      services: services.map((s) => ({ serviceTypeId: s.id, code: s.code, name: s.name })),
+      otherServiceText: serviceCoverage.otherServiceText,
+      package: pkg && { id: pkg.id, name: pkg.name },
+      coverageType: serviceCoverage.coverageType,
+      companySharePercent: serviceCoverage.companySharePercent,
+      coverageOverriddenFromPolicy: serviceCoverage.coverageType !== null && serviceCoverage.coverageType !== 'CompanyCovered',
+      serviceCoverageComplete: services.length > 0 && serviceCoverage.coverageType !== null,
+    }
+  }
+
+  const visible = (crewMemberId: number, purposeId: number) => {
+    if (!crew.some((c) => c.id === crewMemberId) || !MOCK_PURPOSES.some((p) => p.id === purposeId)) {
+      throw new ApiProblem('not-found', 404, 'The crew member or purpose is not available.')
     }
   }
 
@@ -77,14 +126,39 @@ export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } 
       purposes: (signal) => wait(() => MOCK_PURPOSES, signal),
       requestingUnits: (signal) => wait(() => MOCK_UNITS, signal),
       deployments: (crewMemberId, signal) => wait(() => MOCK_DEPLOYMENTS.filter((d) => d.crewMemberId === crewMemberId), signal),
+      serviceTypes: (signal) => wait(() => MOCK_SERVICE_TYPES, signal),
+      packages: (serviceTypeIds, purposeId, signal) =>
+        wait(
+          () =>
+            MOCK_PACKAGES.filter(
+              (p) => (p.purposeId === null || p.purposeId === purposeId) && p.serviceTypeIds.every((id) => serviceTypeIds.includes(id)),
+            ).map(({ id, code, name, serviceTypeIds: ids }) => ({ id, code, name, serviceTypeIds: ids })),
+          signal,
+        ),
+      packageDetails: (packageId, signal) =>
+        wait(() => {
+          const pkg = MOCK_PACKAGES.find((p) => p.id === packageId)
+          if (!pkg) {
+            throw new ApiProblem('not-found', 404, 'This package is not available.')
+          }
+          return pkg
+        }, signal),
+      coverageDefault: (crewMemberId, purposeId, signal) =>
+        wait(() => {
+          visible(crewMemberId, purposeId)
+          return MOCK_COVERAGE_DEFAULT
+        }, signal),
     },
     recommendations: {
       get: (crewMemberId, purposeId, signal) =>
         wait(() => {
-          if (!crew.some((c) => c.id === crewMemberId) || !MOCK_PURPOSES.some((p) => p.id === purposeId)) {
-            throw new ApiProblem('not-found', 404, 'The crew member or purpose is not available.')
-          }
+          visible(crewMemberId, purposeId)
           return MOCK_RECOMMENDATION
+        }, signal),
+      package: (crewMemberId, purposeId, _deploymentId, signal) =>
+        wait(() => {
+          visible(crewMemberId, purposeId)
+          return MOCK_PURPOSES.find((p) => p.id === purposeId)?.code === 'PEME' ? MOCK_PACKAGE_RECOMMENDATION : NO_PACKAGE_RECOMMENDATION
         }, signal),
     },
     drafts: {
@@ -96,22 +170,23 @@ export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } 
             status: 'Draft',
             version: 1,
           }
-          drafts.set(saved.id, { saved, input, createdAt: new Date().toISOString(), modifiedAt: null })
+          drafts.set(saved.id, { saved, input, serviceCoverage: NO_SERVICE_COVERAGE, createdAt: new Date().toISOString(), modifiedAt: null })
           return saved
         }, signal),
       update: (id, input, version, signal) =>
         wait(() => {
-          const stored = drafts.get(id)
-          if (!stored) {
-            throw new ApiProblem('not-found', 404, 'This draft is not available.')
-          }
-          if (stored.saved.version !== version) {
-            throw new ApiProblem('conflict', 409, 'This draft was changed since you opened it. Reload it to see the latest version.', {
-              conflictCode: 'stale-version',
-            })
-          }
-          const saved = { ...stored.saved, version: version + 1 }
-          drafts.set(id, { ...stored, saved, input, modifiedAt: new Date().toISOString() })
+          const draft = stored(id)
+          checkVersion(draft, version)
+          const saved = { ...draft.saved, version: version + 1 }
+          drafts.set(id, { ...draft, saved, input, modifiedAt: new Date().toISOString() })
+          return saved
+        }, signal),
+      updateServiceCoverage: (id, input, _mode, version, signal) =>
+        wait(() => {
+          const draft = stored(id)
+          checkVersion(draft, version)
+          const saved = { ...draft.saved, version: version + 1 }
+          drafts.set(id, { ...draft, saved, serviceCoverage: input, modifiedAt: new Date().toISOString() })
           return saved
         }, signal),
       get: (id, signal) => wait(() => view(id), signal),
@@ -161,3 +236,50 @@ const MOCK_RECOMMENDATION: Recommendation = {
   ],
   packageAvailable: false,
 }
+
+const MOCK_SERVICE_TYPES: ServiceTypeOption[] = [
+  { id: 1, code: 'PEME', name: 'PEME', description: 'Pre-Employment Medical Examination', requiresOtherText: false },
+  { id: 2, code: 'FIT-TO-WORK', name: 'Fit to Work', description: 'Return to Work / Fitness Check', requiresOtherText: false },
+  { id: 3, code: 'PERIODIC', name: 'Periodic Medical', description: 'Annual / Regular', requiresOtherText: false },
+  { id: 4, code: 'VACCINATION', name: 'Vaccination', description: 'Immunization', requiresOtherText: false },
+  { id: 5, code: 'DIAGNOSTIC', name: 'Diagnostic Tests', description: 'X-ray, ECG, Lab, etc.', requiresOtherText: false },
+  { id: 6, code: 'OTHER', name: 'Other Medical', description: 'Specify', requiresOtherText: true },
+]
+
+const PEME_PACKAGE_NAME = 'Standard PEME Package – Seafarer (STCW / Flag State Compliant)'
+
+const MOCK_PACKAGES: PackageDetails[] = [
+  {
+    id: 3,
+    code: 'PEME-SEAFARER-STD',
+    name: PEME_PACKAGE_NAME,
+    description: null,
+    purposeId: 1,
+    serviceTypeIds: [1],
+    inclusions: [
+      { name: 'Medical History & Physical Exam', conditional: false },
+      { name: 'Laboratory Tests (CBC, Urinalysis, etc.)', conditional: false },
+      { name: 'Chest X-ray', conditional: false },
+      { name: 'ECG', conditional: false },
+      { name: 'Vision & Hearing Test', conditional: false },
+      { name: 'Drug & Alcohol Test', conditional: true },
+      { name: 'Seafarer Medical Certificate (STCW / Flag State)', conditional: false },
+      { name: 'Digital Results to ImmunoCare', conditional: false },
+    ],
+  },
+]
+
+const MOCK_COVERAGE_DEFAULT: CoverageDefault = { coverageType: 'CompanyCovered', companySharePercent: null, source: 'client' }
+
+const MOCK_PACKAGE_RECOMMENDATION: PackageRecommendation = {
+  package: { id: 3, name: PEME_PACKAGE_NAME },
+  serviceTypeIds: [1],
+  explanation: 'This package meets STCW and common flag state requirements for your deployment type.',
+  highlights: [
+    { code: 'compliant', text: 'Complete and compliant for seafarer onboarding' },
+    { code: 'turnaround', text: 'Typical turnaround: 2–4 working days' },
+    { code: 'coverage', text: 'Covers required exams, tests and certification' },
+  ],
+}
+
+const NO_PACKAGE_RECOMMENDATION: PackageRecommendation = { package: null, serviceTypeIds: [], explanation: null, highlights: [] }

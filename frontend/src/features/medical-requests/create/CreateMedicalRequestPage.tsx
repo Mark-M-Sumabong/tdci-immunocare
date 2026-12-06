@@ -4,10 +4,11 @@ import { useSession } from '../../../auth/sessionContext.ts'
 import { t } from '../../../i18n/i18n.ts'
 import type { MedicalRequestServices } from '../services/index.ts'
 import { readDraftIdFromUrl } from './draftUrl.ts'
-import { AiAssistPanel } from './panels/AiAssistPanel.tsx'
 import { RequestSummaryPanel } from './panels/RequestSummaryPanel.tsx'
 import { MedicalRequestFormProvider } from './wizard/MedicalRequestFormProvider.tsx'
 import { MedicalRequestWizard } from './wizard/MedicalRequestWizard.tsx'
+import { useMedicalRequestWizard } from './wizard/useMedicalRequestWizard.ts'
+import { wizardSteps } from './wizard/wizardConfig.ts'
 import './CreateMedicalRequestPage.css'
 
 type CreateMedicalRequestPageProps = {
@@ -19,12 +20,15 @@ type CreateMedicalRequestPageProps = {
 
 /**
  * Medical Requests → Create Request (permission medical-requests.create). Composition only: the page header, the
- * wizard, and the right rail, all sharing one form. With `?draft=<id>` in the address it reopens that draft.
+ * wizard, and the right rail (the Request Summary and the current step's panel), all sharing one form. With
+ * `?draft=<id>` in the address it reopens that draft.
  */
 export function CreateMedicalRequestPage({ onCancel, services }: CreateMedicalRequestPageProps) {
   const { user } = useSession()
   const [initialDraftId] = useState(readDraftIdFromUrl)
   const canSave = hasPermission(user.permissions, Permission.MedicalRequestsCreate)
+  const wizard = useMedicalRequestWizard(wizardSteps.length)
+  const RailPanel = wizardSteps[wizard.currentIndex].railPanel
 
   return (
     <MedicalRequestFormProvider services={services}>
@@ -36,10 +40,10 @@ export function CreateMedicalRequestPage({ onCancel, services }: CreateMedicalRe
           </div>
         </div>
         <div className="create-request__layout">
-          <MedicalRequestWizard onCancel={onCancel} initialDraftId={initialDraftId} canSave={canSave} />
+          <MedicalRequestWizard wizard={wizard} onCancel={onCancel} initialDraftId={initialDraftId} canSave={canSave} />
           <aside className="create-request__rail" aria-label={t('medicalRequests.create.railLabel')}>
             <RequestSummaryPanel />
-            <AiAssistPanel />
+            <RailPanel />
           </aside>
         </div>
       </div>

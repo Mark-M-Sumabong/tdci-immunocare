@@ -6,12 +6,15 @@ import { WizardFooter } from '../../../../components/wizard/WizardFooter.tsx'
 import { WizardProgress } from '../../../../components/wizard/WizardProgress.tsx'
 import type { WizardAction, WizardStep } from '../../../../components/wizard/wizardTypes.ts'
 import { t } from '../../../../i18n/i18n.ts'
-import { useDraftSaving } from './useDraftSaving.ts'
+import type { FormPart } from './formModel.ts'
+import { useDraftSaving, type SaveResult } from './useDraftSaving.ts'
 import { useMedicalRequestForm } from './MedicalRequestFormContext.ts'
-import { useMedicalRequestWizard } from './useMedicalRequestWizard.ts'
+import type { MedicalRequestWizard as WizardState } from './useMedicalRequestWizard.ts'
 import { wizardSteps } from './wizardConfig.ts'
 
 type MedicalRequestWizardProps = {
+  /** Which step is shown (held by the page, which also shows the step's rail panel). */
+  wizard: WizardState
   /** Leaves the wizard (after confirming when there are unsaved changes). */
   onCancel: () => void
   /** The draft to reopen (from the address), or null for a new request. */
@@ -22,16 +25,28 @@ type MedicalRequestWizardProps = {
 
 const timeFormat = new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit' })
 
+/** The index of the step that saves a part of the draft. */
+function stepOf(part: FormPart): number {
+  return wizardSteps.findIndex((step) => step.draftPart === part)
+}
+
 /**
  * The wizard card: stepper, progress line, problem banner, the current step and the footer. On a step that saves the
- * draft (Step 1), Next saves first and only moves on when that worked.
+ * draft (Steps 1 and 2), Next saves first, checked as complete, and only moves on when that worked; Save as Draft
+ * saves what there is. When the fields to fix are on another step, that step is shown.
  */
-export function MedicalRequestWizard({ onCancel, initialDraftId, canSave }: MedicalRequestWizardProps) {
+export function MedicalRequestWizard({ wizard, onCancel, initialDraftId, canSave }: MedicalRequestWizardProps) {
   const form = useMedicalRequestForm()
-  const wizard = useMedicalRequestWizard(wizardSteps.length)
-  const drafts = useDraftSaving(initialDraftId)
+  // A reopened draft whose Step 2 is complete can go straight to it from the stepper (section 11.9).
+  const drafts = useDraftSaving(initialDraftId, (view) => {
+    if (view.serviceCoverageComplete) {
+      wizard.reach(stepOf('serviceCoverage'))
+    }
+  })
   const [confirmLeave, setConfirmLeave] = useState(false)
+  const [preparing, setPreparing] = useState(false)
   const config = wizardSteps[wizard.currentIndex]
+  const nextConfig = wizardSteps[wizard.currentIndex + 1]
   const StepComponent = config.component
   const allowed = canSave && drafts.problem?.kind !== 'forbidden'
 
@@ -65,20 +80,40 @@ export function MedicalRequestWizard({ onCancel, initialDraftId, canSave }: Medi
     return () => window.removeEventListener('beforeunload', warn)
   }, [form.dirty])
 
+  /** Shows the step whose fields need fixing, when it isn't the current one. */
+  const showFailedStep = (result: SaveResult) => {
+    if (!result.saved && result.part !== null && result.part !== config.draftPart) {
+      wizard.goTo(stepOf(result.part))
+    }
+  }
+
   const next = async () => {
-    if (config.savesDraft && !(await drafts.save())) {
-      return
+    if (config.draftPart) {
+      const result = await drafts.save(config.draftPart, 'advance')
+      if (!result.saved) {
+        showFailedStep(result)
+        return
+      }
+    }
+    if (nextConfig?.prepare) {
+      setPreparing(true)
+      try {
+        await nextConfig.prepare(form)
+      } finally {
+        setPreparing(false)
+      }
     }
     wizard.next()
   }
 
-  const busy = drafts.saving || drafts.loading
+  const busy = drafts.saving || drafts.loading || preparing
+  const draftPart = config.draftPart
   const saveAction: WizardAction | undefined =
-    allowed && config.savesDraft
+    allowed && draftPart
       ? {
           label: t('medicalRequests.create.actions.saveDraft'),
           busyLabel: t('medicalRequests.create.actions.saving'),
-          onClick: () => void drafts.save(),
+          onClick: () => void drafts.save(draftPart, 'draft').then(showFailedStep),
           busy: drafts.saving,
           disabled: drafts.loading,
           icon: <Save size={16} aria-hidden="true" />,
@@ -87,10 +122,12 @@ export function MedicalRequestWizard({ onCancel, initialDraftId, canSave }: Medi
   const primaryAction: WizardAction = wizard.isLast
     ? { label: t('medicalRequests.create.actions.submit'), onClick: () => undefined, disabled: true, icon: <Send size={16} aria-hidden="true" /> }
     : {
-        label: t('medicalRequests.create.actions.next'),
+        label: nextConfig
+          ? t('medicalRequests.create.actions.nextTo', { step: t(`medicalRequests.create.steps.${nextConfig.textKey}.label`) })
+          : t('medicalRequests.create.actions.next'),
         onClick: () => void next(),
-        // Moving past Step 1 needs a saved draft, so it needs the right to save.
-        disabled: busy || (config.savesDraft && !allowed),
+        // Moving past a step that saves the draft needs the right to save.
+        disabled: busy || (draftPart !== null && !allowed),
         icon: <ArrowRight size={16} aria-hidden="true" />,
       }
 

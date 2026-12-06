@@ -34,6 +34,16 @@ Built in eight modules (0–7), each reviewed before the next. The API contract 
 | 4 | Shared wizard and form components | Stepper, progress, footer; card and pill radio groups, server-side search box, text area with counter | Committed | [medical-request-04-shared-components.md](medical-request-04-shared-components.md) |
 | 5 | Wizard skeleton | The Create Request page, five steps (placeholders), shared form, API services and mocks | Committed | [medical-request-05-wizard-skeleton.md](medical-request-05-wizard-skeleton.md) |
 | 6 | Step 1 form, Request Summary, AI Assist | Request Details fields and validation, Save as Draft and Next on the real API, stale-version reload, reopening `?draft=`, i18next texts | Committed | [medical-request-06-step1-form.md](medical-request-06-step1-form.md) |
-| 7 | Verification and docs | CI checks run locally, end-to-end steps, what was built, open TODOs | Built, awaiting review | [medical-request-draft.md, sections 8–10](../architecture/medical-request-draft.md#8-what-was-built-modules-16) |
+| 7 | Verification and docs | CI checks run locally, end-to-end steps, what was built, open TODOs | Committed | [medical-request-draft.md, sections 8–10](../architecture/medical-request-draft.md#8-what-was-built-modules-16) |
+
+### Step 2: Service & Coverage
+
+Built in seven modules (0–6). The contract, data model and API are in section 11 of [../architecture/medical-request-draft.md](../architecture/medical-request-draft.md).
+
+| # | Module | Contents | Status | Document |
+|---|---|---|---|---|
+| 0–3 | Contract, domain, database, API | Service types, packages and inclusions, coverage policies, `service-coverage` endpoints | Committed | [medical-request-draft.md, section 11](../architecture/medical-request-draft.md#11-step-2-service--coverage) |
+| 4 | Shared components | Multi-select cards, ChecklistGrid | Committed | [medical-request-04-shared-components.md, section 7](medical-request-04-shared-components.md#7-step-2-additions-step-2-module-4) |
+| 5 | Service & Coverage screen | Step 2 fields, prefill, package inclusions, Package Recommendation panel, Summary rows, step-aware saving | Built, awaiting review | [medical-request-step2-05-service-coverage.md](medical-request-step2-05-service-coverage.md) |
 
 For how the solution is structured, see [../architecture/application-architecture.md](../architecture/application-architecture.md).

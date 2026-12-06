@@ -1,5 +1,6 @@
 /**
- * The Create Medical Request API, exactly as docs/architecture/medical-request-draft.md (section 4) defines it.
+ * The Create Medical Request API, exactly as docs/architecture/medical-request-draft.md defines it (section 4 for
+ * Step 1, section 11.5 for Step 2).
  * JSON is camelCase, enums are strings, dates are "yyyy-MM-dd" and instants ISO 8601 with an offset.
  */
 
@@ -111,11 +112,87 @@ export type DraftView = DraftSaved & {
   remarks: string | null
   createdAt: string
   modifiedAt: string | null
+  // Step 2 (section 11.5).
+  services: SelectedService[]
+  otherServiceText: string | null
+  package: NamedReference | null
+  coverageType: CoverageType | null
+  companySharePercent: number | null
+  /** Set by the server: the coverage differs from the client's policy default. */
+  coverageOverriddenFromPolicy: boolean
+  /** Step 2 passes the advance rules: a reopened draft marks Step 2 as done. */
+  serviceCoverageComplete: boolean
+}
+
+/** Backend: CoverageType (the "Coverage & Entitlement" cards). */
+export type CoverageType = 'CompanyCovered' | 'PartiallyCovered' | 'SelfPay'
+
+export const COVERAGE_TYPES: readonly CoverageType[] = ['CompanyCovered', 'PartiallyCovered', 'SelfPay']
+
+/** A selected service as GET .../drafts/{id} shows it. */
+export type SelectedService = { serviceTypeId: number; code: string; name: string }
+
+/** GET .../lookups/service-types: one card of "Select Medical Service(s)". */
+export type ServiceTypeOption = {
+  id: number
+  /** Equals the code of the purpose it is preselected for (PEME → PEME). */
+  code: string
+  name: string
+  description: string | null
+  /** "Other Medical": selecting it asks for a description. */
+  requiresOtherText: boolean
+}
+
+/** GET .../lookups/packages?serviceTypeIds=&purposeId=: one valid package. */
+export type PackageOption = {
+  id: number
+  code: string
+  name: string
+  /** The services the package covers; all of them must be selected. */
+  serviceTypeIds: number[]
+}
+
+/** One line of "Package Inclusions"; `conditional` is "if required". */
+export type PackageInclusion = { name: string; conditional: boolean }
+
+/** GET .../lookups/packages/{id}. */
+export type PackageDetails = PackageOption & {
+  description: string | null
+  purposeId: number | null
+  inclusions: PackageInclusion[]
+}
+
+/** GET .../coverage-default?crewMemberId=&purposeId=: every field null when no policy applies. */
+export type CoverageDefault = {
+  coverageType: CoverageType | null
+  companySharePercent: number | null
+  source: 'purpose' | 'client' | null
+}
+
+/** GET .../recommendations/package (TODO(recommendations): fixed rules). `package` null is the panel's empty state. */
+export type PackageRecommendation = {
+  package: NamedReference | null
+  /** The services "Apply recommendation" selects. */
+  serviceTypeIds: number[]
+  explanation: string | null
+  highlights: RecommendationItem[]
+}
+
+/** `draft` (Save as Draft: may be incomplete) or `advance` (Next: must be complete). */
+export type ServiceCoverageMode = 'draft' | 'advance'
+
+/** PUT .../drafts/{id}/service-coverage body, without `version` and `mode`. */
+export type ServiceCoverageInput = {
+  serviceTypeIds: number[]
+  otherServiceText: string | null
+  packageId: number | null
+  coverageType: CoverageType | null
+  companySharePercent: number | null
 }
 
 /**
- * Field keys of 400 errors (section 5): the JSON names of DraftInput, `version`, and the crew search parameters.
- * The Step 1 form puts each server error on the field with the same key.
+ * Field keys of 400 errors (sections 5 and 11.6): the JSON names of DraftInput and ServiceCoverageInput, `version`,
+ * `mode`, and the crew search parameters. The form puts each server error on the field with the same key.
  */
 export const FieldKey = {
   RequestType: 'requestType',
@@ -128,6 +205,13 @@ export const FieldKey = {
   TargetCompletionDate: 'targetCompletionDate',
   Remarks: 'remarks',
   Version: 'version',
+  // Step 2 (section 11.6).
+  Mode: 'mode',
+  ServiceTypeIds: 'serviceTypeIds',
+  OtherServiceText: 'otherServiceText',
+  PackageId: 'packageId',
+  CoverageType: 'coverageType',
+  CompanySharePercent: 'companySharePercent',
   Search: 'search',
   Page: 'page',
   PageSize: 'pageSize',
@@ -144,6 +228,9 @@ export const Limits = {
   Remarks: 500,
   CrewSearchText: 100,
   CrewPageSize: 20,
+  OtherServiceText: 200,
+  MinCompanySharePercent: 1,
+  MaxCompanySharePercent: 99,
 } as const
 
 /** The `code` of a 409 problem (section 4.6). */

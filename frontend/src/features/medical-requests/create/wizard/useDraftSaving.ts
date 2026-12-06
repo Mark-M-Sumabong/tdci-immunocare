@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { t } from '../../../../i18n/i18n.ts'
 import { ApiProblem } from '../../services/index.ts'
 import { describeProblem } from '../../services/http.ts'
-import type { DraftView, FieldErrors } from '../../types/medicalRequest.ts'
+import type { DraftSaved, DraftView, FieldErrors, ServiceCoverageMode } from '../../types/medicalRequest.ts'
 import { writeDraftIdToUrl } from '../draftUrl.ts'
 import { focusFirstError, validateRequestDetails } from '../steps/RequestDetailsStep/requestDetailsSchema.ts'
-import { toDraftInput, type RequestDetailsValues } from './formModel.ts'
+import { validateServiceCoverage } from '../steps/ServiceCoverageStep/serviceCoverageSchema.ts'
+import { toDraftInput, toServiceCoverageInput, type DraftIdentity, type FormPart, type MedicalRequestValues } from './formModel.ts'
 import { useMedicalRequestForm } from './MedicalRequestFormContext.ts'
 
 /** Something the user must know about the draft, shown above the step. */
@@ -19,6 +20,9 @@ export type DraftProblem =
   | { kind: 'forbidden'; message: string }
   | { kind: 'error'; message: string }
 
+/** The result of a save: on failure, the part whose fields need fixing (the wizard shows its step). */
+export type SaveResult = { saved: true } | { saved: false; part: FormPart | null }
+
 export type DraftSaving = {
   /** True while a reopened draft loads. */
   loading: boolean
@@ -27,14 +31,17 @@ export type DraftSaving = {
   savedAt: Date | null
   problem: DraftProblem | null
   dismissProblem: () => void
-  /** Checks Step 1, then creates or updates the draft. Resolves true when it was saved. */
-  save: () => Promise<boolean>
+  /**
+   * Saves one part of the draft (the current step's), checked in `mode` (Step 1 always needs every required field).
+   * Unsaved Step 1 changes are saved first, since Step 2 needs the draft and its purpose.
+   */
+  save: (part: FormPart, mode: ServiceCoverageMode) => Promise<SaveResult>
   /** Loads the saved draft again (after a stale-version conflict), dropping unsaved changes. */
   reload: () => void
 }
 
 /** The form values of a stored draft. The crew member is rebuilt from its display name (all the screen needs). */
-export function valuesFromDraft(view: DraftView): RequestDetailsValues {
+export function valuesFromDraft(view: DraftView): MedicalRequestValues {
   return {
     requestType: view.requestType,
     requestTypeOtherText: view.requestTypeOtherText ?? '',
@@ -45,6 +52,11 @@ export function valuesFromDraft(view: DraftView): RequestDetailsValues {
     requestingUnitId: view.requestingUnit.id,
     targetCompletionDate: view.targetCompletionDate,
     remarks: view.remarks ?? '',
+    serviceTypeIds: view.services.map((s) => s.serviceTypeId),
+    otherServiceText: view.otherServiceText ?? '',
+    package: view.package,
+    coverageType: view.coverageType,
+    companySharePercent: view.companySharePercent === null ? '' : String(view.companySharePercent),
   }
 }
 
@@ -52,14 +64,19 @@ function countFields(errors: FieldErrors): number {
   return Object.values(errors).filter((messages) => messages && messages.length > 0).length
 }
 
+function identityOf(saved: DraftSaved): DraftIdentity {
+  return { id: saved.id, requestNumber: saved.requestNumber, status: saved.status, version: saved.version }
+}
+
 /**
- * Saving and reopening the draft. Step 1 is checked in the browser first (the same rules as the API); the API's
- * answer then decides: field errors land on their fields, a stale version offers a reload, and the draft's id goes
- * into the address so a page reload reopens it.
+ * Saving and reopening the draft. Each step's values are checked in the browser first (the same rules as the API);
+ * the API's answer then decides: field errors land on their fields, a stale version offers a reload, and the draft's
+ * id goes into the address so a page reload reopens it. `onLoaded` hears about every loaded draft (e.g. to mark the
+ * steps it has completed).
  */
-export function useDraftSaving(initialDraftId: number | null): DraftSaving {
+export function useDraftSaving(initialDraftId: number | null, onLoaded?: (view: DraftView) => void): DraftSaving {
   const form = useMedicalRequestForm()
-  const { services, resetValues, setSaved, setErrors, draft } = form
+  const { services, draft } = form
   const [loading, setLoading] = useState(initialDraftId !== null)
   const [saving, setSaving] = useState(false)
   const [savedAt, setSavedAt] = useState<Date | null>(null)
@@ -67,6 +84,12 @@ export function useDraftSaving(initialDraftId: number | null): DraftSaving {
   const [loadRequest, setLoadRequest] = useState<{ id: number; attempt: number } | null>(
     initialDraftId === null ? null : { id: initialDraftId, attempt: 0 },
   )
+
+  // The latest form and callback, for the load answer (they change with every render; the request decides a load).
+  const latest = useRef({ form, onLoaded })
+  useEffect(() => {
+    latest.current = { form, onLoaded }
+  })
 
   // Load (or reload) a draft.
   useEffect(() => {
@@ -76,8 +99,9 @@ export function useDraftSaving(initialDraftId: number | null): DraftSaving {
     const controller = new AbortController()
     services.drafts.get(loadRequest.id, controller.signal).then(
       (view) => {
-        resetValues(valuesFromDraft(view))
-        setSaved({ id: view.id, requestNumber: view.requestNumber, status: view.status, version: view.version })
+        latest.current.form.resetValues(valuesFromDraft(view))
+        latest.current.form.setSaved(identityOf(view))
+        latest.current.onLoaded?.(view)
         setProblem(null)
         setLoading(false)
       },
@@ -94,8 +118,6 @@ export function useDraftSaving(initialDraftId: number | null): DraftSaving {
       },
     )
     return () => controller.abort()
-    // resetValues and setSaved change with every form render; the request is what decides a new load.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadRequest, services])
 
   // Keep the saved draft's id in the address while this page is open.
@@ -108,39 +130,61 @@ export function useDraftSaving(initialDraftId: number | null): DraftSaving {
     return () => writeDraftIdToUrl(null)
   }, [draftId])
 
-  const showFieldErrors = useCallback(
-    (errors: FieldErrors) => {
-      setErrors(errors)
-      setProblem({ kind: 'fix-fields', message: t('medicalRequests.create.problems.fixFields', { count: Math.max(countFields(errors), 1) }) })
-      // After the errors render, put the keyboard on the first one.
-      requestAnimationFrame(() => focusFirstError(errors))
-    },
-    [setErrors],
-  )
+  const showFieldErrors = (errors: FieldErrors) => {
+    form.setErrors(errors)
+    setProblem({ kind: 'fix-fields', message: t('medicalRequests.create.problems.fixFields', { count: Math.max(countFields(errors), 1) }) })
+    // After the errors render, put the keyboard on the first one.
+    requestAnimationFrame(() => focusFirstError(errors))
+  }
 
-  const save = useCallback(async (): Promise<boolean> => {
-    const clientErrors = validateRequestDetails(form.values, form.today)
-    if (countFields(clientErrors) > 0) {
-      showFieldErrors(clientErrors)
-      return false
+  const save = async (part: FormPart, mode: ServiceCoverageMode): Promise<SaveResult> => {
+    const { values, serviceCoverage, lookups } = form
+    const parts: FormPart[] =
+      part === 'serviceCoverage' && (form.draft === null || form.dirtyParts.requestDetails) ? ['requestDetails', 'serviceCoverage'] : [part]
+
+    // Check everything in the browser before saving anything.
+    for (const p of parts) {
+      const clientErrors =
+        p === 'requestDetails'
+          ? validateRequestDetails(values, form.today)
+          : validateServiceCoverage(values, mode, {
+              serviceTypes: lookups.serviceTypes,
+              packages: serviceCoverage.packages,
+              loadingPackages: serviceCoverage.loadingPackages,
+            })
+      if (countFields(clientErrors) > 0) {
+        showFieldErrors(clientErrors)
+        return { saved: false, part: p }
+      }
     }
 
     setSaving(true)
     setProblem(null)
+    let identity = form.draft
+    let current: FormPart = parts[0]
     try {
-      const input = toDraftInput(form.values)
-      const saved = form.draft
-        ? await services.drafts.update(form.draft.id, input, form.draft.version)
-        : await services.drafts.create(input)
-      setSaved({ id: saved.id, requestNumber: saved.requestNumber, status: saved.status, version: saved.version })
-      setErrors({})
+      for (const p of parts) {
+        current = p
+        if (p === 'requestDetails') {
+          const input = toDraftInput(values)
+          identity = identityOf(identity ? await services.drafts.update(identity.id, input, identity.version) : await services.drafts.create(input))
+        } else if (identity) {
+          const input = toServiceCoverageInput(values, lookups.serviceTypes)
+          identity = identityOf(await services.drafts.updateServiceCoverage(identity.id, input, mode, identity.version))
+        }
+        if (identity) {
+          form.setSaved(identity, p)
+        }
+      }
+      form.setErrors({})
       setSavedAt(new Date())
-      return true
+      return { saved: true }
     } catch (error) {
       if (!(error instanceof ApiProblem)) {
         setProblem({ kind: 'error', message: t('medicalRequests.create.problems.saveFailed', { message: describeProblem(error) }) })
       } else if (error.kind === 'validation') {
         showFieldErrors(error.fieldErrors)
+        return { saved: false, part: current }
       } else if (error.kind === 'conflict' && error.conflictCode === 'stale-version') {
         setProblem({ kind: 'stale-version', message: t('medicalRequests.create.problems.staleVersion') })
       } else if (error.kind === 'conflict') {
@@ -152,11 +196,11 @@ export function useDraftSaving(initialDraftId: number | null): DraftSaving {
       } else {
         setProblem({ kind: 'error', message: t('medicalRequests.create.problems.saveFailed', { message: error.message }) })
       }
-      return false
+      return { saved: false, part: null }
     } finally {
       setSaving(false)
     }
-  }, [form.values, form.today, form.draft, services, setSaved, setErrors, showFieldErrors])
+  }
 
   return {
     loading,

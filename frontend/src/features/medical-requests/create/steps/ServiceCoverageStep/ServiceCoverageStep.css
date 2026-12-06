@@ -1,0 +1,99 @@
+/* Step 2: Service & Coverage. */
+
+.service-coverage {
+  display: grid;
+  gap: 18px;
+}
+
+.service-coverage__package {
+  display: grid;
+  gap: 8px;
+  max-width: 640px;
+}
+
+.service-coverage__share {
+  max-width: 260px;
+}
+
+/* The notice after a package was cleared. */
+.service-coverage__notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid #fcd34d;
+  border-radius: var(--radius);
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.service-coverage__notice svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.service-coverage__notice span {
+  flex: 1;
+}
+
+.service-coverage__notice-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.service-coverage__notice-close:focus-visible {
+  outline: 3px solid var(--blue-500);
+  outline-offset: 1px;
+}
+
+/* "Based on company policy" / "Changed from policy default". */
+.service-coverage__policy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.service-coverage__policy--changed {
+  color: #92400e;
+  font-weight: 600;
+}
+
+.package-inclusions {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #f8fafc;
+}
+
+.package-inclusions__title {
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: var(--navy-800);
+}
+
+.package-inclusions__status {
+  margin: 0;
+  color: var(--muted);
+}
+
+@media (max-width: 1100px) {
+  .package-inclusions .checklist-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .package-inclusions .checklist-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

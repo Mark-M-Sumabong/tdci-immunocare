@@ -1,4 +1,4 @@
-import type { DraftInput, DraftSaved, DraftView } from '../types/medicalRequest.ts'
+import type { DraftInput, DraftSaved, DraftView, ServiceCoverageInput, ServiceCoverageMode } from '../types/medicalRequest.ts'
 import { requestJson } from './http.ts'
 
 /**
@@ -10,6 +10,8 @@ export interface DraftService {
   create(input: DraftInput, signal?: AbortSignal): Promise<DraftSaved>
   /** Replaces every Step 1 field; `version` is the one the draft had when it was loaded or last saved. */
   update(id: number, input: DraftInput, version: number, signal?: AbortSignal): Promise<DraftSaved>
+  /** Replaces Step 2 (services, package, coverage), checked in `mode`. */
+  updateServiceCoverage(id: number, input: ServiceCoverageInput, mode: ServiceCoverageMode, version: number, signal?: AbortSignal): Promise<DraftSaved>
   get(id: number, signal?: AbortSignal): Promise<DraftView>
 }
 
@@ -17,5 +19,7 @@ export const apiDraftService: DraftService = {
   create: (input, signal) => requestJson<DraftSaved>('/drafts', { method: 'POST', body: input, signal }),
   update: (id, input, version, signal) =>
     requestJson<DraftSaved>(`/drafts/${id}`, { method: 'PUT', body: { ...input, version }, signal }),
+  updateServiceCoverage: (id, input, mode, version, signal) =>
+    requestJson<DraftSaved>(`/drafts/${id}/service-coverage`, { method: 'PUT', body: { ...input, mode, version }, signal }),
   get: (id, signal) => requestJson<DraftView>(`/drafts/${id}`, { signal }),
 }

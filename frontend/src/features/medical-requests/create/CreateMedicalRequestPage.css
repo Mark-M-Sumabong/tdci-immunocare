@@ -223,3 +223,36 @@
   font-size: 12px;
   color: var(--muted);
 }
+
+/* Package Recommendation (Step 2's rail panel). */
+
+.package-recommendation__label {
+  margin: 0 0 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.package-recommendation__name {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0 0 8px;
+  font-weight: 700;
+  color: var(--navy-800);
+}
+
+.package-recommendation__name svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--blue-600);
+}
+
+.package-recommendation .checklist-grid {
+  margin-bottom: 12px;
+}
+
+.package-recommendation__apply {
+  width: 100%;
+  justify-content: center;
+}
