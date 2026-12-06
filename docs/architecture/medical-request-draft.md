@@ -924,6 +924,16 @@ Frontend keys go under `medicalRequests.create.clinicSchedule.*`, with the same 
 5. **Frontend** (Module 4): `RequestSummaryPanel` takes its rows from `wizardConfig.ts`. Steps 1–2 keep their current rows.
 6. **Frontend:** `useDraftSaving` and the wizard learn the third part (`clinicSchedule`), as Step 2 did.
 
+**As built (Module 4, shared frontend components).** None of these import from features, and every visible text comes from the caller (translated).
+- `components/calendar/MonthCalendar`: an inline month grid for choosing one date.
+  - Keyboard: arrow keys move by day and week, Home and End to the start and end of the week, PageUp and PageDown by month (with Shift, by year), Enter or Space chooses. Moving past the month's edge shows the next or previous month.
+  - Days can be disabled and still focused, so screen readers announce why. Each day can have a tone (available, limited or unavailable) with a description that is read aloud, and today is marked.
+  - `calendarDates.ts` does the date arithmetic in UTC on `YYYY-MM-DD` strings, so a date never shifts with the browser's time zone.
+- `components/form/TimeSlotGrid`: a day's slots as native radio buttons, through `ChoiceGroupBase` with a new `slots` variant. Full or past slots are shown disabled with their status. There is an empty text (closed day) and a loading state.
+- `components/FilterPopover`: a button with a count badge that opens a non-modal panel of filters. Escape, Done or a click outside closes it and returns the focus to the button.
+- `components/DetailPanel`: a panel in the page on wide screens and a modal drawer (`<dialog>`) at 1100px and below, where the page's right rail stacks. Escape closes it either way, and the focus goes back to where it was. It uses the new `hooks/useMediaQuery`.
+- **Request Summary (item 5):** each step's config may give `summaryRows`. The panel shows the request number and status, then each step's rows in step order. Steps 1 and 2 keep their rows and their order (`requestDetailsSummary.ts`, `serviceCoverageSummary.ts`).
+
 ### 12.12 Decisions (accepted as proposed, 2026-12-06)
 
 1. **Clinics client-owned** (12.2) rather than a global catalog: approve?

@@ -3,12 +3,17 @@ import { AiAssistPanel } from '../panels/AiAssistPanel.tsx'
 import { PackageRecommendationPanel } from '../panels/PackageRecommendationPanel.tsx'
 import { ClinicScheduleStep } from '../steps/ClinicScheduleStep/ClinicScheduleStep.tsx'
 import { RequestDetailsStep } from '../steps/RequestDetailsStep/RequestDetailsStep.tsx'
+import { requestDetailsSummary } from '../steps/RequestDetailsStep/requestDetailsSummary.ts'
 import { ReviewAttachStep } from '../steps/ReviewAttachStep/ReviewAttachStep.tsx'
 import { prefillServiceCoverage } from '../steps/ServiceCoverageStep/prefillServiceCoverage.ts'
 import { ServiceCoverageStep } from '../steps/ServiceCoverageStep/ServiceCoverageStep.tsx'
+import { serviceCoverageSummary } from '../steps/ServiceCoverageStep/serviceCoverageSummary.ts'
 import { SubmitStep } from '../steps/SubmitStep/SubmitStep.tsx'
 import type { FormPart } from './formModel.ts'
 import type { MedicalRequestForm } from './MedicalRequestFormContext.ts'
+
+/** One line of the Request Summary: a translated label and the value to show. */
+export type SummaryRow = { label: string; value: string }
 
 /** A wizard step: its texts (i18n keys under medicalRequests.create.steps), its component, and how Next behaves. */
 export type MedicalRequestStepConfig = {
@@ -25,15 +30,24 @@ export type MedicalRequestStepConfig = {
   railPanel: ComponentType
   /** Runs when Next moves on to this step, before it shows (e.g. to prefill it). */
   prepare?: (form: MedicalRequestForm) => Promise<void>
+  /** This step's rows in the Request Summary, shown after the request number and status in step order. */
+  summaryRows?: (form: MedicalRequestForm) => SummaryRow[]
 }
 
 /**
  * The Create Medical Request steps, in order. **Adding, removing or reordering a step means editing only this
- * list** (plus the step's texts in i18n/en.ts): the stepper, the progress line, the footer, the rail and the page
- * all read it.
+ * list** (plus the step's texts in i18n/en.ts): the stepper, the progress line, the footer, the rail, the Request
+ * Summary and the page all read it.
  */
 export const wizardSteps: readonly MedicalRequestStepConfig[] = [
-  { id: 'request-details', textKey: 'requestDetails', component: RequestDetailsStep, draftPart: 'requestDetails', railPanel: AiAssistPanel },
+  {
+    id: 'request-details',
+    textKey: 'requestDetails',
+    component: RequestDetailsStep,
+    draftPart: 'requestDetails',
+    railPanel: AiAssistPanel,
+    summaryRows: requestDetailsSummary,
+  },
   {
     id: 'service-coverage',
     textKey: 'serviceCoverage',
@@ -41,6 +55,7 @@ export const wizardSteps: readonly MedicalRequestStepConfig[] = [
     draftPart: 'serviceCoverage',
     railPanel: PackageRecommendationPanel,
     prepare: prefillServiceCoverage,
+    summaryRows: serviceCoverageSummary,
   },
   { id: 'clinic-schedule', textKey: 'clinicSchedule', component: ClinicScheduleStep, draftPart: null, railPanel: AiAssistPanel },
   { id: 'review-attach', textKey: 'reviewAttach', component: ReviewAttachStep, draftPart: null, railPanel: AiAssistPanel },

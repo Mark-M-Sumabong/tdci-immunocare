@@ -6,7 +6,7 @@ import type { ChoiceGroupCommonProps, RadioOption } from './radioGroup.ts'
 type ChoiceGroupBaseProps<T extends string> = ChoiceGroupCommonProps<T> & {
   /** radio: choose one (role="radiogroup"); checkbox: choose any number (a plain group of checkboxes). */
   inputType: 'radio' | 'checkbox'
-  variant: 'cards' | 'pills'
+  variant: 'cards' | 'pills' | 'slots'
   isChecked: (value: T) => boolean
   onToggle: (value: T) => void
   renderOption: (option: RadioOption<T>, checked: boolean) => ReactNode
