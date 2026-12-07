@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { RequestTabId } from '../features/medical-requests/types/requestDetail.ts'
 
 /**
  * The few pages that have their own address (section 14.15). There is no router package: everything else is still
@@ -7,20 +8,29 @@ import { useEffect, useState } from 'react'
 export type AppRoute =
   /** `/medical-requests/{id}/submitted`: a request's confirmation after submitting. */
   | { kind: 'submitted'; id: number }
-  /** `/medical-requests/{id}`: the request's detail (a placeholder until tracking is built). */
-  | { kind: 'request'; id: number }
+  /**
+   * `/medical-requests/{id}` and `/medical-requests/{id}/{tab}`: the request's detail page. `tab` is the address's
+   * segment as written (null for the Overview address); the page checks it against the viewer's tabs.
+   */
+  | { kind: 'request'; id: number; tab: string | null }
+  /** `/medical-requests/mine`: My Requests (a placeholder until the list is built). */
+  | { kind: 'my-requests' }
   /** Any other address: the menu decides the page. */
   | { kind: 'menu' }
 
 export const appPaths = {
   submitted: (id: number) => `/medical-requests/${id}/submitted`,
   request: (id: number) => `/medical-requests/${id}`,
+  /** A tab of the detail page; Overview has the request's own address. */
+  requestTab: (id: number, tab: RequestTabId) => (tab === 'overview' ? `/medical-requests/${id}` : `/medical-requests/${id}/${tab}`),
+  myRequests: '/medical-requests/mine',
   home: '/',
 } as const
 
 const ID = '([1-9][0-9]{0,8})'
 const SUBMITTED = new RegExp(`^/medical-requests/${ID}/submitted/?$`)
-const REQUEST = new RegExp(`^/medical-requests/${ID}/?$`)
+const REQUEST = new RegExp(`^/medical-requests/${ID}(?:/([a-z][a-z-]{0,39}))?/?$`)
+const MY_REQUESTS = /^\/medical-requests\/mine\/?$/
 
 /** The route of an address's path. */
 export function readRoute(pathname: string = window.location.pathname): AppRoute {
@@ -30,7 +40,10 @@ export function readRoute(pathname: string = window.location.pathname): AppRoute
   }
   const request = REQUEST.exec(pathname)
   if (request) {
-    return { kind: 'request', id: Number(request[1]) }
+    return { kind: 'request', id: Number(request[1]), tab: request[2] ?? null }
+  }
+  if (MY_REQUESTS.test(pathname)) {
+    return { kind: 'my-requests' }
   }
   return { kind: 'menu' }
 }

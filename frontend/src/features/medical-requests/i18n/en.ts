@@ -1,3 +1,5 @@
+import { requestDetailEn } from './detail.en.ts'
+
 /**
  * English texts of the Create Medical Request screens, under `medicalRequests.*`. Validation messages match the
  * API's (docs/architecture/medical-request-draft.md, section 5), so the same error reads the same whichever side
@@ -551,12 +553,7 @@ export const medicalRequestsEn = {
           'fit-to-work-clearance': 'Fit-to-Work clearance and final status',
         },
       },
-      detail: {
-        title: 'Request {{number}}',
-        titleFallback: 'Medical Request',
-        placeholder: 'Request tracking is coming soon. For now this page shows the request’s status and timeline.',
-        back: 'Back to the confirmation',
-      },
     },
   },
+  detail: requestDetailEn,
 } as const

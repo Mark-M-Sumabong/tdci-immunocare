@@ -42,16 +42,16 @@ export function PageHeader({ title, icon, breadcrumbs, breadcrumbLabel, onNaviga
   }
 
   return (
-    <header className={`page-header${className ? ` ${className}` : ''}`}>
+    <header className={`detail-header${className ? ` ${className}` : ''}`}>
       {breadcrumbs && breadcrumbs.length > 0 ? (
-        <nav className="page-header__breadcrumbs print-hidden" aria-label={breadcrumbLabel}>
+        <nav className="detail-header__breadcrumbs print-hidden" aria-label={breadcrumbLabel}>
           <ol>
             {breadcrumbs.map((crumb, index) => {
               const last = index === breadcrumbs.length - 1
               return (
                 <li key={crumb.id}>
                   {index === 0 && !last ? <ChevronLeft size={14} aria-hidden="true" /> : null}
-                  {index > 0 ? <ChevronRight className="page-header__separator" size={14} aria-hidden="true" /> : null}
+                  {index > 0 ? <ChevronRight className="detail-header__separator" size={14} aria-hidden="true" /> : null}
                   {crumb.href && !last ? (
                     <a href={crumb.href} onClick={(event) => follow(event, crumb.href!)}>
                       {crumb.label}
@@ -65,19 +65,19 @@ export function PageHeader({ title, icon, breadcrumbs, breadcrumbLabel, onNaviga
           </ol>
         </nav>
       ) : null}
-      <div className="page-header__row">
-        <div className="page-header__heading">
-          <h1 className="page-header__title">
+      <div className="detail-header__row">
+        <div className="detail-header__heading">
+          <h1 className="detail-header__title">
             {icon ? (
-              <span className="page-header__icon" aria-hidden="true">
+              <span className="detail-header__icon" aria-hidden="true">
                 {icon}
               </span>
             ) : null}
             {title}
           </h1>
-          {meta ? <div className="page-header__meta">{meta}</div> : null}
+          {meta ? <div className="detail-header__meta">{meta}</div> : null}
         </div>
-        {actions ? <div className="page-header__actions print-hidden">{actions}</div> : null}
+        {actions ? <div className="detail-header__actions print-hidden">{actions}</div> : null}
       </div>
     </header>
   )

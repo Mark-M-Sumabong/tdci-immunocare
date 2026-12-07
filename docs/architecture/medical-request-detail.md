@@ -374,3 +374,56 @@ A tab that isn't in `visibleTabs` opens Overview instead, with the address corre
 **Permissions**
 - `ICurrentPermissions` is `AccessTokenPermissions` in the API. It reads the same permission claims as `[RequirePermission]`, and grants nothing without a user and a client.
 - `RequestDetailService` uses it to tell the store whether the viewer can approve, and to build the viewer's actions and tabs.
+
+### Module 4: shared frontend building blocks (2026-12-08)
+
+These are generic components with no built-in text. Every label comes from the page.
+
+**`components/layout`**
+- `PageHeader`: breadcrumbs, the h1, a meta slot and the actions. Its classes are `detail-header*`, so they don't clash with the older pages' `.page-header`.
+- `EntitySummaryStrip` with `InitialsAvatar`.
+- `KeyValueList` and `KeyValueCard`.
+- `ActionCard`.
+
+**`components/navigation`**
+- `HorizontalWorkflowTracker`.
+- `RoutedTabs`: links with `aria-current="page"`, not an ARIA tablist, because each tab has its own address.
+
+**`components/feedback/InfoCallout`**
+
+**`components/print.css`**
+- Hides the top bar, the sidebar and anything marked `.print-hidden`.
+- Shows anything marked `.print-only`.
+- Keeps cards whole across page breaks.
+
+### Module 5: page shell and Overview tab (2026-12-08)
+
+**Routes** (`routes/appRoute.ts`)
+- The `request` route carries the tab segment as written. The page checks it against `visibleTabs`.
+- An unknown or hidden tab, or an explicit `/overview`, is replaced by `/medical-requests/{id}` (history replace).
+- `/medical-requests/mine` is a placeholder (`TODO(my-requests)`). The breadcrumb and Back to List lead there.
+
+**Data** (`services/requestDetailService.ts`, `detail/useRequestDetail.ts`)
+- The frame loads once per page load. The page is keyed by request id only, so switching tabs keeps the frame and makes no new frame request.
+- The Overview request starts only after the frame has loaded. The frame's `medical-request.viewed` entry is therefore already written, and the overview doesn't add a second one (decision 7).
+- A draft answer sends the user to `/?draft={id}` (history replace).
+
+**The page** (`detail/RequestDetailPage.tsx`)
+- Header: breadcrumbs, the request number with a copy button, the status badge, and the allowed actions. Each action opens a "coming soon" dialog (`TODO(actions)`).
+- Summary strip: crew initials (`TODO(photo)`), service and purpose, deployment, requested on, target completion, SLA status, and remaining time.
+- The six-step tracker.
+- The visible tabs. The other seven tabs show "coming soon".
+- Footer: Back to List and Print. Download Summary (PDF) is behind `config/features.ts` → `requestSummaryPdf: false` (`TODO(pdf)`).
+
+**The Overview tab** (`detail/OverviewTab.tsx`) has six cards:
+- creation details;
+- the initiation summary (a callout by key, plus the checklist);
+- the timeline (`VerticalTimeline`, which now has a `stopped` state);
+- information at creation;
+- documents at creation (`FileRow`, with View and Download through the audited content endpoint);
+- the next action.
+
+**Texts**
+- The page's texts are in `i18n/detail.en.ts`, under `medicalRequests.detail.*`.
+- Milestone names, statuses, request types, priorities and coverage types reuse the Create Medical Request texts.
+- The placeholder page and its texts (`create.submit.detail.*`) are removed.

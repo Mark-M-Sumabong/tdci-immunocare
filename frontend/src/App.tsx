@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Permission, hasPermission } from './auth/permissions.ts'
 import { useSession } from './auth/sessionContext.ts'
 import { CreateMedicalRequestPage } from './features/medical-requests/create/CreateMedicalRequestPage.tsx'
 import { readDraftIdFromUrl } from './features/medical-requests/create/draftUrl.ts'
-import { RequestDetailPlaceholder } from './features/medical-requests/detail/RequestDetailPlaceholder.tsx'
+import { RequestDetailPage } from './features/medical-requests/detail/RequestDetailPage.tsx'
 import { SubmittedPage } from './features/medical-requests/submitted/SubmittedPage.tsx'
 import { AppShell } from './layouts/AppShell.tsx'
 import { canOpen, findNavLabel, startPage } from './layouts/navigation.ts'
@@ -15,6 +15,7 @@ import { UsersPage } from './pages/UsersPage.tsx'
 import { appPaths, navigate as navigateTo, useAppRoute } from './routes/appRoute.ts'
 
 const CREATE_REQUEST = 'medical-requests/create'
+const MY_REQUESTS = 'medical-requests/mine'
 
 export default function App() {
   const { user } = useSession()
@@ -52,6 +53,15 @@ export default function App() {
     setQuickAccessRequest((count) => count + 1)
   }
 
+  // GET /api/medical-requests/{id} answered with the caller's own draft: continue it in the wizard. Replacing the
+  // address keeps Back from returning to the detail address, which would open the wizard again.
+  const openDraft = useCallback((draftId: number) => {
+    menuChosen.current = true
+    setQuickAccessRequest(0)
+    setActiveKey(CREATE_REQUEST)
+    navigateTo(`${appPaths.home}?draft=${draftId}`, { replace: true })
+  }, [])
+
   const canViewRequests = hasPermission(user.permissions, Permission.MedicalRequestsView)
 
   const page = () => {
@@ -63,7 +73,16 @@ export default function App() {
         // A new key starts a fresh wizard: nothing of the submitted draft carries over.
         <SubmittedPage key={route.id} id={route.id} onCreateAnother={() => navigate(CREATE_REQUEST)} />
       ) : (
-        <RequestDetailPlaceholder key={route.id} id={route.id} />
+        // Keyed by id only: switching tabs keeps the page (and its once-per-load frame) and only changes the address.
+        <RequestDetailPage key={route.id} id={route.id} tab={route.tab} onOpenDraft={openDraft} />
+      )
+    }
+    if (route.kind === 'my-requests') {
+      // TODO(my-requests): the list; the detail page's breadcrumb and Back to List lead here.
+      return canOpen(user.permissions, MY_REQUESTS) ? (
+        <ComingSoonPage title={findNavLabel(MY_REQUESTS)} />
+      ) : (
+        <NoAccessPage title={findNavLabel(MY_REQUESTS)} hasAnyPage={startPage(user.permissions) !== null} />
       )
     }
     // The menu only offers allowed pages; this also covers shortcuts and a user with no access at all.
@@ -87,7 +106,7 @@ export default function App() {
 
   return (
     <AppShell
-      activeKey={route.kind === 'submitted' ? CREATE_REQUEST : route.kind === 'request' ? 'medical-requests/mine' : activeKey}
+      activeKey={route.kind === 'submitted' ? CREATE_REQUEST : route.kind === 'request' || route.kind === 'my-requests' ? MY_REQUESTS : activeKey}
       onNavigate={navigate}
       onQuickAccess={openQuickAccess}
     >

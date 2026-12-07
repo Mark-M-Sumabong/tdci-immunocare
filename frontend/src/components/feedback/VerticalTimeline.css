@@ -58,6 +58,12 @@
   box-shadow: 0 0 0 3px rgb(47 111 237 / 18%);
 }
 
+.vertical-timeline__item--stopped .vertical-timeline__marker {
+  border-color: var(--red-600);
+  background: var(--red-600);
+  color: #fff;
+}
+
 .vertical-timeline__content {
   display: flex;
   flex-direction: column;

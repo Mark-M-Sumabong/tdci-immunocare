@@ -1,0 +1,309 @@
+import { useEffect, useState } from 'react'
+import {
+  ArrowLeft,
+  CalendarDays,
+  CircleAlert,
+  ClipboardCheck,
+  Download,
+  FileText,
+  Gauge,
+  Hourglass,
+  Pencil,
+  Printer,
+  Ship,
+  Stethoscope,
+  TriangleAlert,
+  XCircle,
+} from 'lucide-react'
+import { Dialog } from '../../../components/Dialog.tsx'
+import { Panel } from '../../../components/Panel.tsx'
+import { CopyableValue } from '../../../components/feedback/CopyableValue.tsx'
+import { StatusBadge } from '../../../components/feedback/StatusBadge.tsx'
+import { EntitySummaryStrip, InitialsAvatar, type SummaryItem } from '../../../components/layout/EntitySummaryStrip.tsx'
+import { PageHeader } from '../../../components/layout/PageHeader.tsx'
+import { HorizontalWorkflowTracker, type WorkflowStep } from '../../../components/navigation/HorizontalWorkflowTracker.tsx'
+import { RoutedTabs } from '../../../components/navigation/RoutedTabs.tsx'
+import { features } from '../../../config/features.ts'
+import { appPaths, navigate } from '../../../routes/appRoute.ts'
+import { formatDate, formatMoment } from '../create/format.ts'
+import { apiRequestDetailService, type RequestDetailService } from '../services/requestDetailService.ts'
+import { statusLabel, statusTone } from '../statusConfig.ts'
+import { isDraftReference, isRequestTab, type RequestAction, type RequestDetail, type RequestTabId } from '../types/requestDetail.ts'
+import { dt, formatDays, milestoneLabel, slaLabel, slaTone } from './detailText.ts'
+import { OverviewTab } from './OverviewTab.tsx'
+import { useRequestFrame, useRequestOverview } from './useRequestDetail.ts'
+import './RequestDetailPage.css'
+
+type RequestDetailPageProps = {
+  id: number
+  /** The address's tab segment as written; null for the Overview address. */
+  tab: string | null
+  /** The request is still the caller's draft: open it in the wizard instead. */
+  onOpenDraft: (draftId: number) => void
+  /** Defaults to the real API. */
+  service?: RequestDetailService
+}
+
+/**
+ * `/medical-requests/{id}[/{tab}]`: the Request Full Details page (docs/architecture/medical-request-detail.md).
+ * The frame (header, summary, tracker, tabs) loads once per page load, since each load is access-logged; switching
+ * tabs only changes the address. Only the Overview tab has content so far.
+ */
+export function RequestDetailPage({ id, tab, onOpenDraft, service = apiRequestDetailService }: RequestDetailPageProps) {
+  const frame = useRequestFrame(id, service)
+  const detail = frame.state.kind === 'loaded' && !isDraftReference(frame.state.value) ? frame.state.value : null
+  const draftId = frame.state.kind === 'loaded' && isDraftReference(frame.state.value) ? frame.state.value.id : null
+
+  // A tab the viewer doesn't get (or one that doesn't exist) opens Overview, with the address corrected; an explicit
+  // "/overview" becomes the request's own address.
+  const requestedTab = tab !== null && isRequestTab(tab) ? tab : null
+  const activeTab: RequestTabId = detail && requestedTab && detail.visibleTabs.includes(requestedTab) ? requestedTab : 'overview'
+  const needsCorrection = detail !== null && tab !== null && (activeTab === 'overview' || tab !== activeTab)
+  useEffect(() => {
+    if (needsCorrection) {
+      navigate(appPaths.request(id), { replace: true })
+    }
+  }, [needsCorrection, id])
+
+  useEffect(() => {
+    if (draftId !== null) {
+      onOpenDraft(draftId)
+    }
+  }, [draftId, onOpenDraft])
+
+  const overview = useRequestOverview(id, detail !== null && activeTab === 'overview', service)
+  const [comingSoon, setComingSoon] = useState<RequestAction | null>(null)
+
+  const breadcrumbs = [
+    { id: 'my-requests', label: dt('breadcrumbs.myRequests'), href: appPaths.myRequests },
+    { id: 'current', label: dt('breadcrumbs.current') },
+  ]
+
+  return (
+    <div className="request-detail">
+      <PageHeader
+        title={dt('title')}
+        icon={<FileText size={22} />}
+        breadcrumbs={breadcrumbs}
+        breadcrumbLabel={dt('breadcrumbLabel')}
+        onNavigate={(href) => navigate(href)}
+        meta={detail ? <HeaderMeta detail={detail} /> : null}
+        actions={detail && detail.allowedActions.length > 0 ? <HeaderActions actions={detail.allowedActions} onSelect={setComingSoon} /> : null}
+      />
+
+      {frame.state.kind === 'loading' || draftId !== null ? (
+        <p className="request-detail__status" role="status">
+          {draftId !== null ? dt('openingDraft') : dt('loading')}
+        </p>
+      ) : frame.state.kind !== 'loaded' ? (
+        <div className="request-detail__problem" role="alert">
+          <CircleAlert size={18} aria-hidden="true" />
+          <p>
+            {frame.state.kind === 'not-found'
+              ? dt('problems.notFound')
+              : frame.state.kind === 'forbidden'
+                ? dt('problems.forbidden')
+                : dt('problems.loadFailed', { message: frame.state.message })}
+          </p>
+          {frame.state.kind === 'error' ? (
+            <button type="button" className="button button--small" onClick={frame.retry}>
+              {dt('problems.retry')}
+            </button>
+          ) : null}
+        </div>
+      ) : detail ? (
+        <>
+          <RequestSummary detail={detail} />
+          <RoutedTabs
+            label={dt('tabs.label')}
+            activeId={activeTab}
+            tabs={detail.visibleTabs.map((tabId) => ({ id: tabId, label: dt(`tabs.${tabId}`), href: appPaths.requestTab(id, tabId) }))}
+            onNavigate={(href) => navigate(href)}
+          />
+          <h2 className="print-only request-detail__print-heading">{dt(`tabs.${activeTab}`)}</h2>
+          {activeTab === 'overview' ? (
+            <OverviewTab requestId={id} state={overview.state} onRetry={overview.retry} service={service} />
+          ) : (
+            <Panel title={dt(`tabs.${activeTab}`)}>
+              <p className="request-detail__coming-soon">{dt('tabs.comingSoon')}</p>
+            </Panel>
+          )}
+        </>
+      ) : null}
+
+      <footer className="request-detail__footer print-hidden">
+        <button type="button" className="button" onClick={() => navigate(appPaths.myRequests)}>
+          <ArrowLeft size={16} aria-hidden="true" />
+          {dt('footer.back')}
+        </button>
+        {detail ? (
+          <div className="request-detail__footer-actions">
+            {/* TODO(pdf): the server-side summary PDF (decision 6); hidden until a PDF library is approved. */}
+            {features.requestSummaryPdf ? (
+              <button type="button" className="button" disabled>
+                <Download size={16} aria-hidden="true" />
+                {dt('footer.downloadSummary')}
+              </button>
+            ) : null}
+            <button type="button" className="button button--primary" onClick={() => window.print()}>
+              <Printer size={16} aria-hidden="true" />
+              {dt('footer.print')}
+            </button>
+          </div>
+        ) : null}
+      </footer>
+
+      {comingSoon ? (
+        <Dialog
+          title={dt('actions.comingSoonTitle', { action: dt(`actions.${comingSoon}`) })}
+          onClose={() => setComingSoon(null)}
+          actions={
+            <button type="button" className="button button--primary" onClick={() => setComingSoon(null)}>
+              {dt('actions.close')}
+            </button>
+          }
+        >
+          <p>{dt('actions.comingSoon')}</p>
+        </Dialog>
+      ) : null}
+    </div>
+  )
+}
+
+function HeaderMeta({ detail }: { detail: RequestDetail }) {
+  return (
+    <>
+      <CopyableValue
+        value={detail.requestNumber}
+        copyLabel={dt('copy', { number: detail.requestNumber })}
+        copiedLabel={dt('copied')}
+        failedLabel={dt('copyFailed')}
+      />
+      <StatusBadge label={statusLabel(detail.status)} tone={statusTone(detail.status)} prefix={dt('statusPrefix')} />
+    </>
+  )
+}
+
+const ACTION_ICONS: Record<RequestAction, typeof Pencil> = { edit: Pencil, escalate: TriangleAlert, cancel: XCircle }
+
+/** The viewer's allowed actions, in a fixed order. TODO(actions): each opens "coming soon" until its flow is built. */
+function HeaderActions({ actions, onSelect }: { actions: RequestAction[]; onSelect: (action: RequestAction) => void }) {
+  const ordered = (['edit', 'escalate', 'cancel'] as const).filter((action) => actions.includes(action))
+  return (
+    <div className="request-detail__actions" role="group" aria-label={dt('actions.label')}>
+      {ordered.map((action) => {
+        const Icon = ACTION_ICONS[action]
+        return (
+          <button
+            key={action}
+            type="button"
+            className={`button${action === 'cancel' ? ' request-detail__action--danger' : ''}`}
+            onClick={() => onSelect(action)}
+          >
+            <Icon size={16} aria-hidden="true" />
+            {dt(`actions.${action}`)}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function remainingText(sla: RequestDetail['sla']): string {
+  if (sla.remaining) {
+    const days = formatDays(sla.remaining.days)
+    return sla.remaining.overdue ? dt('summary.overdueDays', { days }) : dt('summary.remainingDays', { days })
+  }
+  return sla.status === 'NotStarted' ? dt('summary.startsAtApproval') : dt('summary.notApplicable')
+}
+
+function RequestSummary({ detail }: { detail: RequestDetail }) {
+  const { crew, sla } = detail
+  const items: SummaryItem[] = [
+    {
+      id: 'service-purpose',
+      label: dt('summary.servicePurpose'),
+      value: detail.servicePurpose.purpose,
+      secondary: detail.servicePurpose.services.length > 0 ? detail.servicePurpose.services.join(', ') : undefined,
+      icon: <Stethoscope size={18} />,
+    },
+    {
+      id: 'deployment',
+      label: dt('summary.deployment'),
+      value: detail.deployment ? detail.deployment.vesselName : dt('summary.noDeployment'),
+      secondary: detail.deployment ? dt('summary.joining', { date: formatDate(detail.deployment.joiningDate) }) : undefined,
+      icon: <Ship size={18} />,
+    },
+    {
+      id: 'requested-on',
+      label: dt('summary.requestedOn'),
+      value: detail.requestedAt ? <time dateTime={detail.requestedAt}>{formatMoment(detail.requestedAt)}</time> : dt('summary.notApplicable'),
+      icon: <CalendarDays size={18} />,
+    },
+    {
+      id: 'target-completion',
+      label: dt('summary.targetCompletion'),
+      value: formatDate(detail.targetCompletion.date),
+      secondary: dt('summary.workingDays', { count: detail.targetCompletion.workingDays }),
+      icon: <ClipboardCheck size={18} />,
+    },
+    {
+      id: 'sla-status',
+      label: dt('summary.slaStatus'),
+      value: <StatusBadge label={slaLabel(sla.status)} tone={slaTone(sla.status)} />,
+      icon: <Gauge size={18} />,
+    },
+    {
+      id: 'remaining',
+      label: dt('summary.remaining'),
+      value: remainingText(sla),
+      secondary: sla.dueDate ? dt('summary.dueOn', { date: formatDate(sla.dueDate) }) : undefined,
+      icon: <Hourglass size={18} />,
+    },
+  ]
+
+  const steps: WorkflowStep[] = detail.milestones.map((milestone) => ({
+    id: milestone.key,
+    label: milestoneLabel(milestone.key),
+    state: milestone.state,
+    detail: milestone.actualAt ? (
+      <time dateTime={milestone.actualAt}>{formatMoment(milestone.actualAt)}</time>
+    ) : milestone.expectedOn ? (
+      dt('tracker.expected', { date: formatDate(milestone.expectedOn) })
+    ) : undefined,
+  }))
+
+  return (
+    <EntitySummaryStrip
+      label={dt('summary.label')}
+      lead={
+        <div className="request-detail__crew">
+          {/* TODO(photo): initials until a crew photo store exists (decision 4). */}
+          <InitialsAvatar initials={crew.initials} />
+          <div className="request-detail__crew-text">
+            <p className="request-detail__crew-name">{crew.displayName}</p>
+            <p className="request-detail__crew-line">{dt('summary.crewId', { number: crew.employeeNumber })}</p>
+            <p className="request-detail__crew-line">{crew.position}</p>
+            <p className="request-detail__crew-line request-detail__crew-vessel">
+              {crew.vesselName ? <span>{crew.vesselName}</span> : null}
+              <StatusBadge label={dt(`summary.employment.${crew.employment}`)} tone={crew.employment === 'Active' ? 'success' : 'neutral'} />
+            </p>
+          </div>
+        </div>
+      }
+      items={items}
+      footer={
+        <HorizontalWorkflowTracker
+          label={dt('tracker.label')}
+          steps={steps}
+          stateText={{
+            completed: dt('tracker.state.completed'),
+            current: dt('tracker.state.current'),
+            upcoming: dt('tracker.state.upcoming'),
+            stopped: dt('tracker.state.stopped'),
+          }}
+        />
+      }
+    />
+  )
+}

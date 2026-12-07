@@ -1,0 +1,62 @@
+import type { StatusTone } from '../../../components/feedback/StatusBadge.tsx'
+import { t } from '../../../i18n/i18n.ts'
+import type { CoverageType, MedicalRequestKind, MedicalRequestPriority, MilestoneKey } from '../types/medicalRequest.ts'
+import type { SlaStatus } from '../types/requestDetail.ts'
+
+/** A text under `medicalRequests.detail.*`. */
+export function dt(key: string, options?: Record<string, unknown>): string {
+  return t(`medicalRequests.detail.${key}`, options)
+}
+
+const SLA_TONES: Record<SlaStatus, StatusTone> = {
+  NotStarted: 'neutral',
+  OnTrack: 'success',
+  AtRisk: 'warning',
+  Breached: 'danger',
+  Met: 'success',
+  NotApplicable: 'neutral',
+}
+
+export function slaLabel(status: SlaStatus): string {
+  return dt(`sla.${status}`)
+}
+
+export function slaTone(status: SlaStatus): StatusTone {
+  return SLA_TONES[status]
+}
+
+/** The milestone's name, shared with Step 5's timeline. */
+export function milestoneLabel(key: MilestoneKey): string {
+  return t(`medicalRequests.create.submit.timeline.milestones.${key}.label`)
+}
+
+export function requestKindLabel(kind: MedicalRequestKind, otherText: string | null): string {
+  return kind === 'Other' && otherText
+    ? dt('overview.creation.requestTypeOther', { text: otherText })
+    : t(`medicalRequests.create.details.requestType.${kind}.label`)
+}
+
+export function priorityLabel(priority: MedicalRequestPriority): string {
+  return t(`medicalRequests.create.details.priority.${priority}`)
+}
+
+export function coverageLabel(coverage: { type: CoverageType; companySharePercent: number | null }): string {
+  const label = t(`medicalRequests.create.serviceCoverage.coverage.${coverage.type}.label`)
+  return coverage.type === 'PartiallyCovered' && coverage.companySharePercent !== null
+    ? dt('overview.creation.coverageShare', { label, percent: coverage.companySharePercent })
+    : label
+}
+
+const roleList = new Intl.ListFormat('en', { style: 'long', type: 'disjunction' })
+
+/** "Medical Officer", "Medical Officer or Fleet Doctor"; "an authorized approver" when no role can approve. */
+export function approverText(roles: readonly string[] | null): string {
+  return roles && roles.length > 0 ? roleList.format(roles) : dt('overview.anApprover')
+}
+
+const oneDecimal = new Intl.NumberFormat('en', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+
+/** The API's working days (already rounded down to one decimal), e.g. 1.4 → "1.4". */
+export function formatDays(days: number): string {
+  return oneDecimal.format(days)
+}

@@ -34,7 +34,7 @@ export function HorizontalWorkflowTracker({ steps, stateText, label, className }
         <li
           key={step.id}
           className={`workflow-tracker__step workflow-tracker__step--${step.state}`}
-          aria-current={step.state === 'current' ? 'step' : undefined}
+          aria-current={step.state === 'current' || step.state === 'stopped' ? 'step' : undefined}
         >
           <span className="workflow-tracker__marker" aria-hidden="true">
             {step.state === 'completed' ? <Check size={14} strokeWidth={3} /> : null}
