@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Contract accepted with the proposed answers to section 7 (2026-12-05). Modules 1–2 committed in b466eb5, Module 3 (API) in 96501fa, Module 4 in 587f948, Module 5 in c58f25b, Module 6 in ca24fd2. Module 7 in 7952473: Step 1 complete. **Step 2 (Service & Coverage): contract in section 11, accepted with the proposed answers to 11.10 (2026-12-06). Module 1 (domain and application) committed in 307947e. Module 2 (database) committed in 9bb521d. Module 3 (API) committed in 7119df4, Module 4 (shared components) in 6a0853d. Module 5 (the Step 2 screen) in a9cc197. Module 6 (verification, sections 11.11–11.14) in 4e68e56: Step 2 complete. Step 3 (Clinic & Schedule): contract in section 12, accepted 2026-12-06.** Frontend modules are documented in [docs/modules](../modules/README.md#create-medical-request) |
+| **Status** | Contract accepted with the proposed answers to section 7 (2026-12-05). Modules 1–2 committed in b466eb5, Module 3 (API) in 96501fa, Module 4 in 587f948, Module 5 in c58f25b, Module 6 in ca24fd2. Module 7 in 7952473: Step 1 complete. **Step 2 (Service & Coverage): contract in section 11, accepted with the proposed answers to 11.10 (2026-12-06). Module 1 (domain and application) committed in 307947e. Module 2 (database) committed in 9bb521d. Module 3 (API) committed in 7119df4, Module 4 (shared components) in 6a0853d. Module 5 (the Step 2 screen) in a9cc197. Module 6 (verification, sections 11.11–11.14) in 4e68e56: Step 2 complete. Step 3 (Clinic & Schedule): contract in section 12, accepted 2026-12-06. Module 1 (domain) in 1deb9b8, Module 2 (database) in a1812fa, Module 3 (API) in 13568b3, Module 4 (shared components) in 5e83a75, Module 5 (the Step 3 screen) in d7c5837. Module 6 (verification, sections 12.13–12.14).** Frontend modules are documented in [docs/modules](../modules/README.md#create-medical-request) |
 | **Scope** | Step 1 "Request Details" of the 5-step Create Medical Request wizard, saving and reloading a draft, the lookups Step 1 needs, and a static recommendations stub |
 | **Out of scope** | Steps 2–5, submitting a request, approvals, attachments, notifications, real AI |
 | **Template feature** | User administration (Module 11): `UsersController` → `IUserAdministration` → `UserAdministration`; `frontend/src/api/administration.ts` and `UsersPage.tsx` |
@@ -955,3 +955,41 @@ Frontend keys go under `medicalRequests.create.clinicSchedule.*`, with the same 
 4. **Thresholds** (12.7): 4 working days for the PEME package, X = 3 days as a setting: approve, or other values?
 5. **Seed data** (12.11, item 4): rename three demo clinics, plus `--seed-demo-clinics` for existing developer databases: approve?
 6. **Default slot settings** for existing clinics, 30 minutes × 4 per slot: approve?
+
+### 12.13 Verification (Step 3, Module 6)
+
+**Automated** (commit d7c5837, 2026-12-07):
+- The Release build has one warning, ASP0000 in `Program.cs`, which predates Step 3.
+- Tests: 273 unit, 182 integration and 48 real-PostgreSQL tests pass (the last on a throwaway PostgreSQL 18 server, as in 11.12).
+- No pending model changes.
+- Frontend lint, type check and build pass.
+
+**Updating a developer database:** `dotnet run --project backend/src/ImmunoCare.Api -- --seed-demo-clinics`. It applies the pending migrations, then gives the demo client the three sample clinics (12.11, item 4). It is idempotent. The developer database was updated this way on 2026-12-07.
+
+**End to end on 2026-12-07** against the local API and developer database, as an Administrator, in a visible Edge window. The user signed in; the script used the app's own token in memory. **37 of 39 checks passed; the two failures were the script's (below).**
+- **Clinic list:** only HealthFirst and MetroHealth, the clinics that offer PEME and its package. Typing "metro" sent one search, after the pause, and found MetroHealth only. The city filter (Pasay City) showed HealthFirst only, with a badge of 1, and Clear filters showed both again.
+- **Details:** the panel showed the clinic, opening hours and services. "Select this clinic" chose it and closed the panel. At 900 px the panel opened as a modal drawer, and Escape closed it.
+- **Date and time:** an available day and a slot could be chosen, and Selected Schedule showed them. Choosing another clinic cleared the date and time with the notice.
+- **Saving:** after Save as Draft, `GET drafts/{id}` had the clinic, date and time, `clinicScheduleComplete: true` and no warnings. Schedule Optimization answered for the saved schedule.
+- **State kept:** Back to Step 2 and Next again kept the search text, the clinic, the date and the time.
+- **Warnings:** with a date on the target date, Next stayed on Step 3 and showed the turnaround warning with "Review and acknowledge the schedule warnings." After the box was checked, Next reached Step 4. The API stored the acknowledgement and the date.
+- **Reopened draft:** after a reload, Step 3 showed the clinic, date, time and the acknowledged warning. Apply suggestion filled in the suggested schedule and cleared the old acknowledgement.
+- **Request Summary:** the Clinic and Appointment rows were shown.
+- **API rules on a second draft:** advance before Step 2 is complete is refused under `serviceTypeIds`. A draft-mode save with only the clinic is accepted. A stale version gets 409 `stale-version`.
+- **The two failures were the script's:**
+  - It expected three completed steps after the reload. The stepper never marks the step shown as complete, so Steps 1 and 2 were complete and Step 3 was reached, as it should be.
+  - "No console errors" caught the one 400 Edge logs for the Next that returned the warning. That 400 is the expected answer. The script now allows it.
+- **Not covered by this run:**
+  - **A slot taken by someone else.** Bookings count only from requests past Draft, and nothing moves a request past Draft until Step 5. The endpoint and real-PostgreSQL tests cover it.
+  - **The close-to-joining warning.** The test crew member had no deployment. The unit tests cover it.
+
+The run's drafts (remark "E2E test draft (Step 3)", ids 1917–1919) were deleted from the developer database afterwards (2026-12-07), with drafts 1915 and 1916 left over from Step 2's override check.
+
+### 12.14 Open TODOs (Step 3)
+
+- **TODO(recommendations):** Schedule Optimization uses fixed rules. It suggests the earliest suitable slot in the next 60 days.
+- **TODO(clinic-metrics), TODO(clinic-media):** no ratings, reviews, completion rate or photos (12.6).
+- **No holds** (12.4): a slot can still be taken by someone else between choosing it and Step 5. Next catches that, and Step 5 will lock it.
+- **Warning texts** are the API's English sentences. The browser doesn't translate them.
+- **The calendar** goes 12 months ahead. The contract sets no limit.
+- **A reopened draft** opens on Step 3 even when it was advanced to Step 4, because Step 4 saves nothing yet.
