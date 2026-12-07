@@ -32,14 +32,16 @@ function stepOf(part: FormPart): number {
 
 /**
  * The wizard card: stepper, progress line, problem banner, the current step and the footer. On a step that saves the
- * draft (Steps 1 and 2), Next saves first, checked as complete, and only moves on when that worked; Save as Draft
+ * draft (Steps 1 to 3), Next saves first, checked as complete, and only moves on when that worked; Save as Draft
  * saves what there is. When the fields to fix are on another step, that step is shown.
  */
 export function MedicalRequestWizard({ wizard, onCancel, initialDraftId, canSave }: MedicalRequestWizardProps) {
   const form = useMedicalRequestForm()
-  // A reopened draft whose Step 2 is complete can go straight to it from the stepper (section 11.9).
+  // A reopened draft whose Step 2 or 3 is complete can go straight to it from the stepper (sections 11.9 and 12.9).
   const drafts = useDraftSaving(initialDraftId, (view) => {
-    if (view.serviceCoverageComplete) {
+    if (view.clinicScheduleComplete) {
+      wizard.reach(stepOf('clinicSchedule'))
+    } else if (view.serviceCoverageComplete) {
       wizard.reach(stepOf('serviceCoverage'))
     }
   })

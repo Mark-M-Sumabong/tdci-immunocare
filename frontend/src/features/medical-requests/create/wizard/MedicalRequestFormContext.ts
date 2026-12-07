@@ -9,6 +9,7 @@ import type {
   ServiceTypeOption,
 } from '../../types/medicalRequest.ts'
 import type { DraftIdentity, FormPart, MedicalRequestValues } from './formModel.ts'
+import type { ClinicScheduleData } from './useClinicScheduleData.ts'
 
 /**
  * The lists the form chooses from. Purposes, units and service types load once; deployments load for the chosen
@@ -65,6 +66,8 @@ export type MedicalRequestForm = {
   setSaved: (draft: DraftIdentity, part?: FormPart) => void
   lookups: FormLookups
   serviceCoverage: ServiceCoverageData
+  /** Step 3's warnings, search, calendar and its cache. */
+  clinicSchedule: ClinicScheduleData
   prefilled: Prefilled
   markPrefilled: (kind: keyof Prefilled) => void
   /** Today in the browser's time zone ("yyyy-MM-dd"): the earliest target date. */

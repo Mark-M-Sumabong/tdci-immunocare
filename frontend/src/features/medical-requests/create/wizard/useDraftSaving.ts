@@ -5,8 +5,17 @@ import { describeProblem } from '../../services/http.ts'
 import type { DraftSaved, DraftView, FieldErrors, ServiceCoverageMode } from '../../types/medicalRequest.ts'
 import { writeDraftIdToUrl } from '../draftUrl.ts'
 import { focusFirstError, validateRequestDetails } from '../steps/RequestDetailsStep/requestDetailsSchema.ts'
+import { validateClinicSchedule } from '../steps/ClinicScheduleStep/clinicScheduleSchema.ts'
 import { validateServiceCoverage } from '../steps/ServiceCoverageStep/serviceCoverageSchema.ts'
-import { toDraftInput, toServiceCoverageInput, type DraftIdentity, type FormPart, type MedicalRequestValues } from './formModel.ts'
+import {
+  FORM_PARTS,
+  toClinicScheduleInput,
+  toDraftInput,
+  toServiceCoverageInput,
+  type DraftIdentity,
+  type FormPart,
+  type MedicalRequestValues,
+} from './formModel.ts'
 import { useMedicalRequestForm } from './MedicalRequestFormContext.ts'
 
 /** Something the user must know about the draft, shown above the step. */
@@ -33,7 +42,7 @@ export type DraftSaving = {
   dismissProblem: () => void
   /**
    * Saves one part of the draft (the current step's), checked in `mode` (Step 1 always needs every required field).
-   * Unsaved Step 1 changes are saved first, since Step 2 needs the draft and its purpose.
+   * Earlier parts with unsaved changes are saved first, in step order, since each step builds on the ones before.
    */
   save: (part: FormPart, mode: ServiceCoverageMode) => Promise<SaveResult>
   /** Loads the saved draft again (after a stale-version conflict), dropping unsaved changes. */
@@ -57,6 +66,10 @@ export function valuesFromDraft(view: DraftView): MedicalRequestValues {
     package: view.package,
     coverageType: view.coverageType,
     companySharePercent: view.companySharePercent === null ? '' : String(view.companySharePercent),
+    clinic: view.clinic,
+    appointmentDate: view.appointmentDate ?? '',
+    appointmentStartTime: view.appointmentStartTime ?? '',
+    scheduleWarningsAcknowledged: view.scheduleWarningsAcknowledged,
   }
 }
 
@@ -101,6 +114,7 @@ export function useDraftSaving(initialDraftId: number | null, onLoaded?: (view: 
       (view) => {
         latest.current.form.resetValues(valuesFromDraft(view))
         latest.current.form.setSaved(identityOf(view))
+        latest.current.form.clinicSchedule.setWarnings(view.scheduleWarnings)
         latest.current.onLoaded?.(view)
         setProblem(null)
         setLoading(false)
@@ -138,20 +152,24 @@ export function useDraftSaving(initialDraftId: number | null, onLoaded?: (view: 
   }
 
   const save = async (part: FormPart, mode: ServiceCoverageMode): Promise<SaveResult> => {
-    const { values, serviceCoverage, lookups } = form
-    const parts: FormPart[] =
-      part === 'serviceCoverage' && (form.draft === null || form.dirtyParts.requestDetails) ? ['requestDetails', 'serviceCoverage'] : [part]
+    const { values, serviceCoverage, lookups, clinicSchedule } = form
+    // The part itself, after the earlier ones with unsaved changes (Step 1 also when there is no draft yet).
+    const parts = FORM_PARTS.slice(0, FORM_PARTS.indexOf(part) + 1).filter(
+      (p) => p === part || form.dirtyParts[p] || (p === 'requestDetails' && form.draft === null),
+    )
 
     // Check everything in the browser before saving anything.
     for (const p of parts) {
       const clientErrors =
         p === 'requestDetails'
           ? validateRequestDetails(values, form.today)
-          : validateServiceCoverage(values, mode, {
-              serviceTypes: lookups.serviceTypes,
-              packages: serviceCoverage.packages,
-              loadingPackages: serviceCoverage.loadingPackages,
-            })
+          : p === 'serviceCoverage'
+            ? validateServiceCoverage(values, mode, {
+                serviceTypes: lookups.serviceTypes,
+                packages: serviceCoverage.packages,
+                loadingPackages: serviceCoverage.loadingPackages,
+              })
+            : validateClinicSchedule(values, mode, clinicSchedule.warnings)
       if (countFields(clientErrors) > 0) {
         showFieldErrors(clientErrors)
         return { saved: false, part: p }
@@ -168,9 +186,13 @@ export function useDraftSaving(initialDraftId: number | null, onLoaded?: (view: 
         if (p === 'requestDetails') {
           const input = toDraftInput(values)
           identity = identityOf(identity ? await services.drafts.update(identity.id, input, identity.version) : await services.drafts.create(input))
-        } else if (identity) {
+        } else if (identity && p === 'serviceCoverage') {
           const input = toServiceCoverageInput(values, lookups.serviceTypes)
           identity = identityOf(await services.drafts.updateServiceCoverage(identity.id, input, mode, identity.version))
+        } else if (identity) {
+          const saved = await services.drafts.updateClinicSchedule(identity.id, toClinicScheduleInput(values), mode, identity.version)
+          clinicSchedule.setWarnings(saved.warnings)
+          identity = identityOf(saved)
         }
         if (identity) {
           form.setSaved(identity, p)
@@ -183,6 +205,15 @@ export function useDraftSaving(initialDraftId: number | null, onLoaded?: (view: 
       if (!(error instanceof ApiProblem)) {
         setProblem({ kind: 'error', message: t('medicalRequests.create.problems.saveFailed', { message: describeProblem(error) }) })
       } else if (error.kind === 'validation') {
+        if (current === 'clinicSchedule') {
+          // The time was refused (e.g. someone else took the last place): show the clinic's slots as they are now and
+          // clear the time; the API's message stays on the slots.
+          if (error.fieldErrors.appointmentStartTime?.length && values.clinic) {
+            clinicSchedule.refresh(values.clinic.id)
+            form.setValue('appointmentStartTime', '')
+          }
+          clinicSchedule.setWarnings(error.warnings)
+        }
         showFieldErrors(error.fieldErrors)
         return { saved: false, part: current }
       } else if (error.kind === 'conflict' && error.conflictCode === 'stale-version') {

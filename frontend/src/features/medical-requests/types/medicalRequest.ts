@@ -1,6 +1,6 @@
 /**
  * The Create Medical Request API, exactly as docs/architecture/medical-request-draft.md defines it (section 4 for
- * Step 1, section 11.5 for Step 2).
+ * Step 1, section 11.5 for Step 2, section 12.9 for Step 3).
  * JSON is camelCase, enums are strings, dates are "yyyy-MM-dd" and instants ISO 8601 with an offset.
  */
 
@@ -122,6 +122,17 @@ export type DraftView = DraftSaved & {
   coverageOverriddenFromPolicy: boolean
   /** Step 2 passes the advance rules: a reopened draft marks Step 2 as done. */
   serviceCoverageComplete: boolean
+  // Step 3 (section 12.9). The clinic's name shows even if it was deactivated since.
+  clinic: ClinicReference | null
+  appointmentDate: IsoDate | null
+  /** "HH:mm" on the clinic's clock. */
+  appointmentStartTime: string | null
+  appointmentTimeZoneId: string | null
+  scheduleWarningsAcknowledged: boolean
+  /** The saved schedule's warnings, worked out when the draft is read. */
+  scheduleWarnings: ScheduleWarning[]
+  /** Step 3 passes the advance rules except slot capacity: a reopened draft marks Step 3 as reached. */
+  clinicScheduleComplete: boolean
 }
 
 /** Backend: CoverageType (the "Coverage & Entitlement" cards). */
@@ -215,6 +226,11 @@ export const FieldKey = {
   Search: 'search',
   Page: 'page',
   PageSize: 'pageSize',
+  // Step 3 (section 12.10).
+  ClinicId: 'clinicId',
+  AppointmentDate: 'appointmentDate',
+  AppointmentStartTime: 'appointmentStartTime',
+  ScheduleWarningsAcknowledged: 'scheduleWarningsAcknowledged',
 } as const
 
 export type FieldKeyName = (typeof FieldKey)[keyof typeof FieldKey]
@@ -235,3 +251,105 @@ export const Limits = {
 
 /** The `code` of a 409 problem (section 4.6). */
 export type ConflictCode = 'stale-version' | 'not-a-draft'
+
+// Step 3: Clinic & Schedule (section 12.9).
+
+/** A clinic as the draft and the Request Summary show it. */
+export type ClinicReference = { id: number; name: string; city: string }
+
+/** An accreditation tag, e.g. DOH or MARINA. */
+export type ClinicTag = { code: string; name: string }
+
+/** A service type a clinic offers. */
+export type ClinicServiceView = { id: number; code: string; name: string }
+
+/**
+ * GET .../lookups/clinics: one card. No rating, reviews or photo: there is no data for them (TODO(clinic-metrics),
+ * TODO(clinic-media), section 12.6).
+ */
+export type ClinicOption = ClinicReference & {
+  accredited: boolean
+  accreditations: ClinicTag[]
+  serviceTypes: ClinicServiceView[]
+}
+
+/** GET .../lookups/clinics?search=&city=&accreditation=&serviceTypeIds=&packageId=&page=&pageSize= */
+export type ClinicPage = {
+  items: ClinicOption[]
+  page: number
+  pageSize: number
+  hasMore: boolean
+  /** The cities and accreditations of every clinic that offers the services, for the filters. */
+  filters: { cities: string[]; accreditations: ClinicTag[] }
+}
+
+/** The clinic list's query. */
+export type ClinicQuery = {
+  search: string
+  city: string | null
+  accreditation: string | null
+  serviceTypeIds: readonly number[]
+  packageId: number | null
+  page: number
+}
+
+/** One opening interval: dayOfWeek 0 = Sunday … 6 = Saturday; times "HH:mm" on the clinic's clock. */
+export type OpeningHours = { dayOfWeek: number; opensAt: string; closesAt: string }
+
+/** GET .../lookups/clinics/{id}. */
+export type ClinicDetails = ClinicReference & {
+  address: string | null
+  phone: string | null
+  email: string | null
+  accredited: boolean
+  active: boolean
+  timeZoneId: string
+  slotLengthMinutes: number
+  accreditations: ClinicTag[]
+  serviceTypes: ClinicServiceView[]
+  hours: OpeningHours[]
+}
+
+export type DayStatus = 'available' | 'full' | 'closed' | 'past' | 'unavailable'
+
+/** GET .../lookups/clinics/{id}/availability?month=&draftId=: every day of the month. */
+export type MonthAvailability = { month: string; days: { date: IsoDate; status: DayStatus }[] }
+
+export type SlotStatus = 'available' | 'full' | 'past'
+
+/** GET .../lookups/clinics/{id}/slots?date=&draftId=: empty when the clinic is closed that day. */
+export type DaySlots = { date: IsoDate; slots: { startTime: string; status: SlotStatus }[] }
+
+export type ScheduleWarningCode = 'turnaround-after-target' | 'close-to-joining'
+
+/** A concern about the chosen schedule; Next needs it acknowledged (section 12.7). */
+export type ScheduleWarning = {
+  code: ScheduleWarningCode
+  /** English text from the API with the figures filled in. */
+  message: string
+  /** The projected completion date, or the joining date. */
+  date: IsoDate
+}
+
+/** PUT .../drafts/{id}/clinic-schedule body, without `version` and `mode`. */
+export type ClinicScheduleInput = {
+  clinicId: number | null
+  appointmentDate: IsoDate | null
+  appointmentStartTime: string | null
+  scheduleWarningsAcknowledged: boolean
+}
+
+/** 200 from PUT .../drafts/{id}/clinic-schedule: the saved draft and the schedule's warnings. */
+export type ClinicScheduleSaved = DraftSaved & { warnings: ScheduleWarning[] }
+
+/** One line of the AI Assist – Schedule Optimization checklist. */
+export type ScheduleCheck = { code: 'shortest-wait' | 'accredited-for-services' | 'within-target'; ok: boolean; text: string }
+
+/** GET .../recommendations/schedule?draftId= (TODO(recommendations): fixed rules). */
+export type ScheduleRecommendation = {
+  optimal: boolean
+  /** Empty while the draft has no schedule. */
+  checks: ScheduleCheck[]
+  /** The earliest suitable slot; null when the schedule is optimal or nothing qualifies. */
+  suggestion: { clinic: ClinicReference; date: IsoDate; startTime: string; explanation: string } | null
+}

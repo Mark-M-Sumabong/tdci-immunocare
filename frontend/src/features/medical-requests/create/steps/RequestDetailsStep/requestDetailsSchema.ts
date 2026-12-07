@@ -69,7 +69,7 @@ export function localToday(now: Date = new Date()): string {
   return `${now.getFullYear()}-${month}-${day}`
 }
 
-/** The Step 1 fields in screen order: the first one with an error gets focus after a failed save. */
+/** The wizard's fields in screen order (Steps 1 to 3): the first one with an error gets focus after a failed save. */
 export const FIELD_ORDER: readonly string[] = [
   FieldKey.RequestType,
   FieldKey.RequestTypeOtherText,
@@ -80,6 +80,10 @@ export const FIELD_ORDER: readonly string[] = [
   FieldKey.RequestingUnitId,
   FieldKey.TargetCompletionDate,
   FieldKey.Remarks,
+  FieldKey.ClinicId,
+  FieldKey.AppointmentDate,
+  FieldKey.AppointmentStartTime,
+  FieldKey.ScheduleWarningsAcknowledged,
 ]
 
 /** The id of a field's control (or the name of a radio group): "mr-" + its field key. */

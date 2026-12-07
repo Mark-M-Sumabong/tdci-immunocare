@@ -3,8 +3,9 @@ import { apiServices, type MedicalRequestServices } from '../../services/index.t
 import { describeProblem } from '../../services/http.ts'
 import type { DeploymentOption, FieldErrors, LookupOption, ServiceTypeOption } from '../../types/medicalRequest.ts'
 import { localToday } from '../steps/RequestDetailsStep/requestDetailsSchema.ts'
-import { EMPTY_VALUES, PART_OF, errorKeyOf, type DraftIdentity, type FormPart, type MedicalRequestValues } from './formModel.ts'
+import { EMPTY_VALUES, PART_OF, SCHEDULE_KEYS, errorKeyOf, type DraftIdentity, type FormPart, type MedicalRequestValues } from './formModel.ts'
 import { MedicalRequestFormContext, type FormLookups, type MedicalRequestForm, type Prefilled } from './MedicalRequestFormContext.ts'
+import { useClinicScheduleData } from './useClinicScheduleData.ts'
 import { useServiceCoverageData } from './useServiceCoverageData.ts'
 
 type MedicalRequestFormProviderProps = {
@@ -18,7 +19,7 @@ type Lists = { purposes: LookupOption[]; requestingUnits: LookupOption[]; servic
 /** Deployments as loaded for one crew member; shown only while that crew member is still the chosen one. */
 type LoadedDeployments = { crewMemberId: number; items: DeploymentOption[]; error: string | null }
 
-const CLEAN: Record<FormPart, boolean> = { requestDetails: false, serviceCoverage: false }
+const CLEAN: Record<FormPart, boolean> = { requestDetails: false, serviceCoverage: false, clinicSchedule: false }
 
 /** Holds the Create Medical Request form for the whole wizard, so values survive moving between steps. */
 export function MedicalRequestFormProvider({ children, services = apiServices }: MedicalRequestFormProviderProps) {
@@ -67,12 +68,19 @@ export function MedicalRequestFormProvider({ children, services = apiServices }:
     return () => controller.abort()
   }, [services, crewMemberId])
 
+  const clinicSchedule = useClinicScheduleData(services, draft?.id ?? null)
+
   const setValue = <K extends keyof MedicalRequestValues>(key: K, value: MedicalRequestValues[K]) => {
-    setValues((previous) => ({ ...previous, [key]: value }))
+    // A different clinic, date or time is a different schedule: its acknowledgement and warnings don't carry over.
+    const scheduleChanged = (SCHEDULE_KEYS as readonly string[]).includes(key)
+    setValues((previous) => ({ ...previous, [key]: value, ...(scheduleChanged ? { scheduleWarningsAcknowledged: false } : {}) }))
     setDirtyParts((previous) => (previous[PART_OF[key]] ? previous : { ...previous, [PART_OF[key]]: true }))
     // A changed field's old error no longer applies.
     const errorKey = errorKeyOf(key)
     setErrors((previous) => (previous[errorKey] ? { ...previous, [errorKey]: undefined } : previous))
+    if (scheduleChanged) {
+      clinicSchedule.setWarnings([])
+    }
   }
 
   const serviceCoverage = useServiceCoverageData(services, values, () => setValue('package', null))
@@ -102,7 +110,7 @@ export function MedicalRequestFormProvider({ children, services = apiServices }:
     },
     errors,
     setErrors,
-    dirty: dirtyParts.requestDetails || dirtyParts.serviceCoverage,
+    dirty: dirtyParts.requestDetails || dirtyParts.serviceCoverage || dirtyParts.clinicSchedule,
     dirtyParts,
     draft,
     setSaved: (saved, part) => {
@@ -111,6 +119,7 @@ export function MedicalRequestFormProvider({ children, services = apiServices }:
     },
     lookups,
     serviceCoverage,
+    clinicSchedule,
     prefilled,
     markPrefilled: (kind) => setPrefilled((previous) => ({ ...previous, [kind]: true })),
     today,

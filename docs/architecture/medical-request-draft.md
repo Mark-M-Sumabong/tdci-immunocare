@@ -934,6 +934,19 @@ Frontend keys go under `medicalRequests.create.clinicSchedule.*`, with the same 
 - `components/DetailPanel`: a panel in the page on wide screens and a modal drawer (`<dialog>`) at 1100px and below, where the page's right rail stacks. Escape closes it either way, and the focus goes back to where it was. It uses the new `hooks/useMediaQuery`.
 - **Request Summary (item 5):** each step's config may give `summaryRows`. The panel shows the request number and status, then each step's rows in step order. Steps 1 and 2 keep their rows and their order (`requestDetailsSummary.ts`, `serviceCoverageSummary.ts`).
 
+**As built (Module 5, the Clinic & Schedule screen, item 6).** In `features/medical-requests/create/`:
+- **Form plumbing.** `formModel.ts` gains the Step 3 values and the third part, `clinicSchedule`. `useDraftSaving` saves the step through `PUT drafts/{id}/clinic-schedule`, checks it with `clinicScheduleSchema.ts` (advance mode only) and loads it from `GET drafts/{id}`. A reopened draft whose schedule is complete opens on Step 3.
+- **Kept across steps.** `useClinicScheduleData`, in the provider, keeps the search, filters, calendar month and the cached availability and slots (per clinic, month or date, and draft). Going back to Step 2 and forward again keeps them.
+- **Warnings.** They come from the API: in a save's answer and in the 400's `warnings`. The browser has no turnaround data, so it doesn't work them out. Changing the clinic, date or time clears the warnings and the acknowledgement.
+- **Slot taken.** When the 400 has an `appointmentStartTime` error, the clinic's cached days and slots are reloaded and the time is cleared, with the error kept on the field.
+- **Screen.** `steps/ClinicScheduleStep/`:
+  - The clinic list: a search that waits 300 ms after typing and cancels the older request, a `FilterPopover` for city and accreditation, cards as native radios, "Show more" and a `DetailPanel` with the clinic's details.
+  - The calendar (`MonthCalendar`) and time slots (`TimeSlotGrid`).
+  - Selected Schedule, and the warnings box with its checkbox.
+  - Choosing another clinic clears the date and time, with a notice.
+- **Rail panel.** `panels/ScheduleRecommendationPanel` asks `GET recommendations/schedule` again after each save (per draft version). "Apply suggestion" fills in the clinic, date and time.
+- **Request Summary.** `clinicScheduleSummary.ts` adds the Clinic and Appointment rows.
+
 ### 12.12 Decisions (accepted as proposed, 2026-12-06)
 
 1. **Clinics client-owned** (12.2) rather than a global catalog: approve?

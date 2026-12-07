@@ -1,4 +1,6 @@
 import type {
+  ClinicDetails,
+  ClinicScheduleInput,
   CoverageDefault,
   CrewOption,
   DeploymentOption,
@@ -9,6 +11,7 @@ import type {
   PackageDetails,
   PackageRecommendation,
   Recommendation,
+  ScheduleRecommendation,
   ServiceCoverageInput,
   ServiceTypeOption,
 } from '../types/medicalRequest.ts'
@@ -19,8 +22,16 @@ type StoredDraft = {
   saved: DraftSaved
   input: DraftInput
   serviceCoverage: ServiceCoverageInput
+  clinicSchedule: ClinicScheduleInput
   createdAt: string
   modifiedAt: string | null
+}
+
+const NO_CLINIC_SCHEDULE: ClinicScheduleInput = {
+  clinicId: null,
+  appointmentDate: null,
+  appointmentStartTime: null,
+  scheduleWarningsAcknowledged: false,
 }
 
 const NO_SERVICE_COVERAGE: ServiceCoverageInput = {
@@ -35,7 +46,8 @@ const NO_SERVICE_COVERAGE: ServiceCoverageInput = {
  * In-memory stand-ins for the Create Medical Request API, for tests and for building screens without the API. The
  * data is fictional. Drafts get real-looking request numbers, versions go up on each save, and a PUT with an old
  * version is refused with the same 'stale-version' conflict as the API. Step 2 is stored as sent (the mocks don't
- * repeat the API's validation); the policy default is Company Covered, as for the demo client.
+ * repeat the API's validation); the policy default is Company Covered, as for the demo client. Step 3's clinics are
+ * open Monday to Saturday, 08:00–12:00 and 13:00–17:00 (Saturday mornings only), with 09:00 always full; no warnings.
  */
 export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } = {}): MedicalRequestServices {
   const delayMs = options.delayMs ?? 0
@@ -69,7 +81,8 @@ export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } 
   }
 
   const view = (id: number): DraftView => {
-    const { saved, input, serviceCoverage, createdAt, modifiedAt } = stored(id)
+    const { saved, input, serviceCoverage, clinicSchedule, createdAt, modifiedAt } = stored(id)
+    const clinic = MOCK_CLINICS.find((c) => c.id === clinicSchedule.clinicId) ?? null
     const member = crew.find((c) => c.id === input.crewMemberId)
     const deployment = MOCK_DEPLOYMENTS.find((d) => d.id === input.deploymentId) ?? null
     const pkg = MOCK_PACKAGES.find((p) => p.id === serviceCoverage.packageId) ?? null
@@ -100,6 +113,13 @@ export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } 
       companySharePercent: serviceCoverage.companySharePercent,
       coverageOverriddenFromPolicy: serviceCoverage.coverageType !== null && serviceCoverage.coverageType !== 'CompanyCovered',
       serviceCoverageComplete: services.length > 0 && serviceCoverage.coverageType !== null,
+      clinic: clinic && { id: clinic.id, name: clinic.name, city: clinic.city },
+      appointmentDate: clinicSchedule.appointmentDate,
+      appointmentStartTime: clinicSchedule.appointmentStartTime,
+      appointmentTimeZoneId: clinicSchedule.appointmentDate && clinic ? clinic.timeZoneId : null,
+      scheduleWarningsAcknowledged: false,
+      scheduleWarnings: [],
+      clinicScheduleComplete: clinic !== null && clinicSchedule.appointmentStartTime !== null,
     }
   }
 
@@ -148,6 +168,47 @@ export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } 
           visible(crewMemberId, purposeId)
           return MOCK_COVERAGE_DEFAULT
         }, signal),
+      clinics: (query, signal) =>
+        wait(() => {
+          const wanted = new Set([...query.serviceTypeIds, ...(MOCK_PACKAGES.find((p) => p.id === query.packageId)?.serviceTypeIds ?? [])])
+          const eligible = MOCK_CLINICS.filter((c) => [...wanted].every((id) => c.serviceTypes.some((s) => s.id === id)))
+          const needle = query.search.trim().toLowerCase()
+          const items = eligible.filter(
+            (c) =>
+              (query.city === null || c.city === query.city) &&
+              (query.accreditation === null || c.accreditations.some((a) => a.code === query.accreditation)) &&
+              [c.name, c.city, ...c.accreditations.flatMap((a) => [a.code, a.name])].some((v) => v.toLowerCase().includes(needle)),
+          )
+          return {
+            items: items.map(({ id, name, city, accredited, accreditations, serviceTypes }) => ({ id, name, city, accredited, accreditations, serviceTypes })),
+            page: query.page,
+            pageSize: 10,
+            hasMore: false,
+            filters: {
+              cities: [...new Set(eligible.map((c) => c.city))].sort(),
+              accreditations: [...new Map(eligible.flatMap((c) => c.accreditations).map((a) => [a.code, a])).values()],
+            },
+          }
+        }, signal),
+      clinic: (clinicId, signal) => wait(() => mockClinic(clinicId), signal),
+      clinicAvailability: (clinicId, month, _draftId, signal) =>
+        wait(() => {
+          mockClinic(clinicId)
+          const today = new Date().toISOString().slice(0, 10)
+          const days = []
+          for (let day = new Date(`${month}-01T00:00:00Z`); day.toISOString().slice(0, 7) === month; day.setUTCDate(day.getUTCDate() + 1)) {
+            const date = day.toISOString().slice(0, 10)
+            days.push({ date, status: date < today ? ('past' as const) : day.getUTCDay() === 0 ? ('closed' as const) : ('available' as const) })
+          }
+          return { month, days }
+        }, signal),
+      clinicSlots: (clinicId, date, _draftId, signal) =>
+        wait(() => {
+          mockClinic(clinicId)
+          const weekday = new Date(`${date}T00:00:00Z`).getUTCDay()
+          const hours = weekday === 0 ? [] : weekday === 6 ? MORNING : [...MORNING, ...AFTERNOON]
+          return { date, slots: hours.map((startTime) => ({ startTime, status: startTime === '09:00' ? ('full' as const) : ('available' as const) })) }
+        }, signal),
     },
     recommendations: {
       get: (crewMemberId, purposeId, signal) =>
@@ -160,6 +221,23 @@ export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } 
           visible(crewMemberId, purposeId)
           return MOCK_PURPOSES.find((p) => p.id === purposeId)?.code === 'PEME' ? MOCK_PACKAGE_RECOMMENDATION : NO_PACKAGE_RECOMMENDATION
         }, signal),
+      schedule: (draftId, signal) =>
+        wait((): ScheduleRecommendation => {
+          const { clinicSchedule } = stored(draftId)
+          const clinic = MOCK_CLINICS[0]
+          const suggestion = { clinic: { id: clinic.id, name: clinic.name, city: clinic.city }, date: nextWeekday(), startTime: '08:00', explanation: 'Earliest available slot at an accredited clinic for the selected services.' }
+          return clinicSchedule.appointmentStartTime === null
+            ? { optimal: false, checks: [], suggestion }
+            : {
+                optimal: true,
+                checks: [
+                  { code: 'shortest-wait', ok: true, text: 'Shortest waiting time' },
+                  { code: 'accredited-for-services', ok: true, text: 'Accredited for the selected services' },
+                  { code: 'within-target', ok: true, text: 'Within target completion date' },
+                ],
+                suggestion: null,
+              }
+        }, signal),
     },
     drafts: {
       create: (input, signal) =>
@@ -170,7 +248,14 @@ export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } 
             status: 'Draft',
             version: 1,
           }
-          drafts.set(saved.id, { saved, input, serviceCoverage: NO_SERVICE_COVERAGE, createdAt: new Date().toISOString(), modifiedAt: null })
+          drafts.set(saved.id, {
+            saved,
+            input,
+            serviceCoverage: NO_SERVICE_COVERAGE,
+            clinicSchedule: NO_CLINIC_SCHEDULE,
+            createdAt: new Date().toISOString(),
+            modifiedAt: null,
+          })
           return saved
         }, signal),
       update: (id, input, version, signal) =>
@@ -188,6 +273,14 @@ export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } 
           const saved = { ...draft.saved, version: version + 1 }
           drafts.set(id, { ...draft, saved, serviceCoverage: input, modifiedAt: new Date().toISOString() })
           return saved
+        }, signal),
+      updateClinicSchedule: (id, input, _mode, version, signal) =>
+        wait(() => {
+          const draft = stored(id)
+          checkVersion(draft, version)
+          const saved = { ...draft.saved, version: version + 1 }
+          drafts.set(id, { ...draft, saved, clinicSchedule: input, modifiedAt: new Date().toISOString() })
+          return { ...saved, warnings: [] }
         }, signal),
       get: (id, signal) => wait(() => view(id), signal),
     },
@@ -283,3 +376,51 @@ const MOCK_PACKAGE_RECOMMENDATION: PackageRecommendation = {
 }
 
 const NO_PACKAGE_RECOMMENDATION: PackageRecommendation = { package: null, serviceTypeIds: [], explanation: null, highlights: [] }
+
+const MORNING = ['08:00', '08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30']
+const AFTERNOON = ['13:00', '13:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30']
+
+const MOCK_HOURS = [1, 2, 3, 4, 5].flatMap((dayOfWeek) => [
+  { dayOfWeek, opensAt: '08:00', closesAt: '12:00' },
+  { dayOfWeek, opensAt: '13:00', closesAt: '17:00' },
+]).concat([{ dayOfWeek: 6, opensAt: '08:00', closesAt: '12:00' }])
+
+const DOH = { code: 'DOH', name: 'Department of Health' }
+const MARINA = { code: 'MARINA', name: 'Maritime Industry Authority' }
+const SERVICES = MOCK_SERVICE_TYPES.filter((s) => !s.requiresOtherText).map(({ id, code, name }) => ({ id, code, name }))
+
+/** Fictional clinics, as the demo seed's sample clinics. */
+const MOCK_CLINICS: ClinicDetails[] = [
+  {
+    id: 7, name: 'HealthFirst Medical Center', city: 'Pasay City', address: '1200 Roxas Boulevard, Pasay City (fictional)', phone: '+63 2 8555 0101',
+    email: 'appointments@healthfirst-medical.example', accredited: true, active: true, timeZoneId: 'Asia/Manila', slotLengthMinutes: 30,
+    accreditations: [DOH, MARINA], serviceTypes: SERVICES, hours: MOCK_HOURS,
+  },
+  {
+    id: 8, name: 'MetroHealth Diagnostic Center', city: 'Parañaque City', address: '45 Ninoy Aquino Avenue, Parañaque City (fictional)', phone: '+63 2 8555 0303',
+    email: 'bookings@metrohealth-diagnostic.example', accredited: true, active: true, timeZoneId: 'Asia/Manila', slotLengthMinutes: 30,
+    accreditations: [DOH, MARINA], serviceTypes: SERVICES.filter((s) => ['PEME', 'PERIODIC', 'DIAGNOSTIC'].includes(s.code)), hours: MOCK_HOURS,
+  },
+  {
+    id: 9, name: 'WellCare Family Medical Clinic', city: 'Makati City', address: '88 Paseo de Roxas, Makati City (fictional)', phone: '+63 2 8555 0202',
+    email: 'frontdesk@wellcare-family.example', accredited: true, active: true, timeZoneId: 'Asia/Manila', slotLengthMinutes: 30,
+    accreditations: [DOH], serviceTypes: SERVICES.filter((s) => s.code !== 'PEME'), hours: MOCK_HOURS,
+  },
+]
+
+function mockClinic(clinicId: number): ClinicDetails {
+  const clinic = MOCK_CLINICS.find((c) => c.id === clinicId)
+  if (!clinic) {
+    throw new ApiProblem('not-found', 404, 'This clinic is not available.')
+  }
+  return clinic
+}
+
+/** The next Monday to Friday after today, "yyyy-MM-dd". */
+function nextWeekday(): string {
+  const day = new Date()
+  do {
+    day.setUTCDate(day.getUTCDate() + 1)
+  } while (day.getUTCDay() === 0 || day.getUTCDay() === 6)
+  return day.toISOString().slice(0, 10)
+}

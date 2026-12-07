@@ -1,4 +1,6 @@
 import type {
+  ClinicReference,
+  ClinicScheduleInput,
   CoverageType,
   CrewOption,
   DraftInput,
@@ -56,13 +58,37 @@ export const EMPTY_SERVICE_COVERAGE: ServiceCoverageValues = {
   companySharePercent: '',
 }
 
-/** Every value of the wizard's form. */
-export type MedicalRequestValues = RequestDetailsValues & ServiceCoverageValues
+/** Step 3 as the form holds it: the clinic (kept with what the screen shows of it) and its local date and time. */
+export type ClinicScheduleValues = {
+  clinic: ClinicReference | null
+  /** "yyyy-MM-dd" on the clinic's calendar, or '' when not chosen. */
+  appointmentDate: string
+  /** "HH:mm" on the clinic's clock, or '' when not chosen. */
+  appointmentStartTime: string
+  /** Cleared whenever the clinic, date or time changes, so it never carries over to another schedule. */
+  scheduleWarningsAcknowledged: boolean
+}
 
-export const EMPTY_VALUES: MedicalRequestValues = { ...EMPTY_REQUEST_DETAILS, ...EMPTY_SERVICE_COVERAGE }
+export const EMPTY_CLINIC_SCHEDULE: ClinicScheduleValues = {
+  clinic: null,
+  appointmentDate: '',
+  appointmentStartTime: '',
+  scheduleWarningsAcknowledged: false,
+}
+
+/** The Step 3 values that make up the schedule: changing one clears the acknowledgement and the warnings. */
+export const SCHEDULE_KEYS: readonly (keyof ClinicScheduleValues)[] = ['clinic', 'appointmentDate', 'appointmentStartTime']
+
+/** Every value of the wizard's form. */
+export type MedicalRequestValues = RequestDetailsValues & ServiceCoverageValues & ClinicScheduleValues
+
+export const EMPTY_VALUES: MedicalRequestValues = { ...EMPTY_REQUEST_DETAILS, ...EMPTY_SERVICE_COVERAGE, ...EMPTY_CLINIC_SCHEDULE }
 
 /** The parts of the form that are saved separately: each wizard step that saves the draft has its own endpoint. */
-export type FormPart = 'requestDetails' | 'serviceCoverage'
+export type FormPart = 'requestDetails' | 'serviceCoverage' | 'clinicSchedule'
+
+/** The parts in step order: saving one saves the earlier parts first when they have unsaved changes. */
+export const FORM_PARTS: readonly FormPart[] = ['requestDetails', 'serviceCoverage', 'clinicSchedule']
 
 /** Which part each value belongs to, so a change marks only that part as unsaved. */
 export const PART_OF: Record<keyof MedicalRequestValues, FormPart> = {
@@ -80,11 +106,15 @@ export const PART_OF: Record<keyof MedicalRequestValues, FormPart> = {
   package: 'serviceCoverage',
   coverageType: 'serviceCoverage',
   companySharePercent: 'serviceCoverage',
+  clinic: 'clinicSchedule',
+  appointmentDate: 'clinicSchedule',
+  appointmentStartTime: 'clinicSchedule',
+  scheduleWarningsAcknowledged: 'clinicSchedule',
 }
 
 /** The API's field key for a value whose name differs (its errors are cleared when the value changes). */
 export function errorKeyOf(key: keyof MedicalRequestValues): string {
-  return key === 'crewMember' ? 'crewMemberId' : key === 'package' ? 'packageId' : key
+  return key === 'crewMember' ? 'crewMemberId' : key === 'package' ? 'packageId' : key === 'clinic' ? 'clinicId' : key
 }
 
 /** The saved draft this form edits: set after the first save or when a draft is reopened. */
@@ -139,6 +169,19 @@ export function toServiceCoverageInput(values: ServiceCoverageValues, serviceTyp
     packageId: values.package?.id ?? null,
     coverageType: values.coverageType,
     companySharePercent: values.coverageType === 'PartiallyCovered' ? parseShare(values.companySharePercent) : null,
+  }
+}
+
+/**
+ * The body of PUT .../drafts/{id}/clinic-schedule (without mode and version). The API takes a date only with a time,
+ * so a date picked without a time yet isn't sent (Save as Draft keeps the clinic).
+ */
+export function toClinicScheduleInput(values: ClinicScheduleValues): ClinicScheduleInput {
+  return {
+    clinicId: values.clinic?.id ?? null,
+    appointmentDate: values.appointmentStartTime ? values.appointmentDate || null : null,
+    appointmentStartTime: values.appointmentStartTime || null,
+    scheduleWarningsAcknowledged: values.scheduleWarningsAcknowledged,
   }
 }
 

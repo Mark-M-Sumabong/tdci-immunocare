@@ -1,0 +1,402 @@
+/* Step 3: Clinic & Schedule. */
+
+.clinic-schedule {
+  display: grid;
+  gap: 20px;
+}
+
+.clinic-schedule__heading {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--navy-800);
+}
+
+.clinic-schedule__empty {
+  margin: 0;
+  color: var(--muted);
+}
+
+.clinic-schedule__problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--red-600);
+}
+
+.clinic-schedule__retry {
+  margin-top: 8px;
+}
+
+/* The notice after a change of clinic cleared the date and time. */
+.clinic-schedule__notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid #fcd34d;
+  border-radius: var(--radius);
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.clinic-schedule__notice svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.clinic-schedule__notice span {
+  flex: 1;
+}
+
+.clinic-schedule__notice-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.clinic-schedule__notice-close:focus-visible {
+  outline: 3px solid var(--blue-500);
+  outline-offset: 1px;
+}
+
+/* The clinic list, with the details beside it on wide screens. */
+
+.clinic-list {
+  display: grid;
+  gap: 16px;
+}
+
+@media (min-width: 1101px) {
+  .clinic-list--with-details {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+    align-items: start;
+  }
+}
+
+.clinic-list__main {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.clinic-list__toolbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.clinic-list__search {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.clinic-list__search:focus-within {
+  outline: 3px solid var(--blue-500);
+  outline-offset: 1px;
+}
+
+.clinic-list__search input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+
+.clinic-list__group {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.clinic-list__legend {
+  margin-bottom: 4px;
+}
+
+.clinic-list__status {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.clinic-list__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.clinic-list__more {
+  justify-self: start;
+}
+
+.clinic-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.clinic-card:hover {
+  border-color: var(--blue-500);
+}
+
+.clinic-card--checked {
+  border-color: var(--blue-600);
+  background: var(--blue-100);
+  box-shadow: 0 0 0 1px var(--blue-600);
+}
+
+.clinic-card:has(.clinic-card__radio:focus-visible) {
+  outline: 3px solid var(--blue-500);
+  outline-offset: 1px;
+}
+
+.clinic-card__radio {
+  flex: none;
+  margin: 3px 0 0;
+  accent-color: var(--blue-600);
+}
+
+.clinic-card__body {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.clinic-card__name {
+  font-weight: 700;
+  color: var(--navy-800);
+}
+
+.clinic-card__city {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.clinic-card__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.clinic-card__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--navy-700);
+}
+
+.clinic-card__tag--accredited {
+  border-color: #86efac;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.clinic-card__services {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.clinic-card__details {
+  flex: none;
+}
+
+/* Clinic details. */
+
+.clinic-details__empty {
+  margin: 0;
+  color: var(--muted);
+}
+
+.clinic-details__section + .clinic-details__section {
+  margin-top: 14px;
+}
+
+.clinic-details__heading {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--navy-800);
+}
+
+.clinic-details__list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.clinic-details__list div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.clinic-details__list dt {
+  color: var(--muted);
+}
+
+.clinic-details__list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.clinic-details__note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Date and time. */
+
+.clinic-schedule__when {
+  display: grid;
+  gap: 20px;
+}
+
+@media (min-width: 720px) {
+  .clinic-schedule__when {
+    grid-template-columns: minmax(0, 1fr) minmax(200px, 280px);
+    align-items: start;
+  }
+}
+
+.clinic-schedule__calendar:focus {
+  outline: none;
+}
+
+.clinic-schedule__calendar:focus-visible {
+  outline: 3px solid var(--blue-500);
+  outline-offset: 2px;
+}
+
+/* Selected Schedule and the warnings. */
+
+.selected-schedule,
+.schedule-warnings {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #f8fafc;
+}
+
+.selected-schedule__title,
+.schedule-warnings__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--navy-800);
+}
+
+.selected-schedule__title svg {
+  color: var(--blue-600);
+}
+
+.selected-schedule__none {
+  margin: 0;
+  color: var(--muted);
+}
+
+.selected-schedule__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.selected-schedule__list dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.selected-schedule__list dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  color: var(--navy-800);
+}
+
+.selected-schedule__city {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.schedule-warnings {
+  border-color: #fcd34d;
+  background: #fffbeb;
+}
+
+.schedule-warnings__title {
+  color: #92400e;
+}
+
+.schedule-warnings__list {
+  margin: 0 0 12px;
+  padding-left: 20px;
+  color: #78350f;
+}
+
+.schedule-warnings__acknowledge {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--navy-800);
+  cursor: pointer;
+}
+
+.schedule-warnings__acknowledge input {
+  flex: none;
+  margin: 3px 0 0;
+  accent-color: var(--blue-600);
+}
+
+.schedule-warnings .field__error {
+  margin-top: 6px;
+}

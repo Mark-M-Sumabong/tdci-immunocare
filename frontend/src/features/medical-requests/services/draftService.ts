@@ -1,4 +1,12 @@
-import type { DraftInput, DraftSaved, DraftView, ServiceCoverageInput, ServiceCoverageMode } from '../types/medicalRequest.ts'
+import type {
+  ClinicScheduleInput,
+  ClinicScheduleSaved,
+  DraftInput,
+  DraftSaved,
+  DraftView,
+  ServiceCoverageInput,
+  ServiceCoverageMode,
+} from '../types/medicalRequest.ts'
 import { requestJson } from './http.ts'
 
 /**
@@ -12,6 +20,17 @@ export interface DraftService {
   update(id: number, input: DraftInput, version: number, signal?: AbortSignal): Promise<DraftSaved>
   /** Replaces Step 2 (services, package, coverage), checked in `mode`. */
   updateServiceCoverage(id: number, input: ServiceCoverageInput, mode: ServiceCoverageMode, version: number, signal?: AbortSignal): Promise<DraftSaved>
+  /**
+   * Replaces Step 3 (clinic, appointment, warnings acknowledged), checked in `mode`. The answer, and a 400's
+   * ApiProblem, carry the schedule's warnings.
+   */
+  updateClinicSchedule(
+    id: number,
+    input: ClinicScheduleInput,
+    mode: ServiceCoverageMode,
+    version: number,
+    signal?: AbortSignal,
+  ): Promise<ClinicScheduleSaved>
   get(id: number, signal?: AbortSignal): Promise<DraftView>
 }
 
@@ -21,5 +40,7 @@ export const apiDraftService: DraftService = {
     requestJson<DraftSaved>(`/drafts/${id}`, { method: 'PUT', body: { ...input, version }, signal }),
   updateServiceCoverage: (id, input, mode, version, signal) =>
     requestJson<DraftSaved>(`/drafts/${id}/service-coverage`, { method: 'PUT', body: { ...input, mode, version }, signal }),
+  updateClinicSchedule: (id, input, mode, version, signal) =>
+    requestJson<ClinicScheduleSaved>(`/drafts/${id}/clinic-schedule`, { method: 'PUT', body: { ...input, mode, version }, signal }),
   get: (id, signal) => requestJson<DraftView>(`/drafts/${id}`, { signal }),
 }

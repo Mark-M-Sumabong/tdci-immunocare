@@ -256,3 +256,38 @@
   width: 100%;
   justify-content: center;
 }
+
+/* Schedule Optimization (Step 3's rail panel). */
+
+.schedule-recommendation__verdict {
+  margin: 0 0 4px;
+  font-weight: 700;
+  color: #92400e;
+}
+
+.schedule-recommendation__verdict--ok {
+  color: var(--green-600);
+}
+
+.schedule-recommendation__check--failed svg {
+  color: var(--red-600);
+}
+
+.schedule-recommendation__suggestion {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.schedule-recommendation__slot {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0 0 8px;
+  color: var(--navy-800);
+}
+
+.schedule-recommendation__slot svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--blue-600);
+}

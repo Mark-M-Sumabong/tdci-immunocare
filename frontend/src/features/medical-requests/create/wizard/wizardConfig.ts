@@ -1,7 +1,9 @@
 import type { ComponentType } from 'react'
 import { AiAssistPanel } from '../panels/AiAssistPanel.tsx'
 import { PackageRecommendationPanel } from '../panels/PackageRecommendationPanel.tsx'
+import { ScheduleRecommendationPanel } from '../panels/ScheduleRecommendationPanel.tsx'
 import { ClinicScheduleStep } from '../steps/ClinicScheduleStep/ClinicScheduleStep.tsx'
+import { clinicScheduleSummary } from '../steps/ClinicScheduleStep/clinicScheduleSummary.ts'
 import { RequestDetailsStep } from '../steps/RequestDetailsStep/RequestDetailsStep.tsx'
 import { requestDetailsSummary } from '../steps/RequestDetailsStep/requestDetailsSummary.ts'
 import { ReviewAttachStep } from '../steps/ReviewAttachStep/ReviewAttachStep.tsx'
@@ -57,7 +59,14 @@ export const wizardSteps: readonly MedicalRequestStepConfig[] = [
     prepare: prefillServiceCoverage,
     summaryRows: serviceCoverageSummary,
   },
-  { id: 'clinic-schedule', textKey: 'clinicSchedule', component: ClinicScheduleStep, draftPart: null, railPanel: AiAssistPanel },
+  {
+    id: 'clinic-schedule',
+    textKey: 'clinicSchedule',
+    component: ClinicScheduleStep,
+    draftPart: 'clinicSchedule',
+    railPanel: ScheduleRecommendationPanel,
+    summaryRows: clinicScheduleSummary,
+  },
   { id: 'review-attach', textKey: 'reviewAttach', component: ReviewAttachStep, draftPart: null, railPanel: AiAssistPanel },
   { id: 'submit', textKey: 'submit', component: SubmitStep, draftPart: null, railPanel: AiAssistPanel },
 ]

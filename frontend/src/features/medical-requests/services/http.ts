@@ -1,6 +1,6 @@
 import { describeApiError } from '../../../api/apiError.ts'
 import { apiFetch } from '../../../api/apiFetch.ts'
-import type { ConflictCode, FieldErrors } from '../types/medicalRequest.ts'
+import type { ConflictCode, FieldErrors, ScheduleWarning } from '../types/medicalRequest.ts'
 
 export const MEDICAL_REQUESTS_TIMEOUT_MS = 15_000
 export const MEDICAL_REQUESTS_BASE = '/api/medical-requests'
@@ -25,12 +25,19 @@ export class ApiProblem extends Error {
   readonly fieldErrors: FieldErrors
   readonly conflictCode: ConflictCode | null
   readonly traceId: string | null
+  /** A Step 3 400 also carries the schedule's warnings (section 12.9); empty otherwise. */
+  readonly warnings: ScheduleWarning[]
 
   constructor(
     kind: ApiProblemKind,
     status: number,
     message: string,
-    options: { fieldErrors?: FieldErrors; conflictCode?: ConflictCode | null; traceId?: string | null } = {},
+    options: {
+      fieldErrors?: FieldErrors
+      conflictCode?: ConflictCode | null
+      traceId?: string | null
+      warnings?: ScheduleWarning[]
+    } = {},
   ) {
     super(message)
     this.name = 'ApiProblem'
@@ -39,6 +46,7 @@ export class ApiProblem extends Error {
     this.fieldErrors = options.fieldErrors ?? {}
     this.conflictCode = options.conflictCode ?? null
     this.traceId = options.traceId ?? null
+    this.warnings = options.warnings ?? []
   }
 }
 
@@ -53,6 +61,7 @@ type ProblemBody = {
   code?: string
   traceId?: string
   errors?: Record<string, string[]>
+  warnings?: ScheduleWarning[]
 }
 
 async function readProblem(response: Response): Promise<ProblemBody> {
@@ -70,7 +79,7 @@ async function toProblem(response: Response): Promise<ApiProblem> {
   const traceId = body.traceId ?? null
   switch (response.status) {
     case 400:
-      return new ApiProblem('validation', 400, message, { fieldErrors: body.errors ?? {}, traceId })
+      return new ApiProblem('validation', 400, message, { fieldErrors: body.errors ?? {}, traceId, warnings: body.warnings ?? [] })
     case 403:
       return new ApiProblem('forbidden', 403, 'The API refused: your role does not allow creating medical requests.', { traceId })
     case 404:
