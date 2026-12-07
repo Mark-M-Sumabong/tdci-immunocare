@@ -6,6 +6,8 @@ export const Permission = {
   DashboardView: 'dashboard.view',
   MedicalRequestsView: 'medical-requests.view',
   MedicalRequestsCreate: 'medical-requests.create',
+  /** Step 5: submit a draft (section 14.10). */
+  MedicalRequestsSubmit: 'medical-requests.submit',
   MedicalRequestsApprove: 'medical-requests.approve',
   CrewRecordsView: 'crew-records.view',
   CrewRecordsEdit: 'crew-records.edit',

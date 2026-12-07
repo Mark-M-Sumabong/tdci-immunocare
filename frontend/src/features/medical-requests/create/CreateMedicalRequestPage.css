@@ -311,3 +311,12 @@
 .submission-readiness__retry {
   margin-bottom: 8px;
 }
+
+/* Step 5's rail on the submitted page */
+
+.whats-next__list {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding-left: 18px;
+}

@@ -39,6 +39,12 @@ public static class AccessEvents
 
     /// <summary>A draft's attachment was downloaded (Step 4); SubjectIds is the crew member. The file name is never logged.</summary>
     public const string AttachmentDownloaded = "medical-request.attachment-downloaded";
+
+    /// <summary>
+    /// A submission was refused (Step 5): attestation missing, not ready, or the slot taken. Detail names the draft
+    /// and the reason, e.g. "draft 1924: not-ready (required-documents)"; never names or file names.
+    /// </summary>
+    public const string SubmitRefused = "medical-request.submit-refused";
 }
 
 /// <param name="Event">One of <see cref="AccessEvents"/>.</param>

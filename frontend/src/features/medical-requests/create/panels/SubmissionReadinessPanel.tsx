@@ -3,17 +3,11 @@ import { ClipboardCheck, RotateCcw } from 'lucide-react'
 import { Panel } from '../../../../components/Panel.tsx'
 import { StatusChecklist, type ChecklistStatus, type StatusChecklistItem } from '../../../../components/StatusChecklist.tsx'
 import { t } from '../../../../i18n/i18n.ts'
-import type { Readiness, ReadinessRule, ReadinessRuleKey, ReadinessStep } from '../../types/medicalRequest.ts'
+import type { Readiness, ReadinessRule, ReadinessRuleKey } from '../../types/medicalRequest.ts'
+import { failedRuleText, READINESS_STEP_IDS } from '../readinessText.ts'
 import { useMedicalRequestForm } from '../wizard/MedicalRequestFormContext.ts'
 import type { StepProps } from '../wizard/wizardConfig.ts'
 
-/** The wizard step that fixes a rule (the ids of wizardConfig.ts). */
-const STEP_IDS: Record<ReadinessStep, string> = {
-  requestDetails: 'request-details',
-  serviceCoverage: 'service-coverage',
-  clinicSchedule: 'clinic-schedule',
-  reviewAttach: 'review-attach',
-}
 
 /** The checklist's lines, in the mockup's order, and the rules each one combines (section 13.9). */
 const LINES: readonly { id: string; keys: readonly ReadinessRuleKey[]; alwaysShown: boolean }[] = [
@@ -26,16 +20,14 @@ const LINES: readonly { id: string; keys: readonly ReadinessRuleKey[]; alwaysSho
   { id: 'remarks', keys: ['remarks-length'], alwaysShown: false },
 ]
 
-/** Rules with one fixed message have their own text; the others (several possible reasons) show the API's. */
-const OWN_TEXT: ReadonlySet<ReadinessRuleKey> = new Set(['request-details', 'service-coverage', 'clinic-schedule', 'company-requirements', 'remarks-length'])
 
 /**
- * "Submission Readiness" (Step 4's rail panel): the rules-based check of the saved draft that decides whether Next
+ * "Submission Readiness" (the rail panel of Steps 4 and 5): the rules-based check of the saved draft that decides whether Next
  * may go on to Step 5, with an Edit link to the step that fixes each failed line. It is asked again after every file
  * change and every save (TODO(compliance-rules): "company" checks the company's own package and coverage rules; there
  * is no STCW data).
  */
-export function SubmissionReadinessPanel({ goToStep }: StepProps) {
+export function SubmissionReadinessPanel({ goToStep, currentStepId }: StepProps) {
   const { reviewAttach } = useMedicalRequestForm()
   const { open, readiness, required, documentTypes, checking, checkError } = reviewAttach
 
@@ -49,9 +41,7 @@ export function SubmissionReadinessPanel({ goToStep }: StepProps) {
   const ruleText = (rule: ReadinessRule) =>
     rule.key === 'required-documents'
       ? t('medicalRequests.create.reviewAttach.readiness.missingDocuments', { names: missingNames(rule) })
-      : OWN_TEXT.has(rule.key)
-        ? t(`medicalRequests.create.reviewAttach.readiness.failed.${rule.key}`)
-        : (rule.message ?? '')
+      : failedRuleText(rule)
 
   const items = (current: Readiness | null): StatusChecklistItem[] =>
     LINES.flatMap(({ id, keys, alwaysShown }) => {
@@ -66,8 +56,8 @@ export function SubmissionReadinessPanel({ goToStep }: StepProps) {
         id === 'documents' && documents?.required !== undefined
           ? t('medicalRequests.create.reviewAttach.readiness.lines.documentsCount', { attached: documents.attached ?? 0, required: documents.required })
           : t(`medicalRequests.create.reviewAttach.readiness.lines.${id}`)
-      // The first failed rule's step, unless that is Step 4 itself (the fix is on screen).
-      const fixStep = failed.map((rule) => STEP_IDS[rule.step]).find((step) => step !== STEP_IDS.reviewAttach)
+      // The first failed rule's step, unless it is the step on screen (on Step 4 the fix is right there).
+      const fixStep = failed.map((rule) => READINESS_STEP_IDS[rule.step]).find((step) => step !== currentStepId)
       return [
         {
           id,

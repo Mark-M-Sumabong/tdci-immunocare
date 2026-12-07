@@ -23,4 +23,7 @@ public enum MedicalRequestStage
 
     /// <summary>Reviewed and closed; crew cleared.</summary>
     Completed,
+
+    /// <summary>Withdrawn or discarded (section 14.3). Nothing sets it yet; cancelling comes with its own workflow.</summary>
+    Cancelled,
 }

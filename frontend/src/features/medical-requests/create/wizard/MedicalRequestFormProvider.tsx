@@ -18,6 +18,7 @@ import { MedicalRequestFormContext, type FormLookups, type MedicalRequestForm, t
 import { useClinicScheduleData } from './useClinicScheduleData.ts'
 import { useReviewAttachData } from './useReviewAttachData.ts'
 import { useServiceCoverageData } from './useServiceCoverageData.ts'
+import { useSubmissionData } from './useSubmissionData.ts'
 
 type MedicalRequestFormProviderProps = {
   children: ReactNode
@@ -81,6 +82,13 @@ export function MedicalRequestFormProvider({ children, services = apiServices }:
 
   const clinicSchedule = useClinicScheduleData(services, draft?.id ?? null)
   const reviewAttach = useReviewAttachData(services, draft)
+  // A "not ready" refusal can come from files changed elsewhere (another tab): show its readiness at once, and load
+  // the files and required documents again so Step 4 shows what the server has, not the list loaded earlier.
+  const submission = useSubmissionData(services, draft, (readiness) => {
+    reviewAttach.setReadiness(readiness)
+    reviewAttach.reload()
+    reviewAttach.recheck()
+  })
 
   const setValue = <K extends keyof MedicalRequestValues>(key: K, value: MedicalRequestValues[K]) => {
     // A different clinic, date or time is a different schedule: its acknowledgement and warnings don't carry over.
@@ -142,6 +150,7 @@ export function MedicalRequestFormProvider({ children, services = apiServices }:
     serviceCoverage,
     clinicSchedule,
     reviewAttach,
+    submission,
     prefilled,
     markPrefilled: (kind) => setPrefilled((previous) => ({ ...previous, [kind]: true })),
     today,

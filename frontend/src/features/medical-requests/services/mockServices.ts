@@ -14,11 +14,14 @@ import type {
   PackageRecommendation,
   Readiness,
   ReadinessRule,
+  ReadinessSnapshot,
   Recommendation,
   RequiredDocuments,
   ScheduleRecommendation,
   ServiceCoverageInput,
   ServiceTypeOption,
+  SubmissionConfirmation,
+  SubmissionResult,
 } from '../types/medicalRequest.ts'
 import { ApiProblem } from './http.ts'
 import type { MedicalRequestServices } from './index.ts'
@@ -32,6 +35,8 @@ type StoredDraft = {
   attachments: { view: AttachmentView; blob: Blob; fingerprint: string }[]
   createdAt: string
   modifiedAt: string | null
+  /** Set once submitted: every draft call then answers 409 not-a-draft, as the API does. */
+  submission?: { result: SubmissionResult; idempotencyKey: string }
 }
 
 const NO_CLINIC_SCHEDULE: ClinicScheduleInput = {
@@ -65,6 +70,7 @@ export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } 
   let nextId = 1000
   let nextNumber = 1
   let nextAttachmentId = 1
+  let nextSubmissionNumber = 1
 
   const wait = async <T>(value: () => T, signal?: AbortSignal): Promise<T> => {
     if (delayMs > 0) {
@@ -74,10 +80,23 @@ export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } 
     return value()
   }
 
-  const stored = (id: number): StoredDraft => {
+  const found = (id: number): StoredDraft => {
     const draft = drafts.get(id)
     if (!draft) {
       throw new ApiProblem('not-found', 404, 'This draft is not available.')
+    }
+    return draft
+  }
+
+  /** A draft; a submitted one answers 409 not-a-draft with its reference, like the API (section 14.12). */
+  const stored = (id: number): StoredDraft => {
+    const draft = found(id)
+    if (draft.submission) {
+      throw new ApiProblem('conflict', 409, 'This request has already been submitted, so it can no longer be changed as a draft.', {
+        conflictCode: 'not-a-draft',
+        code: 'not-a-draft',
+        submitted: { id, status: draft.submission.result.status },
+      })
     }
     return draft
   }
@@ -90,8 +109,10 @@ export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } 
     }
   }
 
-  const view = (id: number): DraftView => {
-    const { saved, input, serviceCoverage, clinicSchedule, createdAt, modifiedAt } = stored(id)
+  const view = (id: number): DraftView => viewOf(stored(id))
+
+  const viewOf = (draft: StoredDraft): DraftView => {
+    const { saved, input, serviceCoverage, clinicSchedule, createdAt, modifiedAt } = draft
     const clinic = MOCK_CLINICS.find((c) => c.id === clinicSchedule.clinicId) ?? null
     const member = crew.find((c) => c.id === input.crewMemberId)
     const deployment = MOCK_DEPLOYMENTS.find((d) => d.id === input.deploymentId) ?? null
@@ -130,14 +151,14 @@ export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } 
       scheduleWarningsAcknowledged: false,
       scheduleWarnings: [],
       clinicScheduleComplete: clinic !== null && clinicSchedule.appointmentStartTime !== null,
-      attachments: stored(id).attachments.map((a) => a.view),
-      requiredDocuments: requiredDocuments(id),
-      reviewAttachComplete: readiness(id, input.remarks).ready,
+      attachments: draft.attachments.map((a) => a.view),
+      requiredDocuments: requiredDocuments(saved.id),
+      reviewAttachComplete: readiness(saved.id, input.remarks).ready,
     }
   }
 
   const requiredDocuments = (id: number): RequiredDocuments => {
-    const { serviceCoverage, attachments } = stored(id)
+    const { serviceCoverage, attachments } = found(id)
     const pkg = MOCK_PACKAGES.find((p) => p.id === serviceCoverage.packageId)
     const types = pkg?.name === PEME_PACKAGE_NAME ? MOCK_DOCUMENT_TYPES.filter((t) => t.code !== 'OTHER') : []
     const required = types.map((documentType) => ({
@@ -153,7 +174,7 @@ export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } 
   }
 
   const readiness = (id: number, remarks: string | null): Readiness => {
-    const { input, serviceCoverage, clinicSchedule } = stored(id)
+    const { input, serviceCoverage, clinicSchedule } = found(id)
     const documents = requiredDocuments(id)
     const rule = (key: ReadinessRule['key'], step: ReadinessRule['step'], passed: boolean, message: string): ReadinessRule => ({
       key,
@@ -377,7 +398,7 @@ export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } 
     },
     attachments: {
       list: (draftId, signal) => wait(() => stored(draftId).attachments.map((a) => a.view), signal),
-      requiredDocuments: (draftId, signal) => wait(() => requiredDocuments(draftId), signal),
+      requiredDocuments: (draftId, signal) => wait(() => requiredDocuments(stored(draftId).saved.id), signal),
       upload: (draftId, file, documentTypeId, includeInRequest, signal) =>
         wait(() => {
           const draft = stored(draftId)
@@ -426,6 +447,84 @@ export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } 
           drafts.set(draftId, { ...draft, attachments: draft.attachments.filter((a) => a.view.id !== attachmentId) })
         }, signal),
       content: (draftId, attachmentId, _disposition, signal) => wait(() => attachment(draftId, attachmentId).blob, signal),
+    },
+    submission: {
+      submit: (id, input, idempotencyKey, signal) =>
+        wait(() => {
+          const draft = found(id)
+          if (draft.submission) {
+            // The same key answers the first success again; another key finds no draft.
+            if (draft.submission.idempotencyKey === idempotencyKey) {
+              return draft.submission.result
+            }
+            stored(id) // throws 409 not-a-draft
+          }
+          checkVersion(draft, input.version)
+          if (!input.attested) {
+            refuse('attestation-required', 'attested', 'Confirm the details before submitting.')
+          }
+          const check = readiness(id, draft.input.remarks)
+          if (!check.ready) {
+            throw new ApiProblem('validation', 400, 'One or more validation errors occurred.', {
+              code: 'not-ready',
+              fieldErrors: { readiness: check.rules.filter((r) => !r.passed).map((r) => r.message ?? '') },
+              readiness: check,
+            })
+          }
+          const submittedAt = new Date().toISOString()
+          const snapshot: ReadinessSnapshot = {
+            schemaVersion: 1,
+            evaluatedAt: submittedAt,
+            ready: true,
+            rules: check.rules.map(({ key, step, passed, attached, required }) => ({ key, step, passed, attached, required })),
+          }
+          const result: SubmissionResult = {
+            id,
+            requestNumber: `IMC-REQ-2026-${String(nextSubmissionNumber++).padStart(6, '0')}`,
+            draftNumber: draft.saved.requestNumber,
+            status: 'Requested',
+            submittedAt,
+            version: draft.saved.version + 1,
+            readiness: snapshot,
+          }
+          drafts.set(id, { ...draft, saved: { ...draft.saved, status: 'Requested', version: result.version }, submission: { result, idempotencyKey } })
+          return result
+        }, signal),
+      confirmation: (id, signal) =>
+        wait((): SubmissionConfirmation => {
+          const draft = drafts.get(id)
+          if (!draft?.submission) {
+            throw new ApiProblem('not-found', 404, 'This request is not available.')
+          }
+          const { result } = draft.submission
+          const shown = viewOf(draft)
+          return {
+            id,
+            requestNumber: result.requestNumber,
+            draftNumber: result.draftNumber,
+            status: result.status,
+            submittedAt: result.submittedAt,
+            crewMember: shown.crewMember,
+            purpose: shown.purpose,
+            services: shown.services.map((s) => ({ id: s.serviceTypeId, name: s.name })),
+            package: shown.package,
+            clinic: shown.clinic,
+            appointment:
+              shown.appointmentDate && shown.appointmentStartTime
+                ? { date: shown.appointmentDate, startTime: shown.appointmentStartTime, timeZoneId: shown.appointmentTimeZoneId ?? 'Asia/Manila' }
+                : null,
+            coverage: shown.coverageType ? { type: shown.coverageType, companySharePercent: shown.companySharePercent } : null,
+            timeline: [
+              { key: 'submitted', state: 'completed', at: result.submittedAt },
+              { key: 'clinic-confirmation', state: 'current', at: null },
+              { key: 'medical-procedure', state: 'upcoming', at: null },
+              { key: 'results-clearance', state: 'upcoming', at: null },
+              { key: 'completion', state: 'upcoming', at: null },
+            ],
+            readiness: result.readiness,
+            whatsNext: ['clinic-schedule-confirmation', 'results-and-evaluation', 'fit-to-work-clearance'],
+          }
+        }, signal),
     },
   }
 }

@@ -68,8 +68,9 @@ internal sealed class DashboardQueries(ImmunoCareDbContext db, ClientCalendars c
             validCrewByType.Values.Sum(), totalCrew * Enum.GetValues<CertificateType>().Length);
 
         // Requests.
-        // Drafts are not requests yet: they count nowhere.
-        var requests = db.MedicalRequests.AsNoTracking().Where(r => r.CrewMember.IsActive && r.Stage != MedicalRequestStage.Draft);
+        // Drafts are not requests yet, and cancelled requests (section 14.3, not used yet) are withdrawn: they count nowhere.
+        var requests = db.MedicalRequests.AsNoTracking()
+            .Where(r => r.CrewMember.IsActive && r.Stage != MedicalRequestStage.Draft && r.Stage != MedicalRequestStage.Cancelled);
         var openByStage = await requests
             .Where(r => r.Stage != MedicalRequestStage.Completed)
             .GroupBy(r => r.Stage)

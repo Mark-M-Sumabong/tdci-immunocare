@@ -8,7 +8,7 @@ namespace ImmunoCare.Infrastructure.Persistence;
 internal sealed partial class DatabaseMigrator(ImmunoCareDbContext dbContext) : IDatabaseMigrator
 {
     /// <summary>Tables the runtime account may only append to and read (Module 12a).</summary>
-    private static readonly string[] AppendOnlyTables = ["AuditLogs", "AccessLogs"];
+    private static readonly string[] AppendOnlyTables = ["AuditLogs", "AccessLogs", "MedicalRequestStatusHistory"];
 
     /// <summary>EF Core's own table: the runtime account reads it (readiness check) but never writes it.</summary>
     private const string MigrationHistoryTable = "__EFMigrationsHistory";

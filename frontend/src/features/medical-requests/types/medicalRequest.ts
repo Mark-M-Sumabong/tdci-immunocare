@@ -14,8 +14,11 @@ export type MedicalRequestPriority = 'Standard' | 'Urgent' | 'Critical'
 
 export const MEDICAL_REQUEST_PRIORITIES: readonly MedicalRequestPriority[] = ['Standard', 'Urgent', 'Critical']
 
-/** Backend: MedicalRequestStage. Only Draft is created by this wizard so far. */
-export type MedicalRequestStatus = 'Draft' | 'Requested' | 'Scheduled' | 'InProgress' | 'ForReview' | 'Completed'
+/**
+ * Backend: MedicalRequestStage. The wizard creates Draft; submitting makes it Requested ("Submitted – For Clinic
+ * Confirmation", section 14.3). Cancelled exists for later (nothing sets it yet).
+ */
+export type MedicalRequestStatus = 'Draft' | 'Requested' | 'Scheduled' | 'InProgress' | 'ForReview' | 'Completed' | 'Cancelled'
 
 /** Backend: DeploymentStatus. The deployment lookup returns Planned and Onboard only. */
 export type DeploymentStatus = 'Planned' | 'Onboard' | 'Completed' | 'Cancelled'
@@ -268,7 +271,7 @@ export const AttachmentLimits = {
 } as const
 
 /** The `code` of a 409 problem (section 4.6). */
-export type ConflictCode = 'stale-version' | 'not-a-draft'
+export type ConflictCode = 'stale-version' | 'not-a-draft' | 'slot-taken'
 
 // Step 3: Clinic & Schedule (section 12.9).
 
@@ -444,3 +447,59 @@ export type Readiness = { ready: boolean; rules: ReadinessRule[] }
 
 /** 200 from PUT .../drafts/{id}/review: the saved draft and its readiness now. */
 export type ReviewSaved = DraftSaved & { readiness: Readiness }
+
+// ---- Step 5: Submit Request & Confirmation (section 14.12) ----
+
+/** A 409 not-a-draft for the caller's own submitted request carries it, so the wizard can open its submitted page. */
+export type SubmittedRequestRef = { id: number; status: MedicalRequestStatus }
+
+/** One rule as it stood at submission: keys and outcomes only, no messages (section 14.9). */
+export type ReadinessSnapshotRule = {
+  key: ReadinessRuleKey
+  step: ReadinessStep
+  passed: boolean
+  attached?: number | null
+  required?: number | null
+}
+
+/** The readiness taken at submission and stored with the request; never worked out again. */
+export type ReadinessSnapshot = { schemaVersion: number; evaluatedAt: string; ready: boolean; rules: ReadinessSnapshotRule[] }
+
+/** 200 from POST .../drafts/{id}/submit (and its replay). */
+export type SubmissionResult = {
+  id: number
+  /** The final IMC-REQ number. */
+  requestNumber: string
+  /** The draft's MR number. */
+  draftNumber: string
+  status: MedicalRequestStatus
+  submittedAt: string
+  version: number
+  readiness: ReadinessSnapshot | null
+}
+
+export type MilestoneKey = 'submitted' | 'clinic-confirmation' | 'medical-procedure' | 'results-clearance' | 'completion'
+
+export type MilestoneState = 'completed' | 'current' | 'upcoming'
+
+export type WhatsNextKey = 'clinic-schedule-confirmation' | 'results-and-evaluation' | 'fit-to-work-clearance'
+
+/** GET .../{id}/confirmation: the submitted page's data (section 14.12). Texts for the keys are the browser's. */
+export type SubmissionConfirmation = {
+  id: number
+  requestNumber: string
+  draftNumber: string
+  status: MedicalRequestStatus
+  submittedAt: string | null
+  crewMember: { id: number; displayName: string; employeeNumber: string | null }
+  purpose: NamedReference
+  services: NamedReference[]
+  package: NamedReference | null
+  clinic: ClinicReference | null
+  /** `startTime` is "HH:mm" on the clinic's clock. */
+  appointment: { date: IsoDate; startTime: string; timeZoneId: string } | null
+  coverage: { type: CoverageType; companySharePercent: number | null } | null
+  timeline: { key: MilestoneKey; state: MilestoneState; at: string | null }[]
+  readiness: ReadinessSnapshot | null
+  whatsNext: WhatsNextKey[]
+}

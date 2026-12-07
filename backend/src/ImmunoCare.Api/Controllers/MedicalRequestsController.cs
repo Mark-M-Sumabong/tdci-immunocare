@@ -32,6 +32,7 @@ public sealed class MedicalRequestsController(
     IClinicAvailability clinicAvailability,
     IScheduleRecommendations scheduleRecommendations,
     IReviewDrafts review,
+    ISubmittedRequests submittedRequests,
     IAccessLog accessLog) : ControllerBase
 {
     public const string StaleVersionCode = "stale-version";
@@ -335,16 +336,20 @@ public sealed class MedicalRequestsController(
         };
     }
 
-    /// <summary>The caller's own draft with display labels. Other users' drafts and other clients' requests are 404.</summary>
+    /// <summary>
+    /// The caller's own draft with display labels. Other users' drafts and other clients' requests are 404; the
+    /// caller's own submitted request is 409 not-a-draft with <c>request</c>, so the wizard opens its submitted page.
+    /// </summary>
     [HttpGet("drafts/{id:int}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<MedicalRequestDraftView>> GetDraft(int id, CancellationToken cancellationToken)
     {
         var draft = await drafts.GetAsync(id, cancellationToken);
         if (draft is null)
         {
-            return DraftNotFound();
+            return await DraftProblems.MissingDraftAsync(this, submittedRequests, id, DraftNotFound, cancellationToken);
         }
 
         // Steps 2 to 4; empty if the draft stopped being visible in between (it is then gone or submitted).
@@ -414,10 +419,7 @@ public sealed class MedicalRequestsController(
             StaleVersionCode,
             "Draft changed",
             "This draft was changed since you opened it. Reload it to see the latest version."),
-        DraftSaveOutcome.NotADraft => Conflict(
-            NotADraftCode,
-            "Not a draft",
-            "This request has already been submitted, so it can no longer be changed as a draft."),
+        DraftSaveOutcome.NotADraft => DraftProblems.NotADraft(this),
         _ => throw new ArgumentOutOfRangeException(nameof(result), result.Outcome, null),
     };
 

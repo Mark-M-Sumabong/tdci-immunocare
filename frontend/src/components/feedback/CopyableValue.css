@@ -1,0 +1,48 @@
+.copyable-value {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.copyable-value__text {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+
+.copyable-value__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.copyable-value__button:hover {
+  color: var(--blue-600);
+  border-color: var(--blue-500);
+}
+
+.copyable-value__button:focus-visible {
+  outline: 2px solid var(--blue-500);
+  outline-offset: 2px;
+}
+
+.copyable-value__status {
+  font-size: 12px;
+}
+
+.copyable-value__status--copied {
+  color: #166534;
+}
+
+.copyable-value__status--failed {
+  color: #991b1b;
+}

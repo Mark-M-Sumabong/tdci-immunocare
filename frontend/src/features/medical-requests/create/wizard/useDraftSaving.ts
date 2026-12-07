@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../../../../i18n/i18n.ts'
+import { appPaths, navigate } from '../../../../routes/appRoute.ts'
 import { ApiProblem } from '../../services/index.ts'
 import { describeProblem } from '../../services/http.ts'
 import { FieldKey, type DraftSaved, type DraftView, type FieldErrors, type ServiceCoverageMode } from '../../types/medicalRequest.ts'
@@ -131,6 +132,11 @@ export function useDraftSaving(initialDraftId: number | null, onLoaded?: (view: 
       },
       (error: unknown) => {
         if (controller.signal.aborted) {
+          return
+        }
+        // The caller's own request was submitted: open its submitted page instead of the editable wizard (section 14.15).
+        if (error instanceof ApiProblem && error.conflictCode === 'not-a-draft' && error.submitted) {
+          navigate(appPaths.submitted(error.submitted.id), { replace: true })
           return
         }
         setLoading(false)

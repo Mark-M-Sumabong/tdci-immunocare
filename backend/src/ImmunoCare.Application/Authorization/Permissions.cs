@@ -12,6 +12,12 @@ public static class Permissions
 
     public const string MedicalRequestsView = "medical-requests.view";
     public const string MedicalRequestsCreate = "medical-requests.create";
+
+    /// <summary>
+    /// Submit a ready draft (Create Medical Request, Step 5). Section 14.10: only Administrator has it (through its
+    /// "every permission" definition); other roles get it only when an administrator or the standard roles grant it.
+    /// </summary>
+    public const string MedicalRequestsSubmit = "medical-requests.submit";
     public const string MedicalRequestsApprove = "medical-requests.approve";
 
     public const string CrewRecordsView = "crew-records.view";
@@ -39,6 +45,7 @@ public static class Permissions
         new(DashboardView, "Dashboard", "View the dashboard"),
         new(MedicalRequestsView, "Medical Requests", "View medical requests"),
         new(MedicalRequestsCreate, "Medical Requests", "Create medical requests"),
+        new(MedicalRequestsSubmit, "Medical Requests", "Submit medical requests"),
         new(MedicalRequestsApprove, "Medical Requests", "Approve or reject medical requests"),
         new(CrewRecordsView, "Crew Medical Records", "View crew medical records"),
         new(CrewRecordsEdit, "Crew Medical Records", "Edit crew medical records"),

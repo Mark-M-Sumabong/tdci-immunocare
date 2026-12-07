@@ -1,0 +1,133 @@
+/* Step 5: Submit Request (before submitting) and the confirmation's parts. */
+
+.submit-step__attestation {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #f8fafc;
+}
+
+.submit-step__check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.submit-step__check input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--blue-600);
+}
+
+.submit-step__check input:focus-visible {
+  outline: 2px solid var(--blue-500);
+  outline-offset: 2px;
+}
+
+.submit-step__not-allowed {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: #78350f;
+}
+
+.submit-step__not-allowed svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.submit-step__problem-body {
+  display: grid;
+  flex: 1;
+  gap: 8px;
+  justify-items: start;
+}
+
+.submit-step__failed {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* The confirmation (submitted page). */
+
+.submission-confirmation {
+  display: grid;
+  gap: 20px;
+}
+
+.request-card {
+  display: grid;
+  gap: 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.request-card__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.request-card__id {
+  display: grid;
+  gap: 2px;
+}
+
+.request-card__label {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.request-card__number .copyable-value__text {
+  font-size: 18px;
+  color: var(--navy-800);
+}
+
+.request-card__list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 24px;
+  margin: 0;
+}
+
+.request-card__row {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.request-card__row dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.request-card__row dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .request-card__list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.next-steps {
+  display: grid;
+  gap: 12px;
+}

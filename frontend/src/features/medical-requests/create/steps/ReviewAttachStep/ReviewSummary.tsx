@@ -7,7 +7,7 @@ import { clinicScheduleSummary } from '../ClinicScheduleStep/clinicScheduleSumma
 import { requestDetailsSummary } from '../RequestDetailsStep/requestDetailsSummary.ts'
 import { serviceCoverageSummary } from '../ServiceCoverageStep/serviceCoverageSummary.ts'
 
-type ReviewGroupProps = {
+export type ReviewGroupProps = {
   title: string
   rows: SummaryRow[]
   /** Opens the step that edits this group. */
@@ -15,7 +15,7 @@ type ReviewGroupProps = {
   disabled: boolean
 }
 
-function ReviewGroup({ title, rows, onEdit, disabled }: ReviewGroupProps) {
+export function ReviewGroup({ title, rows, onEdit, disabled }: ReviewGroupProps) {
   const headingId = useId()
   return (
     <section className="review-group" aria-labelledby={headingId}>

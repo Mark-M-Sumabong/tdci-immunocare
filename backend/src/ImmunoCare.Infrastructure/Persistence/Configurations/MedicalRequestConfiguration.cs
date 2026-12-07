@@ -29,6 +29,17 @@ internal sealed class MedicalRequestConfiguration : IEntityTypeConfiguration<Med
         builder.Property(r => r.AppointmentTimeZoneId).HasMaxLength(Domain.Clinics.Clinic.TimeZoneIdMaxLength);
         builder.Property(r => r.ScheduleWarningsAcknowledged).HasDefaultValue(false);
 
+        // Step 5 (Submit, section 14.11): the final number, who submitted it, the attestation, the idempotency key and
+        // the readiness snapshot (jsonb), plus the status history.
+        builder.Property(r => r.SubmissionNumber).HasMaxLength(SubmissionNumber.MaxLength);
+        builder.HasIndex(r => new { r.ClientId, r.SubmissionNumber }).IsUnique();
+        builder.Property(r => r.SubmissionAttested).HasDefaultValue(false);
+        builder.Property(r => r.ReadinessSnapshot).HasColumnType("jsonb");
+        builder.HasMany(r => r.StatusHistory).WithOne()
+            .HasForeignKey(h => new { h.ClientId, h.MedicalRequestId })
+            .HasPrincipalKey(r => new { r.ClientId, r.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+
         // PostgreSQL's xmin system column: changes on every update, so a stale save is detected.
         builder.Property(r => r.Version).IsRowVersion();
 
@@ -64,6 +75,19 @@ internal sealed class MedicalRequestConfiguration : IEntityTypeConfiguration<Med
             t.HasCheckConstraint("CK_MedicalRequests_RequestedAt", "(\"Stage\" = 'Draft') = (\"RequestedAt\" IS NULL)");
             t.HasCheckConstraint("CK_MedicalRequests_RequestTypeOtherText", "(\"RequestType\" = 'Other') = (\"RequestTypeOtherText\" IS NOT NULL)");
             t.HasCheckConstraint("CK_MedicalRequests_RequestNumber", "\"RequestNumber\" ~ '^MR-[0-9]{4}-[0-9]{6,12}$'");
+            // Step 5: a final number exactly when past Draft (section 14.4).
+            t.HasCheckConstraint(
+                "CK_MedicalRequests_SubmissionNumber",
+                "(\"Stage\" = 'Draft') = (\"SubmissionNumber\" IS NULL) "
+                + "AND (\"SubmissionNumber\" IS NULL OR \"SubmissionNumber\" ~ '^IMC-REQ-[0-9]{4}-[0-9]{6,12}$')");
+            // Step 5: a submission through the wizard records its submitter, key, snapshot and attestation together;
+            // requests that predate Step 5 (demo data) have none of them (section 14.6).
+            t.HasCheckConstraint(
+                "CK_MedicalRequests_Submission",
+                "(\"SubmittedBy\" IS NULL) = (\"SubmissionIdempotencyKey\" IS NULL) "
+                + "AND (\"SubmittedBy\" IS NULL) = (\"ReadinessSnapshot\" IS NULL) "
+                + "AND (\"SubmittedBy\" IS NULL OR (\"SubmissionAttested\" AND \"Stage\" <> 'Draft')) "
+                + "AND (\"SubmittedBy\" IS NOT NULL OR NOT \"SubmissionAttested\")");
             t.HasCheckConstraint(
                 "CK_MedicalRequests_CompanySharePercent",
                 "\"CompanySharePercent\" IS NULL OR (\"CoverageType\" = 'PartiallyCovered' AND \"CompanySharePercent\" BETWEEN 1 AND 99)");
@@ -110,8 +134,13 @@ internal sealed class RequestNumberCounterConfiguration : IEntityTypeConfigurati
 {
     public void Configure(EntityTypeBuilder<RequestNumberCounter> builder)
     {
-        // The target of RequestNumbers' INSERT … ON CONFLICT ("ClientId", "Year").
-        builder.HasIndex(c => new { c.ClientId, c.Year }).IsUnique();
-        builder.ToTable(t => t.HasCheckConstraint("CK_RequestNumberCounters_LastNumber", "\"LastNumber\" >= 1"));
+        // The target of RequestNumbers' INSERT … ON CONFLICT ("ClientId", "Series", "Year").
+        builder.Property(c => c.Series).HasMaxLength(RequestNumberCounter.SeriesMaxLength).HasDefaultValue(RequestNumberCounter.DraftSeries);
+        builder.HasIndex(c => new { c.ClientId, c.Series, c.Year }).IsUnique();
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint("CK_RequestNumberCounters_LastNumber", "\"LastNumber\" >= 1");
+            t.HasCheckConstraint("CK_RequestNumberCounters_Series", "\"Series\" IN ('MR', 'IMC-REQ')");
+        });
     }
 }

@@ -27,6 +27,7 @@ export function CreateMedicalRequestPage({ onCancel, services }: CreateMedicalRe
   const { user } = useSession()
   const [initialDraftId] = useState(readDraftIdFromUrl)
   const canSave = hasPermission(user.permissions, Permission.MedicalRequestsCreate)
+  const canSubmit = hasPermission(user.permissions, Permission.MedicalRequestsSubmit)
   const wizard = useMedicalRequestWizard(wizardSteps.length)
   const RailPanel = wizardSteps[wizard.currentIndex].railPanel
   const goToStep = (stepId: string) => wizard.goTo(wizardSteps.findIndex((step) => step.id === stepId))
@@ -41,10 +42,10 @@ export function CreateMedicalRequestPage({ onCancel, services }: CreateMedicalRe
           </div>
         </div>
         <div className="create-request__layout">
-          <MedicalRequestWizard wizard={wizard} onCancel={onCancel} initialDraftId={initialDraftId} canSave={canSave} />
+          <MedicalRequestWizard wizard={wizard} onCancel={onCancel} initialDraftId={initialDraftId} canSave={canSave} canSubmit={canSubmit} />
           <aside className="create-request__rail" aria-label={t('medicalRequests.create.railLabel')}>
             <RequestSummaryPanel />
-            <RailPanel goToStep={goToStep} />
+            <RailPanel goToStep={goToStep} currentStepId={wizardSteps[wizard.currentIndex].id} />
           </aside>
         </div>
       </div>

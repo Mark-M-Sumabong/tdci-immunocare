@@ -3,6 +3,7 @@ using System.Text.Encodings.Web;
 using System.Collections.Concurrent;
 using ImmunoCare.Api.Authentication;
 using ImmunoCare.Application.Auditing;
+using ImmunoCare.Application.MedicalRequests;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -44,6 +45,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             // No database in tests: access events are kept in memory, where tests can read them.
             services.AddSingleton<RecordingAccessLog>();
             services.AddSingleton<IAccessLog>(sp => sp.GetRequiredService<RecordingAccessLog>());
+            // Step 5: no request is submitted unless a test says so, so the draft endpoints' 404s never reach a database.
+            services.AddScoped<ISubmissionStore, NoSubmissions>();
 
             services.AddAuthentication()
                 .AddScheme<AuthenticationSchemeOptions, TestUser.Handler>(TestUser.Scheme, _ => { })
@@ -123,4 +126,12 @@ public sealed class RecordingAccessLog : IAccessLog
         entries.Enqueue(entry);
         return Task.CompletedTask;
     }
+}
+
+/// <summary>The default submission store of a test host: no request is visible, so no draft is ever "submitted".</summary>
+public sealed class NoSubmissions : ISubmissionStore
+{
+    public Task<SubmissionState?> FindAsync(int requestId, CancellationToken cancellationToken) => Task.FromResult<SubmissionState?>(null);
+
+    public Task<ISubmissionSession?> BeginAsync(int requestId, CancellationToken cancellationToken) => Task.FromResult<ISubmissionSession?>(null);
 }

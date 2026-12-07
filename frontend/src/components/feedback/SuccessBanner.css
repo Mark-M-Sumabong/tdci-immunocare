@@ -1,0 +1,37 @@
+.success-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px 18px;
+  border: 1px solid #bbf7d0;
+  border-radius: var(--radius);
+  background: #f0fdf4;
+}
+
+.success-banner__icon {
+  flex: none;
+  color: var(--green-600);
+}
+
+.success-banner__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.success-banner__title {
+  margin: 0;
+  font-size: 18px;
+  color: #14532d;
+}
+
+/* Focused by script only, to announce the outcome; it isn't a control, so no focus ring. */
+.success-banner__title:focus {
+  outline: none;
+}
+
+.success-banner__message {
+  margin: 0;
+  color: #166534;
+}

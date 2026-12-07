@@ -90,8 +90,26 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
     /// </summary>
     public bool ScheduleWarningsAcknowledged { get; set; }
 
-    /// <summary>When the request was submitted; null while it is a draft.</summary>
+    /// <summary>When the request was submitted (the API's <c>submittedAt</c>); null while it is a draft.</summary>
     public DateTimeOffset? RequestedAt { get; set; }
+
+    /// <summary>The final number (<c>IMC-REQ-…</c>, section 14.4), given at submission; null while a draft.</summary>
+    public string? SubmissionNumber { get; set; }
+
+    /// <summary>Who submitted it through the wizard; null for drafts and for requests that predate Step 5.</summary>
+    public int? SubmittedBy { get; set; }
+
+    /// <summary>The submitter confirmed the details are correct and the crew member has been informed.</summary>
+    public bool SubmissionAttested { get; set; }
+
+    /// <summary>The <c>Idempotency-Key</c> of the submission that succeeded, so a retry gets the same answer (14.6).</summary>
+    public Guid? SubmissionIdempotencyKey { get; set; }
+
+    /// <summary>The readiness results at submission, as JSON (rule keys and outcomes only, section 14.9).</summary>
+    public string? ReadinessSnapshot { get; set; }
+
+    /// <summary>Every status transition, oldest first; appended by the transitions themselves.</summary>
+    public List<MedicalRequestStatusChange> StatusHistory { get; set; } = [];
 
     /// <summary>When the crew member was cleared; set only when <see cref="Stage"/> is Completed.</summary>
     public DateTimeOffset? CompletedAt { get; set; }
@@ -230,6 +248,88 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
         ScheduleWarningsAcknowledged = hasAppointment && details.WarningsAcknowledged;
     }
 
+    /// <summary>
+    /// The status transitions a request may make (section 14.3). Only Draft → Requested is used now (submission);
+    /// the others are here so later workflows (clinic confirmation, results, clearance, cancelling) only add a
+    /// method, not a rule.
+    /// </summary>
+    private static readonly HashSet<(MedicalRequestStage From, MedicalRequestStage To)> Transitions =
+    [
+        (MedicalRequestStage.Draft, MedicalRequestStage.Requested),
+        (MedicalRequestStage.Draft, MedicalRequestStage.Cancelled),
+        (MedicalRequestStage.Requested, MedicalRequestStage.Scheduled),
+        (MedicalRequestStage.Requested, MedicalRequestStage.Cancelled),
+        (MedicalRequestStage.Scheduled, MedicalRequestStage.InProgress),
+        (MedicalRequestStage.Scheduled, MedicalRequestStage.Cancelled),
+        (MedicalRequestStage.InProgress, MedicalRequestStage.ForReview),
+        (MedicalRequestStage.ForReview, MedicalRequestStage.Completed),
+    ];
+
+    public static bool CanTransition(MedicalRequestStage from, MedicalRequestStage to) => Transitions.Contains((from, to));
+
+    /// <summary>
+    /// Submits the draft (Step 5): Draft → Requested, with the final number, who submitted it, the attestation, the
+    /// idempotency key and the readiness snapshot, plus a status history entry. The application has already checked
+    /// readiness, the slot and the version; these checks make an invalid submission impossible even if it didn't.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The request isn't a draft.</exception>
+    /// <exception cref="ArgumentException">A detail is missing or malformed, or the attestation isn't given.</exception>
+    public void Submit(SubmissionDetails details)
+    {
+        if (!CanTransition(Stage, MedicalRequestStage.Requested))
+        {
+            throw new InvalidOperationException($"Request {RequestNumber} is {Stage}, not a draft; it can't be submitted.");
+        }
+
+        if (!details.Attested)
+        {
+            throw new ArgumentException("A request is submitted only with the attestation.", nameof(details));
+        }
+
+        if (!Medical.SubmissionNumber.IsValid(details.SubmissionNumber))
+        {
+            throw new ArgumentException($"'{details.SubmissionNumber}' is not a valid request number.", nameof(details));
+        }
+
+        if (details.IdempotencyKey == Guid.Empty || details.SubmittedBy <= 0 || string.IsNullOrWhiteSpace(details.ReadinessSnapshot))
+        {
+            throw new ArgumentException("The idempotency key, the submitter and the readiness snapshot are required.", nameof(details));
+        }
+
+        SubmissionNumber = details.SubmissionNumber;
+        RequestedAt = details.SubmittedAt;
+        SubmittedBy = details.SubmittedBy;
+        SubmissionAttested = true;
+        SubmissionIdempotencyKey = details.IdempotencyKey;
+        ReadinessSnapshot = details.ReadinessSnapshot;
+        TransitionTo(MedicalRequestStage.Requested, details.SubmittedAt, details.SubmittedBy, note: null);
+    }
+
+    private void TransitionTo(MedicalRequestStage to, DateTimeOffset at, int? by, string? note)
+    {
+        if (!CanTransition(Stage, to))
+        {
+            throw new InvalidOperationException($"Request {RequestNumber} can't go from {Stage} to {to}.");
+        }
+
+        if (note?.Length > MedicalRequestStatusChange.NoteMaxLength)
+        {
+            throw new ArgumentException("The note is too long.", nameof(note));
+        }
+
+        StatusHistory.Add(new MedicalRequestStatusChange
+        {
+            ClientId = ClientId,
+            MedicalRequestId = Id,
+            FromStatus = Stage,
+            ToStatus = to,
+            ChangedAt = at,
+            ChangedBy = by,
+            Note = note,
+        });
+        Stage = to;
+    }
+
     private void Apply(MedicalRequestDraftDetails details, DateOnly clientToday)
     {
         // The application validates first and reports field errors; these checks make an invalid draft impossible
@@ -314,6 +414,17 @@ public sealed record ClinicScheduleDetails(
     TimeOnly? AppointmentStartTime,
     string? TimeZoneId,
     bool WarningsAcknowledged);
+
+/// <summary>What a submission records (Step 5, section 14.5), already decided by the application.</summary>
+/// <param name="SubmissionNumber">The final <c>IMC-REQ-…</c> number, just taken from the counter.</param>
+/// <param name="ReadinessSnapshot">The readiness results at submission, as JSON.</param>
+public sealed record SubmissionDetails(
+    string SubmissionNumber,
+    DateTimeOffset SubmittedAt,
+    int SubmittedBy,
+    bool Attested,
+    Guid IdempotencyKey,
+    string ReadinessSnapshot);
 
 /// <summary>How free text is stored: trimmed, and empty text as null.</summary>
 public static class MedicalRequestText

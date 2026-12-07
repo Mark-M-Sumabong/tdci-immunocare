@@ -1,6 +1,6 @@
 import { describeApiError } from '../../../api/apiError.ts'
 import { apiFetch } from '../../../api/apiFetch.ts'
-import type { ConflictCode, FieldErrors, Readiness, ScheduleWarning } from '../types/medicalRequest.ts'
+import type { ConflictCode, FieldErrors, Readiness, ScheduleWarning, SubmittedRequestRef } from '../types/medicalRequest.ts'
 
 export const MEDICAL_REQUESTS_TIMEOUT_MS = 15_000
 /** An upload may carry 10 MB, so it gets longer than the other calls. */
@@ -31,8 +31,13 @@ export class ApiProblem extends Error {
   readonly warnings: ScheduleWarning[]
   /** The problem's `code`, e.g. an upload's 'file-duplicate' (section 13.10) or a 409's; null without one. */
   readonly code: string | null
-  /** An advance-mode 400 of PUT .../review carries the readiness that failed (section 13.10); null otherwise. */
+  /**
+   * The readiness that failed: an advance-mode 400 of PUT .../review (section 13.10), or a submission's 400 not-ready
+   * or 409 slot-taken (section 14.12); null otherwise.
+   */
   readonly readiness: Readiness | null
+  /** A 409 not-a-draft for the caller's own submitted request: which request, so the wizard can open its page. */
+  readonly submitted: SubmittedRequestRef | null
 
   constructor(
     kind: ApiProblemKind,
@@ -45,6 +50,7 @@ export class ApiProblem extends Error {
       warnings?: ScheduleWarning[]
       code?: string | null
       readiness?: Readiness | null
+      submitted?: SubmittedRequestRef | null
     } = {},
   ) {
     super(message)
@@ -57,6 +63,7 @@ export class ApiProblem extends Error {
     this.warnings = options.warnings ?? []
     this.code = options.code ?? null
     this.readiness = options.readiness ?? null
+    this.submitted = options.submitted ?? null
   }
 }
 
@@ -73,6 +80,8 @@ type ProblemBody = {
   errors?: Record<string, string[]>
   warnings?: ScheduleWarning[]
   readiness?: Readiness
+  /** 409 not-a-draft: the caller's own submitted request (section 14.12). */
+  request?: SubmittedRequestRef
 }
 
 async function readProblem(response: Response): Promise<ProblemBody> {
@@ -106,9 +115,13 @@ async function toProblem(response: Response): Promise<ApiProblem> {
       return new ApiProblem('not-found', 404, message, { traceId })
     case 409:
       return new ApiProblem('conflict', 409, message, {
-        conflictCode: body.code === 'stale-version' || body.code === 'not-a-draft' ? body.code : null,
+        conflictCode: body.code === 'stale-version' || body.code === 'not-a-draft' || body.code === 'slot-taken' ? body.code : null,
         traceId,
         code,
+        // A submission's slot-taken is a validation problem too (section 14.12).
+        fieldErrors: body.errors ?? {},
+        readiness: body.readiness ?? null,
+        submitted: body.request ?? null,
       })
     default:
       return new ApiProblem(
@@ -127,6 +140,8 @@ type RequestOptions = {
   body?: unknown
   signal?: AbortSignal
   timeoutMs?: number
+  /** Extra request headers, e.g. a submission's Idempotency-Key. */
+  headers?: Record<string, string>
 }
 
 /** Sends a request to the Create Medical Request API; throws ApiProblem for any answer that isn't 2xx. */
@@ -139,7 +154,7 @@ async function send(path: string, accept: string, options: RequestOptions): Prom
   }
   const url = `${MEDICAL_REQUESTS_BASE}${path}${params.size > 0 ? `?${params.toString()}` : ''}`
   const timeout = AbortSignal.timeout(options.timeoutMs ?? MEDICAL_REQUESTS_TIMEOUT_MS)
-  const headers: Record<string, string> = { Accept: accept }
+  const headers: Record<string, string> = { ...options.headers, Accept: accept }
   const isForm = options.body instanceof FormData
   if (options.body !== undefined && !isForm) {
     headers['Content-Type'] = 'application/json'

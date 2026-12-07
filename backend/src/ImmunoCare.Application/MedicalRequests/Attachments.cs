@@ -228,7 +228,8 @@ public sealed class AttachmentService(IAttachmentStore store, IFileStorage stora
 
     public async Task<IReadOnlyList<AttachmentView>?> ListAsync(int draftId, CancellationToken cancellationToken)
     {
-        if (await store.GetDraftAsync(draftId, cancellationToken) is null)
+        // A submitted request's files are not a draft's any more (section 14.12): the API answers not-a-draft.
+        if (await store.GetDraftAsync(draftId, cancellationToken) is not { IsDraft: true })
         {
             return null;
         }
@@ -239,7 +240,7 @@ public sealed class AttachmentService(IAttachmentStore store, IFileStorage stora
     public async Task<RequiredDocumentsView?> GetRequiredDocumentsAsync(int draftId, CancellationToken cancellationToken)
     {
         var draft = await store.GetDraftAsync(draftId, cancellationToken);
-        return draft is null ? null : await RequiredDocumentsAsync(store, draft, cancellationToken);
+        return draft is { IsDraft: true } ? await RequiredDocumentsAsync(store, draft, cancellationToken) : null;
     }
 
     /// <summary>The draft's required documents and which are attached (also used by the readiness check).</summary>
@@ -407,8 +408,9 @@ public sealed class AttachmentService(IAttachmentStore store, IFileStorage stora
 
     public async Task<AttachmentContent?> GetContentAsync(int draftId, int attachmentId, CancellationToken cancellationToken)
     {
+        // Only a draft's files are served here; a submitted request's need their own permission (13.12, question 3).
         var draft = await store.GetDraftAsync(draftId, cancellationToken);
-        var attachment = draft is null ? null : await store.GetAsync(draftId, attachmentId, cancellationToken);
+        var attachment = draft is { IsDraft: true } ? await store.GetAsync(draftId, attachmentId, cancellationToken) : null;
         if (draft is null || attachment is null)
         {
             return null;

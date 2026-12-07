@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Contract accepted with the proposed answers to section 7 (2026-12-05). Modules 1–2 committed in b466eb5, Module 3 (API) in 96501fa, Module 4 in 587f948, Module 5 in c58f25b, Module 6 in ca24fd2. Module 7 in 7952473: Step 1 complete. **Step 2 (Service & Coverage): contract in section 11, accepted with the proposed answers to 11.10 (2026-12-06). Module 1 (domain and application) committed in 307947e. Module 2 (database) committed in 9bb521d. Module 3 (API) committed in 7119df4, Module 4 (shared components) in 6a0853d. Module 5 (the Step 2 screen) in a9cc197. Module 6 (verification, sections 11.11–11.14) in 4e68e56: Step 2 complete. Step 3 (Clinic & Schedule): contract in section 12, accepted 2026-12-06. Module 1 (domain) in 1deb9b8, Module 2 (database) in a1812fa, Module 3 (API) in 13568b3, Module 4 (shared components) in 5e83a75, Module 5 (the Step 3 screen) in d7c5837. Module 6 (verification, sections 12.13–12.14) in 7271dd6: Step 3 complete. Step 4 (Review & Attach): contract in section 13, accepted 2026-12-07.** Frontend modules are documented in [docs/modules](../modules/README.md#create-medical-request) |
+| **Status** | Contract accepted with the proposed answers to section 7 (2026-12-05). Modules 1–2 committed in b466eb5, Module 3 (API) in 96501fa, Module 4 in 587f948, Module 5 in c58f25b, Module 6 in ca24fd2. Module 7 in 7952473: Step 1 complete. **Step 2 (Service & Coverage): contract in section 11, accepted with the proposed answers to 11.10 (2026-12-06). Module 1 (domain and application) committed in 307947e. Module 2 (database) committed in 9bb521d. Module 3 (API) committed in 7119df4, Module 4 (shared components) in 6a0853d. Module 5 (the Step 2 screen) in a9cc197. Module 6 (verification, sections 11.11–11.14) in 4e68e56: Step 2 complete. Step 3 (Clinic & Schedule): contract in section 12, accepted 2026-12-06. Module 1 (domain) in 1deb9b8, Module 2 (database) in a1812fa, Module 3 (API) in 13568b3, Module 4 (shared components) in 5e83a75, Module 5 (the Step 3 screen) in d7c5837. Module 6 (verification, sections 12.13–12.14) in 7271dd6: Step 3 complete. Step 4 (Review & Attach): contract in section 13, accepted 2026-12-07; Modules 1–5 in 8e6b4dc, Module 6 in 971e075: Step 4 complete. Step 5 (Submit Request & Confirmation): contract in section 14, accepted 2026-12-07.** Frontend modules are documented in [docs/modules](../modules/README.md#create-medical-request) |
 | **Scope** | Step 1 "Request Details" of the 5-step Create Medical Request wizard, saving and reloading a draft, the lookups Step 1 needs, and a static recommendations stub |
 | **Out of scope** | Steps 2–5, submitting a request, approvals, attachments, notifications, real AI |
 | **Template feature** | User administration (Module 11): `UsersController` → `IUserAdministration` → `UserAdministration`; `frontend/src/api/administration.ts` and `UsersPage.tsx` |
@@ -1403,3 +1403,630 @@ The runs' drafts (remarks "E2E test draft (Step 4…)", ids 1920–1923) were de
   - "Attach from crew records" once crew records hold documents (13.6);
   - a separate permission to read the attachments of submitted requests (approvers, Step 5 and later; 13.12, question 3);
   - application-level encryption, if P0-5 requires it (13.12, question 1).
+
+## 14. Step 5: Submit Request & Confirmation
+
+**Status:** accepted 2026-12-07, with every recommendation in 14.17 and the changes in 14.16.
+
+Step 5 turns a ready draft into a submitted request in one transaction, books its slot without double-booking, and shows a confirmation page with its own address.
+
+**Out of scope:**
+- sending anything to clinics, or any notifications (outbox events are recorded instead, 14.7);
+- the request tracking and detail page (a placeholder only);
+- clinic confirmation, results and clearance;
+- cancelling a submitted request;
+- real AI.
+
+The Step 1 conventions apply unchanged (section 1).
+
+### 14.1 What exists today (audit)
+
+- **Prerequisites are in place.** Steps 1–4 are committed (971e075): the wizard, the draft API, Service & Coverage, Clinic & Schedule, Review & Attach, the readiness rules (`SubmissionReadiness`, 13.9) and this document. `AGENTS.md` still doesn't exist.
+- **Statuses:** `MedicalRequestStage` is `Draft`, `Requested`, `Scheduled`, `InProgress`, `ForReview` and `Completed`, stored by name. The dashboard counts every stage except `Draft` and `Completed` as open, and has 316 demo requests in `Requested`. Section 2.3 already maps the task's "Submitted" to `Requested`.
+- **Request numbers:** `MR-{yyyy}-{nnnnnn}`, given when the draft is created, from `RequestNumberCounters` (one row per client and year, taken with `INSERT … ON CONFLICT … RETURNING` inside the transaction).
+- **The post-submit lock already exists.** Every draft write (Steps 1–3 `PUT`s, `PUT review`, attachment upload, `PATCH` and `DELETE`) answers **409 `not-a-draft`** for a request past Draft. `GET drafts/{id}` filters on `Stage = Draft`, so a submitted request answers **404** there today.
+- **Bookings** (12.3) are requests past Draft with the same clinic, date and start time. 12.4 already planned the slot lock for Step 5: a PostgreSQL advisory lock.
+- **No outbox, no idempotency store and no status history** exist.
+- **Permissions** are constants in `Permissions.cs`. `SystemRoleSync` keeps the standard roles in step at every start-up. The **Administrator role is defined as every permission**, so any new code is granted to Administrator automatically (14.10).
+- **Auditing:**
+  - `AuditLogs` is written by the change-history interceptor in the change's transaction.
+  - `AccessLogs` holds reads (failing closed) and `access.denied` (independent of the request's transaction).
+- **The frontend has no URL router.** Pages are chosen by a menu key. `?draft=` reopens a draft, and `/login` is the only path. The API serves `index.html` for every unknown path (`MapFallbackToFile`), so path-based pages work after a refresh.
+- **The footer:** `WizardFooter` already makes `back`, `cancel` and `secondary` optional. Only the wizard decides which ones to pass.
+
+### 14.2 Decision 1: the two states of Step 5
+
+- **State 1, before submitting (final confirmation).** Reached by Step 4's Next. It shows:
+  - the read-only summary (the Request Summary's rows, through `ReadOnlyDetailList`);
+  - the live readiness checklist (`GET drafts/{id}/readiness`);
+  - the attestation checkbox: **"I confirm the details are correct and the crew member has been informed."**;
+  - **Submit Request**, enabled only when readiness passes and the box is checked. While it works it shows a spinner, and every footer button is disabled.
+
+  Previous returns to Step 4. Cancel and Save as Draft stay as on Steps 1–4. The attestation isn't saved in the draft: it is sent with the submission only.
+- **State 2, after submitting** (the mockup). Its own address, `/medical-requests/{id}/submitted` (14.15):
+  - Steps 1–5 show as completed, with the progress bar at 100%;
+  - the success banner (14.8), the request card, the Next Steps timeline, and the rail panels (Request Insights, What's Next).
+- **The footer after submitting:** Cancel, Save as Draft and Previous are **hidden** (not disabled), unlike the mockup, because the request can't be edited any more. The primary button is **View Request & Tracking →** (the placeholder page), and the secondary is **Create Another Request**, which starts an empty wizard.
+
+### 14.3 Decision 2: the status model
+
+**Recommendation: map the task's statuses onto the existing stages instead of adding parallel ones.** The existing stages already describe the same lifecycle, the dashboard and 1,900 demo requests use them, and 2.3 made the same choice for Step 1.
+
+| Task's status | Stored stage | Label (frontend config) |
+|---|---|---|
+| (draft) | `Draft` | Draft |
+| `SubmittedForClinicConfirmation` | **`Requested`** (set by Step 5) | Submitted – For Clinic Confirmation |
+| `ClinicConfirmed` | `Scheduled` | Clinic Confirmed |
+| `InProgress` | `InProgress` | In Progress |
+| `ResultsUploaded` | `ForReview` | Results Uploaded |
+| `Cleared`, `Completed` | `Completed` | Completed |
+| `Cancelled` | **`Cancelled`, new** (added to the enum now, used by nothing yet) | Cancelled |
+
+The API keeps sending the stored name (`"status": "Requested"`), and the browser's `StatusBadge` config turns it into the label. The dashboard doesn't change. `Cancelled` must not count as open, so the dashboard's open-request queries gain it beside `Draft` and `Completed` (14.16, item 2).
+
+*Alternative:* rename `Requested` to `SubmittedForClinicConfirmation`, with a data migration of the stored values. Same behaviour, more churn. I don't recommend it.
+
+**Transitions (Domain).**
+- `MedicalRequest.Submit(...)` allows `Draft → Requested` only. Any other starting stage throws, which the application reports as 409 `not-a-draft`.
+- The other transitions come with their own workflows, later.
+- Every transition appends a `MedicalRequestStatusHistory` row (14.11). Creating a draft isn't a transition, so a draft has no history yet. Demo requests have none either; their timeline falls back to `RequestedAt` for "Request Submitted".
+- **No approval step.** In the mockup the request goes straight to the clinic. Using `medical-requests.approve` is left for the approvals workflow, `TODO(approvals)`.
+
+### 14.4 Decision 3: the request number
+
+**Recommendation: option (b).** Keep `MR-yyyy-nnnnnn` as the **draft number**, and assign the final **`IMC-REQ-{yyyy}-{nnnnnn}`** at submission.
+- Final numbers then have no gaps, because abandoned drafts never use one.
+- The year is the year of submission (client time zone).
+- Steps 1–4, their tests and their contract are untouched.
+
+**Storage and generation:**
+- **New column** `MedicalRequests.SubmissionNumber` varchar(25) (`IMC-REQ-`, the year, `-` and up to 12 digits), unique per client, null exactly while the request is a draft (check `("Stage" = 'Draft') = ("SubmissionNumber" IS NULL)`).
+- **Generation** reuses `RequestNumberCounters`. A new `Series` column (`MR` or `IMC-REQ`) joins the unique key: (`ClientId`, `Series`, `Year`). The same `INSERT … ON CONFLICT … DO UPDATE … RETURNING` statement runs **inside the submission transaction**. The counter row stays locked until commit, so concurrent submissions of one client get distinct numbers, and a failed submission rolls the number back. The unique index is the final guarantee.
+- **Existing demo requests past Draft** get final numbers in the migration: by client and year of `RequestedAt`, in `RequestedAt` order, with the `IMC-REQ` counters set to match (as 2.1 did for `MR`).
+
+**In the API:**
+- `requestNumber` always means "the number to show": the `MR` number while a draft (every draft endpoint, unchanged) and the `IMC-REQ` number once submitted.
+- The submit and confirmation answers also carry `draftNumber` (`MR`).
+
+*Option (a), one number with a new format, is not recommended:* it renumbers every existing request and still leaves gaps from abandoned drafts.
+
+### 14.5 Decision 4: no double booking
+
+The order of the submission transaction (Module 1). It runs at the database's default `READ COMMITTED` isolation, so each statement sees what other transactions committed before it started.
+
+1. **Idempotency.** Read the request (client filter, own request). If it is already submitted with the **same** `Idempotency-Key`, return the stored result (14.6). This happens before any lock or version check.
+2. **Lock the request row** (`SELECT … FOR UPDATE`, as uploads already do; it doesn't change `Version`). This serialises two tabs submitting the same draft and stops uploads, deletes and edits while the readiness check reads the request.
+   - Check again under the lock: same key and already submitted → replay; a different key and not a draft → 409 `not-a-draft`.
+   - Then check the `version` → 409 `stale-version`, and the attestation → 400.
+3. **Lock the slot:** `pg_advisory_xact_lock(hashtextextended('slot:{clientId}:{clinicId}:{date}:{HH:mm}', 0))`.
+   - It only serialises submissions **for the same slot**, and is released at commit or rollback.
+   - A hash collision only makes two unrelated slots wait for each other briefly; it never lets capacity be exceeded.
+   - **Lock order** is always request row, then slot, so nothing can deadlock (uploads take only the row lock).
+4. **Run the Step 4 readiness rules** (`ISubmissionReadiness`, unchanged) **after** the slot lock. `slot-available` counts the bookings (requests past Draft for that slot, 12.3) in a statement that starts after the lock was granted. It therefore sees any submission for the same slot that committed first, and is the authoritative capacity recount.
+   - Only `slot-available` failing because the slot is **full** → **409 `slot-taken`**.
+   - Any other failure (including a slot now in the past or no longer offered) → **400 `not-ready`**, with every rule result.
+5. Take the `IMC-REQ` number (14.4).
+6. `Submit` in the Domain: stage `Requested`, `RequestedAt` (= submittedAt), `SubmittedBy`, `SubmissionAttested`, `SubmissionNumber`, `SubmissionIdempotencyKey` and `ReadinessSnapshot`.
+7. Status history row, outbox row (14.7) and `SaveChanges`. The change-history interceptor writes the success audit (14.14) in the same transaction. Commit.
+
+Any failure rolls everything back. **This keeps Step 3's model** (12.3, 12.4): drafts hold nothing, the slot counts as taken once a request leaves Draft, and no new capacity table is needed. **No `Appointments` row is created:** the dashboard's "appointments today" reads that table, and the booking belongs to clinic confirmation (`Scheduled`), later.
+
+### 14.6 Decision 5: idempotency
+
+- **`Idempotency-Key` header, required:** a UUID. A missing or malformed key → 400 `errors.idempotencyKey`.
+- **Stored on the request** (`SubmissionIdempotencyKey`, uuid, null while a draft). A request is submitted once, so the key is unique per request by construction. Checks:
+  - `SubmissionIdempotencyKey` and `SubmittedBy` are set together;
+  - both are null while a draft, except on demo requests, which have neither.
+- **Only successes are remembered.** A refused attempt saves nothing, so retrying with the same key after fixing the problem runs the submission again.
+
+| Situation | Answer |
+|---|---|
+| Same key, request already submitted by it | **200**, the same body as the first time (rebuilt from the stored submission), with the header `Idempotent-Replayed: true`. The body's `version` isn't checked on a replay |
+| Different key, request already submitted | **409 `not-a-draft`** (the standard invalid-state answer) |
+| Same key, two requests in flight (double click) | The second waits on the row lock, then is a replay |
+| The key was used on another request | Irrelevant: keys are only compared on their own request |
+
+The browser makes one key per click of Submit Request and reuses it for retries after a network error or timeout.
+
+### 14.7 Decision 6: the outbox
+
+**None exists, so I propose a minimal one.** `OutboxMessages` is not client-filtered, because a future dispatcher reads every client's rows:
+
+| Column | Type | Notes |
+|---|---|---|
+| `Id` | int identity | Like every business table (the database standards); 64-bit keys are for the log tables only |
+| `ClientId` | int | Foreign key to `Clients` |
+| `Type` | varchar(100) | `MedicalRequestSubmitted` |
+| `PayloadVersion` | int | 1 |
+| `Payload` | jsonb | **IDs only** (14.13) |
+| `OccurredAt` | timestamptz | |
+| `ProcessedAt` | timestamptz? | Set by the dispatcher |
+| `Attempts` | int, default 0 | |
+| `LastError` | varchar(1000)? | Never personal data |
+
+- A partial index on (`OccurredAt`) `WHERE "ProcessedAt" IS NULL`, for the dispatcher.
+- The row is written in the submission transaction, so the event exists only if the submission does.
+- It has the standard audit fields like every table (the database standards test requires them), so its insert is in the change history. The payload holds ids only.
+- **No dispatcher is built.** `TODO(clinic-integration)` and `TODO(notifications)` mark where it goes, with a one-line `IOutboxDispatcher` interface comment. No background service and no package.
+
+### 14.8 Decision 7: the success banner's wording
+
+The mockup says "…created and **sent to the clinic**…", but nothing is sent yet: there is only the outbox row. **I propose honest wording:**
+- **Title:** "Medical Request Submitted Successfully!"
+- **Message:** "The request has been submitted and is waiting for the clinic to confirm the schedule."
+
+The mockup's wording can return once `TODO(clinic-integration)` sends the request.
+
+### 14.9 Decision 8: the readiness snapshot
+
+**Recommendation: a `jsonb` column**, `MedicalRequests.ReadinessSnapshot`, rather than a child table. It is written once, always read whole, and never queried by rule.
+- **What it holds:** the rule keys and outcomes, not the API's English messages. The browser shows its own text by key.
+- **No personal data.**
+
+```json
+{ "schemaVersion": 1, "evaluatedAt": "2026-12-07T09:30:12Z", "ready": true,
+  "rules": [ { "key": "request-details", "step": "requestDetails", "passed": true },
+             { "key": "required-documents", "step": "reviewAttach", "passed": true, "attached": 4, "required": 4 } ] }
+```
+
+The Request Insights panel shows it as the mockup's five lines, with the same mapping and labels as Step 4's checklist (13.9). The "STCW / company policy" line reads **"Meets company package and coverage rules"** (13.12, question 4).
+
+### 14.10 Decision 9: the SubmitRequest permission
+
+- **New code: `medical-requests.submit`**, "Submit medical requests", in `Permissions.All`, the existing way codes are published. The submit endpoint needs `medical-requests.view` + `medical-requests.create` + `medical-requests.submit`. The confirmation endpoint needs only `medical-requests.view`.
+- **Consequence to approve:** `SystemRoles` defines Administrator as **every** permission, so at the next start-up `SystemRoleSync` adds `medical-requests.submit` to every client's Administrator role. Nothing in `SystemRoles` changes, but it is a new grant on an existing role.
+- **Medical Officer and Crewing Officer do not get it.** They can still prepare drafts but can't submit until you decide otherwise (14.17, question 9).
+- **Without it,** Step 5 hides Submit Request and says "You don't have permission to submit medical requests. Ask an administrator." The API answers 403, logged as `access.denied`.
+
+### 14.11 Data model
+
+**`MedicalRequests` gains:**
+
+| Column | Type | Rule |
+|---|---|---|
+| `SubmissionNumber` | varchar(25)? | 14.4; unique (`ClientId`, `SubmissionNumber`) |
+| `SubmittedBy` | int? | User id. Null on drafts and on demo requests |
+| `SubmissionAttested` | bool, default false | Check: `"SubmittedBy" IS NULL OR "SubmissionAttested"` |
+| `SubmissionIdempotencyKey` | uuid? | 14.6 |
+| `ReadinessSnapshot` | jsonb? | 14.9; set with `SubmittedBy` |
+
+`RequestedAt` (existing) is the **submittedAt**. It already has the check `("Stage" = 'Draft') = ("RequestedAt" IS NULL)`, so no second timestamp is added.
+
+**`MedicalRequestStatusHistory`** (client-owned, same-client foreign key, `Restrict`, with the standard audit fields; append-only):
+
+| Column | Type |
+|---|---|
+| `Id` | int identity |
+| `ClientId`, `MedicalRequestId` | int |
+| `FromStatus` | varchar(30)?, a stage name |
+| `ToStatus` | varchar(30), a stage name |
+| `ChangedAt` | timestamptz |
+| `ChangedBy` | int?, the user |
+| `Note` | varchar(500)? |
+
+- Index on (`ClientId`, `MedicalRequestId`, `ChangedAt`).
+- Like `AuditLogs`, the table refuses `UPDATE` and `DELETE` through a trigger (`PreventLogChange`), and the runtime account gets no `UPDATE` or `DELETE` on it.
+
+**`MedicalRequestStage`** gains `Cancelled` (stored by name, unused for now).
+
+**`RequestNumberCounters`** gains `Series` (varchar(10), default `'MR'`). The unique key becomes (`ClientId`, `Series`, `Year`).
+
+**`OutboxMessages`:** 14.7.
+
+### 14.12 Endpoints
+
+The same base path, conventions and errors as section 4.
+
+**`POST /api/medical-requests/drafts/{id}/submit`**
+- **Needs:** `medical-requests.view`, `.create` and `.submit`. Only the caller's own draft; anything else answers 404.
+- **Header:** `Idempotency-Key: 3f0c…` (a UUID).
+- **Body:** `{ "version": 884213, "attested": true }`.
+- **200** (and an identical replay, 14.6):
+  ```json
+  { "id": 1924, "requestNumber": "IMC-REQ-2026-000001", "draftNumber": "MR-2026-000231", "status": "Requested",
+    "submittedAt": "2026-12-07T09:30:12.418Z", "version": 884290,
+    "readiness": { "schemaVersion": 1, "evaluatedAt": "…", "ready": true, "rules": [ … ] } }
+  ```
+- **Errors:**
+
+  | Status, `code` | When | Body |
+  |---|---|---|
+  | 400 `attestation-required` | `attested` isn't true | `errors.attested`: "Confirm the details before submitting." |
+  | 400 `idempotency-key` | Missing or not a UUID | `errors.idempotencyKey` |
+  | 400 `not-ready` | A readiness rule fails (other than a full slot alone) | `errors.readiness` and the `readiness` extension (rules as in 13.10, with messages) |
+  | 409 `slot-taken` | Only `slot-available` failed, because the slot filled | `errors.appointmentStartTime`: "This time is no longer available." and the `readiness` extension |
+  | 409 `stale-version` | The draft changed since it was loaded | As in 4.6 |
+  | 409 `not-a-draft` | Already submitted with another key, or past Draft | As in 4.6 |
+  | 403, 404 | | As in section 4 |
+
+**`GET /api/medical-requests/{id}/confirmation`**
+- **Needs:** `medical-requests.view`. Only requests past Draft that the caller created; anything else, including a draft, answers 404. Team visibility comes with Team Requests and the detail page.
+- **Access log:** `medical-request.viewed` (failing closed), with the crew member as subject, because the card shows the crew member.
+
+```json
+{ "id": 1924, "requestNumber": "IMC-REQ-2026-000001", "draftNumber": "MR-2026-000231",
+  "status": "Requested", "submittedAt": "2026-12-07T09:30:12.418Z",
+  "crewMember": { "id": 458, "name": "Santos, Jhiron D.", "employeeNumber": "CR-10456" },
+  "purpose": { "id": 1, "name": "PEME (Pre-Employment Medical Examination)" },
+  "services": [ { "id": 1, "name": "PEME" } ],
+  "package": { "id": 3, "name": "Standard PEME Package – Seafarer (STCW / Flag State Compliant)" },
+  "clinic": { "id": 7, "name": "HealthFirst Medical Center", "city": "Pasay City" },
+  "appointment": { "date": "2026-02-20", "startTime": "09:00", "timeZoneId": "Asia/Manila" },
+  "coverage": { "type": "CompanyCovered", "companySharePercent": null },
+  "timeline": [ { "key": "submitted", "state": "completed", "at": "2026-12-07T09:30:12.418Z" },
+                { "key": "clinic-confirmation", "state": "current", "at": null },
+                { "key": "medical-procedure", "state": "upcoming", "at": null },
+                { "key": "results-clearance", "state": "upcoming", "at": null },
+                { "key": "completion", "state": "upcoming", "at": null } ],
+  "readiness": { "schemaVersion": 1, … },
+  "whatsNext": [ "clinic-schedule-confirmation", "results-and-evaluation", "fit-to-work-clearance" ] }
+```
+
+Texts for `timeline[].key` and `whatsNext[]` are the browser's (i18n), so the future detail page reuses the same keys.
+
+**The post-submit lock.** After submission every draft endpoint refuses the request, as it already does for any non-draft (14.1):
+
+| Endpoint | Answer |
+|---|---|
+| `PUT drafts/{id}`, `PUT drafts/{id}/service-coverage`, `PUT drafts/{id}/clinic-schedule`, `PUT drafts/{id}/review` | 409 `not-a-draft` |
+| `POST drafts/{id}/attachments`, `PATCH` and `DELETE drafts/{id}/attachments/{aid}` | 409 `not-a-draft` |
+| `POST drafts/{id}/submit` with a new key | 409 `not-a-draft` |
+| `GET drafts/{id}`, `GET drafts/{id}/readiness`, `GET drafts/{id}/attachments…`, the content endpoint, `GET drafts/{id}/required-documents` | **Changed: 409 `not-a-draft`** for the caller's own submitted request (14.16, item 1), with the extension `request: { "id": 1924, "status": "Requested" }` so the browser can redirect (not a top-level `status`, which is the problem's HTTP status). Still 404 for anyone else's |
+
+Reading the attachments of a submitted request needs the separate permission from 13.12 (question 3). That is a follow-up with the detail page.
+
+### 14.13 Milestones, What's Next and the outbox event
+
+**Milestone config** (Application, static). The timeline is built from the request's status history and this list:
+
+| Order | `key` | Completed when the request has reached | Timestamp |
+|---|---|---|---|
+| 1 | `submitted` | `Requested` | The history row into `Requested` (or `RequestedAt` for demo requests) |
+| 2 | `clinic-confirmation` | `Scheduled` | The history row into `Scheduled` |
+| 3 | `medical-procedure` | `InProgress` | Likewise |
+| 4 | `results-clearance` | `ForReview` | Likewise |
+| 5 | `completion` | `Completed` | Likewise |
+
+- "Reached" follows the stage order Requested < Scheduled < InProgress < ForReview < Completed.
+- The first milestone not completed is `current`; the rest are `upcoming`.
+- A `Cancelled` request: every unreached milestone is `upcoming`, and no milestone is `current` (not used yet).
+
+**What's Next config:** `clinic-schedule-confirmation`, `results-and-evaluation`, `fit-to-work-clearance`. A static list in Application, returned as keys.
+
+**The outbox event** (`Type` `MedicalRequestSubmitted`, `PayloadVersion` 1). It carries IDs only: no names, numbers, remarks or file names.
+```json
+{ "medicalRequestId": 1924, "clientId": 3, "clinicId": 7, "crewMemberId": 458, "submittedBy": 12,
+  "submittedAt": "2026-12-07T09:30:12.418Z", "attachmentIds": [ 41, 42, 43, 44 ] }
+```
+`attachmentIds` are the included, not-deleted attachments at submission, so the clinic hand-off knows which files belong to the request.
+
+### 14.14 Audit
+
+- **Success, in the submission transaction:** the change-history interceptor writes the `MedicalRequests` update. It records `Stage` Draft → Requested, `SubmissionNumber`, `RequestedAt`, `SubmittedBy`, `SubmissionAttested` true and the snapshot. If the audit can't be written, the submission isn't either. The inserts of the `MedicalRequestStatusHistory` row and the outbox message are in the change history of the same save.
+- **Denied (403):** `access.denied`, as today.
+- **Refused attempts:** a new access-log event, `medical-request.submit-refused`, with `Detail` such as `draft 1924: not-ready (required-documents, slot-available)`, `draft 1924: slot-taken` or `draft 1924: attestation-required`.
+  - The application decides the detail (`SubmitResult.Refusal`), and the API writes it **outside** the transaction, after the rollback. The application layer has no logger, and the existing access events are written by the API.
+  - If writing it fails, the answer stays the same and the error goes to the server log, as with `access.denied`.
+  - It never contains names, file names or the idempotency key.
+  - `stale-version` and replays aren't logged as refusals.
+
+### 14.15 Frontend
+
+- **Addresses (no router package).** A small `appRoute.ts` reads `window.location.pathname`:
+  - `/medical-requests/{id}/submitted` opens `SubmittedPage`;
+  - `/medical-requests/{id}` opens `RequestDetailPlaceholder`;
+  - anything else keeps today's menu-key pages, including `?draft=`.
+
+  Navigation uses `history.pushState` or `replaceState`, plus a `popstate` listener. The server already serves `index.html` for these paths.
+- **On success,** `history.replaceState` changes the address from `/?draft={id}` to `/medical-requests/{id}/submitted`, and the wizard's form state is cleared. Back therefore never returns to the editable wizard, and nothing can be resubmitted. A refresh reloads the page from `GET {id}/confirmation`.
+- **A submitted request opened in the wizard** (`?draft={id}` answers 409 `not-a-draft`) is replaced by its submitted page.
+- **Errors:**
+  - `not-ready`: the failed rules, each with an Edit link to its step.
+  - `slot-taken`: an explanation, plus a link that opens Step 3 with the time cleared.
+  - A network error or timeout: Retry, with the same key.
+  - `stale-version`: the same "Reload draft" banner as earlier steps.
+- **Texts:** under `medicalRequests.create.submit.*`. The status labels, milestones and What's Next texts are config keyed by the API's values.
+
+### 14.16 Changes to what earlier steps built (need approval)
+
+1. **`GET drafts/{id}`** (and the other draft reads in 14.12) answers **409 `not-a-draft`**, with `{ id, status }`, instead of 404 for the caller's own submitted request, so the wizard can redirect. Another user's or client's request still answers 404.
+2. **`MedicalRequestStage`** gains `Cancelled`, and the dashboard's open-request queries exclude it (it has no rows yet, so no figure changes).
+3. **`RequestNumberCounters`** gains `Series`, and its unique key becomes (`ClientId`, `Series`, `Year`). The draft-number statement adds `Series = 'MR'`; draft numbers don't change.
+4. **The migration backfills `SubmissionNumber`** for existing demo requests past Draft (14.4), and the demo seeder gives new demo requests one.
+5. **Frontend:**
+   - The wizard footer's buttons come from step config (Module 4).
+   - `useDraftSaving` and the wizard handle 409 `not-a-draft` on load by redirecting.
+   - `App` gains the two path-based pages (14.15).
+6. **The draft Request Summary** keeps showing the `MR` number. After submission, the `IMC-REQ` number is shown as the Request ID.
+
+### 14.17 Decisions to approve
+
+1. **Two-state Step 5 (14.2):**
+   - the attestation wording "I confirm the details are correct and the crew member has been informed.";
+   - after submitting, Cancel, Save as Draft and Previous are hidden.
+
+   Approve?
+2. **Status model (14.3):** map onto the existing stages (`Requested` = Submitted – For Clinic Confirmation) and add only `Cancelled`? Or rename `Requested` to `SubmittedForClinicConfirmation`?
+3. **Request number (14.4):** option (b), `MR` as the draft number and `IMC-REQ-yyyy-nnnnnn` at submission, with existing demo requests numbered by the migration. Approve?
+4. **Double booking (14.5):** request row lock, then advisory slot lock, then the readiness recount, with no capacity table and no `Appointments` row. Approve?
+5. **Idempotency (14.6):** the key is stored on the request, only successes are replayed, and a different key answers 409 `not-a-draft`. Approve?
+6. **Outbox (14.7):** the minimal `OutboxMessages` table, no dispatcher, and an IDs-only payload. Approve?
+7. **Banner wording (14.8):** the honest message, or the mockup's text?
+8. **Snapshot (14.9):** a `jsonb` column with rule keys and outcomes only. Approve?
+9. **Permission (14.10):** a new `medical-requests.submit` code. Administrator gets it automatically through its "every permission" definition. Medical Officer and Crewing Officer **do not**, so they can't submit until you grant it. Approve? Or also grant it to those two roles (a grant change), or put submission under `medical-requests.create` with no new code?
+
+**Answers (2026-12-07):** all nine as recommended:
+1. Two states, with the attestation wording above and the post-submit footer hidden.
+2. Statuses mapped onto the existing stages, with `Cancelled` added.
+3. Option (b): `MR` draft number, `IMC-REQ` final number.
+4. Row lock, then the slot lock, then the readiness recount.
+5. The key stored on the request, with only successes replayed.
+6. The minimal outbox.
+7. The honest banner wording.
+8. A `jsonb` snapshot.
+9. `medical-requests.submit` for Administrator only.
+
+The changes in 14.16 are approved.
+
+### 14.18 As built: Module 1 (domain and application)
+
+- **Domain:**
+  - `MedicalRequestStage.Cancelled`.
+  - `SubmissionNumber` (`IMC-REQ-{yyyy}-{nnnnnn}`, at most 25 characters).
+  - `MedicalRequestStatusChange` (the history row).
+  - `Messaging/OutboxMessage`.
+  - Module 2 made both standard `AuditableEntity` tables with `int` ids (14.19).
+- **`MedicalRequest`:**
+  - gains the submission fields and `StatusHistory`;
+  - `CanTransition` holds the lifecycle table (forward moves, and cancelling before the exam);
+  - `Submit(SubmissionDetails)` allows only Draft → Requested, needs the attestation, a valid number, a key, the submitter and the snapshot, and appends the history entry;
+  - the Step 1–3 updates already refused non-drafts, and still do.
+- **Application** (`Submission.cs`):
+  - `SubmitMedicalRequestService` runs the order of 14.5 over `ISubmissionStore` and `ISubmissionSession`, which Module 2 implements.
+  - **Replays:** a replay is answered before the body is checked, and again under the row lock.
+  - **Year of the final number:** the client's today.
+  - **Readiness:** the snapshot is `SubmissionReadinessSnapshot`, named apart from the crew's `ReadinessSnapshot`.
+  - **Outbox event:** `MedicalRequestSubmittedEvent`.
+- **Application** (`SubmissionConfirmation.cs`):
+  - `RequestMilestones` and `WhatsNextItems` (the config);
+  - `RequestTimeline.Build` (history plus config; a demo request without history uses `RequestedAt` for "submitted");
+  - `SubmissionConfirmationView` and `ISubmissionConfirmationStore`.
+- **Other:**
+  - **Access event:** `medical-request.submit-refused`.
+  - **Dashboard:** excludes `Cancelled` with `Draft` (14.16, item 2).
+  - **EF:** the new members and `MedicalRequestStatusChange` are ignored by EF until Module 2's migration, so there are no pending model changes.
+- **Tests:** 63 new unit tests (transitions, `Submit`, the number format, the command's order, replays, attestation, the readiness gate, slot taken, the snapshot and outbox JSON, the timeline). 443 unit and 224 integration tests pass.
+
+### 14.19 As built: Module 2 (database)
+
+**Migration `20261207071548_Submission`:**
+- **`MedicalRequests`:**
+  - gains `SubmissionNumber` (varchar(25)), `SubmittedBy`, `SubmissionAttested` (default false), `SubmissionIdempotencyKey` (uuid) and `ReadinessSnapshot` (jsonb);
+  - a unique index on (`ClientId`, `SubmissionNumber`);
+  - check `CK_MedicalRequests_SubmissionNumber`: a final number exactly when past Draft, in the `IMC-REQ` format;
+  - check `CK_MedicalRequests_Submission`: submitter, key and snapshot together, only with the attestation and past Draft; requests without a submitter are never attested.
+- **`RequestNumberCounters`:**
+  - gains `Series` (`MR` by default; check `MR` or `IMC-REQ`);
+  - the unique key becomes (`ClientId`, `Series`, `Year`);
+  - the draft-number statement now names the series.
+- **`MedicalRequestStatusHistory`:**
+  - the table of 14.11, with a foreign key to the request (`ClientId`, `MedicalRequestId`), `Restrict`;
+  - an index on (`ClientId`, `MedicalRequestId`, `ChangedAt`);
+  - check: `FromStatus` differs from `ToStatus`;
+  - the trigger `TR_MedicalRequestStatusHistory_AppendOnly`.
+- **`OutboxMessages`:**
+  - the table of 14.7, with `IX_OutboxMessages_Pending` (`OccurredAt` where `ProcessedAt` is null);
+  - checks: `PayloadVersion` ≥ 1, `Attempts` ≥ 0.
+- **Backfill:** existing requests past Draft get `IMC-REQ` numbers by client and year of `RequestedAt` (client time zone), in request order, and the `IMC-REQ` counters are set to match. This runs before the checks are added.
+- **`Down`:** deletes the `IMC-REQ` counters before the old (`ClientId`, `Year`) index returns.
+
+**Changes outside the migration:**
+- **Runtime rights:** `DatabaseMigrator` adds `MedicalRequestStatusHistory` to the append-only tables, so the runtime account gets no `UPDATE` or `DELETE` on it. Existing grants are unchanged.
+- **Demo seeder:** gives every demo request its final number in the same order as its draft number, and both counters.
+
+**Stores** (Infrastructure, registered with the services):
+- **`SubmissionStore`:**
+  - `BeginAsync` opens the transaction on the scoped DbContext, so the readiness check reads inside it.
+  - It locks the caller's request row (`SELECT … FOR UPDATE`) and loads it under the lock.
+- **The session:**
+  - `LockSlotAsync`: `pg_advisory_xact_lock(hashtextextended('slot:{client}:{clinic}:{date}:{HH:mm}', 0))`.
+  - `NextSubmissionNumberAsync`: the `IMC-REQ` counter.
+  - `CommitAsync`: `MedicalRequest.Submit`, the outbox message, one save, commit.
+  - Disposing without a commit rolls back and clears the change tracker.
+- **`SubmissionConfirmationStore`:** the caller's own request past Draft, with names, services, package, clinic, appointment, coverage, snapshot and history.
+
+**Verified (2026-12-07):**
+- **Real-PostgreSQL tests:** 70 pass on the throwaway PostgreSQL 18 server (7 new), as the runtime account. The new ones cover:
+  - a submission's number, history, outbox payload (ids only, the four attachment ids) and change history in one transaction;
+  - replay, another key, and draft edits and uploads refused afterwards;
+  - the confirmation (another user and a draft see nothing);
+  - **two parallel submissions for the last place: exactly one succeeds, the other is `slot-taken`, and the slot holds exactly its capacity**;
+  - a double click: one submission and one replay;
+  - two tabs: one submission and one `not-a-draft`;
+  - a refused submission saves nothing (stage, version, history, outbox and counter unchanged);
+  - the history is refused updates and deletes, for the runtime account and the owner;
+  - every demo request past Draft has a final number, and the checks hold.
+- **Other checks:** 443 unit and 224 integration tests pass, there are no pending model changes, and the Release build passes.
+- **Idempotent script, fresh database:** runs twice without errors.
+- **Idempotent script, existing data:** applied to a throwaway database migrated and seeded by the code before Step 5 (971e075, 1,909 demo requests), it ran twice without errors:
+  - every request past Draft got a final number, with no duplicates;
+  - the `IMC-REQ` 2026 counter is 1,909;
+  - each final number follows the same order as its draft number.
+
+  The throwaway databases and the worktree were removed afterwards.
+- **Developer database:** not migrated yet. That waits for your go-ahead (Module 3 or 5).
+
+### 14.20 As built: Module 3 (API)
+
+- **Permission:** `medical-requests.submit` (`Permissions.MedicalRequestsSubmit`), listed under Medical Requests after Create. Only Administrator has it, through its "every permission" definition; no other role was changed.
+- **`SubmissionController`** (`api/medical-requests`, class-level `medical-requests.view`):
+  - **`POST drafts/{id}/submit`** also needs `.create` and `.submit`. It reads the `Idempotency-Key` header and maps the service's outcome:
+
+    | Outcome | Answer |
+    |---|---|
+    | Submitted | 200 with `SubmissionResult` |
+    | Replayed | 200 with the first answer and `Idempotent-Replayed: true` |
+    | Invalid, NotReady | 400 validation problem with `code` and, for not-ready, `readiness` |
+    | SlotTaken | 409 validation problem: `errors.appointmentStartTime`, `code: slot-taken`, `readiness` |
+    | StaleVersion, NotADraft | 409 `stale-version`, 409 `not-a-draft` |
+    | NotFound | 404 |
+  - **Refusals** (attestation, not ready, slot taken) go to the access log as `medical-request.submit-refused` after the transaction has ended, so a rollback can't lose them. The detail holds ids and rule keys only, e.g. `draft 1924: not-ready (required-documents)`. If that write fails, the error is logged without the detail and the refusal is still the answer, because nothing was saved or shown.
+  - **Successes** are audited by the change history inside the submission's transaction.
+  - **Denials** (403) are logged by the existing permission filter (`access.denied`, "needs medical-requests.submit").
+  - **`GET {id}/confirmation`** needs only `.view`. It writes `medical-request.viewed` with the crew member as subject, failing closed, before anything is returned. A draft, or anyone else's request, answers 404.
+- **The post-submit lock (14.16, item 1):**
+  - `DraftProblems` builds the shared 409 `not-a-draft`.
+  - `MissingDraftAsync` answers 409 with `request: { id, status }` only for the caller's own request past Draft (`ISubmittedRequests`, over `ISubmissionStore.FindAsync`). Otherwise the answer stays the endpoint's 404.
+  - `GET drafts/{id}`, `/readiness`, `/attachments`, `/required-documents` and the content endpoint use it.
+- **Attachment reads are draft-only now:** a submitted request's files are no longer served by the draft endpoints (found in this module). Reading them waits for the detail page and its own permission (13.12, question 3).
+- **Tests:** `ApiFactory` registers `NoSubmissions` (no request visible), so the existing tests never reach a database. `SubmissionEndpointTests` has 27 tests: the real service over an in-memory store whose row and slot locks are semaphores. They cover:
+  - success, including the history and outbox;
+  - not-ready and slot-taken, each logged and saving nothing;
+  - two drafts racing for the last place, with exactly one submitted;
+  - replay, a new key, a stale version, a missing key and a missing attestation;
+  - a refusal whose log write fails;
+  - the 409 on every draft read for the owner, and 404 for a colleague;
+  - another company;
+  - a missing `submit`, `create` or `view` permission;
+  - the confirmation's timeline and access log, a draft's 404, and failing closed.
+
+**Verified (2026-12-07):**
+- Release build: only the known ASP0000 warning.
+- Tests: 443 unit, 251 integration and 70 real-PostgreSQL tests pass.
+- No pending model changes.
+
+### 14.21 As built: Module 4 (shared frontend components)
+
+None of these import from `features/`, and every visible text comes from the caller (translated). They are in `components/feedback/`:
+
+- **`SuccessBanner`:** a green banner with a headline and a message. Its headline takes focus when it first shows (`tabIndex={-1}`, no focus ring, since it isn't a control), which announces the outcome without a live region repeating it. Choose `h2` or `h3` to fit the page.
+- **`VerticalTimeline`:** an `<ol>` of milestones in three states (`completed`, `current`, `upcoming`), the same names as the API's `timeline[].state`.
+  - Each milestone has a label, an optional description and an optional time.
+  - The current milestone has `aria-current="step"`.
+  - Each state is read out as caller text, so it never depends on colour or shape.
+  - The line to the next milestone is green after a completed one.
+- **`CopyableValue`:** the value as selectable text, plus a copy button named by the caller.
+  - "Copied" or a failure text is announced politely for two seconds.
+  - If the clipboard isn't available (it needs a secure context), the failure text says so, and the value can still be selected by hand.
+- **`StatusBadge`:** a rounded label with tones `neutral`, `info`, `success`, `warning` and `danger`, and an optional screen-reader prefix (for example "Status:").
+  - The caller maps its status values to a label and a tone.
+  - The text colours have at least 4.5:1 contrast.
+  - Its classes are `ui-status-badge…`, so the Users page's own `.status-badge` is unaffected.
+- **Footer from step config (14.16, item 5):**
+  - A step may set `footer: { cancel?, back?, saveDraftPart? }`, and `stepFooter()` fills in the defaults: Cancel always, Previous except on the first step, and Save as Draft for the step's `draftPart`.
+  - The Submit step sets `saveDraftPart: 'reviewAttach'`, so Save as Draft stays on Step 5 as on Steps 1–4 (14.2).
+  - The submitted page (Module 5) uses `WizardFooter` with only the primary and secondary buttons.
+- **The stepper and progress line after submission** need no change: the submitted page passes `currentIndex = steps.length` and `reachedIndex = steps.length - 1`, which shows every step as completed, and "Step 5 of 5" fills the bar.
+
+**Verified (2026-12-07):**
+- `npm run lint`, the type check and `npm run build` pass. There is no frontend test runner, and none was added (no new dependencies).
+- Checked in headless Edge on a temporary page, deleted afterwards:
+  - the banner headline is an `h2` with `tabindex="-1"` and takes focus;
+  - the copy button has its name, and its status is an empty polite live region until used;
+  - the badge prefix is visually hidden;
+  - the timeline is a labelled `<ol>` with `aria-current="step"` on the current milestone and the state text on each one;
+  - at 320 px the banner and the badges wrap.
+
+
+### 14.22 As built: Module 5 (Submit step, submitted page, detail placeholder)
+
+**Routes** (`routes/appRoute.ts`; there is no router package, so this is a small reader of `location.pathname`):
+- `/medical-requests/{id}/submitted` opens the submitted page.
+- `/medical-requests/{id}` opens the request detail placeholder.
+- Both need `medical-requests.view`; without it the No access page is shown.
+- `navigate(path, { replace })` changes the address and tells the app.
+- Back from one of these pages to `/` returns to the start page, and choosing a menu item from them goes to `/`.
+
+**Submitting** (`create/wizard/useSubmissionData.ts`, in the form context as `submission`):
+- **Idempotency key:** one key per attempt, sent as `Idempotency-Key`.
+  - It is kept only when no answer arrived (a network failure, or `unavailable`). Try again then sends the same key, and the API replays the first answer instead of submitting twice.
+  - Any answer from the API ends the attempt; the next click makes a new key.
+- **Double clicks:** a running flag ignores a second click while one is in flight, and the button is disabled while busy.
+- **The Submit Request button** (the last step's primary) is shown only with `medical-requests.submit`. It is enabled only when:
+  - the draft is saved;
+  - Submission Readiness is ready;
+  - the attestation is ticked;
+  - nothing is saving or checking.
+  
+  Without the permission, a note explains why in place of the attestation.
+- **Success:** the address is replaced with the submitted page (`replace`, so Back never returns to the wizard and never submits again). The new page loads the confirmation, so the form state is gone with the wizard.
+- **Refusals,** each shown above the attestation:
+  - **Not ready** (400 with `readiness`): the failed rules, each with a link to its step. The rail's readiness is updated from the answer.
+  - **Slot taken** (409 `slot-taken`): explained, with "Choose another time". That clears the appointment time and opens Clinic & Schedule.
+  - **Stale version** (409 `stale-version`): the same banner and Reload draft as earlier steps.
+  - **Already submitted** (409 `not-a-draft` with `request`): "Open the submitted request".
+  - **Network:** Try again with the same key.
+  - **Forbidden** (403) and other errors: a message.
+- **A submitted draft opened in the wizard** (`?draft={id}`): loading it answers 409 `not-a-draft` with `request`, and the wizard replaces the address with the submitted page.
+
+**Step 5** (`steps/SubmitStep/`):
+- `PreSubmitReview` shows the Step 4 review summary plus Documents & Remarks (Edit opens Step 4), the problem, and the attestation.
+- The rail shows Submission Readiness. Its fix links leave out the step you are on.
+- Save as Draft stays (saves the remarks, as on Step 4).
+
+**Submitted page** (`submitted/SubmittedPage.tsx`):
+- **Content:** the stepper with every step completed and "Step 5 of 5", the success banner (focused), the request card (number with copy, details, status badge, submitted time), and the Next Steps timeline from the API.
+- **Footer:** Create Another Request (a fresh wizard) and View Request & Tracking (shown once loaded).
+- **Rail:** Request Insights (the readiness snapshot taken at submission: rules-based, not AI) and What's Next (what happens to this request; no notifications are promised, since none are sent yet).
+- **Refresh** loads it again from `GET /api/medical-requests/{id}/confirmation`, which is audited as `MedicalRequestViewed`.
+- **Errors:** a request that isn't available (another user's, or not submitted) shows "not available", the same answer for both. Other errors offer Try again.
+
+**Detail placeholder** (`detail/RequestDetailPlaceholder.tsx`):
+- It shows the number and status from the confirmation, says tracking is coming, and links back to the submitted page.
+- AppShell marks "My Requests" as active.
+
+**Changes to earlier work:**
+- `WizardFooter`'s `primary` is optional.
+- `StepProps` gains `currentStepId`.
+- `ReviewGroup` is exported from `ReviewSummary`.
+- The rail on Step 5 is Submission Readiness (was the AI assist panel).
+- `ApiProblem` carries `submitted` (from a 409's `request`).
+- The mock services refuse draft calls on a submitted request as the API does.
+- The unused `StepPlaceholder.tsx` is deleted.
+
+### 14.23 As built: Module 6 (verification)
+
+**Checks (2026-12-07):**
+- `dotnet build ImmunoCare.slnx -c Release` succeeds, with only the known ASP0000 warning.
+- Tests: 443 unit, 70 database (PostgreSQL 18) and 251 integration tests pass.
+- `dotnet ef migrations has-pending-model-changes` reports no changes.
+- Frontend: `npm run lint`, `tsc -b` and `npm run build` pass.
+
+**Browser checks against the local API** (visible Edge, the user signing in; requests marked "E2E test draft (Step 5…)" in the dev database). Two runs, 28 and 33 checks: all pass except one console check, which caught an expected 409 (see Known behaviour).
+- **Submitting end to end:** Steps 1→5. Save as Draft stays on Step 5. Submit Request is disabled until the attestation is ticked.
+  - A double click sends one request.
+  - The address becomes `/medical-requests/{id}/submitted`, showing the number (`IMC-REQ-…`), the status "Submitted – For Clinic Confirmation", the submitted time and the timeline, and focus moves to the banner.
+  - The API's confirmation matches.
+- **No duplicates:**
+  - A retry with the same Idempotency-Key replays the answer (`Idempotent-Replayed: true`, same number).
+  - A new key is 409 `not-a-draft`.
+  - Every submitted request has its own number.
+- **Blocked without the attestation:** the button is disabled, and the API answers 400 `attestation-required` (audited as a refusal).
+- **Blocked while readiness fails** (a required document excluded in another tab):
+  - the refusal lists the failed rule with a link to its step;
+  - Submit Request disables, and the rail says not ready;
+  - nothing is submitted.
+- **Two tabs on one draft:** one submits. The other gets "already submitted (for example in another tab)" with a link that opens the submitted page.
+- **Slot taken by another request** (MetroHealth, 3 per slot: three other requests filled it):
+  - the refusal explains it and nothing is submitted;
+  - "Choose another time" opens Clinic & Schedule with the time cleared and the taken time shown as full;
+  - a new time is saved, and the request submits.
+- **After submitting:** draft edits (409 `not-a-draft`) and uploads (409) are refused.
+- **Navigation:**
+  - The submitted page survives a refresh.
+  - Back never returns to the wizard or submits again.
+  - The old `?draft=` link opens the submitted page.
+  - View Request & Tracking opens the placeholder.
+  - Create Another Request opens an empty Step 1.
+- **Audit:** the access log records each confirmation read as `medical-request.viewed` against the crew member, and each refusal as `medical-request.submit-refused` with its code. None carries file names.
+
+**Fixed during verification:**
+1. **A "not ready" refusal didn't refresh Step 4.** Files changed in another tab stayed as first loaded, so the fix link opened a Step 4 that disagreed with the rail. The refusal now also reloads the file list and the required-document checks (`MedicalRequestFormProvider`).
+2. **"Choose another time" didn't refresh the clinic's cached times.** Step 3 showed the taken time as still free until its own save was refused. It now drops the clinic's cached days and times first (`clinicSchedule.refresh`), as Step 3 already does after its own slot-taken refusal.
+
+**Known behaviour (unchanged, outside Step 5):**
+- **Every full page load signs in again.** Tokens are kept in memory only, so a refresh or a typed address goes through the sign-in redirect.
+- **Back across such a load** can land on the page the sign-in returns to (seen once as the submitted page itself), rather than the page before it. The forward entry may be dropped.
+- Neither case opens the wizard or submits again.
+- **Choosing Create Request in the menu while the wizard is open** keeps the open draft (it doesn't start a new one). Create Another Request on the submitted page starts a fresh wizard.
+- **The browser logs a 409 when an old wizard link** (`?draft=` of a submitted request) is opened before it redirects. This is expected, and not an app error.

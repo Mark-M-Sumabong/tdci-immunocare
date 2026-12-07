@@ -7,6 +7,7 @@ using ImmunoCare.Domain.Common;
 using ImmunoCare.Domain.Crew;
 using ImmunoCare.Domain.Deployments;
 using ImmunoCare.Domain.Medical;
+using ImmunoCare.Domain.Messaging;
 using ImmunoCare.Domain.Readiness;
 using ImmunoCare.Domain.Users;
 using Microsoft.EntityFrameworkCore;
@@ -65,6 +66,12 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
 
     /// <summary>Step 4: what describes each uploaded file; the files themselves are in IFileStorage.</summary>
     public DbSet<MedicalRequestAttachment> MedicalRequestAttachments => Set<MedicalRequestAttachment>();
+
+    /// <summary>Step 5: every status transition of a request (append-only).</summary>
+    public DbSet<MedicalRequestStatusChange> MedicalRequestStatusHistory => Set<MedicalRequestStatusChange>();
+
+    /// <summary>Step 5: events waiting for a dispatcher (section 14.7); not client-filtered.</summary>
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     public DbSet<Vessel> Vessels => Set<Vessel>();
 

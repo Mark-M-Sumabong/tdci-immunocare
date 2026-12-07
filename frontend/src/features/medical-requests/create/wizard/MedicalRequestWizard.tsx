@@ -6,11 +6,12 @@ import { WizardFooter } from '../../../../components/wizard/WizardFooter.tsx'
 import { WizardProgress } from '../../../../components/wizard/WizardProgress.tsx'
 import type { WizardAction, WizardStep } from '../../../../components/wizard/wizardTypes.ts'
 import { t } from '../../../../i18n/i18n.ts'
+import { appPaths, navigate } from '../../../../routes/appRoute.ts'
 import type { FormPart } from './formModel.ts'
 import { useDraftSaving, type SaveResult } from './useDraftSaving.ts'
 import { useMedicalRequestForm } from './MedicalRequestFormContext.ts'
 import type { MedicalRequestWizard as WizardState } from './useMedicalRequestWizard.ts'
-import { wizardSteps } from './wizardConfig.ts'
+import { stepFooter, wizardSteps } from './wizardConfig.ts'
 
 type MedicalRequestWizardProps = {
   /** Which step is shown (held by the page, which also shows the step's rail panel). */
@@ -21,6 +22,8 @@ type MedicalRequestWizardProps = {
   initialDraftId: number | null
   /** False when the user's role can't create requests: the save actions are hidden. */
   canSave: boolean
+  /** False when the user's role can't submit (medical-requests.submit): Submit Request is hidden, and Step 5 says why. */
+  canSubmit: boolean
 }
 
 const timeFormat = new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit' })
@@ -35,7 +38,7 @@ function stepOf(part: FormPart): number {
  * draft (Steps 1 to 3), Next saves first, checked as complete, and only moves on when that worked; Save as Draft
  * saves what there is. When the fields to fix are on another step, that step is shown.
  */
-export function MedicalRequestWizard({ wizard, onCancel, initialDraftId, canSave }: MedicalRequestWizardProps) {
+export function MedicalRequestWizard({ wizard, onCancel, initialDraftId, canSave, canSubmit }: MedicalRequestWizardProps) {
   const form = useMedicalRequestForm()
   // A reopened draft whose Step 2 or 3 is complete can go straight to it from the stepper (sections 11.9 and 12.9);
   // one whose Step 3 is complete opens on Step 4 (section 13.11). Reloading after a conflict stays on the step.
@@ -116,8 +119,21 @@ export function MedicalRequestWizard({ wizard, onCancel, initialDraftId, canSave
     wizard.next()
   }
 
-  // Moving on waits for files still uploading on Step 4.
-  const busy = drafts.saving || drafts.loading || preparing || form.reviewAttach.uploading
+  const { submission } = form
+
+  // Moving on waits for files still uploading on Step 4, and nothing moves while a submission runs.
+  const busy = drafts.saving || drafts.loading || preparing || form.reviewAttach.uploading || submission.submitting
+
+  /**
+   * Submits, and on success replaces the address with the submitted page (section 14.15): the wizard and its form
+   * go away with this page, and Back can't return to the editable draft.
+   */
+  const submit = async () => {
+    const result = await submission.submit()
+    if (result) {
+      navigate(appPaths.submitted(result.id), { replace: true })
+    }
+  }
 
   /** Opens a step by id (Step 4's Edit links); only steps already reached. */
   const goToStep = (stepId: string) => {
@@ -128,19 +144,32 @@ export function MedicalRequestWizard({ wizard, onCancel, initialDraftId, canSave
   }
 
   const draftPart = config.draftPart
+  const footer = stepFooter(config, wizard.isFirst)
+  const savePart = footer.saveDraftPart
   const saveAction: WizardAction | undefined =
-    allowed && draftPart
+    allowed && savePart
       ? {
           label: t('medicalRequests.create.actions.saveDraft'),
           busyLabel: t('medicalRequests.create.actions.saving'),
-          onClick: () => void drafts.save(draftPart, 'draft').then(showFailedStep),
+          onClick: () => void drafts.save(savePart, 'draft').then(showFailedStep),
           busy: drafts.saving,
           disabled: drafts.loading,
           icon: <Save size={16} aria-hidden="true" />,
         }
       : undefined
-  const primaryAction: WizardAction = wizard.isLast
-    ? { label: t('medicalRequests.create.actions.submit'), onClick: () => undefined, disabled: true, icon: <Send size={16} aria-hidden="true" /> }
+  const ready = form.reviewAttach.readiness?.ready === true
+  const primaryAction: WizardAction | undefined = wizard.isLast
+    ? allowed && canSubmit
+      ? {
+          label: t('medicalRequests.create.actions.submit'),
+          busyLabel: t('medicalRequests.create.actions.submitting'),
+          onClick: () => void submit(),
+          busy: submission.submitting,
+          // Enabled only when every readiness rule passes and the details are confirmed (section 14.2).
+          disabled: busy || form.draft === null || !ready || !submission.attested || form.reviewAttach.checking,
+          icon: <Send size={16} aria-hidden="true" />,
+        }
+      : undefined
     : {
         label: nextConfig
           ? t('medicalRequests.create.actions.nextTo', { step: t(`medicalRequests.create.steps.${nextConfig.textKey}.label`) })
@@ -192,18 +221,39 @@ export function MedicalRequestWizard({ wizard, onCancel, initialDraftId, canSave
           ) : null}
         </div>
       ) : null}
+      {submission.problem?.kind === 'stale-version' ? (
+        <div className="create-request__problem create-request__problem--stale-version" role="alert">
+          <CircleAlert size={18} aria-hidden="true" />
+          <p>{t('medicalRequests.create.submit.problems.staleVersion')}</p>
+          <button
+            type="button"
+            className="button button--small"
+            onClick={() => {
+              submission.dismissProblem()
+              drafts.reload()
+            }}
+          >
+            <RotateCcw size={14} aria-hidden="true" />
+            {t('medicalRequests.create.actions.reload')}
+          </button>
+        </div>
+      ) : null}
       {form.lookups.error ? (
         <p className="create-request__notice" role="status">
           {t('medicalRequests.create.problems.lookupsFailed', { message: form.lookups.error })}
         </p>
       ) : null}
       <div ref={stepArea} className="create-request__step">
-        <StepComponent goToStep={goToStep} />
+        <StepComponent goToStep={goToStep} currentStepId={config.id} />
       </div>
       <WizardFooter
-        cancel={{ label: t('medicalRequests.create.actions.cancel'), onClick: () => (form.dirty ? setConfirmLeave(true) : onCancel()) }}
+        cancel={
+          footer.cancel
+            ? { label: t('medicalRequests.create.actions.cancel'), onClick: () => (form.dirty ? setConfirmLeave(true) : onCancel()) }
+            : undefined
+        }
         back={
-          wizard.isFirst
+          !footer.back
             ? undefined
             : { label: t('medicalRequests.create.actions.back'), onClick: wizard.back, disabled: busy, icon: <ArrowLeft size={16} aria-hidden="true" /> }
         }

@@ -26,6 +26,7 @@ public sealed class ReviewAttachController(
     IMedicalRequestAttachments attachments,
     IReviewDrafts review,
     ISubmissionReadiness readiness,
+    ISubmittedRequests submittedRequests,
     IAccessLog accessLog) : ControllerBase
 {
     public const string Inline = "inline";
@@ -39,15 +40,21 @@ public sealed class ReviewAttachController(
     [HttpGet("drafts/{id:int}/required-documents")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<RequiredDocumentsView>> RequiredDocuments(int id, CancellationToken cancellationToken) =>
-        await attachments.GetRequiredDocumentsAsync(id, cancellationToken) is { } required ? Ok(required) : DraftNotFound();
+        await attachments.GetRequiredDocumentsAsync(id, cancellationToken) is { } required
+            ? Ok(required)
+            : await DraftProblems.MissingDraftAsync(this, submittedRequests, id, DraftNotFound, cancellationToken);
 
     /// <summary>The draft's attachments that aren't deleted, oldest first; never a storage key or a URL.</summary>
     [HttpGet("drafts/{id:int}/attachments")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<IReadOnlyList<AttachmentView>>> Attachments(int id, CancellationToken cancellationToken) =>
-        await attachments.ListAsync(id, cancellationToken) is { } list ? Ok(list) : DraftNotFound();
+        await attachments.ListAsync(id, cancellationToken) is { } list
+            ? Ok(list)
+            : await DraftProblems.MissingDraftAsync(this, submittedRequests, id, DraftNotFound, cancellationToken);
 
     /// <summary>
     /// Uploads one file (<c>multipart/form-data</c>: <c>file</c>, <c>documentTypeId</c>, <c>includeInRequest</c>). Only
@@ -124,7 +131,7 @@ public sealed class ReviewAttachController(
         var content = await attachments.GetContentAsync(id, attachmentId, cancellationToken);
         if (content is null)
         {
-            return AttachmentNotFound();
+            return await DraftProblems.MissingDraftAsync(this, submittedRequests, id, AttachmentNotFound, cancellationToken);
         }
 
         await accessLog.RecordAsync(
@@ -194,7 +201,9 @@ public sealed class ReviewAttachController(
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ReadinessResult>> Readiness(int id, CancellationToken cancellationToken) =>
-        await readiness.CheckAsync(id, cancellationToken) is { } result ? Ok(result) : DraftNotFound();
+        await readiness.CheckAsync(id, cancellationToken) is { } result
+            ? Ok(result)
+            : await DraftProblems.MissingDraftAsync(this, submittedRequests, id, DraftNotFound, cancellationToken);
 
     /// <summary>
     /// RFC 6266: <c>filename*</c> carries the cleaned name in UTF-8; <c>filename</c> is an ASCII fallback for old clients.
@@ -273,10 +282,7 @@ public sealed class ReviewAttachController(
     private ObjectResult AttachmentNotFound() =>
         Problem(title: "Not found", detail: "This draft or file is not available.", statusCode: StatusCodes.Status404NotFound);
 
-    private ObjectResult NotADraft() => Conflict(
-        MedicalRequestsController.NotADraftCode,
-        "Not a draft",
-        "This request has already been submitted, so it can no longer be changed as a draft.");
+    private ObjectResult NotADraft() => DraftProblems.NotADraft(this);
 
     private ObjectResult Conflict(string code, string title, string detail)
     {

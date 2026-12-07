@@ -485,7 +485,8 @@ internal sealed class DemoDataSeeder(
     /// <summary>
     /// The Step 1 details of the demo requests (all submitted, none drafts): the purpose matching their category,
     /// HR as the requester, a few urgent ones, a target a week after the request, and request numbers in request
-    /// order per Manila year. Returns the matching request-number counters.
+    /// order per Manila year, each with its final number (section 14.4) in the same order. Returns the matching
+    /// counters of both series.
     /// </summary>
     private List<RequestNumberCounter> CompleteRequestDetails(
         List<MedicalRequest> requests,
@@ -503,6 +504,7 @@ internal sealed class DemoDataSeeder(
             foreach (var (request, local) in year)
             {
                 request.RequestNumber = RequestNumber.Format(year.Key, ++sequence);
+                request.SubmissionNumber = SubmissionNumber.Format(year.Key, sequence);
                 request.RequestType = MedicalRequestKind.MedicalService;
                 request.PurposeId = purposeIds[StandardLookups.PurposeCodeFor(request.Type)];
                 request.RequestingUnitId = requestingUnitId;
@@ -516,6 +518,10 @@ internal sealed class DemoDataSeeder(
             }
 
             counters.Add(new RequestNumberCounter { ClientId = _clientId, Year = year.Key, LastNumber = sequence });
+            counters.Add(new RequestNumberCounter
+            {
+                ClientId = _clientId, Series = SubmissionNumber.Series, Year = year.Key, LastNumber = sequence,
+            });
         }
 
         return counters;

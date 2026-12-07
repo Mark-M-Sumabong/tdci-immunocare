@@ -4,8 +4,8 @@ import type { WizardAction } from './wizardTypes.ts'
 import './wizard.css'
 
 type WizardFooterProps = {
-  /** The main action on the right, e.g. Next or Submit. */
-  primary: WizardAction
+  /** The main action on the right, e.g. Next or Submit; omit when the user may not take it (the step explains why). */
+  primary?: WizardAction
   /** A second action next to it, e.g. Save as Draft. */
   secondary?: WizardAction
   /** Back to the previous step; omit on the first step. */
@@ -35,7 +35,7 @@ export function WizardFooter({ primary, secondary, back, cancel, status }: Wizar
       </p>
       <div className="wizard-footer__end">
         {secondary ? <FooterButton action={secondary} variant="default" locked={anyBusy} /> : null}
-        <FooterButton action={primary} variant="primary" locked={anyBusy} />
+        {primary ? <FooterButton action={primary} variant="primary" locked={anyBusy} /> : null}
       </div>
     </div>
   )
