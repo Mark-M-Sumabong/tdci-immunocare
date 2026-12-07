@@ -30,8 +30,11 @@ internal sealed class ChangeHistoryInterceptor(
     ICurrentClient currentClient,
     ChangeHistoryScope scope) : SaveChangesInterceptor
 {
-    /// <summary>Columns never shown as values (shown as "(changed)").</summary>
-    private static readonly HashSet<string> Masked = ["PasswordHash"];
+    /// <summary>
+    /// Columns never shown as values (shown as "(changed)"): secrets, and Step 4's file names and storage keys, which can reveal a person's medical
+    /// or identity documents (section 13.9).
+    /// </summary>
+    private static readonly HashSet<string> Masked = ["PasswordHash", "OriginalFileName", "StorageKey"];
 
     /// <summary>Kept in the row itself (OccurredAt, UserId), so not repeated in Changes.</summary>
     private static readonly HashSet<string> Bookkeeping =

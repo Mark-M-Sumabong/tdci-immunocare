@@ -3,9 +3,20 @@ import { apiServices, type MedicalRequestServices } from '../../services/index.t
 import { describeProblem } from '../../services/http.ts'
 import type { DeploymentOption, FieldErrors, LookupOption, ServiceTypeOption } from '../../types/medicalRequest.ts'
 import { localToday } from '../steps/RequestDetailsStep/requestDetailsSchema.ts'
-import { EMPTY_VALUES, PART_OF, SCHEDULE_KEYS, errorKeyOf, type DraftIdentity, type FormPart, type MedicalRequestValues } from './formModel.ts'
+import {
+  ALSO_SAVES,
+  EMPTY_VALUES,
+  FORM_PARTS,
+  PART_OF,
+  SCHEDULE_KEYS,
+  errorKeyOf,
+  type DraftIdentity,
+  type FormPart,
+  type MedicalRequestValues,
+} from './formModel.ts'
 import { MedicalRequestFormContext, type FormLookups, type MedicalRequestForm, type Prefilled } from './MedicalRequestFormContext.ts'
 import { useClinicScheduleData } from './useClinicScheduleData.ts'
+import { useReviewAttachData } from './useReviewAttachData.ts'
 import { useServiceCoverageData } from './useServiceCoverageData.ts'
 
 type MedicalRequestFormProviderProps = {
@@ -19,7 +30,7 @@ type Lists = { purposes: LookupOption[]; requestingUnits: LookupOption[]; servic
 /** Deployments as loaded for one crew member; shown only while that crew member is still the chosen one. */
 type LoadedDeployments = { crewMemberId: number; items: DeploymentOption[]; error: string | null }
 
-const CLEAN: Record<FormPart, boolean> = { requestDetails: false, serviceCoverage: false, clinicSchedule: false }
+const CLEAN: Record<FormPart, boolean> = { requestDetails: false, serviceCoverage: false, clinicSchedule: false, reviewAttach: false }
 
 /** Holds the Create Medical Request form for the whole wizard, so values survive moving between steps. */
 export function MedicalRequestFormProvider({ children, services = apiServices }: MedicalRequestFormProviderProps) {
@@ -69,6 +80,7 @@ export function MedicalRequestFormProvider({ children, services = apiServices }:
   }, [services, crewMemberId])
 
   const clinicSchedule = useClinicScheduleData(services, draft?.id ?? null)
+  const reviewAttach = useReviewAttachData(services, draft)
 
   const setValue = <K extends keyof MedicalRequestValues>(key: K, value: MedicalRequestValues[K]) => {
     // A different clinic, date or time is a different schedule: its acknowledgement and warnings don't carry over.
@@ -110,16 +122,26 @@ export function MedicalRequestFormProvider({ children, services = apiServices }:
     },
     errors,
     setErrors,
-    dirty: dirtyParts.requestDetails || dirtyParts.serviceCoverage || dirtyParts.clinicSchedule,
+    dirty: FORM_PARTS.some((part) => dirtyParts[part]),
     dirtyParts,
     draft,
     setSaved: (saved, part) => {
       setDraft(saved)
-      setDirtyParts((previous) => (part ? { ...previous, [part]: false } : CLEAN))
+      setDirtyParts((previous) => {
+        if (!part) {
+          return CLEAN
+        }
+        const next = { ...previous, [part]: false }
+        for (const other of ALSO_SAVES[part] ?? []) {
+          next[other] = false
+        }
+        return next
+      })
     },
     lookups,
     serviceCoverage,
     clinicSchedule,
+    reviewAttach,
     prefilled,
     markPrefilled: (kind) => setPrefilled((previous) => ({ ...previous, [kind]: true })),
     today,

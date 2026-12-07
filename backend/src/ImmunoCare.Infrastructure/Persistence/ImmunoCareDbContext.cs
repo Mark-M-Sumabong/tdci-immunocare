@@ -59,6 +59,13 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
 
     public DbSet<CoveragePolicy> CoveragePolicies => Set<CoveragePolicy>();
 
+    public DbSet<DocumentType> DocumentTypes => Set<DocumentType>();
+
+    public DbSet<PackageRequiredDocumentType> PackageRequiredDocumentTypes => Set<PackageRequiredDocumentType>();
+
+    /// <summary>Step 4: what describes each uploaded file; the files themselves are in IFileStorage.</summary>
+    public DbSet<MedicalRequestAttachment> MedicalRequestAttachments => Set<MedicalRequestAttachment>();
+
     public DbSet<Vessel> Vessels => Set<Vessel>();
 
     public DbSet<CrewDeployment> CrewDeployments => Set<CrewDeployment>();

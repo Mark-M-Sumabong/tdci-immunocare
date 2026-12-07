@@ -39,7 +39,8 @@ public sealed record DraftUpdateOutcome(DraftSaveOutcome Outcome, DraftSaved? Sa
 /// <summary>A reference with the name to show (GET .../drafts/{id}).</summary>
 public sealed record NamedReference(int Id, string Name);
 
-public sealed record CrewReference(int Id, string DisplayName);
+/// <param name="EmployeeNumber">Step 4's review shows "Santos, Jhiron D. (CR-10456)" (section 13.10).</param>
+public sealed record CrewReference(int Id, string DisplayName, string? EmployeeNumber = null);
 
 public sealed record DeploymentReference(
     int Id,
@@ -99,6 +100,21 @@ public sealed record MedicalRequestDraftView(
 
     /// <summary>Step 3 passes the advance rules except slot capacity, so a reopened draft can mark it as done.</summary>
     public bool ClinicScheduleComplete { get; init; }
+
+    // Step 4 (section 13.10): filled by WithReviewAttach.
+    public IReadOnlyList<AttachmentView> Attachments { get; init; } = [];
+
+    public RequiredDocumentsView RequiredDocuments { get; init; } = RequiredDocumentsView.None;
+
+    /// <summary>Every readiness rule passes on the saved draft, so a reopened draft can mark Step 4 as done.</summary>
+    public bool ReviewAttachComplete { get; init; }
+
+    public MedicalRequestDraftView WithReviewAttach(ReviewAttachView reviewAttach) => this with
+    {
+        Attachments = reviewAttach.Attachments,
+        RequiredDocuments = reviewAttach.RequiredDocuments,
+        ReviewAttachComplete = reviewAttach.ReviewAttachComplete,
+    };
 
     public MedicalRequestDraftView WithClinicSchedule(ClinicScheduleView clinicSchedule) => this with
     {

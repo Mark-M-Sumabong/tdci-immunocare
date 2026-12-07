@@ -11,7 +11,8 @@ namespace ImmunoCare.Api.Controllers;
 
 /// <summary>
 /// Create Medical Request (docs/architecture/medical-request-draft.md): Step 1 (section 4) and Step 2, Service &amp;
-/// Coverage (section 11.5); Step 3, Clinic &amp; Schedule (section 12.9). The choices the form offers, recommendations, and the user's own drafts. Every endpoint
+/// Coverage (section 11.5); Step 3, Clinic &amp; Schedule (section 12.9); Step 4's endpoints are in
+/// <see cref="ReviewAttachController"/> (section 13.10). The choices the form offers, recommendations, and the user's own drafts. Every endpoint
 /// needs both medical-requests.view and medical-requests.create. Showing crew members is logged before the data is
 /// returned (fail closed). Each save's change history is written in its transaction by the interceptor.
 /// </summary>
@@ -30,6 +31,7 @@ public sealed class MedicalRequestsController(
     IClinicLookups clinicLookups,
     IClinicAvailability clinicAvailability,
     IScheduleRecommendations scheduleRecommendations,
+    IReviewDrafts review,
     IAccessLog accessLog) : ControllerBase
 {
     public const string StaleVersionCode = "stale-version";
@@ -345,9 +347,10 @@ public sealed class MedicalRequestsController(
             return DraftNotFound();
         }
 
-        // Steps 2 and 3; empty if the draft stopped being visible in between (it is then gone or submitted).
+        // Steps 2 to 4; empty if the draft stopped being visible in between (it is then gone or submitted).
         draft = draft.WithServiceCoverage(await serviceCoverage.GetAsync(id, cancellationToken) ?? ServiceCoverageView.Empty)
-            .WithClinicSchedule(await clinicSchedule.GetAsync(id, cancellationToken) ?? ClinicScheduleView.Empty);
+            .WithClinicSchedule(await clinicSchedule.GetAsync(id, cancellationToken) ?? ClinicScheduleView.Empty)
+            .WithReviewAttach(await review.GetAsync(id, cancellationToken) ?? ReviewAttachView.Empty);
         await accessLog.RecordAsync(
             new AccessEntry(
                 AccessEvents.MedicalRequestViewed,

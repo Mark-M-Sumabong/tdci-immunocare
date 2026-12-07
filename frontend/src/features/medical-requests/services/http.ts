@@ -1,13 +1,15 @@
 import { describeApiError } from '../../../api/apiError.ts'
 import { apiFetch } from '../../../api/apiFetch.ts'
-import type { ConflictCode, FieldErrors, ScheduleWarning } from '../types/medicalRequest.ts'
+import type { ConflictCode, FieldErrors, Readiness, ScheduleWarning } from '../types/medicalRequest.ts'
 
 export const MEDICAL_REQUESTS_TIMEOUT_MS = 15_000
+/** An upload may carry 10 MB, so it gets longer than the other calls. */
+export const UPLOAD_TIMEOUT_MS = 120_000
 export const MEDICAL_REQUESTS_BASE = '/api/medical-requests'
 
 /** What went wrong with a Create Medical Request call, so the screen can react to each case. */
 export type ApiProblemKind =
-  /** 400: `fieldErrors` holds messages by field key. */
+  /** 400 (and 413 for an upload over the limit): `fieldErrors` holds messages by field key. */
   | 'validation'
   /** 403: the user's role doesn't allow this. */
   | 'forbidden'
@@ -27,6 +29,10 @@ export class ApiProblem extends Error {
   readonly traceId: string | null
   /** A Step 3 400 also carries the schedule's warnings (section 12.9); empty otherwise. */
   readonly warnings: ScheduleWarning[]
+  /** The problem's `code`, e.g. an upload's 'file-duplicate' (section 13.10) or a 409's; null without one. */
+  readonly code: string | null
+  /** An advance-mode 400 of PUT .../review carries the readiness that failed (section 13.10); null otherwise. */
+  readonly readiness: Readiness | null
 
   constructor(
     kind: ApiProblemKind,
@@ -37,6 +43,8 @@ export class ApiProblem extends Error {
       conflictCode?: ConflictCode | null
       traceId?: string | null
       warnings?: ScheduleWarning[]
+      code?: string | null
+      readiness?: Readiness | null
     } = {},
   ) {
     super(message)
@@ -47,6 +55,8 @@ export class ApiProblem extends Error {
     this.conflictCode = options.conflictCode ?? null
     this.traceId = options.traceId ?? null
     this.warnings = options.warnings ?? []
+    this.code = options.code ?? null
+    this.readiness = options.readiness ?? null
   }
 }
 
@@ -62,6 +72,7 @@ type ProblemBody = {
   traceId?: string
   errors?: Record<string, string[]>
   warnings?: ScheduleWarning[]
+  readiness?: Readiness
 }
 
 async function readProblem(response: Response): Promise<ProblemBody> {
@@ -77,9 +88,18 @@ async function toProblem(response: Response): Promise<ApiProblem> {
   const body = await readProblem(response)
   const message = body.detail ?? body.title ?? `The API responded with HTTP ${response.status}.`
   const traceId = body.traceId ?? null
+  const code = body.code ?? null
   switch (response.status) {
+    // 413: an upload body over the limit, answered with the same problem as a file over 10 MB.
     case 400:
-      return new ApiProblem('validation', 400, message, { fieldErrors: body.errors ?? {}, traceId, warnings: body.warnings ?? [] })
+    case 413:
+      return new ApiProblem('validation', response.status, message, {
+        fieldErrors: body.errors ?? {},
+        traceId,
+        warnings: body.warnings ?? [],
+        code,
+        readiness: body.readiness ?? null,
+      })
     case 403:
       return new ApiProblem('forbidden', 403, 'The API refused: your role does not allow creating medical requests.', { traceId })
     case 404:
@@ -88,6 +108,7 @@ async function toProblem(response: Response): Promise<ApiProblem> {
       return new ApiProblem('conflict', 409, message, {
         conflictCode: body.code === 'stale-version' || body.code === 'not-a-draft' ? body.code : null,
         traceId,
+        code,
       })
     default:
       return new ApiProblem(
@@ -99,11 +120,17 @@ async function toProblem(response: Response): Promise<ApiProblem> {
   }
 }
 
-/** Sends a JSON request to the Create Medical Request API and returns the parsed body; throws ApiProblem otherwise. */
-export async function requestJson<T>(
-  path: string,
-  options: { method?: 'GET' | 'POST' | 'PUT'; query?: Record<string, string | number | null | undefined>; body?: unknown; signal?: AbortSignal } = {},
-): Promise<T> {
+type RequestOptions = {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  query?: Record<string, string | number | null | undefined>
+  /** Sent as JSON, or as it is for FormData (the browser sets the multipart boundary). */
+  body?: unknown
+  signal?: AbortSignal
+  timeoutMs?: number
+}
+
+/** Sends a request to the Create Medical Request API; throws ApiProblem for any answer that isn't 2xx. */
+async function send(path: string, accept: string, options: RequestOptions): Promise<Response> {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(options.query ?? {})) {
     if (value !== undefined && value !== null && value !== '') {
@@ -111,20 +138,38 @@ export async function requestJson<T>(
     }
   }
   const url = `${MEDICAL_REQUESTS_BASE}${path}${params.size > 0 ? `?${params.toString()}` : ''}`
-  const timeout = AbortSignal.timeout(MEDICAL_REQUESTS_TIMEOUT_MS)
-  const headers: Record<string, string> = { Accept: 'application/json' }
-  if (options.body !== undefined) {
+  const timeout = AbortSignal.timeout(options.timeoutMs ?? MEDICAL_REQUESTS_TIMEOUT_MS)
+  const headers: Record<string, string> = { Accept: accept }
+  const isForm = options.body instanceof FormData
+  if (options.body !== undefined && !isForm) {
     headers['Content-Type'] = 'application/json'
   }
 
   const response = await apiFetch(url, {
     method: options.method ?? 'GET',
     headers,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    body: options.body === undefined ? undefined : isForm ? (options.body as FormData) : JSON.stringify(options.body),
     signal: options.signal ? AbortSignal.any([options.signal, timeout]) : timeout,
   })
   if (!response.ok) {
     throw await toProblem(response)
   }
+  return response
+}
+
+/** Sends a request and returns the parsed JSON body; throws ApiProblem otherwise. */
+export async function requestJson<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await send(path, 'application/json', options)
   return (await response.json()) as T
+}
+
+/** Sends a request whose success has no body (204); throws ApiProblem otherwise. */
+export async function requestNoContent(path: string, options: RequestOptions = {}): Promise<void> {
+  await send(path, 'application/json', options)
+}
+
+/** Fetches a file as a Blob, typed as the API served it; throws ApiProblem otherwise. */
+export async function requestBlob(path: string, options: RequestOptions = {}): Promise<Blob> {
+  const response = await send(path, '*/*', options)
+  return response.blob()
 }

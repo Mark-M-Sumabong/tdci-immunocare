@@ -7,7 +7,8 @@ namespace ImmunoCare.Infrastructure.MedicalRequests;
 
 /// <summary>
 /// Adds the standard service types and packages (<see cref="StandardServiceCoverage"/>) a client is missing, by code.
-/// Runs without a current client, so it selects each client's rows explicitly.
+/// Runs without a current client, so it selects each client's rows explicitly. Step 4's document types follow
+/// (<see cref="StandardDocumentTypeSync"/>).
 /// </summary>
 internal sealed class StandardServiceCoverageSync(ImmunoCareDbContext db) : IStandardServiceCoverageSync
 {
@@ -40,11 +41,17 @@ internal sealed class StandardServiceCoverageSync(ImmunoCareDbContext db) : ISta
         var existingPackages = await db.MedicalPackages.IgnoreQueryFilters()
             .Where(p => p.ClientId == clientId).Select(p => p.Code).ToListAsync(cancellationToken);
         var missing = StandardServiceCoverage.Packages.Where(p => !existingPackages.Contains(p.Code)).ToList();
-        if (missing.Count == 0)
+        if (missing.Count > 0)
         {
-            return;
+            await AddPackagesAsync(clientId, missing, cancellationToken);
         }
 
+        // Step 4: the document types, and what the standard packages require (they need the packages first).
+        await StandardDocumentTypeSync.SyncClientAsync(db, clientId, cancellationToken);
+    }
+
+    private async Task AddPackagesAsync(int clientId, List<StandardPackage> missing, CancellationToken cancellationToken)
+    {
         var typeIds = await db.MedicalServiceTypes.IgnoreQueryFilters()
             .Where(s => s.ClientId == clientId).ToDictionaryAsync(s => s.Code, s => s.Id, cancellationToken);
         var purposeIds = await db.MedicalRequestPurposes.IgnoreQueryFilters()

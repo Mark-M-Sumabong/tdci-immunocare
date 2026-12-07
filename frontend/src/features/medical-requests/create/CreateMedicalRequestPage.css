@@ -269,8 +269,8 @@
   color: var(--green-600);
 }
 
-.schedule-recommendation__check--failed svg {
-  color: var(--red-600);
+.schedule-recommendation__checks {
+  margin-bottom: 14px;
 }
 
 .schedule-recommendation__suggestion {
@@ -290,4 +290,24 @@
   flex: none;
   margin-top: 3px;
   color: var(--blue-600);
+}
+
+/* Step 4's rail panel: Submission Readiness. */
+
+.submission-readiness__verdict {
+  margin: 0 0 8px;
+  font-weight: 600;
+  color: #92400e;
+}
+
+.submission-readiness__verdict--ready {
+  color: var(--green-600);
+}
+
+.submission-readiness__checks {
+  margin-bottom: 8px;
+}
+
+.submission-readiness__retry {
+  margin-bottom: 8px;
 }

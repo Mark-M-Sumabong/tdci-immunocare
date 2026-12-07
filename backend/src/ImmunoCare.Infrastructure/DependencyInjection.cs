@@ -4,6 +4,7 @@ using ImmunoCare.Application.Authentication;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.Dashboard;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Application.Storage;
 using ImmunoCare.Infrastructure.MedicalRequests;
 using ImmunoCare.Domain.Users;
 using ImmunoCare.Infrastructure.Auditing;
@@ -13,11 +14,13 @@ using ImmunoCare.Infrastructure.Context;
 using ImmunoCare.Infrastructure.Dashboard;
 using ImmunoCare.Infrastructure.Persistence;
 using ImmunoCare.Infrastructure.Persistence.Seeding;
+using ImmunoCare.Infrastructure.Storage;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 namespace ImmunoCare.Infrastructure;
@@ -121,6 +124,42 @@ public static class DependencyInjection
         services.AddScoped<IClinicAvailability, ClinicAvailabilityService>();
         services.AddScoped<IScheduleRecommendations, ScheduleRecommendationService>();
 
+        // Step 4: Review & Attach (section 13).
+        AddAttachmentStorage(services, configuration);
+        services.AddSingleton<IAttachmentScanner, AcceptAllScanner>(); // TODO(av-scan)
+        services.AddScoped<IAttachmentStore, AttachmentStore>();
+        services.AddScoped<IMedicalRequestAttachments, AttachmentService>();
+        services.AddScoped<ISubmissionReadiness, SubmissionReadinessService>();
+        services.AddScoped<IReviewDrafts, ReviewDraftService>();
+
         return services;
+    }
+
+    /// <summary>
+    /// The file storage chosen by Attachments:Storage:Provider (section 13.2). An unknown provider, or ObjectStorage
+    /// (not built yet), fails here at start-up. LocalDisk checks its folder when first used, so commands that never
+    /// touch files (e.g. --migrate) don't need it configured; the API resolves it at start-up.
+    /// </summary>
+    private static void AddAttachmentStorage(IServiceCollection services, IConfiguration configuration)
+    {
+        var options = configuration.GetSection(AttachmentStorageOptions.Section).Get<AttachmentStorageOptions>() ?? new AttachmentStorageOptions();
+        switch (options.Provider)
+        {
+            case AttachmentStorageOptions.Providers.LocalDisk:
+                services.AddSingleton<IFileStorage>(sp => new LocalDiskFileStorage(
+                    LocalDiskFileStorage.RootPathFrom(options), sp.GetRequiredService<ILogger<LocalDiskFileStorage>>()));
+                break;
+            case AttachmentStorageOptions.Providers.InMemory:
+                services.AddSingleton<IFileStorage, InMemoryFileStorage>();
+                break;
+            case AttachmentStorageOptions.Providers.ObjectStorage:
+                throw new InvalidOperationException(
+                    $"{AttachmentStorageOptions.Section}:Provider '{AttachmentStorageOptions.Providers.ObjectStorage}' is not available yet: it needs the "
+                    + "cloud provider's SDK, which hasn't been approved. Use LocalDisk on an encrypted volume.");
+            default:
+                throw new InvalidOperationException(
+                    $"{AttachmentStorageOptions.Section}:Provider must be {AttachmentStorageOptions.Providers.LocalDisk}, {AttachmentStorageOptions.Providers.ObjectStorage} "
+                    + $"or {AttachmentStorageOptions.Providers.InMemory}.");
+        }
     }
 }

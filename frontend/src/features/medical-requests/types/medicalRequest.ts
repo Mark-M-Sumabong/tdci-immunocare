@@ -1,6 +1,6 @@
 /**
  * The Create Medical Request API, exactly as docs/architecture/medical-request-draft.md defines it (section 4 for
- * Step 1, section 11.5 for Step 2, section 12.9 for Step 3).
+ * Step 1, section 11.5 for Step 2, section 12.9 for Step 3, section 13.10 for Step 4).
  * JSON is camelCase, enums are strings, dates are "yyyy-MM-dd" and instants ISO 8601 with an offset.
  */
 
@@ -103,7 +103,8 @@ export type NamedReference = { id: number; name: string }
 export type DraftView = DraftSaved & {
   requestType: MedicalRequestKind
   requestTypeOtherText: string | null
-  crewMember: { id: number; displayName: string }
+  /** `employeeNumber` was added for Step 4 (section 13.10). */
+  crewMember: { id: number; displayName: string; employeeNumber: string | null }
   purpose: NamedReference
   deployment: { id: number; vesselName: string; joiningDate: IsoDate; status: DeploymentStatus; label: string } | null
   priority: MedicalRequestPriority
@@ -133,6 +134,11 @@ export type DraftView = DraftSaved & {
   scheduleWarnings: ScheduleWarning[]
   /** Step 3 passes the advance rules except slot capacity: a reopened draft marks Step 3 as reached. */
   clinicScheduleComplete: boolean
+  // Step 4 (section 13.10).
+  attachments: AttachmentView[]
+  requiredDocuments: RequiredDocuments
+  /** Every readiness rule passes: a reopened draft marks Step 4 as done. */
+  reviewAttachComplete: boolean
 }
 
 /** Backend: CoverageType (the "Coverage & Entitlement" cards). */
@@ -231,6 +237,10 @@ export const FieldKey = {
   AppointmentDate: 'appointmentDate',
   AppointmentStartTime: 'appointmentStartTime',
   ScheduleWarningsAcknowledged: 'scheduleWarningsAcknowledged',
+  // Step 4 (section 13.10).
+  File: 'file',
+  DocumentTypeId: 'documentTypeId',
+  Readiness: 'readiness',
 } as const
 
 export type FieldKeyName = (typeof FieldKey)[keyof typeof FieldKey]
@@ -247,6 +257,14 @@ export const Limits = {
   OtherServiceText: 200,
   MinCompanySharePercent: 1,
   MaxCompanySharePercent: 99,
+} as const
+
+/** Step 4's upload limits, as the API checks them (section 13.3). */
+export const AttachmentLimits = {
+  MaxFileBytes: 10 * 1024 * 1024,
+  MaxFiles: 10,
+  /** The file picker's filter; the API decides by the file's content, not its name. */
+  Accept: '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png',
 } as const
 
 /** The `code` of a 409 problem (section 4.6). */
@@ -353,3 +371,76 @@ export type ScheduleRecommendation = {
   /** The earliest suitable slot; null when the schedule is optimal or nothing qualifies. */
   suggestion: { clinic: ClinicReference; date: IsoDate; startTime: string; explanation: string } | null
 }
+
+// Step 4: Review & Attach (section 13.10).
+
+/** GET .../lookups/document-types: one active document type. */
+export type DocumentTypeOption = { id: number; code: string; name: string }
+
+/** The code of the "Other" document type: new files fall back to it when nothing required is missing. */
+export const OTHER_DOCUMENT_TYPE = 'OTHER'
+
+/** The types the API detects (by the file's content, never its name). */
+export type AttachmentContentType = 'application/pdf' | 'image/jpeg' | 'image/png'
+
+/** An attachment as GET .../drafts/{id}/attachments lists it: never a storage key or a URL. */
+export type AttachmentView = {
+  id: number
+  /** Cleaned by the API, with the detected type's extension. */
+  fileName: string
+  contentType: AttachmentContentType
+  sizeBytes: number
+  documentType: DocumentTypeOption
+  includeInRequest: boolean
+  /** ISO 8601 instant. */
+  uploadedAt: string
+  /** This attachment's own concurrency token (not the request's): send it back with PATCH. */
+  version: number
+}
+
+/** PATCH .../drafts/{id}/attachments/{attachmentId} body, without `version`; a field left out is unchanged. */
+export type AttachmentChange = { documentTypeId?: number; includeInRequest?: boolean }
+
+/** GET .../drafts/{id}/required-documents: the package's required types and whether an included file of each exists. */
+export type RequiredDocuments = {
+  required: { documentType: DocumentTypeOption; attached: boolean }[]
+  missing: DocumentTypeOption[]
+  attachedCount: number
+  requiredCount: number
+}
+
+/** `disposition` of GET .../attachments/{attachmentId}/content: shown in the browser, or downloaded. */
+export type ContentDisposition = 'inline' | 'attachment'
+
+/** The keys of the readiness rules (section 13.9). */
+export type ReadinessRuleKey =
+  | 'request-details'
+  | 'service-coverage'
+  | 'clinic-schedule'
+  | 'clinic-active'
+  | 'slot-available'
+  | 'required-documents'
+  | 'company-requirements'
+  | 'remarks-length'
+
+/** Where a rule is fixed: the draft part of a wizard step. */
+export type ReadinessStep = 'requestDetails' | 'serviceCoverage' | 'clinicSchedule' | 'reviewAttach'
+
+/** One rule of GET .../drafts/{id}/readiness. `message` is English, from the API; null when the rule passed. */
+export type ReadinessRule = {
+  key: ReadinessRuleKey
+  step: ReadinessStep
+  passed: boolean
+  message: string | null
+  /** Required documents only. */
+  attached?: number
+  required?: number
+  /** Required documents only: the codes of the missing types. */
+  missing?: string[]
+}
+
+/** GET .../drafts/{id}/readiness: ready only when every rule passed. Worked out fresh on every call. */
+export type Readiness = { ready: boolean; rules: ReadinessRule[] }
+
+/** 200 from PUT .../drafts/{id}/review: the saved draft and its readiness now. */
+export type ReviewSaved = DraftSaved & { readiness: Readiness }

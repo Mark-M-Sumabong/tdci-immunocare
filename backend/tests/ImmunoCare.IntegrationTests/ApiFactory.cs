@@ -37,6 +37,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Cors:AllowedOrigins:0", FrontendOrigin);
         // Placeholder only: tests resolve persistence services but never open a connection.
         builder.UseSetting("ConnectionStrings:ImmunoCare", "Host=localhost;Database=immunocare_tests;Username=test;Password=test");
+        // Step 4: attachment files in memory, never on a disk.
+        builder.UseSetting("Attachments:Storage:Provider", "InMemory");
         builder.ConfigureTestServices(services =>
         {
             // No database in tests: access events are kept in memory, where tests can read them.

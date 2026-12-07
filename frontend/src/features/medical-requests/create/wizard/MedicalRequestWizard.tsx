@@ -37,10 +37,18 @@ function stepOf(part: FormPart): number {
  */
 export function MedicalRequestWizard({ wizard, onCancel, initialDraftId, canSave }: MedicalRequestWizardProps) {
   const form = useMedicalRequestForm()
-  // A reopened draft whose Step 2 or 3 is complete can go straight to it from the stepper (sections 11.9 and 12.9).
+  // A reopened draft whose Step 2 or 3 is complete can go straight to it from the stepper (sections 11.9 and 12.9);
+  // one whose Step 3 is complete opens on Step 4 (section 13.11). Reloading after a conflict stays on the step.
+  const firstLoad = useRef(true)
   const drafts = useDraftSaving(initialDraftId, (view) => {
+    const first = firstLoad.current
+    firstLoad.current = false
     if (view.clinicScheduleComplete) {
-      wizard.reach(stepOf('clinicSchedule'))
+      if (first) {
+        wizard.open(stepOf('reviewAttach'))
+      } else {
+        wizard.reach(stepOf('reviewAttach'))
+      }
     } else if (view.serviceCoverageComplete) {
       wizard.reach(stepOf('serviceCoverage'))
     }
@@ -108,7 +116,17 @@ export function MedicalRequestWizard({ wizard, onCancel, initialDraftId, canSave
     wizard.next()
   }
 
-  const busy = drafts.saving || drafts.loading || preparing
+  // Moving on waits for files still uploading on Step 4.
+  const busy = drafts.saving || drafts.loading || preparing || form.reviewAttach.uploading
+
+  /** Opens a step by id (Step 4's Edit links); only steps already reached. */
+  const goToStep = (stepId: string) => {
+    const index = wizardSteps.findIndex((step) => step.id === stepId)
+    if (index >= 0 && !busy) {
+      wizard.goTo(index)
+    }
+  }
+
   const draftPart = config.draftPart
   const saveAction: WizardAction | undefined =
     allowed && draftPart
@@ -180,7 +198,7 @@ export function MedicalRequestWizard({ wizard, onCancel, initialDraftId, canSave
         </p>
       ) : null}
       <div ref={stepArea} className="create-request__step">
-        <StepComponent />
+        <StepComponent goToStep={goToStep} />
       </div>
       <WizardFooter
         cancel={{ label: t('medicalRequests.create.actions.cancel'), onClick: () => (form.dirty ? setConfirmLeave(true) : onCancel()) }}

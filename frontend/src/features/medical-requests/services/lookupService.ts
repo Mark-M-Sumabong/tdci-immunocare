@@ -5,6 +5,7 @@ import type {
   CoverageDefault,
   DaySlots,
   DeploymentOption,
+  DocumentTypeOption,
   LookupOption,
   MonthAvailability,
   PackageDetails,
@@ -16,7 +17,8 @@ import { requestJson } from './http.ts'
 /**
  * The client's lists: for Step 1 purposes, requesting units and a crew member's current deployments; for Step 2
  * service types, the packages valid for a selection, a package's inclusions and the coverage policy default; for
- * Step 3 the clinics that can deliver the selection, a clinic's details, and its calendar and slots.
+ * Step 3 the clinics that can deliver the selection, a clinic's details, and its calendar and slots; for Step 4 the
+ * document types.
  */
 export interface LookupService {
   purposes(signal?: AbortSignal): Promise<LookupOption[]>
@@ -39,6 +41,8 @@ export interface LookupService {
   clinicAvailability(clinicId: number, month: string, draftId: number | null, signal?: AbortSignal): Promise<MonthAvailability>
   /** The day's slots; empty when the clinic is closed. */
   clinicSlots(clinicId: number, date: string, draftId: number | null, signal?: AbortSignal): Promise<DaySlots>
+  /** Active document types, in display order. */
+  documentTypes(signal?: AbortSignal): Promise<DocumentTypeOption[]>
 }
 
 export const apiLookupService: LookupService = {
@@ -68,4 +72,5 @@ export const apiLookupService: LookupService = {
     requestJson<MonthAvailability>(`/lookups/clinics/${clinicId}/availability`, { query: { month, draftId }, signal }),
   clinicSlots: (clinicId, date, draftId, signal) =>
     requestJson<DaySlots>(`/lookups/clinics/${clinicId}/slots`, { query: { date, draftId }, signal }),
+  documentTypes: (signal) => requestJson<DocumentTypeOption[]>('/lookups/document-types', { signal }),
 }

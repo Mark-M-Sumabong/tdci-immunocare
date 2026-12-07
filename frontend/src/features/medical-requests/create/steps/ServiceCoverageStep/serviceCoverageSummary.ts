@@ -18,7 +18,7 @@ export function serviceCoverageSummary({ values, lookups }: MedicalRequestForm):
         : t(`medicalRequests.create.serviceCoverage.coverage.${values.coverageType}.label`)
 
   return [
-    { label: t('medicalRequests.create.summary.services'), value: serviceNames.length > 0 ? serviceNames.join(', ') : empty },
+    { key: 'services', label: t('medicalRequests.create.summary.services'), value: serviceNames.length > 0 ? serviceNames.join(', ') : empty },
     { label: t('medicalRequests.create.summary.package'), value: values.package?.name ?? empty },
     { label: t('medicalRequests.create.summary.coverage'), value: coverage },
   ]

@@ -10,6 +10,7 @@ import type {
 } from '../../types/medicalRequest.ts'
 import type { DraftIdentity, FormPart, MedicalRequestValues } from './formModel.ts'
 import type { ClinicScheduleData } from './useClinicScheduleData.ts'
+import type { ReviewAttachData } from './useReviewAttachData.ts'
 
 /**
  * The lists the form chooses from. Purposes, units and service types load once; deployments load for the chosen
@@ -68,6 +69,8 @@ export type MedicalRequestForm = {
   serviceCoverage: ServiceCoverageData
   /** Step 3's warnings, search, calendar and its cache. */
   clinicSchedule: ClinicScheduleData
+  /** Step 4's files, required documents and readiness (loaded once Step 4 opens). */
+  reviewAttach: ReviewAttachData
   prefilled: Prefilled
   markPrefilled: (kind: keyof Prefilled) => void
   /** Today in the browser's time zone ("yyyy-MM-dd"): the earliest target date. */

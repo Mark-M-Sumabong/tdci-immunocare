@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { t } from '../../../../i18n/i18n.ts'
 import { ApiProblem } from '../../services/index.ts'
 import { describeProblem } from '../../services/http.ts'
-import type { DraftSaved, DraftView, FieldErrors, ServiceCoverageMode } from '../../types/medicalRequest.ts'
+import { FieldKey, type DraftSaved, type DraftView, type FieldErrors, type ServiceCoverageMode } from '../../types/medicalRequest.ts'
 import { writeDraftIdToUrl } from '../draftUrl.ts'
 import { focusFirstError, validateRequestDetails } from '../steps/RequestDetailsStep/requestDetailsSchema.ts'
 import { validateClinicSchedule } from '../steps/ClinicScheduleStep/clinicScheduleSchema.ts'
+import { validateReviewAttach } from '../steps/ReviewAttachStep/reviewAttachSchema.ts'
 import { validateServiceCoverage } from '../steps/ServiceCoverageStep/serviceCoverageSchema.ts'
 import {
   FORM_PARTS,
@@ -21,6 +22,8 @@ import { useMedicalRequestForm } from './MedicalRequestFormContext.ts'
 /** Something the user must know about the draft, shown above the step. */
 export type DraftProblem =
   | { kind: 'fix-fields'; message: string }
+  /** Step 4's Next: a readiness rule failed (the Submission Readiness panel shows which). */
+  | { kind: 'not-ready'; message: string }
   /** Someone saved the draft since it was loaded: offer to reload it. */
   | { kind: 'stale-version'; message: string }
   | { kind: 'not-a-draft'; message: string }
@@ -45,7 +48,7 @@ export type DraftSaving = {
    * Earlier parts with unsaved changes are saved first, in step order, since each step builds on the ones before.
    */
   save: (part: FormPart, mode: ServiceCoverageMode) => Promise<SaveResult>
-  /** Loads the saved draft again (after a stale-version conflict), dropping unsaved changes. */
+  /** Loads the saved draft again (after a stale-version conflict), dropping unsaved changes and reloading the files. */
   reload: () => void
 }
 
@@ -54,7 +57,14 @@ export function valuesFromDraft(view: DraftView): MedicalRequestValues {
   return {
     requestType: view.requestType,
     requestTypeOtherText: view.requestTypeOtherText ?? '',
-    crewMember: { id: view.crewMember.id, displayName: view.crewMember.displayName, employeeNumber: '', familyName: '', givenName: '', position: '' },
+    crewMember: {
+      id: view.crewMember.id,
+      displayName: view.crewMember.displayName,
+      employeeNumber: view.crewMember.employeeNumber ?? '',
+      familyName: '',
+      givenName: '',
+      position: '',
+    },
     purposeId: view.purpose.id,
     deploymentId: view.deployment?.id ?? null,
     priority: view.priority,
@@ -152,7 +162,7 @@ export function useDraftSaving(initialDraftId: number | null, onLoaded?: (view: 
   }
 
   const save = async (part: FormPart, mode: ServiceCoverageMode): Promise<SaveResult> => {
-    const { values, serviceCoverage, lookups, clinicSchedule } = form
+    const { values, serviceCoverage, lookups, clinicSchedule, reviewAttach } = form
     // The part itself, after the earlier ones with unsaved changes (Step 1 also when there is no draft yet).
     const parts = FORM_PARTS.slice(0, FORM_PARTS.indexOf(part) + 1).filter(
       (p) => p === part || form.dirtyParts[p] || (p === 'requestDetails' && form.draft === null),
@@ -169,7 +179,9 @@ export function useDraftSaving(initialDraftId: number | null, onLoaded?: (view: 
                 packages: serviceCoverage.packages,
                 loadingPackages: serviceCoverage.loadingPackages,
               })
-            : validateClinicSchedule(values, mode, clinicSchedule.warnings)
+            : p === 'clinicSchedule'
+              ? validateClinicSchedule(values, mode, clinicSchedule.warnings)
+              : validateReviewAttach(values)
       if (countFields(clientErrors) > 0) {
         showFieldErrors(clientErrors)
         return { saved: false, part: p }
@@ -189,9 +201,13 @@ export function useDraftSaving(initialDraftId: number | null, onLoaded?: (view: 
         } else if (identity && p === 'serviceCoverage') {
           const input = toServiceCoverageInput(values, lookups.serviceTypes)
           identity = identityOf(await services.drafts.updateServiceCoverage(identity.id, input, mode, identity.version))
-        } else if (identity) {
+        } else if (identity && p === 'clinicSchedule') {
           const saved = await services.drafts.updateClinicSchedule(identity.id, toClinicScheduleInput(values), mode, identity.version)
           clinicSchedule.setWarnings(saved.warnings)
+          identity = identityOf(saved)
+        } else if (identity) {
+          const saved = await services.drafts.updateReview(identity.id, values.remarks.trim() || null, mode, identity.version)
+          reviewAttach.setReadiness(saved.readiness)
           identity = identityOf(saved)
         }
         if (identity) {
@@ -214,7 +230,17 @@ export function useDraftSaving(initialDraftId: number | null, onLoaded?: (view: 
           }
           clinicSchedule.setWarnings(error.warnings)
         }
-        showFieldErrors(error.fieldErrors)
+        if (current === 'reviewAttach' && error.readiness) {
+          reviewAttach.setReadiness(error.readiness)
+        }
+        const { [FieldKey.Readiness]: notReady, ...fieldErrors } = error.fieldErrors
+        if (countFields(fieldErrors) === 0 && notReady?.length) {
+          // Nothing to fix on the screen's fields: the panel lists what to do.
+          form.setErrors({})
+          setProblem({ kind: 'not-ready', message: t('medicalRequests.create.problems.notReady') })
+          return { saved: false, part: current }
+        }
+        showFieldErrors(fieldErrors)
         return { saved: false, part: current }
       } else if (error.kind === 'conflict' && error.conflictCode === 'stale-version') {
         setProblem({ kind: 'stale-version', message: t('medicalRequests.create.problems.staleVersion') })
@@ -242,6 +268,7 @@ export function useDraftSaving(initialDraftId: number | null, onLoaded?: (view: 
     save,
     reload: () => {
       if (draft) {
+        form.reviewAttach.reload()
         setLoading(true)
         setLoadRequest((previous) => ({ id: draft.id, attempt: (previous?.attempt ?? 0) + 1 }))
       }

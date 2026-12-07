@@ -1,6 +1,7 @@
 using ImmunoCare.Api;
 using ImmunoCare.Api.Authentication;
 using ImmunoCare.Api.Hosting;
+using ImmunoCare.Application.Storage;
 using ImmunoCare.Infrastructure;
 
 const string CheckDatabaseFlag = "--check-database";
@@ -90,6 +91,9 @@ if (createUserArguments is not null)
 {
     return await CreateUserCommand.RunAsync(app.Services, createUserArguments);
 }
+
+// Step 4: the attachment storage is checked now (e.g. LocalDisk's RootPath), not at the first upload (section 13.2).
+app.Services.GetRequiredService<IFileStorage>();
 
 // Unhandled exceptions are logged with their trace id and answered with a generic 500 problem.
 app.UseExceptionHandler();

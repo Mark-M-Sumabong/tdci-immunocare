@@ -1,16 +1,21 @@
 import type {
+  AttachmentView,
   ClinicDetails,
   ClinicScheduleInput,
   CoverageDefault,
   CrewOption,
   DeploymentOption,
+  DocumentTypeOption,
   DraftInput,
   DraftSaved,
   DraftView,
   LookupOption,
   PackageDetails,
   PackageRecommendation,
+  Readiness,
+  ReadinessRule,
   Recommendation,
+  RequiredDocuments,
   ScheduleRecommendation,
   ServiceCoverageInput,
   ServiceTypeOption,
@@ -23,6 +28,8 @@ type StoredDraft = {
   input: DraftInput
   serviceCoverage: ServiceCoverageInput
   clinicSchedule: ClinicScheduleInput
+  /** With the file's bytes, and the name and size standing in for the API's SHA-256 duplicate check. */
+  attachments: { view: AttachmentView; blob: Blob; fingerprint: string }[]
   createdAt: string
   modifiedAt: string | null
 }
@@ -48,6 +55,8 @@ const NO_SERVICE_COVERAGE: ServiceCoverageInput = {
  * version is refused with the same 'stale-version' conflict as the API. Step 2 is stored as sent (the mocks don't
  * repeat the API's validation); the policy default is Company Covered, as for the demo client. Step 3's clinics are
  * open Monday to Saturday, 08:00–12:00 and 13:00–17:00 (Saturday mornings only), with 09:00 always full; no warnings.
+ * Step 4's uploads are checked by the browser's type and the file's size (the API reads the content); the PEME
+ * package requires four document types, and readiness checks that Steps 1–3 are filled in and those are attached.
  */
 export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } = {}): MedicalRequestServices {
   const delayMs = options.delayMs ?? 0
@@ -55,6 +64,7 @@ export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } 
   const drafts = new Map<number, StoredDraft>()
   let nextId = 1000
   let nextNumber = 1
+  let nextAttachmentId = 1
 
   const wait = async <T>(value: () => T, signal?: AbortSignal): Promise<T> => {
     if (delayMs > 0) {
@@ -91,7 +101,7 @@ export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } 
       ...saved,
       requestType: input.requestType ?? 'MedicalService',
       requestTypeOtherText: input.requestTypeOtherText,
-      crewMember: { id: input.crewMemberId ?? 0, displayName: member?.displayName ?? '' },
+      crewMember: { id: input.crewMemberId ?? 0, displayName: member?.displayName ?? '', employeeNumber: member?.employeeNumber ?? null },
       purpose: named(MOCK_PURPOSES, input.purposeId),
       deployment: deployment && {
         id: deployment.id,
@@ -120,7 +130,67 @@ export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } 
       scheduleWarningsAcknowledged: false,
       scheduleWarnings: [],
       clinicScheduleComplete: clinic !== null && clinicSchedule.appointmentStartTime !== null,
+      attachments: stored(id).attachments.map((a) => a.view),
+      requiredDocuments: requiredDocuments(id),
+      reviewAttachComplete: readiness(id, input.remarks).ready,
     }
+  }
+
+  const requiredDocuments = (id: number): RequiredDocuments => {
+    const { serviceCoverage, attachments } = stored(id)
+    const pkg = MOCK_PACKAGES.find((p) => p.id === serviceCoverage.packageId)
+    const types = pkg?.name === PEME_PACKAGE_NAME ? MOCK_DOCUMENT_TYPES.filter((t) => t.code !== 'OTHER') : []
+    const required = types.map((documentType) => ({
+      documentType,
+      attached: attachments.some((a) => a.view.includeInRequest && a.view.documentType.id === documentType.id),
+    }))
+    return {
+      required,
+      missing: required.filter((r) => !r.attached).map((r) => r.documentType),
+      attachedCount: required.filter((r) => r.attached).length,
+      requiredCount: required.length,
+    }
+  }
+
+  const readiness = (id: number, remarks: string | null): Readiness => {
+    const { input, serviceCoverage, clinicSchedule } = stored(id)
+    const documents = requiredDocuments(id)
+    const rule = (key: ReadinessRule['key'], step: ReadinessRule['step'], passed: boolean, message: string): ReadinessRule => ({
+      key,
+      step,
+      passed,
+      message: passed ? null : message,
+    })
+    const rules: ReadinessRule[] = [
+      rule('request-details', 'requestDetails', input.crewMemberId !== null && input.purposeId !== null, 'Complete the request details (Step 1).'),
+      rule('service-coverage', 'serviceCoverage', serviceCoverage.coverageType !== null, 'Complete the services and coverage (Step 2).'),
+      rule('clinic-schedule', 'clinicSchedule', clinicSchedule.appointmentStartTime !== null, 'Complete the clinic and schedule (Step 3).'),
+      rule('clinic-active', 'clinicSchedule', clinicSchedule.clinicId !== null, 'No clinic is chosen yet.'),
+      {
+        ...rule('required-documents', 'reviewAttach', documents.missing.length === 0, `Attach the required documents: ${documents.missing.map((m) => m.name).join(', ')}.`),
+        attached: documents.attachedCount,
+        required: documents.requiredCount,
+        missing: documents.missing.map((m) => m.code),
+      },
+      rule('slot-available', 'clinicSchedule', clinicSchedule.appointmentStartTime !== null, 'Choose an appointment date and time.'),
+      rule('company-requirements', 'serviceCoverage', true, ''),
+    ]
+    if ((remarks?.trim().length ?? 0) > 500) {
+      rules.push(rule('remarks-length', 'reviewAttach', false, 'At most 500 characters.'))
+    }
+    return { ready: rules.every((r) => r.passed), rules }
+  }
+
+  const attachment = (draftId: number, attachmentId: number) => {
+    const found = stored(draftId).attachments.find((a) => a.view.id === attachmentId)
+    if (!found) {
+      throw new ApiProblem('not-found', 404, 'This draft or file is not available.')
+    }
+    return found
+  }
+
+  const refuse = (code: string, field: string, message: string): never => {
+    throw new ApiProblem('validation', 400, 'One or more validation errors occurred.', { code, fieldErrors: { [field]: [message] } })
   }
 
   const visible = (crewMemberId: number, purposeId: number) => {
@@ -202,6 +272,7 @@ export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } 
           }
           return { month, days }
         }, signal),
+      documentTypes: (signal) => wait(() => MOCK_DOCUMENT_TYPES, signal),
       clinicSlots: (clinicId, date, _draftId, signal) =>
         wait(() => {
           mockClinic(clinicId)
@@ -253,6 +324,7 @@ export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } 
             input,
             serviceCoverage: NO_SERVICE_COVERAGE,
             clinicSchedule: NO_CLINIC_SCHEDULE,
+            attachments: [],
             createdAt: new Date().toISOString(),
             modifiedAt: null,
           })
@@ -283,6 +355,77 @@ export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } 
           return { ...saved, warnings: [] }
         }, signal),
       get: (id, signal) => wait(() => view(id), signal),
+      updateReview: (id, remarks, mode, version, signal) =>
+        wait(() => {
+          const draft = stored(id)
+          checkVersion(draft, version)
+          if ((remarks?.trim().length ?? 0) > 500) {
+            refuse('invalid', 'remarks', 'At most 500 characters.')
+          }
+          const check = readiness(id, remarks)
+          if (mode === 'advance' && !check.ready) {
+            throw new ApiProblem('validation', 400, 'One or more validation errors occurred.', {
+              fieldErrors: { readiness: ["The request isn't ready for submission yet."] },
+              readiness: check,
+            })
+          }
+          const saved = { ...draft.saved, version: version + 1 }
+          drafts.set(id, { ...draft, saved, input: { ...draft.input, remarks: remarks?.trim() || null }, modifiedAt: new Date().toISOString() })
+          return { ...saved, readiness: check }
+        }, signal),
+      readiness: (id, signal) => wait(() => readiness(id, stored(id).input.remarks), signal),
+    },
+    attachments: {
+      list: (draftId, signal) => wait(() => stored(draftId).attachments.map((a) => a.view), signal),
+      requiredDocuments: (draftId, signal) => wait(() => requiredDocuments(draftId), signal),
+      upload: (draftId, file, documentTypeId, includeInRequest, signal) =>
+        wait(() => {
+          const draft = stored(draftId)
+          const contentType = file.type === 'application/pdf' || file.type === 'image/jpeg' || file.type === 'image/png' ? file.type : null
+          const fingerprint = `${file.name}:${file.size}`
+          if (file.size === 0) refuse('file-empty', 'file', 'The file is empty.')
+          if (file.size > 10 * 1024 * 1024) refuse('file-too-large', 'file', 'The file is larger than 10 MB.')
+          if (draft.attachments.length >= 10) refuse('too-many-files', 'file', 'A request can have at most 10 attachments.')
+          if (contentType === null) return refuse('file-type', 'file', 'Only PDF, JPG and PNG files can be attached.')
+          if (draft.attachments.some((a) => a.fingerprint === fingerprint)) refuse('file-duplicate', 'file', 'This file is already attached.')
+          const documentType = MOCK_DOCUMENT_TYPES.find((t) => t.id === documentTypeId)
+          if (!documentType) return refuse('document-type', 'documentTypeId', 'This document type is not available.')
+          const view: AttachmentView = {
+            id: nextAttachmentId++,
+            fileName: file.name,
+            contentType,
+            sizeBytes: file.size,
+            documentType,
+            includeInRequest,
+            uploadedAt: new Date().toISOString(),
+            version: 1,
+          }
+          drafts.set(draftId, { ...draft, attachments: [...draft.attachments, { view, blob: file, fingerprint }] })
+          return view
+        }, signal),
+      update: (draftId, attachmentId, change, version, signal) =>
+        wait(() => {
+          const draft = stored(draftId)
+          const found = attachment(draftId, attachmentId)
+          if (found.view.version !== version) {
+            throw new ApiProblem('conflict', 409, 'This file was changed since you loaded it. Reload the list to see the latest version.', {
+              conflictCode: 'stale-version',
+              code: 'stale-version',
+            })
+          }
+          const documentType =
+            change.documentTypeId === undefined ? found.view.documentType : MOCK_DOCUMENT_TYPES.find((t) => t.id === change.documentTypeId)
+          if (!documentType) return refuse('document-type', 'documentTypeId', 'This document type is not available.')
+          const view = { ...found.view, documentType, includeInRequest: change.includeInRequest ?? found.view.includeInRequest, version: version + 1 }
+          drafts.set(draftId, { ...draft, attachments: draft.attachments.map((a) => (a.view.id === attachmentId ? { ...a, view } : a)) })
+          return view
+        }, signal),
+      remove: (draftId, attachmentId, signal) =>
+        wait(() => {
+          const draft = stored(draftId)
+          drafts.set(draftId, { ...draft, attachments: draft.attachments.filter((a) => a.view.id !== attachmentId) })
+        }, signal),
+      content: (draftId, attachmentId, _disposition, signal) => wait(() => attachment(draftId, attachmentId).blob, signal),
     },
   }
 }
@@ -291,6 +434,14 @@ function named(options: LookupOption[], id: number | null) {
   const found = options.find((o) => o.id === id)
   return { id: id ?? 0, name: found?.name ?? '' }
 }
+
+const MOCK_DOCUMENT_TYPES: DocumentTypeOption[] = [
+  { id: 1, code: 'CREW_INFO_SHEET', name: 'Crew Information Sheet' },
+  { id: 2, code: 'PREVIOUS_MEDICAL_RECORD', name: 'Previous Medical Record' },
+  { id: 3, code: 'VALID_ID_PASSPORT', name: 'Valid ID / Passport' },
+  { id: 4, code: 'VACCINATION_RECORD', name: 'Vaccination Record' },
+  { id: 5, code: 'OTHER', name: 'Other' },
+]
 
 const MOCK_CREW: CrewOption[] = [
   { id: 458, employeeNumber: 'CRW-01458', familyName: 'Santos', givenName: 'Jhiron', position: 'Able Seaman', displayName: 'Santos, Jhiron (Crew ID: CRW-01458)' },

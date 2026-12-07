@@ -18,7 +18,7 @@ export function requestDetailsSummary({ values, lookups }: MedicalRequestForm): 
   return [
     { label: t('medicalRequests.create.summary.requestType'), value: requestType },
     { label: t('medicalRequests.create.summary.crew'), value: values.crewMember?.displayName ?? empty },
-    { label: t('medicalRequests.create.summary.purpose'), value: purpose?.name ?? empty },
+    { key: 'purpose', label: t('medicalRequests.create.summary.purpose'), value: purpose?.name ?? empty },
     { label: t('medicalRequests.create.summary.deployment'), value: deployment ? formatDeployment(deployment) : empty },
     { label: t('medicalRequests.create.summary.priority'), value: t(`medicalRequests.create.details.priority.${values.priority}`) },
     { label: t('medicalRequests.create.summary.requestingUnit'), value: unit?.name ?? empty },

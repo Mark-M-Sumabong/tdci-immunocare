@@ -33,3 +33,6 @@ Thumbs.db
 # Test / coverage output
 coverage/
 TestResults/
+
+# Attachment files, if Attachments:Storage:LocalDisk:RootPath ever points inside the repository
+.data/

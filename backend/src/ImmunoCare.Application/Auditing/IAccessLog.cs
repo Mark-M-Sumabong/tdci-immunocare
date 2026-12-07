@@ -33,6 +33,12 @@ public static class AccessEvents
 
     /// <summary>A medical request (draft) was opened; SubjectIds is its crew member.</summary>
     public const string MedicalRequestViewed = "medical-request.viewed";
+
+    /// <summary>A draft's attachment was shown in the browser (Step 4); SubjectIds is the crew member. The file name is never logged.</summary>
+    public const string AttachmentViewed = "medical-request.attachment-viewed";
+
+    /// <summary>A draft's attachment was downloaded (Step 4); SubjectIds is the crew member. The file name is never logged.</summary>
+    public const string AttachmentDownloaded = "medical-request.attachment-downloaded";
 }
 
 /// <param name="Event">One of <see cref="AccessEvents"/>.</param>

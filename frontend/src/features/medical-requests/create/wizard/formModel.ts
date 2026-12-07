@@ -84,11 +84,20 @@ export type MedicalRequestValues = RequestDetailsValues & ServiceCoverageValues 
 
 export const EMPTY_VALUES: MedicalRequestValues = { ...EMPTY_REQUEST_DETAILS, ...EMPTY_SERVICE_COVERAGE, ...EMPTY_CLINIC_SCHEDULE }
 
-/** The parts of the form that are saved separately: each wizard step that saves the draft has its own endpoint. */
-export type FormPart = 'requestDetails' | 'serviceCoverage' | 'clinicSchedule'
+/**
+ * The parts of the form that are saved separately: each wizard step that saves the draft has its own endpoint. Step 4
+ * (`reviewAttach`) saves the remarks with PUT .../review; its files are saved as they are added (section 13.11).
+ */
+export type FormPart = 'requestDetails' | 'serviceCoverage' | 'clinicSchedule' | 'reviewAttach'
 
 /** The parts in step order: saving one saves the earlier parts first when they have unsaved changes. */
-export const FORM_PARTS: readonly FormPart[] = ['requestDetails', 'serviceCoverage', 'clinicSchedule']
+export const FORM_PARTS: readonly FormPart[] = ['requestDetails', 'serviceCoverage', 'clinicSchedule', 'reviewAttach']
+
+/**
+ * Parts that another part's save also saves: Step 1's PUT sends the remarks, which Step 4 edits too. So a remarks-only
+ * change is saved by Step 4 without resending Step 1, and Step 1's save leaves no unsaved remarks behind.
+ */
+export const ALSO_SAVES: Partial<Record<FormPart, readonly FormPart[]>> = { requestDetails: ['reviewAttach'] }
 
 /** Which part each value belongs to, so a change marks only that part as unsaved. */
 export const PART_OF: Record<keyof MedicalRequestValues, FormPart> = {
@@ -100,7 +109,8 @@ export const PART_OF: Record<keyof MedicalRequestValues, FormPart> = {
   priority: 'requestDetails',
   requestingUnitId: 'requestDetails',
   targetCompletionDate: 'requestDetails',
-  remarks: 'requestDetails',
+  // Shown on Steps 1 and 4; saved by either (ALSO_SAVES).
+  remarks: 'reviewAttach',
   serviceTypeIds: 'serviceCoverage',
   otherServiceText: 'serviceCoverage',
   package: 'serviceCoverage',

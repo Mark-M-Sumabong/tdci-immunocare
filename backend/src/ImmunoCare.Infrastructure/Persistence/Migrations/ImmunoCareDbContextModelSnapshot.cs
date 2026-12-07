@@ -710,6 +710,56 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ImmunoCare.Domain.Medical.DocumentType", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId", "Code")
+                        .IsUnique();
+
+                    b.ToTable("DocumentTypes", t =>
+                        {
+                            t.HasCheckConstraint("CK_DocumentTypes_Code", "\"Code\" ~ '^[A-Z0-9_]+$'");
+                        });
+                });
+
             modelBuilder.Entity("ImmunoCare.Domain.Medical.MedicalCase", b =>
                 {
                     b.Property<int>("Id")
@@ -1123,6 +1173,102 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ImmunoCare.Domain.Medical.MedicalRequestAttachment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("DeletedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DocumentTypeId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IncludeInRequest")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<int>("MedicalRequestId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(130)
+                        .HasColumnType("character varying(130)");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .IsFixedLength();
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StorageKey")
+                        .IsUnique();
+
+                    b.HasIndex("ClientId", "DocumentTypeId");
+
+                    b.HasIndex("ClientId", "MedicalRequestId", "Sha256")
+                        .IsUnique()
+                        .HasDatabaseName("IX_MedicalRequestAttachments_Active")
+                        .HasFilter("\"DeletedAt\" IS NULL");
+
+                    b.ToTable("MedicalRequestAttachments", t =>
+                        {
+                            t.HasCheckConstraint("CK_MedicalRequestAttachments_ContentType", "\"ContentType\" IN ('application/pdf', 'image/jpeg', 'image/png')");
+
+                            t.HasCheckConstraint("CK_MedicalRequestAttachments_Deleted", "\"DeletedBy\" IS NULL OR \"DeletedAt\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_MedicalRequestAttachments_OriginalFileName", "length(btrim(\"OriginalFileName\")) > 0");
+
+                            t.HasCheckConstraint("CK_MedicalRequestAttachments_Sha256", "\"Sha256\" ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("CK_MedicalRequestAttachments_SizeBytes", "\"SizeBytes\" BETWEEN 1 AND 10485760");
+                        });
+                });
+
             modelBuilder.Entity("ImmunoCare.Domain.Medical.MedicalRequestPurpose", b =>
                 {
                     b.Property<int>("Id")
@@ -1276,6 +1422,45 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_MedicalServiceTypes_Code", "\"Code\" ~ '^[A-Z0-9-]+$'");
                         });
+                });
+
+            modelBuilder.Entity("ImmunoCare.Domain.Medical.PackageRequiredDocumentType", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DocumentTypeId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PackageId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId", "DocumentTypeId");
+
+                    b.HasIndex("ClientId", "PackageId", "DocumentTypeId")
+                        .IsUnique();
+
+                    b.ToTable("PackageRequiredDocumentTypes");
                 });
 
             modelBuilder.Entity("ImmunoCare.Domain.Medical.RequestingUnit", b =>
@@ -2024,6 +2209,15 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("ImmunoCare.Domain.Medical.DocumentType", b =>
+                {
+                    b.HasOne("ImmunoCare.Domain.Clients.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ImmunoCare.Domain.Medical.MedicalCase", b =>
                 {
                     b.HasOne("ImmunoCare.Domain.Clients.Client", null)
@@ -2166,6 +2360,33 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.Navigation("CrewMember");
                 });
 
+            modelBuilder.Entity("ImmunoCare.Domain.Medical.MedicalRequestAttachment", b =>
+                {
+                    b.HasOne("ImmunoCare.Domain.Clients.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ImmunoCare.Domain.Medical.DocumentType", "DocumentType")
+                        .WithMany()
+                        .HasForeignKey("ClientId", "DocumentTypeId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ImmunoCare.Domain.Medical.MedicalRequest", "MedicalRequest")
+                        .WithMany()
+                        .HasForeignKey("ClientId", "MedicalRequestId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DocumentType");
+
+                    b.Navigation("MedicalRequest");
+                });
+
             modelBuilder.Entity("ImmunoCare.Domain.Medical.MedicalRequestPurpose", b =>
                 {
                     b.HasOne("ImmunoCare.Domain.Clients.Client", null)
@@ -2205,6 +2426,33 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ClientId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ImmunoCare.Domain.Medical.PackageRequiredDocumentType", b =>
+                {
+                    b.HasOne("ImmunoCare.Domain.Clients.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ImmunoCare.Domain.Medical.DocumentType", "DocumentType")
+                        .WithMany()
+                        .HasForeignKey("ClientId", "DocumentTypeId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ImmunoCare.Domain.Medical.MedicalPackage", "Package")
+                        .WithMany()
+                        .HasForeignKey("ClientId", "PackageId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("DocumentType");
+
+                    b.Navigation("Package");
                 });
 
             modelBuilder.Entity("ImmunoCare.Domain.Medical.RequestingUnit", b =>

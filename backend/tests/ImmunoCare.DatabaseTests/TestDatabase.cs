@@ -124,6 +124,8 @@ public sealed class TestDatabase : IAsyncLifetime
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 [$"ConnectionStrings:{DependencyInjection.ConnectionStringName}"] = connectionString,
+                // Step 4: files in memory (one store per service provider), never on a disk.
+                ["Attachments:Storage:Provider"] = "InMemory",
             })
             .Build();
         return new ServiceCollection().AddLogging().AddInfrastructure(configuration).BuildServiceProvider();

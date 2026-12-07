@@ -31,6 +31,7 @@ public sealed class MedicalRequestEndpointTests(ApiFactory factory) : IClassFixt
     private readonly FakeLookups lookups = new();
     private readonly FakeServiceCoverageStore serviceCoverage = new();
     private readonly FakeClinicScheduleStore clinicSchedule = new(DraftId);
+    private readonly FakeAttachmentStore attachments = new(DraftId);
 
     private WebApplicationFactory<Program> Host() =>
         factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
@@ -40,6 +41,7 @@ public sealed class MedicalRequestEndpointTests(ApiFactory factory) : IClassFixt
             services.AddScoped<IMedicalRequestRecommendations, FakeRecommendations>();
             services.AddScoped<IServiceCoverageStore>(_ => serviceCoverage);
             services.AddScoped<IClinicScheduleStore>(_ => clinicSchedule);
+            services.AddScoped<IAttachmentStore>(_ => attachments);
         }));
 
     private static RecordingAccessLog Log(WebApplicationFactory<Program> host) => host.Services.GetRequiredService<RecordingAccessLog>();
@@ -416,6 +418,7 @@ public sealed class MedicalRequestEndpointTests(ApiFactory factory) : IClassFixt
             true);
         // Friday 27 February 2026: two days before the fake draft's joining date.
         clinicSchedule.Saved = (FakeClinicScheduleStore.HealthFirst, new DateOnly(2026, 2, 27), new TimeOnly(9, 0));
+        attachments.Attach(1);
         using var client = Creator(host);
 
         var draft = await client.GetFromJsonAsync<JsonElement>($"/api/medical-requests/drafts/{DraftId}");
@@ -440,6 +443,11 @@ public sealed class MedicalRequestEndpointTests(ApiFactory factory) : IClassFixt
         Assert.Equal(ScheduleWarnings.CloseToJoining, Assert.Single(draft.GetProperty("scheduleWarnings").EnumerateArray()).GetProperty("code").GetString());
         Assert.False(draft.GetProperty("scheduleWarningsAcknowledged").GetBoolean());
         Assert.False(draft.GetProperty("clinicScheduleComplete").GetBoolean());
+        // Step 4 (section 13.10).
+        Assert.Equal("CRW-01458", draft.GetProperty("crewMember").GetProperty("employeeNumber").GetString());
+        Assert.Equal("Crew Information Sheet", Assert.Single(draft.GetProperty("attachments").EnumerateArray()).GetProperty("documentType").GetProperty("name").GetString());
+        Assert.Equal((1, 4), (draft.GetProperty("requiredDocuments").GetProperty("attachedCount").GetInt32(), draft.GetProperty("requiredDocuments").GetProperty("requiredCount").GetInt32()));
+        Assert.False(draft.GetProperty("reviewAttachComplete").GetBoolean());
         var entry = Assert.Single(Log(host).Entries);
         Assert.Equal((AccessEvents.MedicalRequestViewed, SubjectTypes.CrewMember), (entry.Event, entry.SubjectType));
         Assert.Equal([Crew], entry.SubjectIds!);
@@ -495,7 +503,7 @@ public sealed class MedicalRequestEndpointTests(ApiFactory factory) : IClassFixt
         884213,
         MedicalRequestKind.MedicalService,
         null,
-        new CrewReference(Crew, "Santos, Jhiron (Crew ID: CRW-01458)"),
+        new CrewReference(Crew, "Santos, Jhiron (Crew ID: CRW-01458)", "CRW-01458"),
         new NamedReference(Purpose, "PEME (Pre-Employment Medical Examination)"),
         new DeploymentReference(Deployment, "MV Ocean Star", new DateOnly(2026, 3, 15), DeploymentStatus.Planned, "MV Ocean Star / Joining – Mar 15, 2026"),
         MedicalRequestPriority.Standard,

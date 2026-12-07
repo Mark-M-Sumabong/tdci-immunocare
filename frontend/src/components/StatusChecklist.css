@@ -1,0 +1,52 @@
+.status-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.status-checklist__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.status-checklist__icon {
+  flex: none;
+  margin-top: 2px;
+}
+
+.status-checklist__item--passed .status-checklist__icon {
+  color: var(--teal-500);
+}
+
+.status-checklist__item--failed .status-checklist__icon {
+  color: var(--red-600);
+}
+
+.status-checklist__item--pending .status-checklist__icon {
+  color: var(--muted);
+}
+
+.status-checklist__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.status-checklist__detail {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.status-checklist__item--failed .status-checklist__detail {
+  color: #991b1b;
+}
+
+.status-checklist__action {
+  flex: none;
+  font-size: 13px;
+}

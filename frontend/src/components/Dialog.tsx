@@ -7,13 +7,15 @@ type DialogProps = {
   children: ReactNode
   /** Buttons for the footer, e.g. Cancel and Save. */
   actions: ReactNode
+  /** "wide" for content that needs room, e.g. a file preview (default 520px). */
+  size?: 'default' | 'wide'
 }
 
 /**
  * A modal dialog on the browser's own <dialog> element: it keeps keyboard focus inside, closes on Escape,
  * and hides the page behind it from screen readers. Render it to open it; unmount it to close it.
  */
-export function Dialog({ title, onClose, children, actions }: DialogProps) {
+export function Dialog({ title, onClose, children, actions, size = 'default' }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
@@ -26,7 +28,7 @@ export function Dialog({ title, onClose, children, actions }: DialogProps) {
   return (
     <dialog
       ref={dialog}
-      className="dialog"
+      className={size === 'wide' ? 'dialog dialog--wide' : 'dialog'}
       aria-labelledby={titleId}
       onCancel={(event) => {
         // Escape: let React decide (unmounting closes the dialog).

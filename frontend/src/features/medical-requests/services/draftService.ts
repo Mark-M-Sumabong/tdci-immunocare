@@ -4,6 +4,8 @@ import type {
   DraftInput,
   DraftSaved,
   DraftView,
+  Readiness,
+  ReviewSaved,
   ServiceCoverageInput,
   ServiceCoverageMode,
 } from '../types/medicalRequest.ts'
@@ -32,6 +34,13 @@ export interface DraftService {
     signal?: AbortSignal,
   ): Promise<ClinicScheduleSaved>
   get(id: number, signal?: AbortSignal): Promise<DraftView>
+  /**
+   * Saves Step 4's remarks (the same field as Step 1's) with the request's `version`. In 'advance' mode every readiness
+   * rule must pass first; otherwise nothing is saved and the 400's ApiProblem carries `readiness`.
+   */
+  updateReview(id: number, remarks: string | null, mode: ServiceCoverageMode, version: number, signal?: AbortSignal): Promise<ReviewSaved>
+  /** The saved draft's submission readiness, worked out now. */
+  readiness(id: number, signal?: AbortSignal): Promise<Readiness>
 }
 
 export const apiDraftService: DraftService = {
@@ -43,4 +52,7 @@ export const apiDraftService: DraftService = {
   updateClinicSchedule: (id, input, mode, version, signal) =>
     requestJson<ClinicScheduleSaved>(`/drafts/${id}/clinic-schedule`, { method: 'PUT', body: { ...input, mode, version }, signal }),
   get: (id, signal) => requestJson<DraftView>(`/drafts/${id}`, { signal }),
+  updateReview: (id, remarks, mode, version, signal) =>
+    requestJson<ReviewSaved>(`/drafts/${id}/review`, { method: 'PUT', body: { remarks, mode, version }, signal }),
+  readiness: (id, signal) => requestJson<Readiness>(`/drafts/${id}/readiness`, { signal }),
 }

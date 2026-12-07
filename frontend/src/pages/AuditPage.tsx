@@ -41,6 +41,8 @@ const EVENT_LABELS: Record<string, string> = {
   'access.denied': 'Was refused access',
   'crew.searched': 'Searched crew',
   'medical-request.viewed': 'Opened a medical request',
+  'medical-request.attachment-viewed': 'Viewed a request attachment',
+  'medical-request.attachment-downloaded': 'Downloaded a request attachment',
 }
 
 /** Tables in the change history (entity types), with a label for the screen. */
@@ -52,6 +54,7 @@ const RECORD_LABELS: Record<string, string> = {
   CrewMembers: 'Crew member',
   Clinics: 'Clinic',
   MedicalRequests: 'Medical request',
+  MedicalRequestAttachments: 'Medical request attachment',
   Appointments: 'Appointment',
   MedicalCases: 'Medical case',
   MedicalCertificates: 'Medical certificate',

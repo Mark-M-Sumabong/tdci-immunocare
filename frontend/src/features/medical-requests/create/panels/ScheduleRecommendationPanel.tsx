@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { CalendarClock, Check, CircleCheck, CircleX, Sparkles } from 'lucide-react'
+import { CalendarClock, Check, Sparkles } from 'lucide-react'
 import { monthOf } from '../../../../components/calendar/calendarDates.ts'
 import { Panel } from '../../../../components/Panel.tsx'
+import { StatusChecklist } from '../../../../components/StatusChecklist.tsx'
 import { t } from '../../../../i18n/i18n.ts'
 import type { ScheduleRecommendation } from '../../types/medicalRequest.ts'
 import { formatDate, formatTime } from '../format.ts'
@@ -88,20 +89,14 @@ export function ScheduleRecommendationPanel() {
             </p>
             {!noSchedule ? <p className="ai-assist__basis">{t('medicalRequests.create.clinicSchedule.recommendation.basedOnSaved')}</p> : null}
             {recommendation.checks.length > 0 ? (
-              <ul className="ai-assist__items">
-                {recommendation.checks.map((check) => (
-                  <li key={check.code} className={`ai-assist__item${check.ok ? '' : ' schedule-recommendation__check--failed'}`}>
-                    {check.ok ? <CircleCheck size={16} aria-hidden="true" /> : <CircleX size={16} aria-hidden="true" />}
-                    <span>
-                      {check.text}
-                      <span className="visually-hidden">
-                        {' '}
-                        ({t(check.ok ? 'medicalRequests.create.clinicSchedule.recommendation.met' : 'medicalRequests.create.clinicSchedule.recommendation.notMet')})
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <StatusChecklist
+                className="schedule-recommendation__checks"
+                items={recommendation.checks.map((check) => ({ id: check.code, label: check.text, status: check.ok ? 'passed' : 'failed' }))}
+                statusText={{
+                  passed: t('medicalRequests.create.clinicSchedule.recommendation.met'),
+                  failed: t('medicalRequests.create.clinicSchedule.recommendation.notMet'),
+                }}
+              />
             ) : null}
             {suggestion ? (
               <div className="schedule-recommendation__suggestion">

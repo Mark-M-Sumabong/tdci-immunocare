@@ -130,7 +130,7 @@ internal sealed class MedicalRequestDraftStore(
             draft.Version,
             draft.RequestType,
             draft.RequestTypeOtherText,
-            new CrewReference(draft.CrewMemberId, MedicalRequestDisplay.CrewMember(row.FamilyName, row.GivenName, row.EmployeeNumber)),
+            new CrewReference(draft.CrewMemberId, MedicalRequestDisplay.CrewMember(row.FamilyName, row.GivenName, row.EmployeeNumber), row.EmployeeNumber),
             new NamedReference(draft.PurposeId, row.PurposeName),
             row.Deployment is { } d
                 ? new DeploymentReference(d.Id, d.VesselName, d.JoiningDate, d.Status, MedicalRequestDisplay.Deployment(d.VesselName, d.Status, d.JoiningDate))

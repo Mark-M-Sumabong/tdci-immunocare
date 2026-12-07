@@ -12,6 +12,8 @@ export type MedicalRequestWizard = {
   goTo: (index: number) => void
   /** Marks steps up to `index` as reached (e.g. those a reopened draft has completed). */
   reach: (index: number) => void
+  /** Reaches and shows a step (e.g. Step 4 for a reopened draft whose Step 3 is complete). */
+  open: (index: number) => void
 }
 
 /**
@@ -40,5 +42,10 @@ export function useMedicalRequestWizard(stepCount: number): MedicalRequestWizard
       }
     },
     reach: (index) => setReachedIndex((reached) => Math.max(reached, Math.min(index, lastIndex))),
+    open: (index) => {
+      const target = Math.max(0, Math.min(index, lastIndex))
+      setReachedIndex((reached) => Math.max(reached, target))
+      setCurrentIndex(target)
+    },
   }
 }

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Contract accepted with the proposed answers to section 7 (2026-12-05). Modules 1–2 committed in b466eb5, Module 3 (API) in 96501fa, Module 4 in 587f948, Module 5 in c58f25b, Module 6 in ca24fd2. Module 7 in 7952473: Step 1 complete. **Step 2 (Service & Coverage): contract in section 11, accepted with the proposed answers to 11.10 (2026-12-06). Module 1 (domain and application) committed in 307947e. Module 2 (database) committed in 9bb521d. Module 3 (API) committed in 7119df4, Module 4 (shared components) in 6a0853d. Module 5 (the Step 2 screen) in a9cc197. Module 6 (verification, sections 11.11–11.14) in 4e68e56: Step 2 complete. Step 3 (Clinic & Schedule): contract in section 12, accepted 2026-12-06. Module 1 (domain) in 1deb9b8, Module 2 (database) in a1812fa, Module 3 (API) in 13568b3, Module 4 (shared components) in 5e83a75, Module 5 (the Step 3 screen) in d7c5837. Module 6 (verification, sections 12.13–12.14).** Frontend modules are documented in [docs/modules](../modules/README.md#create-medical-request) |
+| **Status** | Contract accepted with the proposed answers to section 7 (2026-12-05). Modules 1–2 committed in b466eb5, Module 3 (API) in 96501fa, Module 4 in 587f948, Module 5 in c58f25b, Module 6 in ca24fd2. Module 7 in 7952473: Step 1 complete. **Step 2 (Service & Coverage): contract in section 11, accepted with the proposed answers to 11.10 (2026-12-06). Module 1 (domain and application) committed in 307947e. Module 2 (database) committed in 9bb521d. Module 3 (API) committed in 7119df4, Module 4 (shared components) in 6a0853d. Module 5 (the Step 2 screen) in a9cc197. Module 6 (verification, sections 11.11–11.14) in 4e68e56: Step 2 complete. Step 3 (Clinic & Schedule): contract in section 12, accepted 2026-12-06. Module 1 (domain) in 1deb9b8, Module 2 (database) in a1812fa, Module 3 (API) in 13568b3, Module 4 (shared components) in 5e83a75, Module 5 (the Step 3 screen) in d7c5837. Module 6 (verification, sections 12.13–12.14) in 7271dd6: Step 3 complete. Step 4 (Review & Attach): contract in section 13, accepted 2026-12-07.** Frontend modules are documented in [docs/modules](../modules/README.md#create-medical-request) |
 | **Scope** | Step 1 "Request Details" of the 5-step Create Medical Request wizard, saving and reloading a draft, the lookups Step 1 needs, and a static recommendations stub |
 | **Out of scope** | Steps 2–5, submitting a request, approvals, attachments, notifications, real AI |
 | **Template feature** | User administration (Module 11): `UsersController` → `IUserAdministration` → `UserAdministration`; `frontend/src/api/administration.ts` and `UsersPage.tsx` |
@@ -993,3 +993,349 @@ The run's drafts (remark "E2E test draft (Step 3)", ids 1917–1919) were delete
 - **Warning texts** are the API's English sentences. The browser doesn't translate them.
 - **The calendar** goes 12 months ahead. The contract sets no limit.
 - **A reopened draft** opens on Step 3 even when it was advanced to Step 4, because Step 4 saves nothing yet.
+
+## 13. Step 4: Review & Attach
+
+**Status:** accepted 2026-12-07, with every recommendation in 13.12 (answers recorded there).
+
+Step 4 shows the saved request read-only, takes the supporting documents, and edits the remarks. A rules-based readiness check decides whether the user may go on to Step 5. Out of scope: submitting and booking (Step 5), sending documents to the clinic, OCR, real AI, a document library or admin screen, and antivirus scanning (a `TODO(av-scan)` hook only).
+
+### 13.1 What exists today (audit)
+
+- **No AGENTS.md** in the repository. The ground rules are mapped onto ImmunoCare's conventions as in section 1, the same as Steps 1–3.
+- **No file storage.** Nothing in the solution stores or serves files: no `IFormFile`, multipart handling or storage abstraction. Request body limits are the ASP.NET Core defaults; nothing is configured.
+- **No stored crew documents.** `MedicalCertificate` holds a type and dates only, with no file. The Crew Medical Records module has no documents to attach instead (13.6).
+- **Remarks:** `MedicalRequests.Remarks`, at most 500 characters (`MedicalRequest.RemarksMaxLength`), saved by Step 1's `PUT drafts/{id}`.
+- **Concurrency:** `MedicalRequests.Version` is PostgreSQL's `xmin`. It changes on every update of the request row, and on nothing else.
+- **Auditing:**
+  - The change-history interceptor writes `AuditLogs` for every `AuditableEntity` in the same transaction. Values of columns in its `Masked` list are shown as "(changed)".
+  - `IAccessLog` writes read events at once, outside the request's transaction, and fails closed. Existing reads use it: `medical-request.viewed`, `crew.searched`.
+  - `[RequirePermission]` refusals are written as `access.denied`.
+- **Draft view:** `GET drafts/{id}` already has every display label the review needs, except the crew member's employee number (13.10).
+- **Content Security Policy** (`SecurityHeaders.cs`): `img-src 'self' data:`, `object-src 'none'`, and no `frame-src`, so `default-src 'self'` applies. A preview of a downloaded blob therefore needs `blob:` added (13.11).
+- **The PEME package** is `PEME-SEAFARER-STD`, "Standard PEME Package – Seafarer (STCW / Flag State Compliant)", added to every client by the Step 2 migration and its start-up sync.
+
+### 13.2 Decision 1: file storage and encryption at rest
+
+**`IFileStorage`** (Application), with three operations:
+- `SaveAsync(key, Stream)`: the caller generates the key with `StorageKeys.New` (below); a key is never overwritten.
+- `OpenReadAsync(key) → Stream?`: null when nothing is stored under the key.
+- `TryDeleteAsync(key) → bool`: never throws; a failure is logged with the key (never the file name) for `TODO(orphan-sweep)`.
+
+**Storage keys** are generated: `{clientId}/{yyyy}/{MM}/{random 128-bit id}`. They never contain the file name, the crew member or the request, and they never leave the server. There are no public URLs; every read goes through the authorized content endpoint.
+
+**Providers**, chosen by `Attachments:Storage:Provider`:
+
+| Provider | Where | Use |
+|---|---|---|
+| `LocalDisk` | `Attachments:Storage:LocalDisk:RootPath`. In Development the default is `%LOCALAPPDATA%/ImmunoCare/attachments`, outside the repository and the web root. Outside Development the path is required. | Development; production only on a mounted, encrypted volume |
+| `ObjectStorage` | Placeholder: start-up fails with a clear message if it is chosen | Production once the cloud is chosen (S3 or Azure Blob); needs your approval for its SDK |
+| `InMemory` | Tests only | CI, with no disk and no PostgreSQL |
+
+`.gitignore` gains `.data/`, in case someone points `RootPath` inside the repository.
+
+**As built (Module 2):**
+- `appsettings.Development.json` sets `RootPath` to `%LOCALAPPDATA%/ImmunoCare/attachments`. Environment variables are expanded, and the result must be an absolute path. `appsettings.json` has no path, so outside Development it must be configured.
+- An unknown provider, or `ObjectStorage`, stops start-up. A missing or relative `RootPath` fails when storage is first used, so `--migrate` doesn't need it. The API resolves storage at start-up (Module 3).
+- LocalDisk writes to a temporary `.partial` file next to the target and moves it into place when complete. It refuses any key that isn't in the generated format, so a key can't point outside the root.
+
+**Encryption at rest.** I recommend **platform encryption** for now:
+- Development: the disk's own encryption (BitLocker).
+- Production: the storage service's encryption with a managed key (S3 SSE-KMS, or Azure Storage encryption with a customer-managed key), or an encrypted volume.
+
+`IFileStorage` is shaped so that **application-level encryption** (AES-256-GCM per file, with a key from the secret store) can be added later as a wrapper, without touching its callers. It needs no new package. This choice belongs with the open privacy decision P0-5 and the Data Protection Officer.
+
+**Not in PostgreSQL:** no `bytea`. Rows hold only metadata.
+
+### 13.3 Decision 2: upload validation
+
+All checks run on the server; the browser repeats them only to answer sooner. In order:
+
+1. **Draft:** it exists, the user owns it, and it is still a draft. Otherwise 404, or 409 `not-a-draft`.
+2. **Size:** 1 byte to **10 MB** (10 × 1024 × 1024 bytes). Only the upload endpoint gets a larger request size limit (10 MB plus 64 KB for the form); the global limits don't change.
+3. **Count:** at most **10** attachments per request that aren't deleted. The request row is locked (`SELECT … FOR UPDATE`, which doesn't change its `Version`) while counting and inserting, so parallel uploads can't pass the limit together.
+4. **Type by magic bytes.** The file name and the browser's `Content-Type` are ignored for this check.
+   - PDF: starts with `%PDF-` and has `%%EOF` in its last 1 KB.
+   - JPEG: starts `FF D8 FF`.
+   - PNG: the 8-byte signature, followed by an `IHDR` chunk.
+
+   Anything else answers `file-type`, including a renamed `.exe`.
+5. **Damaged or encrypted files.** A truncated PDF, or one containing an `/Encrypt` dictionary (password-protected), answers `file-corrupt`. A PNG without `IHDR` or a JPEG cut short also answers `file-corrupt`. Images aren't decoded: that would need a new package.
+6. **Duplicates:** the same SHA-256 already attached and not deleted on this request answers `file-duplicate`.
+7. **The file name is cleaned:**
+   - only the last path segment is kept (`..\`, `/` and drive letters are dropped);
+   - NFC normalization;
+   - control characters and `<>:"/\|?*` are removed;
+   - leading and trailing dots and spaces are trimmed;
+   - Windows reserved names (`CON`, `NUL`, …) get a `_` prefix;
+   - the name part is cut to 120 characters;
+   - the extension is **replaced by the detected type's** (`.pdf`, `.jpg` or `.png`);
+   - an empty result becomes `document`.
+8. **`TODO(av-scan)`:** an `IAttachmentScanner` hook runs before the file is stored. Today it is a no-op that accepts everything.
+9. **Stored:** the file is saved first, then the row is inserted. If the database work fails, the stored file is deleted. If that deletion fails too, the storage key (never the file name) is logged for a later clean-up, `TODO(orphan-sweep)`.
+
+The detected content type and SHA-256 are computed while the upload streams into a temporary file, which is deleted afterwards.
+
+### 13.4 Decision 3: UI questions
+
+1. **The checkbox** means **"Include in request"** and is checked by default.
+   - An unchecked file stays on the draft but doesn't count towards the required documents, and Step 5 won't send it.
+   - Changing it is `PATCH`. It is labelled for screen readers as "Include {file name} in the request".
+2. **Document type per file:** yes, a select on each row.
+   - New files are preselected with the first required type still missing, otherwise "Other".
+   - The user can change it at any time (`PATCH`).
+   - The required-documents count needs it.
+3. **Remarks:** **the same field** as Step 1 (`MedicalRequests.Remarks`, 500 characters), shown on Step 4 to edit. Saving on Step 4 sends it with `PUT drafts/{id}/review`. Step 1 shows the same value.
+4. **Edit links:** yes, one per group of the review.
+   - "Request details" (crew, purpose, deployment, priority, requested by, target date) opens Step 1.
+   - "Service & coverage" (services, package, coverage) opens Step 2.
+   - "Clinic & schedule" opens Step 3.
+
+   They use the stepper's own navigation, so nothing is lost; Next returns through the steps to Step 4.
+5. **"Service / Purpose"** in the mockup shows the services and the purpose on one row, as there.
+
+### 13.5 Decision 4: required documents
+
+- **`DocumentTypes`** is per client, like `MedicalServiceTypes`. The standard rows are added by the migration and by the start-up sync, by code, and edited rows are never changed:
+
+  | Code | Name |
+  |---|---|
+  | `CREW_INFO_SHEET` | Crew Information Sheet |
+  | `PREVIOUS_MEDICAL_RECORD` | Previous Medical Record |
+  | `VALID_ID_PASSPORT` | Valid ID / Passport |
+  | `VACCINATION_RECORD` | Vaccination Record |
+  | `OTHER` | Other |
+
+- **`PackageRequiredDocumentTypes`** (package, document type): the standard PEME package requires the first four.
+- **Without a package**, or with a package that has no rows, nothing is required. "Required documents" then shows "0 of 0" and passes.
+- **A required type is satisfied** by at least one attachment of that type that is included and not deleted.
+- **Deactivated types** aren't offered for new files. Existing attachments keep their type.
+
+### 13.6 Decision 5: existing crew documents
+
+There are none to reuse: crew records hold no files today. **Follow-up:** when Crew Medical Records stores documents, Step 4 can offer "Attach from crew records". That would add a reference to the crew document, not a copy. Not built now.
+
+### 13.7 Decision 6: concurrency
+
+- **Uploads and deletes don't use or change the request's `Version`.** They touch only `MedicalRequestAttachments`. The row lock in 13.3 keeps the count and the draft status consistent. Several files can upload in parallel without anyone getting a 409.
+- **`PATCH` of an attachment** sends that **attachment's own `version`** (its `xmin`). A stale one answers 409 `stale-version` for that row only. The browser reloads that row.
+- **`PUT drafts/{id}/review`** (remarks) uses the **request's `version`**, like Steps 1–3. Its 409 shows the same "Reload draft" dialog.
+- **Readiness** is worked out fresh on every call. It is never stored.
+
+### 13.8 Decision 7: retention (proposal, `TODO(retention)`; no clean-up jobs now)
+
+| Case | Proposal |
+|---|---|
+| Attachment deleted on a draft | Soft delete: the row stays (`DeletedAt`, `DeletedBy`) and is never served again. The file is purged **30 days** later. |
+| Draft abandoned (unchanged for **90 days**) | Its attachments' files are purged, and the rows are marked purged. What happens to the draft itself is decided with My Requests. |
+| Request submitted | The attachments follow the medical-record retention period. That is still to be decided (P0-5, with the Data Protection Officer). |
+
+### 13.9 Domain and rules
+
+**`MedicalRequestAttachment`** (`AuditableEntity`, `IClientOwned`):
+
+| Field | Notes |
+|---|---|
+| `Id`, `ClientId`, `MedicalRequestId` | Same-client composite foreign key to the request |
+| `DocumentTypeId` | Same-client composite foreign key |
+| `OriginalFileName` | Cleaned (13.3), at most 130 characters. **Masked** in the change history. |
+| `ContentType` | The detected type: `application/pdf`, `image/jpeg` or `image/png` |
+| `SizeBytes` | |
+| `Sha256` | 64 hexadecimal characters |
+| `StorageKey` | Unique. **Masked** in the change history, and never returned by the API. |
+| `IncludeInRequest` | Default true |
+| `UploadedAt`, `UploadedBy` | From `CreatedAt` and `CreatedBy` |
+| `DeletedAt`, `DeletedBy` | Soft delete |
+| `Version` | `xmin` |
+
+Index on (`ClientId`, `MedicalRequestId`) for rows that aren't deleted. As built (Module 2), this is one unique index on (`ClientId`, `MedicalRequestId`, `Sha256`), filtered to `"DeletedAt" IS NULL` (`IX_MedicalRequestAttachments_Active`). It serves listing and counting, and it is the final guarantee against duplicates.
+
+**Database checks (Module 2):**
+- `ContentType` is one of the three detected types.
+- `SizeBytes` is from 1 to 10 MB.
+- `Sha256` is 64 lower-case hexadecimal characters.
+- The file name isn't blank.
+- `DeletedBy` is set only together with `DeletedAt`.
+- `StorageKey` is unique.
+- Document type codes match `^[A-Z0-9_]+$`.
+- Every reference includes `ClientId`. The request reference is `Restrict`, not cascade, so rows and files are never lost silently.
+
+**Migration `20261207035444_ReviewAttach`:**
+- Creates the three tables.
+- Gives every existing client the five document types.
+- Gives the PEME package its four required types, but only where the package has none yet.
+
+The start-up sync (`StandardDocumentTypeSync`, run at the end of the Step 2 sync) does the same for clients created later, and never changes rows a client has edited.
+
+**Readiness rules** live in one place, `SubmissionReadiness` (named so it isn't confused with the crew's `MedicalReadiness`). Step 5 will reuse it. Each rule is a small class that returns its key, whether it passed, the step it belongs to, and its message and details. The checklist in the mockup shows five lines:
+
+| Checklist line | Rule key(s) | Step | Passes when |
+|---|---|---|---|
+| All required details are complete | `request-details`, `service-coverage`, `clinic-schedule` | 1, 2, 3 | Each step's advance-mode rules pass on the saved draft today (crew still active, target date not past, Step 2 complete, schedule warnings acknowledged, …) |
+| Clinic is accredited and active | `clinic-active` | 3 | The clinic is still active and accredited and offers the services |
+| Required documents are attached (n/m) | `required-documents` | 4 | Every required type has an included attachment |
+| Schedule is available and confirmed | `slot-available` | 3 | The slot is still in the future, open, and below capacity (bookings as in 12.3) |
+| Meets company package and coverage rules (the mockup's "Compliant with company & STCW requirements", 13.12 question 4) | `company-requirements` | 2 | The package is valid for the purpose and services, and the coverage follows the client's policy rules (Step 2). **There is no STCW data:** `TODO(compliance-rules)` (13.12, question 4) |
+
+A sixth rule, `remarks-length` (Step 4: at most 500 characters), shows only when it fails.
+
+### 13.10 Endpoints
+
+Same base path, conventions and permissions as section 4: `medical-requests.view` **and** `medical-requests.create`. Everything is for the caller's own draft only; another user's or client's draft, or an attachment that isn't on that draft, answers 404. **No new permission codes and no grants change** (13.12, question 3).
+
+**`GET lookups/document-types`** returns the active types:
+```json
+[ { "id": 1, "code": "CREW_INFO_SHEET", "name": "Crew Information Sheet" }, … ]
+```
+
+**`GET drafts/{id}/required-documents`** returns the package's required types and what is attached for each:
+```json
+{ "required": [ { "documentType": { "id": 1, "code": "CREW_INFO_SHEET", "name": "Crew Information Sheet" }, "attached": true } ],
+  "attachedCount": 3, "requiredCount": 4 }
+```
+
+**`GET drafts/{id}/attachments`** returns the attachments that aren't deleted, oldest first. There is no storage key and no URL.
+```json
+[ { "id": 31, "fileName": "Crew Information Sheet.pdf", "contentType": "application/pdf", "sizeBytes": 251904,
+    "documentType": { "id": 1, "code": "CREW_INFO_SHEET", "name": "Crew Information Sheet" },
+    "includeInRequest": true, "uploadedAt": "2026-12-07T09:15:00Z", "version": 1234 } ]
+```
+
+**`POST drafts/{id}/attachments`**, `multipart/form-data` with the fields `file`, `documentTypeId` and `includeInRequest` (default true).
+- **201:** the attachment, as in the list.
+- **400:** a problem with `errors` and an extra `code`:
+
+  | `code` | `errors` key | Message |
+  |---|---|---|
+  | `file-required` | `file` | "Choose a file to upload." |
+  | `file-type` | `file` | "Only PDF, JPG and PNG files can be attached." |
+  | `file-too-large` | `file` | "The file is larger than 10 MB." (a 413 from the server's size limit is answered the same way) |
+  | `file-empty` | `file` | "The file is empty." |
+  | `file-corrupt` | `file` | "The file is damaged or password-protected." |
+  | `file-duplicate` | `file` | "This file is already attached." |
+  | `too-many-files` | `file` | "A request can have at most 10 attachments." |
+  | `document-type` | `documentTypeId` | "Choose a document type." / "This document type is not available." |
+
+- **404:** the draft. **409:** `not-a-draft`.
+
+**`PATCH drafts/{id}/attachments/{attachmentId}`**, with the body `{ "version": 1234, "documentTypeId": 2, "includeInRequest": false }` (either field may be left out).
+- **200:** the attachment. **400:** `documentTypeId`. **404**. **409:** `stale-version` (this attachment's version) or `not-a-draft`.
+
+**`GET drafts/{id}/attachments/{attachmentId}/content?disposition=inline|attachment`** (default `inline`) streams the file.
+- **Headers:**
+  - `Content-Type`: the detected type.
+  - `Content-Disposition`: the given disposition, with the cleaned name (RFC 6266 `filename*`).
+  - `X-Content-Type-Options: nosniff`.
+  - `Cache-Control: no-store`.
+  - `Content-Security-Policy: default-src 'none'; sandbox`.
+- **Audit:** every call writes an access event *before* streaming, and fails closed. The event is `medical-request.attachment-viewed` (inline) or `medical-request.attachment-downloaded`, with `SubjectType` CrewMember, `SubjectIds` [the crew member] and `Detail` "draft 12, attachment 31". **The file name is never logged.**
+- A deleted attachment answers 404.
+
+**`DELETE drafts/{id}/attachments/{attachmentId}`**: soft delete. **204**, also when it was already deleted. **404**. **409:** `not-a-draft`.
+
+**`PUT drafts/{id}/review`**, with the body `{ "mode": "draft"|"advance", "version": 5678, "remarks": "…" }`.
+- In both modes `remarks` must be at most 500 characters. It is stored trimmed, and null when empty.
+- **`advance`** also runs the readiness check after saving. If any rule fails, the save is undone and the answer is 400, with `errors` (`remarks` and/or `readiness`) and a `readiness` extension holding the result below.
+- **200:** `{ id, requestNumber, status, version, readiness }`. **404**. **409:** `stale-version` or `not-a-draft`.
+
+**`GET drafts/{id}/readiness`**:
+```json
+{ "ready": false,
+  "rules": [
+    { "key": "request-details", "step": "requestDetails", "passed": true, "message": null },
+    { "key": "required-documents", "step": "reviewAttach", "passed": false,
+      "message": "Attach the required documents: Vaccination Record.",
+      "attached": 3, "required": 4, "missing": [ "VACCINATION_RECORD" ] } ] }
+```
+The rule keys are in 13.9. A failed rule's `message` is English, from the API. The browser shows its own translated text, by key, when it has one.
+
+**`GET drafts/{id}`** gains (additively):
+- `crewMember.employeeNumber`, for "Santos, Jhiron D. (CR-10456)";
+- `attachments` (as in the list);
+- `requiredDocuments` (`attachedCount`, `requiredCount`);
+- `reviewAttachComplete` (readiness passes).
+
+**Logging:** server logs show attachment ids and storage keys only. File names and file contents are never logged.
+
+**As built (Module 3):**
+- **Controller:** the endpoints are in `ReviewAttachController`, on the same route and with the same two permissions as `MedicalRequestsController`. `GET drafts/{id}` is extended there.
+- **Draft view:** `requiredDocuments` is the full required-documents answer, not just the two counts: `required`, `missing`, `attachedCount`, `requiredCount`.
+- **`PUT review` in advance mode:** runs the readiness check *before* saving, with the remarks being sent, and saves nothing if a rule fails. The outcome is the one described above. A failed `remarks-length` rule is reported under `remarks`, every other failed rule under `readiness`.
+- **Over-size uploads:** an upload body over 10 MB plus 64 KB answers **413** with the `file-too-large` problem. The action reads the form itself (`[ReadsFormItself]`), so model binding can't turn the over-size body into a generic 400.
+- **Upload stream:** the file goes through the framework's own temporary buffer (on disk above 64 KB, deleted after the request), which supports the seeking the checks need.
+- **`Content-Disposition`:** carries a quoted ASCII fallback (accents removed, for example "Jose n passport.pdf") and the UTF-8 `filename*`.
+- **CSP:** the site-wide policy gains `blob:` in `img-src` and `frame-src 'self' blob:` (13.11). The content endpoint replaces it with `default-src 'none'; sandbox`.
+- **Start-up:** the API resolves the file storage at start-up, so a missing `RootPath` stops it with a clear message. The test host uses `InMemory`.
+- **Audit page:** labels the two new access events and the `MedicalRequestAttachments` records.
+
+**Shared frontend components (Module 4, as built).** None imports from `features/`, and every visible text comes from the caller:
+- **`components/StatusChecklist`:** lines that are passed, failed or pending, each with an optional detail and an optional action (for example an Edit link). The status is read out as text, so it never depends on colour alone. Step 3's Schedule Optimization panel now uses it; that was the only direct swap (13.11, item 5), because the Step 1 and 2 panels list recommendations and inclusions, not statuses.
+- **`components/files/FileDropZone`:** drop files, or use the Browse button, which is the way for keyboard and screen-reader users. The file input itself is hidden from them. Choosing the same file twice works.
+- **`components/files/FileList` and `FileRow`:**
+  - Each row can have its own checkbox (named by the caller, for example "Include Passport.pdf in the request") and a type icon.
+  - It has a slot for a control (the document type select) and one for actions.
+  - Its second line shows "Uploading…" or an error in place of the file details.
+  - Long names wrap.
+- **`components/files/FilePreviewDialog`:**
+  - Shows a PDF in a frame (the browser's viewer) or an image, from a `blob:` URL that the caller fetches with the user's token and revokes when the dialog closes.
+  - Has Download and Close buttons.
+  - It uses `Dialog`, which gains an optional `size="wide"`.
+- **`components/files/fileSize`:** `formatFileSize` gives "2.4 MB", "246 kB" or "512 bytes", in binary multiples like the limits.
+
+### 13.11 Changes to what earlier steps built (need approval)
+
+1. **`GET drafts/{id}`:** add `crewMember.employeeNumber` (13.10).
+2. **The change-history interceptor:** add `OriginalFileName` and `StorageKey` to `Masked`.
+3. **Content Security Policy:** add `blob:` to `img-src`, and add `frame-src 'self' blob:`. This lets the preview show images and PDFs fetched as blobs; `object-src` stays `'none'`.
+4. **Frontend:** `useDraftSaving` learns a fourth part, `reviewAttach`. Remarks edited on Step 4 are saved by `PUT review`, and a change made only to remarks no longer resends Step 1. A draft whose Step 3 is complete reopens on Step 4.
+5. **Frontend:** `StatusChecklist` replaces the checklists of the Step 1–3 rail panels where that is a direct swap (Module 4).
+6. **`.gitignore`:** add `.data/`.
+
+### 13.12 Decisions (accepted as recommended, 2026-12-07)
+
+1. **Encryption at rest (13.2):** platform encryption now, with application-level AES-GCM as a later option tied to P0-5. Approve, or build the application-level encryption now?
+2. **Limits (13.3):** 10 MB per file, at most 10 files per request, and duplicates refused. Approve, or other numbers?
+3. **Permissions (13.10):** no new codes. Drafts are owner-only, and uploading, deleting and viewing are part of creating your own request. A separate code (for example `medical-requests.attachments.view`) would be needed once someone else reads the attachments of a submitted request (approvers, Step 5 and later). Approve?
+4. **"Compliant with company & STCW requirements" (13.9):** there is no STCW data. I propose that this line checks the company's own package and coverage rules, with the label **"Meets company package and coverage rules"** and `TODO(compliance-rules)`. Alternatively, keep the mockup's wording, or drop the line. Which do you want?
+5. **Retention (13.8):** 30 days for deleted attachments and 90 days for abandoned drafts, as a recorded proposal only. Approve?
+6. **UI (13.4):** the checkbox means "Include in request"; each file has a document type select; Remarks is one shared field; Edit links per group. Approve?
+
+**Answers (2026-12-07):** all six as recommended:
+1. Platform encryption now.
+2. 10 MB, 10 files, duplicates refused.
+3. No new permission codes.
+4. The line reads "Meets company package and coverage rules", with `TODO(compliance-rules)`.
+5. The retention proposal is recorded.
+6. The UI as described in 13.4.
+
+The changes in 13.11 are approved.
+
+### 13.13 The Review & Attach screen (Module 5, as built)
+
+- **Screen** (`steps/ReviewAttachStep/`): three sections.
+  - **Review:** three read-only groups (Request Details, Service & Coverage, Clinic & Schedule), each with an Edit link that opens the step through the stepper's own navigation. The rows are the Request Summary's; the services and the purpose share the "Service / Purpose" row.
+  - **Attach Documents:** the required documents ("Required documents: 3 of 4 attached", with each type marked attached or missing), the drop zone and the files.
+    - The browser checks each file first (empty, over 10 MB, not PDF/JPG/PNG by type or name, more than 10 files). A refused file stays in the list with the reason and a Dismiss button. The API repeats every check and reads the content.
+    - Accepted files upload one at a time, each with its own "Uploading…" state. The document type is preselected: the first required type that no included file covers yet, otherwise Other.
+    - Each saved file has "Include {name} in the request", a document type select, View and Remove (with a confirmation). Changes are `PATCH`ed at once with the attachment's own version; a 409 reloads the list and says the file changed elsewhere.
+    - View fetches the file with the user's token (`disposition=inline`) and shows it in `FilePreviewDialog` from a `blob:` URL, revoked on close. Download fetches it again with `disposition=attachment`, so the access log records a download.
+  - **Remarks:** Step 1's `RemarksField`, the same value.
+- **Rail:** the Request Summary gains a "Documents" row (files included). Step 4's panel is **Submission Readiness**: the verdict, then the five checklist lines of 13.9 (plus remarks when they fail), each failed line with its reason and an Edit link to the step that fixes it. It is asked again after every file change and every save. Rules with one fixed message use the screen's own text; `clinic-active` and `slot-available` show the API's message, which says which case applies.
+- **Data** (`wizard/useReviewAttachData.ts`, in the form provider): document types, attachments, files being uploaded or refused, required documents and readiness. It loads only once Step 4 opens. Files are saved as they change, so Save as Draft and Next don't send them.
+- **Saving** (13.11, item 4): `FormPart` gains `reviewAttach`, which owns the remarks. Step 4's Save as Draft and Next send `PUT drafts/{id}/review` (draft or advance). Step 1's `PUT` still sends the remarks, so saving Step 1 also clears the remarks' unsaved state. Next waits while files upload. An advance-mode 400 that only fails readiness shows "The request isn't ready for submission yet" and updates the panel; a remarks error goes on the field.
+- **Reopening:** a draft whose Step 3 is complete opens on Step 4. Step 5 is reached only through Next, so the stepper never shows it as done before it is. Reloading after a conflict stays on the current step.
+- **Services:** `services/attachmentService.ts` (list, required documents, upload, update, remove, content); `drafts.updateReview` and `drafts.readiness`; `lookups.documentTypes`. `http.ts` gains PATCH, DELETE, form-data bodies, blob downloads, a 120-second timeout for uploads and file content, and the problem's `code` and `readiness`. A 413 is treated as a validation problem. The mocks implement all of it.
+- **Texts:** under `medicalRequests.create.reviewAttach.*`.
+- **Checked on 2026-12-07** against the local API and developer database (the `ReviewAttach` migration was applied with `--migrate`). The user signed in, and a script drove a visible Edge window. 52 of 52 checks passed:
+  - the review, the Edit links and the readiness;
+  - Next refused while not ready;
+  - preselected types;
+  - refusals of an empty file, a file over 10 MB, a renamed program, a duplicate and an 11th file;
+  - type and Include changes;
+  - PDF and image previews and a download, logged as `draft N, attachment M` without the file name;
+  - removing a file, the remarks, and Edit and back;
+  - reopening on Step 4;
+  - 390 px without sideways scrolling;
+  - Next to Step 5.
+
+  The run found and fixed one problem: the Include checkbox and type select only changed after the API answered. A row now shows the change at once and reverts it if the save fails.

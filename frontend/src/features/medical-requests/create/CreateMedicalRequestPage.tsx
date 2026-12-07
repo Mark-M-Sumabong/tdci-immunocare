@@ -29,6 +29,7 @@ export function CreateMedicalRequestPage({ onCancel, services }: CreateMedicalRe
   const canSave = hasPermission(user.permissions, Permission.MedicalRequestsCreate)
   const wizard = useMedicalRequestWizard(wizardSteps.length)
   const RailPanel = wizardSteps[wizard.currentIndex].railPanel
+  const goToStep = (stepId: string) => wizard.goTo(wizardSteps.findIndex((step) => step.id === stepId))
 
   return (
     <MedicalRequestFormProvider services={services}>
@@ -43,7 +44,7 @@ export function CreateMedicalRequestPage({ onCancel, services }: CreateMedicalRe
           <MedicalRequestWizard wizard={wizard} onCancel={onCancel} initialDraftId={initialDraftId} canSave={canSave} />
           <aside className="create-request__rail" aria-label={t('medicalRequests.create.railLabel')}>
             <RequestSummaryPanel />
-            <RailPanel />
+            <RailPanel goToStep={goToStep} />
           </aside>
         </div>
       </div>

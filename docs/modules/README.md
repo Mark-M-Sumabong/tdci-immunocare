@@ -57,8 +57,22 @@ Built in seven modules (0–6). The contract, data model and API are in section 
 | 1 | Domain and application | Clinic details, slots, the appointment on the request, validation modes, warnings, availability, lookups, recommendation | Committed | [medical-request-draft.md, section 12](../architecture/medical-request-draft.md#12-step-3-clinic--schedule) |
 | 2 | Database | `ClinicSchedule` migration, four clinic tables, appointment columns, PEME turnaround, sample clinics and `--seed-demo-clinics` | Committed | [medical-request-draft.md, section 12.2](../architecture/medical-request-draft.md#122-decision-1-where-clinics-live) |
 | 3 | API | Clinic lookups, details, availability and slots, `PUT drafts/{id}/clinic-schedule`, the schedule recommendation, Step 3 in `GET drafts/{id}` | Committed | [medical-request-draft.md, section 12.9](../architecture/medical-request-draft.md#129-endpoints) |
+| 4 | Shared frontend components | StatusChecklist (now also in Step 3's schedule panel), FileDropZone, FileList/FileRow, FilePreviewDialog, file size format; Dialog gains a wide size | Built | Section 13.10 |
 | 4 | Shared frontend components | `MonthCalendar`, `TimeSlotGrid`, `FilterPopover`, `DetailPanel`, `useMediaQuery`; the Request Summary takes its rows from the wizard config | Committed | [medical-request-draft.md, section 12.11](../architecture/medical-request-draft.md#1211-changes-to-what-earlier-steps-built-need-approval) |
 | 5 | Clinic & Schedule screen | Clinic list (search, filters, cards, details), calendar and time slots, Selected Schedule, warnings with acknowledgement, Schedule Optimization panel, Summary rows, Step 3 saving | Committed | [medical-request-draft.md, section 12.11](../architecture/medical-request-draft.md#1211-changes-to-what-earlier-steps-built-need-approval) |
 | 6 | Verification | Full test run, developer database update, the browser end to end against the local API, open TODOs | Committed | [medical-request-draft.md, section 12.13](../architecture/medical-request-draft.md#1213-verification-step-3-module-6) |
+
+### Step 4: Review & Attach
+
+Built in seven modules (0–6). The contract, data model and API are in section 13 of [../architecture/medical-request-draft.md](../architecture/medical-request-draft.md).
+
+| # | Module | Contents | Status | Document |
+|---|---|---|---|---|
+| 0 | Contract | Audit, seven decisions (storage, upload checks, UI, required documents, crew documents, concurrency, retention), endpoints, error keys, readiness rules | Accepted | [medical-request-draft.md, section 13](../architecture/medical-request-draft.md#13-step-4-review--attach) |
+| 1 | Domain and application | Attachment, document type and package requirement entities; upload checks (magic bytes, damaged or encrypted files, SHA-256, file name cleaning); attachment, readiness and review services | Built | Section 13.3, 13.9 |
+| 2 | Database and storage | `ReviewAttach` migration (three tables, standard document types for existing clients), start-up sync, attachment store with a row lock, LocalDisk and InMemory storage, masked change history | Built | Section 13.2, 13.9 |
+| 3 | API | Document types, attachments (upload, change, content, delete), required documents, review (remarks) and readiness endpoints; Step 4 fields in the draft view; 413 for over-size uploads; served files audited before streaming; CSP for blob previews | Built | Section 13.10 |
+| 4 | Shared frontend components | `StatusChecklist`, `FileDropZone`, `FileList`/`FileRow`, `FilePreviewDialog`, `formatFileSize`; wide `Dialog`; Step 3's schedule panel uses `StatusChecklist` | Built | Section 13.10 |
+| 5 | Review & Attach screen | Read-only review with Edit links, Attach Documents (browser checks, upload per file, document type, Include in request, preview, remove), required documents, shared Remarks, Submission Readiness panel; `reviewAttach` draft part; reopened drafts open on Step 4 | Built | Section 13.13 |
 
 For how the solution is structured, see [../architecture/application-architecture.md](../architecture/application-architecture.md).
