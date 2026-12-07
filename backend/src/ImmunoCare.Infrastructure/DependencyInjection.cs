@@ -153,6 +153,7 @@ public static class DependencyInjection
                 services.AddSingleton<IFileStorage, InMemoryFileStorage>();
                 break;
             case AttachmentStorageOptions.Providers.ObjectStorage:
+                // TODO(object-storage): an S3/Azure Blob provider once its SDK is approved (section 13.2).
                 throw new InvalidOperationException(
                     $"{AttachmentStorageOptions.Section}:Provider '{AttachmentStorageOptions.Providers.ObjectStorage}' is not available yet: it needs the "
                     + "cloud provider's SDK, which hasn't been approved. Use LocalDisk on an encrypted volume.");

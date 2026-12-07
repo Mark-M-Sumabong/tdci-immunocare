@@ -1339,3 +1339,67 @@ The changes in 13.11 are approved.
   - Next to Step 5.
 
   The run found and fixed one problem: the Include checkbox and type select only changed after the API answered. A row now shows the change at once and reverts it if the save fails.
+
+### 13.14 Verification (Step 4, Module 6)
+
+**Automated** (2026-12-07, after commit 8e6b4dc):
+- The Release build has one warning, ASP0000 in `Program.cs`, which predates Step 4.
+- Tests: 380 unit, 224 integration and 63 real-PostgreSQL tests pass (the last on a throwaway PostgreSQL 18 server, as in 11.12).
+- No pending model changes.
+- The idempotent migration script runs twice on a fresh database without errors.
+- Frontend lint, type check and build pass.
+
+**Updating a developer database:** `dotnet run --project backend/src/ImmunoCare.Api -- --migrate`. It applies `ReviewAttach`, which adds the document types to every client. Files go to `Attachments:Storage:LocalDisk:RootPath`, which is `%LOCALAPPDATA%/ImmunoCare/attachments` in `appsettings.Development.json`. The developer database was updated this way on 2026-12-07.
+
+**End to end on 2026-12-07** against the local API and developer database, as an Administrator, in a visible Edge window. The user signed in; the scripts used the app's own token in memory.
+- **Module 5 run, 52 of 52 checks** (13.13):
+  - review, Edit and back, readiness, and Next refused until ready;
+  - PDF, JPG and PNG uploads with preselected types;
+  - refusal of an empty file, a file over 10 MB, a renamed program, a duplicate and an 11th file;
+  - type and Include changes;
+  - preview and download;
+  - remove;
+  - remarks;
+  - reopening on Step 4;
+  - 390 px;
+  - Next to Step 5.
+- **Module 6 run, 28 of 28 checks:**
+  - **Readiness through the API:** advance-mode `PUT review` is refused with `errors.readiness` and the `readiness` result while documents are missing, and saves nothing.
+  - **Remarks are one field:** remarks typed on Step 4 show on Step 1. Step 1's Next saves them and leaves no unsaved changes.
+  - **Edit links:** Request Details and Service & Coverage open their steps, and Next returns through the steps to Step 4. Clinic & Schedule was covered by the Module 5 run.
+  - **Served file:**
+    - `application/pdf`, `nosniff`, `no-store` and `default-src 'none'; sandbox`;
+    - `inline; filename="…"; filename*=UTF-8''…`;
+    - the same bytes as uploaded.
+    - An unknown `disposition` answers 400.
+  - **Real server limit:** an 11 MB body answers **413** `file-too-large` from Kestrel itself.
+  - **A file changed in another tab:**
+    - an old attachment version answers 409 `stale-version`;
+    - the page says the file changed elsewhere and shows the latest version;
+    - the next change is saved.
+  - **Remarks changed in another tab:** Save as Draft shows the "Reload draft" banner. Reload shows the other tab's remarks and stays on Step 4 with the files.
+  - **Delete** answers 204 twice; the content is then 404.
+  - **Readiness answer:** the rules, with `attached`, `required` and the missing codes for documents.
+- **Logs:** none of the test file names appear in the API's log (about 30,800 lines). SQL parameters are logged as `@p`. The only warnings were the untrusted developer certificate and an EF Core split-query warning from Step 2's packages query, which also appeared before Step 4.
+- **Not covered here, covered by tests:**
+  - another user's or client's draft (integration tests);
+  - parallel uploads at the limit (real-PostgreSQL tests);
+  - damaged and password-protected PDFs (unit tests);
+  - the access log failing closed (integration tests).
+
+The runs' drafts (remarks "E2E test draft (Step 4…)", ids 1920–1923) were deleted from the developer database afterwards (2026-12-07), with their 20 attachment rows and stored files.
+
+### 13.15 Open TODOs (Step 4)
+
+- **TODO(av-scan):** `IAttachmentScanner` accepts every file (`AcceptAllScanner`). A real scanner, for example ClamAV, plugs in there and answers `file-rejected`.
+- **TODO(orphan-sweep):** if the database work fails after a file was stored and deleting that file fails too, its storage key is logged (event 4201). A clean-up job that removes stored files no row refers to is still to be built.
+- **TODO(retention):** the 13.8 proposal is recorded, but no purge jobs exist yet:
+  - files of soft-deleted attachments after 30 days;
+  - abandoned drafts after 90 days;
+  - submitted requests: the medical-record retention period (P0-5).
+- **TODO(compliance-rules):** "Meets company package and coverage rules" checks the company's package and coverage rules only. There is no STCW or flag-state data.
+- **TODO(object-storage):** the `ObjectStorage` provider stops start-up until a cloud SDK is approved. Production needs it, or LocalDisk on an encrypted volume (13.2).
+- **Follow-ups:**
+  - "Attach from crew records" once crew records hold documents (13.6);
+  - a separate permission to read the attachments of submitted requests (approvers, Step 5 and later; 13.12, question 3);
+  - application-level encryption, if P0-5 requires it (13.12, question 1).
