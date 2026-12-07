@@ -23,6 +23,15 @@ public sealed class MedicalRequestPurpose : AuditableEntity, IClientOwned
 
     public int SortOrder { get; set; }
 
+    public const int MinSlaTargetWorkingDays = 1;
+    public const int MaxSlaTargetWorkingDays = 60;
+
+    /// <summary>
+    /// The SLA target: working days from approval until the request should be completed (medical-request-detail.md,
+    /// decision 2). Null uses the default (5).
+    /// </summary>
+    public int? SlaTargetWorkingDays { get; set; }
+
     /// <summary>Inactive purposes can no longer be chosen; requests that already use one keep it.</summary>
     public bool IsActive { get; set; } = true;
 }

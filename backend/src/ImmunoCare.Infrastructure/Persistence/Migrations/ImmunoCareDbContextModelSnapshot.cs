@@ -77,6 +77,8 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ClientId", "UserId");
 
+                    b.HasIndex("ClientId", "UserId", "Event", "OccurredAt");
+
                     b.ToTable("AccessLogs");
                 });
 
@@ -183,6 +185,45 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_Clients_TimeZoneId", "\"TimeZoneId\" ~ '^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$'");
                         });
+                });
+
+            modelBuilder.Entity("ImmunoCare.Domain.Clients.ClientHoliday", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("ClientHolidays");
                 });
 
             modelBuilder.Entity("ImmunoCare.Domain.Clinics.Clinic", b =>
@@ -1335,6 +1376,9 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<int?>("SlaTargetWorkingDays")
+                        .HasColumnType("integer");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer");
 
@@ -1346,6 +1390,8 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.ToTable("MedicalRequestPurposes", t =>
                         {
                             t.HasCheckConstraint("CK_MedicalRequestPurposes_Code", "\"Code\" ~ '^[A-Z0-9-]+$'");
+
+                            t.HasCheckConstraint("CK_MedicalRequestPurposes_SlaTargetWorkingDays", "\"SlaTargetWorkingDays\" IS NULL OR \"SlaTargetWorkingDays\" BETWEEN 1 AND 60");
                         });
                 });
 
@@ -2193,6 +2239,15 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.HasIndex("ApplicationId", "Status", "Subject", "Type");
 
                     b.ToTable("OpenIddictTokens", (string)null);
+                });
+
+            modelBuilder.Entity("ImmunoCare.Domain.Clients.ClientHoliday", b =>
+                {
+                    b.HasOne("ImmunoCare.Domain.Clients.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ImmunoCare.Domain.Clinics.Clinic", b =>

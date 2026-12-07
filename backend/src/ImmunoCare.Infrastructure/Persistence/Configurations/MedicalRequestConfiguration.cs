@@ -114,7 +114,13 @@ internal sealed class MedicalRequestPurposeConfiguration : IEntityTypeConfigurat
         builder.Property(p => p.Code).HasMaxLength(MedicalRequestPurpose.CodeMaxLength);
         builder.HasIndex(p => new { p.ClientId, p.Code }).IsUnique();
         builder.Property(p => p.Name).HasMaxLength(MedicalRequestPurpose.NameMaxLength);
-        builder.ToTable(t => t.HasCheckConstraint("CK_MedicalRequestPurposes_Code", "\"Code\" ~ '^[A-Z0-9-]+$'"));
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint("CK_MedicalRequestPurposes_Code", "\"Code\" ~ '^[A-Z0-9-]+$'");
+            t.HasCheckConstraint(
+                "CK_MedicalRequestPurposes_SlaTargetWorkingDays",
+                $"\"SlaTargetWorkingDays\" IS NULL OR \"SlaTargetWorkingDays\" BETWEEN {MedicalRequestPurpose.MinSlaTargetWorkingDays} AND {MedicalRequestPurpose.MaxSlaTargetWorkingDays}");
+        });
     }
 }
 

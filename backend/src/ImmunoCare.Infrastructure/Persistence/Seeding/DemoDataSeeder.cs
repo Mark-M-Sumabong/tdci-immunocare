@@ -128,6 +128,25 @@ internal sealed class DemoDataSeeder(
         (new TimeOnly(15, 0), 3, AppointmentType.Vaccination, 2),
     ];
 
+    /// <summary>
+    /// The 2026 Philippine regular holidays (medical-request-detail.md, decision 2). Eid'l Fitr, Eid'l Adha and the
+    /// special non-working days are left out until confirmed. The RequestDetail migration adds the same rows to
+    /// existing Manila clients.
+    /// </summary>
+    internal static readonly (DateOnly Date, string Name)[] PhilippineHolidays2026 =
+    [
+        (new(2026, 1, 1), "New Year's Day"),
+        (new(2026, 4, 2), "Maundy Thursday"),
+        (new(2026, 4, 3), "Good Friday"),
+        (new(2026, 4, 9), "Araw ng Kagitingan"),
+        (new(2026, 5, 1), "Labor Day"),
+        (new(2026, 6, 12), "Independence Day"),
+        (new(2026, 8, 31), "National Heroes Day"),
+        (new(2026, 11, 30), "Bonifacio Day"),
+        (new(2026, 12, 25), "Christmas Day"),
+        (new(2026, 12, 30), "Rizal Day"),
+    ];
+
     private static readonly TimeOnly[] LaterSlotTimes = [new(8, 0), new(10, 30), new(13, 30), new(15, 0)];
 
     /// <summary>Fictional client that receives all the demo data.</summary>
@@ -209,6 +228,11 @@ internal sealed class DemoDataSeeder(
         // The demo client's coverage policy (fictional): company covered by default. The empty client has none,
         // like a real client whose policy hasn't been decided (docs/architecture/medical-request-draft.md, 11.10).
         db.CoveragePolicies.Add(new CoveragePolicy { ClientId = demo.Id, CoverageType = CoverageType.CompanyCovered });
+        // Both demo clients work on Manila time: the 2026 Philippine regular holidays (medical-request-detail.md, decision 2).
+        var holidays = new[] { demo.Id, empty.Id }
+            .SelectMany(clientId => PhilippineHolidays2026.Select(h => new ClientHoliday { ClientId = clientId, Date = h.Date, Name = h.Name }))
+            .ToList();
+        db.ClientHolidays.AddRange(holidays);
 
         await db.SaveChangesAsync(cancellationToken);
 
@@ -230,6 +254,7 @@ internal sealed class DemoDataSeeder(
             ["Vessels"] = vessels.Count,
             ["CrewDeployments"] = deployments.Count,
             ["CoveragePolicies"] = 1,
+            ["ClientHolidays"] = holidays.Count,
         });
     }
 

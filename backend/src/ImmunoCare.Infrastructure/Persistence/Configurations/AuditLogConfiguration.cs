@@ -36,6 +36,8 @@ internal sealed class AccessLogConfiguration : IEntityTypeConfiguration<AccessLo
         builder.HasIndex(a => new { a.ClientId, a.Id });
         builder.HasIndex(a => new { a.ClientId, a.UserId });
         builder.HasIndex(a => new { a.ClientId, a.Event });
+        // "Has this user viewed this request in the last 30 minutes?" (medical-request-detail.md, decision 7).
+        builder.HasIndex(a => new { a.ClientId, a.UserId, a.Event, a.OccurredAt });
         // "Who saw crew member X?" over a large log: a GIN index serves array containment (SubjectIds @> ARRAY[X]).
         builder.HasIndex(a => a.SubjectIds).HasMethod("gin");
         builder.HasIndex(a => a.OccurredAt);

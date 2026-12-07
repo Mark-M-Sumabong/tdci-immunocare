@@ -20,3 +20,13 @@ internal sealed class ClientConfiguration : IEntityTypeConfiguration<Client>
         });
     }
 }
+
+/// <summary>The client's holidays (medical-request-detail.md, decision 2): one row per date.</summary>
+internal sealed class ClientHolidayConfiguration : IEntityTypeConfiguration<ClientHoliday>
+{
+    public void Configure(EntityTypeBuilder<ClientHoliday> builder)
+    {
+        builder.Property(h => h.Name).HasMaxLength(ClientHoliday.NameMaxLength);
+        builder.HasIndex(h => new { h.ClientId, h.Date }).IsUnique();
+    }
+}

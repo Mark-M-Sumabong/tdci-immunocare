@@ -311,3 +311,45 @@ A tab that isn't in `visibleTabs` opens Overview instead, with the address corre
 1. Who approves: is "Medical Officer" (the roles holding `medical-requests.approve`) the right approver, or should a role be renamed or added later (a grant change)?
 2. Is the SLA target of 5 working days from approval to Completed right for every purpose, until it is configured per purpose?
 3. Should Eid'l Fitr, Eid'l Adha and the special non-working days be in the seeded calendar?
+4. Rounding: the remaining time is rounded down before the At Risk check. So, for example, 2.04 days left on a 10-day target shows as 2.0 and counts as At Risk. The intent is that the badge always agrees with the number shown.
+
+## 7. Built so far
+
+### Module 1: domain and application (2026-12-07)
+
+**Statuses and transitions**
+- The statuses and transitions follow decision 1.
+- `MedicalRequest.HoldsSlot` decides which statuses keep a clinic slot.
+
+**Pure rules in the application layer**
+- `WorkingCalendar`, `SlaCalculator` and `RequestWorkflow` (the six milestones).
+- `RequestActionPolicy` and `RequestDetailTabs`.
+- `NextActionResolver` and `InitiationSummary`.
+
+`RequestDetailService` turns the store's facts into the views in section 3.
+
+### Module 2: infrastructure (2026-12-07)
+
+**Migration `RequestDetail`**
+- Adds the `ClientHolidays` table: `ClientId`, `Date` and `Name`. Each date is unique per client.
+- Adds `MedicalRequestPurposes.SlaTargetWorkingDays`. It is nullable, and a check limits it to 1–60. Null means the default of 5.
+- Adds the index `IX_AccessLogs_ClientId_UserId_Event_OccurredAt`, used by the recent-view lookup in decision 7.
+- Renames every stored `Requested` to `PendingApproval`, on the requests and in their status history.
+  - The history is append-only, so its trigger is switched off for those two updates and back on in the same transaction.
+  - The change history records nothing for this data migration.
+- Adds the ten 2026 holidays to every existing client on `Asia/Manila`. Other clients get none, so they work Monday to Friday.
+- Down refuses to run once any request has been approved or rejected.
+- **Idempotent:** a test runs the script twice over pre-existing `Requested` data and checks the trigger is back on.
+
+**Demo seeder:** both demo clients get the same ten holidays.
+
+**Reads**
+- `RequestDetailStore` implements `IRequestDetailStore`.
+- `WorkingCalendars` reads the client's time zone and holidays.
+- `RequestViewHistory` checks the access log for a view of this request by this user in the last 30 minutes. It matches the detail prefix `request {id}:`.
+- **EF queries instead of Dapper:**
+  - Dapper was allowed in section 1, but the `ClientId` query filter only protects EF queries.
+  - With Dapper, every hand-written query would need its own client condition, so one missing condition would leak another client's requests.
+  - The access log isn't client-filtered, so its query names the client explicitly.
+
+**Updating a developer database:** `dotnet run --project backend/src/ImmunoCare.Api -- --migrate`. Restart the API afterwards, because a build from before Module 1 can't read `PendingApproval`.

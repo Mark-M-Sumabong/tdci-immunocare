@@ -73,6 +73,16 @@ public interface IWorkingCalendars
     Task<WorkingCalendar> GetAsync(CancellationToken cancellationToken);
 }
 
+/// <summary>The access log, read for decision 7: tab endpoints are audited only without a recent view.</summary>
+public interface IRequestViewHistory
+{
+    /// <summary>
+    /// Whether the signed-in user has a <c>medical-request.viewed</c> entry for this request (detail
+    /// <c>request {id}: …</c>) within the last <paramref name="window"/>. False without a signed-in user or client.
+    /// </summary>
+    Task<bool> ViewedRecentlyAsync(int requestId, TimeSpan window, CancellationToken cancellationToken);
+}
+
 // ---- GET /api/medical-requests/{id} (section 3.1) ----
 
 /// <param name="Employment"><c>Active</c> or <c>Inactive</c>.</param>

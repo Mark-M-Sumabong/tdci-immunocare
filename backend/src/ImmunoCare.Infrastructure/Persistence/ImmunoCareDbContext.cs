@@ -27,6 +27,8 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
 {
     public DbSet<Client> Clients => Set<Client>();
 
+    public DbSet<ClientHoliday> ClientHolidays => Set<ClientHoliday>();
+
     public DbSet<CrewMember> CrewMembers => Set<CrewMember>();
 
     public DbSet<Clinic> Clinics => Set<Clinic>();
