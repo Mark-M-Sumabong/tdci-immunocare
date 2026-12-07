@@ -214,6 +214,13 @@ public sealed class RequestDetailTests(TestDatabase database) : IAsyncLifetime
             .IncludedAttachmentsAsync(draft.Id, CancellationToken.None);
 
         Assert.Equal(ids.Skip(2), documents.Select(d => d.Id));
+
+        var store = scope.ServiceProvider.GetRequiredService<IRequestDetailStore>();
+        Assert.Null(await store.IncludedAttachmentAsync(draft.Id, ids[0], CancellationToken.None));
+        Assert.Null(await store.IncludedAttachmentAsync(draft.Id, ids[1], CancellationToken.None));
+        Assert.Null(await store.IncludedAttachmentAsync(draft.Id + 1, ids[2], CancellationToken.None));
+        var file = (await store.IncludedAttachmentAsync(draft.Id, ids[2], CancellationToken.None))!;
+        Assert.Equal(("application/pdf", true), (file.ContentType, file.StorageKey.Length > 0));
     }
 
     private async Task<List<int>> AttachmentIdsAsync(int requestId)

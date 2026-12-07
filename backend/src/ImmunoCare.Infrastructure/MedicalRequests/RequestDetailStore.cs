@@ -95,6 +95,12 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
             .Select(a => new InitialDocumentView(a.Id, a.OriginalFileName, a.DocumentType.Name, a.ContentType, a.SizeBytes))
             .ToListAsync(cancellationToken);
 
+    public Task<IncludedDocumentFile?> IncludedAttachmentAsync(int requestId, int attachmentId, CancellationToken cancellationToken) =>
+        db.MedicalRequestAttachments.AsNoTracking()
+            .Where(a => a.Id == attachmentId && a.MedicalRequestId == requestId && a.IncludeInRequest && a.DeletedAt == null)
+            .Select(a => new IncludedDocumentFile(a.Id, a.OriginalFileName, a.ContentType, a.SizeBytes, a.StorageKey))
+            .SingleOrDefaultAsync(cancellationToken);
+
     public async Task<IReadOnlyDictionary<int, string>> UserNamesAsync(IReadOnlyCollection<int> userIds, CancellationToken cancellationToken)
     {
         var ids = userIds.Distinct().ToList();

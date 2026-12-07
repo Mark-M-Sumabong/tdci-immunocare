@@ -1,6 +1,8 @@
 using ImmunoCare.Api;
 using ImmunoCare.Api.Authentication;
+using ImmunoCare.Api.Authorization;
 using ImmunoCare.Api.Hosting;
+using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Storage;
 using ImmunoCare.Infrastructure;
 
@@ -45,6 +47,9 @@ builder.Services.AddOpenApi();
 // exception messages and stack traces never reach the client.
 builder.Services.AddProblemDetails();
 builder.Services.AddInfrastructure(builder.Configuration);
+// What the viewer may do on a request (detail page): read from the access token's permission claims.
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentPermissions, AccessTokenPermissions>();
 builder.Services.AddImmunoCareHealthChecks();
 builder.Services.AddHostedService<StandardLookupRegistration>();
 builder.AddImmunoCareTelemetry();

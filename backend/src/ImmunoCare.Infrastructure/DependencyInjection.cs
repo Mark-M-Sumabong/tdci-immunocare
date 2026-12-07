@@ -140,9 +140,10 @@ public static class DependencyInjection
         services.AddScoped<ISubmissionConfirmations, SubmissionConfirmationService>();
         services.AddScoped<ISubmittedRequests, SubmittedRequests>();
 
-        // Request Full Details (medical-request-detail.md). The service itself is registered with the API (Module 3),
-        // which provides the viewer's permissions.
+        // Request Full Details (medical-request-detail.md). ICurrentPermissions (the viewer's permissions) comes from
+        // the host: the API reads them from the access token.
         services.AddScoped<IRequestDetailStore, RequestDetailStore>();
+        services.AddScoped<IRequestDetails, RequestDetailService>();
         services.AddScoped<IWorkingCalendars, WorkingCalendars>();
         services.AddScoped<IRequestViewHistory, RequestViewHistory>();
 

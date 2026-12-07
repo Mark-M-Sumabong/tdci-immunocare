@@ -1,6 +1,7 @@
 using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Application.Storage;
 using ImmunoCare.Domain.Medical;
 
 namespace ImmunoCare.UnitTests.MedicalRequests;
@@ -163,7 +164,7 @@ public sealed class RequestDetailServiceTests
     public async Task WithoutASignedInUser_NothingIsRead()
     {
         var store = new FakeStore(Data());
-        var service = new RequestDetailService(store, new FakeCalendars(), new FakeUser(null), new FakePermissions(), TimeProvider.System);
+        var service = new RequestDetailService(store, new FakeCalendars(), new FakeUser(null), new FakePermissions(), new FakeStorage(), TimeProvider.System);
 
         Assert.Null(await service.GetAsync(1924, CancellationToken.None));
         Assert.False(store.Searched);
@@ -191,15 +192,35 @@ public sealed class RequestDetailServiceTests
     {
         var store = new FakeStore(Data());
         var service = new RequestDetailService(
-            store, new FakeCalendars(), new FakeUser(MedicalOfficer), new FakePermissions(Permissions.MedicalRequestsApprove), TimeProvider.System);
+            store, new FakeCalendars(), new FakeUser(MedicalOfficer), new FakePermissions(Permissions.MedicalRequestsApprove), new FakeStorage(), TimeProvider.System);
 
         await service.GetAsync(1924, CancellationToken.None);
 
         Assert.Equal((MedicalOfficer, true), store.AskedAs);
     }
 
+    [Fact]
+    public async Task AnIncludedDocument_IsServed_WithTheCrewMemberForTheLog()
+    {
+        var service = Service(Data(), Requester, Permissions.MedicalRequestsCreate);
+
+        var content = (await service.GetDocumentAsync(1924, 31, CancellationToken.None))!;
+
+        Assert.Equal((1924, 31, 458, "passport.pdf"), (content.DraftId, content.AttachmentId, content.CrewMemberId, content.FileName));
+        await using var stream = (await content.OpenAsync(CancellationToken.None))!;
+        Assert.Equal(4, stream.Length);
+    }
+
+    [Fact]
+    public async Task ADocument_IsNotServed_ForADraft_AnotherAttachment_OrARequestTheViewerCantOpen()
+    {
+        Assert.Null(await Service(Data(), Requester).GetDocumentAsync(1924, 32, CancellationToken.None));
+        Assert.Null(await Service(Data(MedicalRequestStage.Draft), Requester).GetDocumentAsync(1924, 31, CancellationToken.None));
+        Assert.Null(await Service(null, Requester).GetDocumentAsync(1924, 31, CancellationToken.None));
+    }
+
     private static RequestDetailService Service(RequestDetailData? data, int userId, params string[] permissions) =>
-        new(new FakeStore(data), new FakeCalendars(), new FakeUser(userId), new FakePermissions(permissions), TimeProvider.System);
+        new(new FakeStore(data), new FakeCalendars(), new FakeUser(userId), new FakePermissions(permissions), new FakeStorage(), TimeProvider.System);
 
     private sealed class FakeStore(RequestDetailData? data) : IRequestDetailStore
     {
@@ -217,12 +238,25 @@ public sealed class RequestDetailServiceTests
         public Task<IReadOnlyList<InitialDocumentView>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<InitialDocumentView>>([new InitialDocumentView(31, "passport.pdf", "Passport", "application/pdf", 2048)]);
 
+        public Task<IncludedDocumentFile?> IncludedAttachmentAsync(int requestId, int attachmentId, CancellationToken cancellationToken) =>
+            Task.FromResult(attachmentId == 31 ? new IncludedDocumentFile(31, "passport.pdf", "application/pdf", 4, "key-31") : null);
+
         public Task<IReadOnlyDictionary<int, string>> UserNamesAsync(IReadOnlyCollection<int> userIds, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyDictionary<int, string>>(new Dictionary<int, string> { [Requester] = "Ana Reyes" });
 
         public Task<IReadOnlyList<ApproverRole>> ApproverRolesAsync(CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<ApproverRole>>(
                 [new ApproverRole(SystemRoles.Administrator, "Administrator"), new ApproverRole(SystemRoles.MedicalOfficer, "Medical Officer")]);
+    }
+
+    private sealed class FakeStorage : IFileStorage
+    {
+        public Task SaveAsync(string key, Stream content, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<Stream?> OpenReadAsync(string key, CancellationToken cancellationToken) =>
+            Task.FromResult<Stream?>(key == "key-31" ? new MemoryStream("%PDF"u8.ToArray()) : null);
+
+        public Task<bool> TryDeleteAsync(string key, CancellationToken cancellationToken) => Task.FromResult(true);
     }
 
     private sealed class FakeCalendars : IWorkingCalendars

@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Authorization;
+using ImmunoCare.Application.Storage;
 using ImmunoCare.Domain.Medical;
 
 namespace ImmunoCare.Application.MedicalRequests;
@@ -48,6 +49,9 @@ public sealed record ApproverRole(string Code, string Name);
 /// <summary>An attachment included in the request at submission (decision 5).</summary>
 public sealed record InitialDocumentView(int Id, string FileName, string DocumentType, string ContentType, long SizeBytes);
 
+/// <summary>An included attachment's stored file. The storage key never leaves the server.</summary>
+public sealed record IncludedDocumentFile(int Id, string FileName, string ContentType, long SizeBytes, string StorageKey);
+
 /// <summary>Reads the detail page's data. Everything is scoped to the current client by the query filter.</summary>
 public interface IRequestDetailStore
 {
@@ -59,6 +63,9 @@ public interface IRequestDetailStore
 
     /// <summary>The attachments marked "Include in request", in upload order. Call only for a request <see cref="FindAsync"/> returned.</summary>
     Task<IReadOnlyList<InitialDocumentView>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken);
+
+    /// <summary>One of those attachments; null when it isn't one of them. Call only for a request <see cref="FindAsync"/> returned.</summary>
+    Task<IncludedDocumentFile?> IncludedAttachmentAsync(int requestId, int attachmentId, CancellationToken cancellationToken);
 
     /// <summary>Display names of the given users of the client; unknown ids are left out.</summary>
     Task<IReadOnlyDictionary<int, string>> UserNamesAsync(IReadOnlyCollection<int> userIds, CancellationToken cancellationToken);
@@ -193,6 +200,12 @@ public interface IRequestDetails
 
     /// <summary>The Overview tab; null when the viewer can't open the request or it is a draft (404).</summary>
     Task<RequestOverviewView?> GetOverviewAsync(int requestId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// An initial document's file (decision 5): an attachment included in a submitted request the viewer can open.
+    /// Null otherwise (404). A draft's files are served by Step 4's endpoint.
+    /// </summary>
+    Task<AttachmentContent?> GetDocumentAsync(int requestId, int attachmentId, CancellationToken cancellationToken);
 }
 
 public sealed class RequestDetailService(
@@ -200,6 +213,7 @@ public sealed class RequestDetailService(
     IWorkingCalendars calendars,
     ICurrentUser currentUser,
     ICurrentPermissions permissions,
+    IFileStorage storage,
     TimeProvider clock) : IRequestDetails
 {
     public async Task<RequestDetailOutcome?> GetAsync(int requestId, CancellationToken cancellationToken)
@@ -232,6 +246,24 @@ public sealed class RequestDetailService(
         var names = actorIds.Count == 0 ? new Dictionary<int, string>() : await store.UserNamesAsync(actorIds, cancellationToken);
         var approverRoles = ApproverRoleNames(await store.ApproverRolesAsync(cancellationToken));
         return RequestDetailBuilder.Overview(data, viewer, calendar, clock.GetUtcNow(), documents, names, approverRoles);
+    }
+
+    public async Task<AttachmentContent?> GetDocumentAsync(int requestId, int attachmentId, CancellationToken cancellationToken)
+    {
+        if (await FindAsync(requestId, cancellationToken) is not var (data, _) || data.Stage == MedicalRequestStage.Draft)
+        {
+            return null;
+        }
+
+        if (await store.IncludedAttachmentAsync(data.Id, attachmentId, cancellationToken) is not { } file)
+        {
+            return null;
+        }
+
+        var key = file.StorageKey;
+        return new AttachmentContent(
+            data.Id, file.Id, data.Crew.Id, file.FileName, file.ContentType, file.SizeBytes,
+            token => storage.OpenReadAsync(key, token));
     }
 
     private async Task<(RequestDetailData Data, RequestViewerContext Viewer)?> FindAsync(int requestId, CancellationToken cancellationToken)

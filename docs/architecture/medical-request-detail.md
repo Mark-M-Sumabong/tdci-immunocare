@@ -353,3 +353,24 @@ A tab that isn't in `visibleTabs` opens Overview instead, with the address corre
   - The access log isn't client-filtered, so its query names the client explicitly.
 
 **Updating a developer database:** `dotnet run --project backend/src/ImmunoCare.Api -- --migrate`. Restart the API afterwards, because a build from before Module 1 can't read `PendingApproval`.
+
+### Module 3: API, authorization and audit (2026-12-08)
+
+**`RequestDetailController`** (all under `/api/medical-requests`, and all need `medical-requests.view`)
+- **`GET {id}`:**
+  - Answers the page frame.
+  - For a draft the caller created, it answers only `{ id, status, draftNumber }`. That shows no personal data, so it isn't logged.
+- **`GET {id}/overview`:** answers the Overview tab.
+- **`GET {id}/documents/{attachmentId}/content?disposition=inline|attachment`:**
+  - Serves a file only if it is included in a submitted request the caller can open.
+  - Uses the same response headers as Step 4: `nosniff`, `no-store`, the attachment CSP, and an ASCII-safe file name.
+- **Not allowed** (another user's request without approve, a draft's overview or files, an unknown id): 404, as if the request didn't exist. Nothing is logged.
+
+**Audit (decision 7)**
+- **The page frame** writes `medical-request.viewed` with the detail `request {id}: detail`, and the crew member as subject. It is written before the answer; if the write fails, the answer is a 500 and nothing is shown.
+- **The overview** writes `request {id}: overview`, but only if this user has no view of the request in the last 30 minutes.
+- **Files** always write `medical-request.attachment-viewed` or `-downloaded` with `request {id}, attachment {attachmentId}`. The file name is never logged.
+
+**Permissions**
+- `ICurrentPermissions` is `AccessTokenPermissions` in the API. It reads the same permission claims as `[RequirePermission]`, and grants nothing without a user and a client.
+- `RequestDetailService` uses it to tell the store whether the viewer can approve, and to build the viewer's actions and tabs.

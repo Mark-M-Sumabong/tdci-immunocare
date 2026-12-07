@@ -1,0 +1,132 @@
+using System.Globalization;
+using ImmunoCare.Api.Authorization;
+using ImmunoCare.Api.Hosting;
+using ImmunoCare.Application.Auditing;
+using ImmunoCare.Application.Authorization;
+using ImmunoCare.Application.MedicalRequests;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.Net.Http.Headers;
+
+namespace ImmunoCare.Api.Controllers;
+
+/// <summary>
+/// The Request Full Details page (docs/architecture/medical-request-detail.md, section 3). Who may open a request is
+/// decided by the service (decision 8); anyone else gets 404, as for a request that doesn't exist. Every view of
+/// personal data is written to the access log before anything is returned (fail closed, decision 7).
+/// </summary>
+[ApiController]
+[Route("api/medical-requests")]
+[RequirePermission(Permissions.MedicalRequestsView)]
+public sealed class RequestDetailController(IRequestDetails details, IRequestViewHistory viewHistory, IAccessLog accessLog) : ControllerBase
+{
+    /// <summary>A tab endpoint is audited only if this user hasn't viewed the request within this window (decision 7).</summary>
+    public static readonly TimeSpan ViewAuditWindow = TimeSpan.FromMinutes(30);
+
+    /// <summary>
+    /// The page frame: header, summary strip, tracker, actions and tabs. A draft the caller created answers only its
+    /// reference (<c>{ id, status: "Draft", draftNumber }</c>), so the browser can open it in the wizard; that shows no
+    /// personal data and isn't logged.
+    /// </summary>
+    [HttpGet("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Get(int id, CancellationToken cancellationToken)
+    {
+        var outcome = await details.GetAsync(id, cancellationToken);
+        if (outcome is null)
+        {
+            return RequestNotFound();
+        }
+
+        if (outcome.Draft is { } draft)
+        {
+            return Ok(draft);
+        }
+
+        await RecordViewAsync(id, outcome.CrewMemberId, "detail", cancellationToken);
+        return Ok(outcome.Detail);
+    }
+
+    /// <summary>The Overview tab (section 3.2). Logged unless the page frame was logged for this user in the last 30 minutes.</summary>
+    [HttpGet("{id:int}/overview")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<RequestOverviewView>> Overview(int id, CancellationToken cancellationToken)
+    {
+        var overview = await details.GetOverviewAsync(id, cancellationToken);
+        if (overview is null)
+        {
+            return RequestNotFound();
+        }
+
+        if (!await viewHistory.ViewedRecentlyAsync(id, ViewAuditWindow, cancellationToken))
+        {
+            await RecordViewAsync(id, overview.CrewMemberId, "overview", cancellationToken);
+        }
+
+        return Ok(overview);
+    }
+
+    /// <summary>
+    /// An initial document's file (section 3.3), <c>inline</c> (the default) or as an <c>attachment</c>. Always logged
+    /// first, never with the file name; if logging fails, nothing is served.
+    /// </summary>
+    [HttpGet("{id:int}/documents/{attachmentId:int}/content")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DocumentContent(int id, int attachmentId, [FromQuery] string? disposition, CancellationToken cancellationToken)
+    {
+        var mode = disposition?.Trim().ToLowerInvariant() ?? ReviewAttachController.Inline;
+        if (mode is not (ReviewAttachController.Inline or ReviewAttachController.Attachment))
+        {
+            var modelState = new ModelStateDictionary();
+            modelState.AddModelError("disposition", "Choose inline or attachment.");
+            return ValidationProblem(modelState);
+        }
+
+        var content = await details.GetDocumentAsync(id, attachmentId, cancellationToken);
+        if (content is null)
+        {
+            return DocumentNotFound();
+        }
+
+        await accessLog.RecordAsync(
+            new AccessEntry(
+                mode == ReviewAttachController.Inline ? AccessEvents.AttachmentViewed : AccessEvents.AttachmentDownloaded,
+                SubjectType: SubjectTypes.CrewMember,
+                SubjectIds: [content.CrewMemberId],
+                Detail: string.Create(CultureInfo.InvariantCulture, $"request {content.DraftId}, attachment {content.AttachmentId}")),
+            cancellationToken);
+
+        var stream = await content.OpenAsync(cancellationToken);
+        if (stream is null)
+        {
+            // The row exists but its file doesn't: nothing to serve.
+            return DocumentNotFound();
+        }
+
+        var headers = Response.Headers;
+        headers[HeaderNames.ContentDisposition] = ReviewAttachController.ContentDisposition(mode, content.FileName);
+        headers[HeaderNames.XContentTypeOptions] = "nosniff";
+        headers[HeaderNames.CacheControl] = "no-store";
+        headers[HeaderNames.ContentSecurityPolicy] = SecurityHeaders.AttachmentContentSecurityPolicy;
+        return File(stream, content.ContentType);
+    }
+
+    private Task RecordViewAsync(int requestId, int crewMemberId, string part, CancellationToken cancellationToken) =>
+        accessLog.RecordAsync(
+            new AccessEntry(
+                AccessEvents.MedicalRequestViewed,
+                SubjectType: SubjectTypes.CrewMember,
+                SubjectIds: [crewMemberId],
+                Detail: string.Create(CultureInfo.InvariantCulture, $"request {requestId}: {part}")),
+            cancellationToken);
+
+    private ObjectResult RequestNotFound() =>
+        Problem(title: "Request not found", detail: "This request is not available.", statusCode: StatusCodes.Status404NotFound);
+
+    private ObjectResult DocumentNotFound() =>
+        Problem(title: "Not found", detail: "This request or document is not available.", statusCode: StatusCodes.Status404NotFound);
+}

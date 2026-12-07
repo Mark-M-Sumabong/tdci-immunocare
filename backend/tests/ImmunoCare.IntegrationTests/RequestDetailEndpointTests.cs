@@ -1,0 +1,378 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using ImmunoCare.Application.Auditing;
+using ImmunoCare.Application.Authorization;
+using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Application.Storage;
+using ImmunoCare.Domain.Medical;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ImmunoCare.IntegrationTests;
+
+/// <summary>
+/// Request Full Details, Module 3 (medical-request-detail.md, section 3): the detail, overview and document endpoints
+/// with the real service and permission claims over an in-memory store. Who may open a request (decision 8) is the
+/// store's rule, repeated here and tested for real in the database tests; the access log is checked for every view
+/// (decision 7), including that a failed write serves nothing.
+/// </summary>
+public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixture<ApiFactory>
+{
+    private const string Base = "/api/medical-requests";
+    private const int Client = 1;
+    private const int Requester = 7;
+    private const int MedicalOfficer = 9;
+    private const int Colleague = 11;
+    private const int RequestId = 1924;
+    private const int DraftId = 1925;
+    private const int CrewMemberId = 458;
+    private const int DocumentId = 31;
+
+    private static readonly DateTimeOffset Submitted = new(2026, 12, 7, 9, 30, 0, TimeSpan.FromHours(8));
+
+    private readonly DetailWorld world = new();
+
+    private WebApplicationFactory<Program> Host() =>
+        factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.AddScoped<IRequestDetailStore>(_ => new WorldDetailStore(world));
+            services.AddScoped<IWorkingCalendars>(_ => new ManilaCalendars());
+            services.AddSingleton<IFileStorage>(_ => new WorldFiles());
+            // Each host has its own RecordingAccessLog (a singleton), so each test counts its own entries.
+            services.AddScoped<IRequestViewHistory>(sp => new LoggedViews(sp.GetRequiredService<RecordingAccessLog>()));
+        }));
+
+    private static RecordingAccessLog Log(WebApplicationFactory<Program> host) => host.Services.GetRequiredService<RecordingAccessLog>();
+
+    private static HttpClient AsRequester(WebApplicationFactory<Program> host) =>
+        host.CreateClient().SignedInAs(Requester, Client, Permissions.MedicalRequestsView, Permissions.MedicalRequestsCreate);
+
+    private static HttpClient AsMedicalOfficer(WebApplicationFactory<Program> host) =>
+        host.CreateClient().SignedInAs(
+            MedicalOfficer, Client, Permissions.MedicalRequestsView, Permissions.MedicalRequestsApprove, Permissions.AuditView);
+
+    private static async Task<JsonElement> Body(HttpResponseMessage response, HttpStatusCode status = HttpStatusCode.OK)
+    {
+        Assert.Equal(status, response.StatusCode);
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
+    }
+
+    private static string[] Strings(JsonElement array) => [.. array.EnumerateArray().Select(e => e.GetString()!)];
+
+    // ---- GET {id} ----
+
+    [Fact]
+    public async Task TheRequester_GetsThePageFrame_AndTheViewIsLogged()
+    {
+        await using var host = Host();
+
+        var body = await Body(await AsRequester(host).GetAsync($"{Base}/{RequestId}"));
+
+        Assert.Equal(RequestId, body.GetProperty("id").GetInt32());
+        Assert.Equal("PendingApproval", body.GetProperty("status").GetString());
+        Assert.Equal("IMC-REQ-2026-000001", body.GetProperty("requestNumber").GetString());
+        Assert.Equal("MR-2026-000231", body.GetProperty("draftNumber").GetString());
+        var crew = body.GetProperty("crew");
+        Assert.Equal(("Santos, Jhiron", "JS", "Active"),
+            (crew.GetProperty("displayName").GetString(), crew.GetProperty("initials").GetString(), crew.GetProperty("employment").GetString()));
+        Assert.Equal("NotStarted", body.GetProperty("sla").GetProperty("status").GetString());
+        Assert.Equal("approval", body.GetProperty("sla").GetProperty("startsAt").GetString());
+        Assert.Equal(
+            ["created", "approved", "clinic-scheduled", "medical-examination", "results-clearance", "fit-to-work"],
+            body.GetProperty("milestones").EnumerateArray().Select(m => m.GetProperty("key").GetString()));
+        Assert.Equal("current", body.GetProperty("milestones")[1].GetProperty("state").GetString());
+        Assert.Equal(["edit", "escalate", "cancel"], Strings(body.GetProperty("allowedActions")));
+        Assert.DoesNotContain(RequestDetailTabs.AuditTrail, Strings(body.GetProperty("visibleTabs")));
+
+        var entry = Assert.Single(Log(host).Entries);
+        Assert.Equal(AccessEvents.MedicalRequestViewed, entry.Event);
+        Assert.Equal(SubjectTypes.CrewMember, entry.SubjectType);
+        Assert.Equal([CrewMemberId], entry.SubjectIds!);
+        Assert.Equal($"request {RequestId}: detail", entry.Detail);
+    }
+
+    [Fact]
+    public async Task AnApprover_OpensSomeoneElsesRequest_WithoutEdit_AndSeesTheAuditTab()
+    {
+        await using var host = Host();
+
+        var body = await Body(await AsMedicalOfficer(host).GetAsync($"{Base}/{RequestId}"));
+
+        Assert.Equal(["escalate", "cancel"], Strings(body.GetProperty("allowedActions")));
+        Assert.Contains(RequestDetailTabs.AuditTrail, Strings(body.GetProperty("visibleTabs")));
+    }
+
+    [Fact]
+    public async Task AColleagueWhoCantApprove_GetsNotFound_AndNothingIsLogged()
+    {
+        await using var host = Host();
+        var client = host.CreateClient().SignedInAs(Colleague, Client, Permissions.MedicalRequestsView, Permissions.MedicalRequestsCreate);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Base}/{RequestId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Base}/{RequestId}/overview")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Base}/{RequestId}/documents/{DocumentId}/content")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Base}/999999")).StatusCode);
+        Assert.Empty(Log(host).Entries);
+    }
+
+    [Fact]
+    public async Task WithoutTheViewPermission_EveryEndpointIsForbidden()
+    {
+        await using var host = Host();
+        var client = host.CreateClient().SignedInAs(Requester, Client, Permissions.MedicalRequestsCreate);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"{Base}/{RequestId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"{Base}/{RequestId}/overview")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"{Base}/{RequestId}/documents/{DocumentId}/content")).StatusCode);
+        Assert.DoesNotContain(Log(host).Entries, e => e.Event == AccessEvents.MedicalRequestViewed);
+    }
+
+    [Fact]
+    public async Task ADraft_AnswersOnlyItsReference_WithoutALogEntry()
+    {
+        await using var host = Host();
+        var client = AsRequester(host);
+
+        var body = await Body(await client.GetAsync($"{Base}/{DraftId}"));
+
+        Assert.Equal(["id", "status", "draftNumber"], body.EnumerateObject().Select(p => p.Name));
+        Assert.Equal("Draft", body.GetProperty("status").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Base}/{DraftId}/overview")).StatusCode);
+        Assert.Empty(Log(host).Entries);
+    }
+
+    [Fact]
+    public async Task WhenTheLogCantBeWritten_NothingIsShown()
+    {
+        await using var host = Host();
+        Log(host).FailWith = new InvalidOperationException("The database is unreachable.");
+        var client = AsRequester(host);
+
+        var detail = await client.GetAsync($"{Base}/{RequestId}");
+        var overview = await client.GetAsync($"{Base}/{RequestId}/overview");
+        var document = await client.GetAsync($"{Base}/{RequestId}/documents/{DocumentId}/content");
+
+        foreach (var response in new[] { detail, overview, document })
+        {
+            Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+            var text = await response.Content.ReadAsStringAsync();
+            Assert.DoesNotContain("Santos", text);
+            Assert.DoesNotContain("%PDF", text);
+        }
+    }
+
+    // ---- GET {id}/overview ----
+
+    [Fact]
+    public async Task TheOverview_HasEveryCard_AndNoServerOnlyFields()
+    {
+        await using var host = Host();
+
+        var response = await AsRequester(host).GetAsync($"{Base}/{RequestId}/overview");
+        var text = await response.Content.ReadAsStringAsync();
+        var body = await Body(response);
+
+        var creation = body.GetProperty("creation");
+        Assert.Equal("IMC-REQ-2026-000001", creation.GetProperty("requestNumber").GetString());
+        Assert.Equal("HR – Manning & Deployment", creation.GetProperty("requestedBy").GetString());
+        Assert.Equal("MedicalService", creation.GetProperty("requestType").GetProperty("kind").GetString());
+        Assert.Equal("Urgent", creation.GetProperty("priority").GetString());
+        Assert.Equal("PartiallyCovered", creation.GetProperty("coverage").GetProperty("type").GetString());
+
+        var callout = body.GetProperty("initiation").GetProperty("callout");
+        Assert.Equal("pending-approval", callout.GetProperty("key").GetString());
+        // Administrator holds every permission; it doesn't name who approves.
+        Assert.Equal(["Medical Officer"], Strings(callout.GetProperty("params").GetProperty("approverRoles")));
+        Assert.Equal(4, body.GetProperty("initiation").GetProperty("checklist").GetArrayLength());
+
+        var timeline = body.GetProperty("timeline");
+        Assert.Equal(("created", "completed", "HR – Manning & Deployment"),
+            (timeline[0].GetProperty("key").GetString(), timeline[0].GetProperty("state").GetString(), timeline[0].GetProperty("by").GetString()));
+        Assert.Equal("next", timeline[1].GetProperty("state").GetString());
+        Assert.Equal("after-approval", timeline[2].GetProperty("state").GetString());
+
+        var information = body.GetProperty("informationAtCreation");
+        Assert.Equal(("approval", "NotStarted", JsonValueKind.Null),
+            (information.GetProperty("slaStartsAt").GetString(), information.GetProperty("slaStatus").GetString(),
+                information.GetProperty("estimatedCompletion").ValueKind));
+
+        var document = Assert.Single(body.GetProperty("initialDocuments").EnumerateArray());
+        Assert.Equal(DocumentId, document.GetProperty("id").GetInt32());
+
+        var next = body.GetProperty("nextAction");
+        Assert.Equal(("approval-required", false), (next.GetProperty("key").GetString(), next.GetProperty("yourTurn").GetBoolean()));
+
+        Assert.DoesNotContain("crewMemberId", text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("storageKey", text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("key-31", text);
+    }
+
+    [Fact]
+    public async Task TheApprover_IsToldItIsTheirTurn()
+    {
+        await using var host = Host();
+
+        var body = await Body(await AsMedicalOfficer(host).GetAsync($"{Base}/{RequestId}/overview"));
+
+        Assert.True(body.GetProperty("nextAction").GetProperty("yourTurn").GetBoolean());
+    }
+
+    [Fact]
+    public async Task OpeningThePage_LogsOnce_SwitchingToOverviewLogsNothingMore()
+    {
+        await using var host = Host();
+        var client = AsRequester(host);
+
+        await Body(await client.GetAsync($"{Base}/{RequestId}"));
+        await Body(await client.GetAsync($"{Base}/{RequestId}/overview"));
+        await Body(await client.GetAsync($"{Base}/{RequestId}/overview"));
+
+        Assert.Equal([$"request {RequestId}: detail"], Log(host).Entries.Select(e => e.Detail));
+    }
+
+    [Fact]
+    public async Task CallingTheOverviewDirectly_IsLogged()
+    {
+        await using var host = Host();
+
+        await Body(await AsRequester(host).GetAsync($"{Base}/{RequestId}/overview"));
+
+        var entry = Assert.Single(Log(host).Entries);
+        Assert.Equal((AccessEvents.MedicalRequestViewed, $"request {RequestId}: overview"), (entry.Event, entry.Detail));
+        Assert.Equal([CrewMemberId], entry.SubjectIds!);
+    }
+
+    // ---- GET {id}/documents/{attachmentId}/content ----
+
+    [Theory]
+    [InlineData(null, "inline", AccessEvents.AttachmentViewed)]
+    [InlineData("attachment", "attachment", AccessEvents.AttachmentDownloaded)]
+    public async Task AnInitialDocument_IsServed_AndAlwaysLogged_WithoutItsName(string? disposition, string expected, string loggedEvent)
+    {
+        await using var host = Host();
+        var client = AsRequester(host);
+        var query = disposition is null ? "" : $"?disposition={disposition}";
+
+        // Twice: downloads are logged every time, even right after a page view.
+        await Body(await client.GetAsync($"{Base}/{RequestId}"));
+        var response = await client.GetAsync($"{Base}/{RequestId}/documents/{DocumentId}/content{query}");
+        await client.GetAsync($"{Base}/{RequestId}/documents/{DocumentId}/content{query}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/pdf", response.Content.Headers.ContentType!.MediaType);
+        Assert.Equal(expected, response.Content.Headers.ContentDisposition!.DispositionType);
+        Assert.Equal("nosniff", string.Join(",", response.Headers.GetValues("X-Content-Type-Options")));
+        Assert.Contains("no-store", response.Headers.CacheControl!.ToString());
+        Assert.Equal("%PDF-1.7", await response.Content.ReadAsStringAsync());
+
+        var downloads = Log(host).Entries.Where(e => e.Event == loggedEvent).ToList();
+        Assert.Equal(2, downloads.Count);
+        Assert.All(downloads, e =>
+        {
+            Assert.Equal($"request {RequestId}, attachment {DocumentId}", e.Detail);
+            Assert.Equal([CrewMemberId], e.SubjectIds!);
+            Assert.DoesNotContain("passport", e.Detail!, StringComparison.OrdinalIgnoreCase);
+        });
+    }
+
+    [Fact]
+    public async Task ADocumentNotIncluded_OrADraftsFile_IsNotFound_AndNotLogged()
+    {
+        await using var host = Host();
+        var client = AsRequester(host);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Base}/{RequestId}/documents/32/content")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Base}/{DraftId}/documents/{DocumentId}/content")).StatusCode);
+        Assert.Empty(Log(host).Entries);
+    }
+
+    [Fact]
+    public async Task AnUnknownDisposition_IsRefused()
+    {
+        await using var host = Host();
+
+        var problem = await Body(
+            await AsRequester(host).GetAsync($"{Base}/{RequestId}/documents/{DocumentId}/content?disposition=preview"),
+            HttpStatusCode.BadRequest);
+
+        Assert.True(problem.GetProperty("errors").TryGetProperty("disposition", out _));
+        Assert.Empty(Log(host).Entries);
+    }
+
+    // ---- The in-memory world ----
+
+    private sealed class DetailWorld
+    {
+        public Dictionary<int, RequestDetailData> Requests { get; } = new()
+        {
+            [RequestId] = Data(RequestId, MedicalRequestStage.PendingApproval),
+            [DraftId] = Data(DraftId, MedicalRequestStage.Draft),
+        };
+
+        private static RequestDetailData Data(int id, MedicalRequestStage stage) => new(
+            id, stage, "MR-2026-000231", stage == MedicalRequestStage.Draft ? null : "IMC-REQ-2026-000001",
+            Requester, stage == MedicalRequestStage.Draft ? null : Requester,
+            new CrewSummaryData(CrewMemberId, "Santos", "Jhiron", "CR-10456", "Able Seaman", true),
+            new NamedReference(1, "PEME (Pre-Employment Medical Examination)"), null,
+            [new NamedReference(1, "PEME")],
+            new DeploymentSummaryView("MV Pacific Star", new DateOnly(2027, 3, 1)),
+            "HR – Manning & Deployment", MedicalRequestKind.MedicalService, null, MedicalRequestPriority.Urgent,
+            CoverageType.PartiallyCovered, 60,
+            stage == MedicalRequestStage.Draft ? null : Submitted,
+            new DateOnly(2027, 2, 26), new DateOnly(2027, 2, 19), "HealthFirst Medical Center", 3, null, null,
+            stage == MedicalRequestStage.Draft ? [] : [new StatusChangeView(MedicalRequestStage.Draft, stage, Submitted, Requester)]);
+    }
+
+    /// <summary>Decision 8, as the real store applies it: the creator, or an approver for anything but a draft.</summary>
+    private sealed class WorldDetailStore(DetailWorld world) : IRequestDetailStore
+    {
+        public Task<RequestDetailData?> FindAsync(int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken) =>
+            Task.FromResult(
+                world.Requests.TryGetValue(requestId, out var data)
+                && (data.CreatedBy == viewerUserId || (viewerCanApprove && data.Stage != MedicalRequestStage.Draft))
+                    ? data
+                    : null);
+
+        public Task<IReadOnlyList<InitialDocumentView>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<InitialDocumentView>>(
+                [new InitialDocumentView(DocumentId, "passport.pdf", "Valid ID / Passport", "application/pdf", 8)]);
+
+        public Task<IncludedDocumentFile?> IncludedAttachmentAsync(int requestId, int attachmentId, CancellationToken cancellationToken) =>
+            Task.FromResult(attachmentId == DocumentId
+                ? new IncludedDocumentFile(DocumentId, "passport.pdf", "application/pdf", 8, "key-31")
+                : null);
+
+        public Task<IReadOnlyDictionary<int, string>> UserNamesAsync(IReadOnlyCollection<int> userIds, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyDictionary<int, string>>(new Dictionary<int, string> { [Requester] = "Ana Reyes" });
+
+        public Task<IReadOnlyList<ApproverRole>> ApproverRolesAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<ApproverRole>>(
+                [new ApproverRole(SystemRoles.Administrator, "Administrator"), new ApproverRole(SystemRoles.MedicalOfficer, "Medical Officer")]);
+    }
+
+    private sealed class ManilaCalendars : IWorkingCalendars
+    {
+        public Task<WorkingCalendar> GetAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(new WorkingCalendar(TimeZoneInfo.FindSystemTimeZoneById("Asia/Manila"), []));
+    }
+
+    private sealed class WorldFiles : IFileStorage
+    {
+        public Task SaveAsync(string key, Stream content, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<Stream?> OpenReadAsync(string key, CancellationToken cancellationToken) =>
+            Task.FromResult<Stream?>(key == "key-31" ? new MemoryStream("%PDF-1.7"u8.ToArray()) : null);
+
+        public Task<bool> TryDeleteAsync(string key, CancellationToken cancellationToken) => Task.FromResult(true);
+    }
+
+    /// <summary>The recent-view lookup over the test log (one user per test; the window is tested in the database tests).</summary>
+    private sealed class LoggedViews(RecordingAccessLog log) : IRequestViewHistory
+    {
+        public Task<bool> ViewedRecentlyAsync(int requestId, TimeSpan window, CancellationToken cancellationToken) =>
+            Task.FromResult(log.Entries.Any(e =>
+                e.Event == AccessEvents.MedicalRequestViewed && e.Detail?.StartsWith($"request {requestId}:", StringComparison.Ordinal) == true));
+    }
+}
