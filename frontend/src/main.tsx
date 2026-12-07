@@ -6,6 +6,7 @@ import { LOGIN_PATH, takeSignInNotice } from './auth/session.ts'
 import { LoginPage } from './pages/LoginPage.tsx'
 import './index.css'
 import './components/buttons.css'
+import './components/print.css'
 
 const root = document.getElementById('root')
 if (!root) {

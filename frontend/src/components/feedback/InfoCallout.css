@@ -1,0 +1,75 @@
+.info-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid;
+  border-left-width: 4px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.info-callout--info {
+  background: #eef5ff;
+  border-color: var(--blue-100);
+  border-left-color: var(--blue-600);
+}
+
+.info-callout--success {
+  background: #ecf8f1;
+  border-color: #cdebd9;
+  border-left-color: var(--green-600);
+}
+
+.info-callout--warning {
+  background: #fff6ea;
+  border-color: #fbe0bd;
+  border-left-color: var(--orange-500);
+}
+
+.info-callout--danger {
+  background: #fdeeee;
+  border-color: #f6cccc;
+  border-left-color: var(--red-600);
+}
+
+.info-callout__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.info-callout--info .info-callout__icon {
+  color: var(--blue-600);
+}
+
+.info-callout--success .info-callout__icon {
+  color: var(--green-600);
+}
+
+.info-callout--warning .info-callout__icon {
+  color: var(--orange-500);
+}
+
+.info-callout--danger .info-callout__icon {
+  color: var(--red-600);
+}
+
+.info-callout__body {
+  min-width: 0;
+}
+
+.info-callout__title {
+  margin: 0 0 2px;
+  font-weight: 700;
+  color: var(--navy-800);
+}
+
+.info-callout__content > :first-child {
+  margin-top: 0;
+}
+
+.info-callout__content > :last-child {
+  margin-bottom: 0;
+}

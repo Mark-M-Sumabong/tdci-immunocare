@@ -1,0 +1,84 @@
+import type { MouseEvent, ReactNode } from 'react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import './PageHeader.css'
+
+/** One breadcrumb. The last one is the current page; earlier ones with an href are links. */
+export type Breadcrumb = {
+  id: string
+  label: string
+  href?: string
+}
+
+type PageHeaderProps = {
+  title: string
+  /** A decorative icon before the title. */
+  icon?: ReactNode
+  breadcrumbs?: readonly Breadcrumb[]
+  /** Names the breadcrumb navigation, e.g. "Breadcrumb". */
+  breadcrumbLabel?: string
+  /**
+   * Called for a breadcrumb link instead of a full page load (an in-app router). Plain clicks only: Ctrl/Cmd-click
+   * and middle-click still open the link in a new tab.
+   */
+  onNavigate?: (href: string) => void
+  /** Shown after the title on the same line, e.g. the record's number and status badge. */
+  meta?: ReactNode
+  /** Buttons at the end of the row. Hidden when printing. */
+  actions?: ReactNode
+  className?: string
+}
+
+/**
+ * The top of a page: breadcrumbs, the page's only h1 with an optional icon, details next to it and the page's
+ * actions. Knows nothing about what the page shows; every text comes from the caller (translated).
+ */
+export function PageHeader({ title, icon, breadcrumbs, breadcrumbLabel, onNavigate, meta, actions, className }: PageHeaderProps) {
+  const follow = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
+    if (!onNavigate || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return
+    }
+    event.preventDefault()
+    onNavigate(href)
+  }
+
+  return (
+    <header className={`page-header${className ? ` ${className}` : ''}`}>
+      {breadcrumbs && breadcrumbs.length > 0 ? (
+        <nav className="page-header__breadcrumbs print-hidden" aria-label={breadcrumbLabel}>
+          <ol>
+            {breadcrumbs.map((crumb, index) => {
+              const last = index === breadcrumbs.length - 1
+              return (
+                <li key={crumb.id}>
+                  {index === 0 && !last ? <ChevronLeft size={14} aria-hidden="true" /> : null}
+                  {index > 0 ? <ChevronRight className="page-header__separator" size={14} aria-hidden="true" /> : null}
+                  {crumb.href && !last ? (
+                    <a href={crumb.href} onClick={(event) => follow(event, crumb.href!)}>
+                      {crumb.label}
+                    </a>
+                  ) : (
+                    <span aria-current={last ? 'page' : undefined}>{crumb.label}</span>
+                  )}
+                </li>
+              )
+            })}
+          </ol>
+        </nav>
+      ) : null}
+      <div className="page-header__row">
+        <div className="page-header__heading">
+          <h1 className="page-header__title">
+            {icon ? (
+              <span className="page-header__icon" aria-hidden="true">
+                {icon}
+              </span>
+            ) : null}
+            {title}
+          </h1>
+          {meta ? <div className="page-header__meta">{meta}</div> : null}
+        </div>
+        {actions ? <div className="page-header__actions print-hidden">{actions}</div> : null}
+      </div>
+    </header>
+  )
+}

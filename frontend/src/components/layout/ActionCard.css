@@ -1,0 +1,79 @@
+.action-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.action-card__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 16px;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.action-card--accent .action-card__header {
+  background: var(--purple-600);
+}
+
+.action-card--info .action-card__header {
+  background: var(--blue-600);
+}
+
+.action-card--warning .action-card__header {
+  background: var(--orange-500);
+  color: var(--navy-950);
+}
+
+.action-card--danger .action-card__header {
+  background: var(--red-600);
+}
+
+.action-card__header-icon {
+  display: inline-flex;
+}
+
+.action-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px 16px;
+  font-size: 13px;
+}
+
+.action-card__heading {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--navy-800);
+}
+
+.action-card__description {
+  color: var(--muted);
+}
+
+.action-card__description > :first-child {
+  margin-top: 0;
+}
+
+.action-card__description > :last-child {
+  margin-bottom: 0;
+}
+
+.action-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+@media (forced-colors: active) {
+  .action-card__header {
+    border-bottom: 1px solid CanvasText;
+  }
+}

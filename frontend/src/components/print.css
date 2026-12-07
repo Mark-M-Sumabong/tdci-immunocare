@@ -1,0 +1,70 @@
+/*
+ * Print rules for every page. Screen-only chrome (top bar, sidebar, buttons, tab rows) is hidden, the content uses
+ * the full page width, and cards are kept whole across page breaks where they fit.
+ * Mark anything that must not be printed with .print-hidden, and print-only content with .print-only.
+ */
+.print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 14mm 12mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    color: #000;
+  }
+
+  .topbar,
+  .sidebar,
+  .sidebar-backdrop,
+  .print-hidden {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block;
+  }
+
+  .app-shell {
+    display: block !important;
+    min-height: 0 !important;
+  }
+
+  .app-main {
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    overflow: visible !important;
+  }
+
+  * {
+    box-shadow: none !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .panel,
+  .summary-strip,
+  .action-card,
+  .info-callout,
+  .key-value-list__row,
+  .vertical-timeline > li,
+  .workflow-tracker {
+    break-inside: avoid;
+  }
+
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+}
