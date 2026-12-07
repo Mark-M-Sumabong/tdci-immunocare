@@ -249,26 +249,33 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
     }
 
     /// <summary>
-    /// The status transitions a request may make (section 14.3). Only Draft → Requested is used now (submission);
-    /// the others are here so later workflows (clinic confirmation, results, clearance, cancelling) only add a
-    /// method, not a rule.
+    /// The status transitions a request may make (medical-request-detail.md, decision 1). Only Draft → PendingApproval
+    /// is used now (submission); the others are here so later workflows (approval, clinic confirmation, results,
+    /// clearance, cancelling) only add a method, not a rule. Cancelling is possible until the examination starts.
     /// </summary>
     private static readonly HashSet<(MedicalRequestStage From, MedicalRequestStage To)> Transitions =
     [
-        (MedicalRequestStage.Draft, MedicalRequestStage.Requested),
+        (MedicalRequestStage.Draft, MedicalRequestStage.PendingApproval),
         (MedicalRequestStage.Draft, MedicalRequestStage.Cancelled),
-        (MedicalRequestStage.Requested, MedicalRequestStage.Scheduled),
-        (MedicalRequestStage.Requested, MedicalRequestStage.Cancelled),
+        (MedicalRequestStage.PendingApproval, MedicalRequestStage.Approved),
+        (MedicalRequestStage.PendingApproval, MedicalRequestStage.Rejected),
+        (MedicalRequestStage.PendingApproval, MedicalRequestStage.Cancelled),
+        (MedicalRequestStage.Approved, MedicalRequestStage.Scheduled),
+        (MedicalRequestStage.Approved, MedicalRequestStage.Cancelled),
         (MedicalRequestStage.Scheduled, MedicalRequestStage.InProgress),
         (MedicalRequestStage.Scheduled, MedicalRequestStage.Cancelled),
         (MedicalRequestStage.InProgress, MedicalRequestStage.ForReview),
         (MedicalRequestStage.ForReview, MedicalRequestStage.Completed),
     ];
 
+    /// <summary>Statuses that hold their clinic slot: every submitted request except one that has ended.</summary>
+    public static bool HoldsSlot(MedicalRequestStage stage) =>
+        stage is not (MedicalRequestStage.Draft or MedicalRequestStage.Rejected or MedicalRequestStage.Cancelled);
+
     public static bool CanTransition(MedicalRequestStage from, MedicalRequestStage to) => Transitions.Contains((from, to));
 
     /// <summary>
-    /// Submits the draft (Step 5): Draft → Requested, with the final number, who submitted it, the attestation, the
+    /// Submits the draft (Step 5): Draft → PendingApproval, with the final number, who submitted it, the attestation, the
     /// idempotency key and the readiness snapshot, plus a status history entry. The application has already checked
     /// readiness, the slot and the version; these checks make an invalid submission impossible even if it didn't.
     /// </summary>
@@ -276,7 +283,7 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
     /// <exception cref="ArgumentException">A detail is missing or malformed, or the attestation isn't given.</exception>
     public void Submit(SubmissionDetails details)
     {
-        if (!CanTransition(Stage, MedicalRequestStage.Requested))
+        if (!CanTransition(Stage, MedicalRequestStage.PendingApproval))
         {
             throw new InvalidOperationException($"Request {RequestNumber} is {Stage}, not a draft; it can't be submitted.");
         }
@@ -302,7 +309,7 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
         SubmissionAttested = true;
         SubmissionIdempotencyKey = details.IdempotencyKey;
         ReadinessSnapshot = details.ReadinessSnapshot;
-        TransitionTo(MedicalRequestStage.Requested, details.SubmittedAt, details.SubmittedBy, note: null);
+        TransitionTo(MedicalRequestStage.PendingApproval, details.SubmittedAt, details.SubmittedBy, note: null);
     }
 
     private void TransitionTo(MedicalRequestStage to, DateTimeOffset at, int? by, string? note)

@@ -482,12 +482,12 @@ export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } 
             id,
             requestNumber: `IMC-REQ-2026-${String(nextSubmissionNumber++).padStart(6, '0')}`,
             draftNumber: draft.saved.requestNumber,
-            status: 'Requested',
+            status: 'PendingApproval',
             submittedAt,
             version: draft.saved.version + 1,
             readiness: snapshot,
           }
-          drafts.set(id, { ...draft, saved: { ...draft.saved, status: 'Requested', version: result.version }, submission: { result, idempotencyKey } })
+          drafts.set(id, { ...draft, saved: { ...draft.saved, status: 'PendingApproval', version: result.version }, submission: { result, idempotencyKey } })
           return result
         }, signal),
       confirmation: (id, signal) =>
@@ -515,14 +515,15 @@ export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } 
                 : null,
             coverage: shown.coverageType ? { type: shown.coverageType, companySharePercent: shown.companySharePercent } : null,
             timeline: [
-              { key: 'submitted', state: 'completed', at: result.submittedAt },
-              { key: 'clinic-confirmation', state: 'current', at: null },
-              { key: 'medical-procedure', state: 'upcoming', at: null },
+              { key: 'created', state: 'completed', at: result.submittedAt },
+              { key: 'approved', state: 'current', at: null },
+              { key: 'clinic-scheduled', state: 'upcoming', at: null },
+              { key: 'medical-examination', state: 'upcoming', at: null },
               { key: 'results-clearance', state: 'upcoming', at: null },
-              { key: 'completion', state: 'upcoming', at: null },
+              { key: 'fit-to-work', state: 'upcoming', at: null },
             ],
             readiness: result.readiness,
-            whatsNext: ['clinic-schedule-confirmation', 'results-and-evaluation', 'fit-to-work-clearance'],
+            whatsNext: ['approval', 'clinic-schedule-confirmation', 'results-and-evaluation', 'fit-to-work-clearance'],
           }
         }, signal),
     },

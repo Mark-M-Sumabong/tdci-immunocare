@@ -1,0 +1,179 @@
+using System.Text.Json.Serialization;
+using ImmunoCare.Domain.Medical;
+
+namespace ImmunoCare.Application.MedicalRequests;
+
+/// <summary>Who is looking at a request, as the rules need it.</summary>
+/// <param name="IsCreator">The viewer created the request.</param>
+/// <param name="IsSubmitter">The viewer submitted it (can't approve it: four-eyes rule).</param>
+/// <param name="CanCreate">Holds <c>medical-requests.create</c>.</param>
+/// <param name="CanApprove">Holds <c>medical-requests.approve</c>.</param>
+/// <param name="CanViewAudit">Holds <c>audit.view</c>.</param>
+public sealed record RequestViewerContext(bool IsCreator, bool IsSubmitter, bool CanCreate, bool CanApprove, bool CanViewAudit);
+
+/// <summary>The request header's actions. Their logic is TODO(actions); this decides only whether each is shown.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<RequestAction>))]
+public enum RequestAction
+{
+    [JsonStringEnumMemberName("edit")]
+    Edit,
+
+    [JsonStringEnumMemberName("escalate")]
+    Escalate,
+
+    [JsonStringEnumMemberName("cancel")]
+    Cancel,
+}
+
+/// <summary>Which actions a viewer may take on a request (medical-request-detail.md, decision 3). The one place this is decided.</summary>
+public static class RequestActionPolicy
+{
+    public static IReadOnlyList<RequestAction> Allowed(MedicalRequestStage stage, RequestViewerContext viewer)
+    {
+        var owner = viewer.IsCreator && viewer.CanCreate;
+        var actions = new List<RequestAction>(3);
+
+        // Editing after submission reopens the request before approval; after approval it needs a change request (later).
+        if (stage == MedicalRequestStage.PendingApproval && owner)
+        {
+            actions.Add(RequestAction.Edit);
+        }
+
+        if (IsOpen(stage) && (owner || viewer.CanApprove))
+        {
+            actions.Add(RequestAction.Escalate);
+        }
+
+        // The transitions allow cancelling until the examination starts.
+        if (MedicalRequest.CanTransition(stage, MedicalRequestStage.Cancelled) && stage != MedicalRequestStage.Draft && (owner || viewer.CanApprove))
+        {
+            actions.Add(RequestAction.Cancel);
+        }
+
+        return actions;
+    }
+
+    /// <summary>Submitted and not finished: something still has to happen.</summary>
+    public static bool IsOpen(MedicalRequestStage stage) => stage is MedicalRequestStage.PendingApproval
+        or MedicalRequestStage.Approved
+        or MedicalRequestStage.Scheduled
+        or MedicalRequestStage.InProgress
+        or MedicalRequestStage.ForReview;
+}
+
+/// <summary>The detail page's tabs, in order (medical-request-detail.md, decision 9 and section 5).</summary>
+public static class RequestDetailTabs
+{
+    public const string Overview = "overview";
+    public const string RequestDetails = "request-details";
+    public const string Documents = "documents";
+    public const string ProcessTracking = "process-tracking";
+    public const string Sla = "sla";
+    public const string CostCoverage = "cost-coverage";
+    public const string Notes = "notes";
+    public const string AuditTrail = "audit-trail";
+
+    public static readonly IReadOnlyList<string> All = [Overview, RequestDetails, Documents, ProcessTracking, Sla, CostCoverage, Notes, AuditTrail];
+
+    /// <summary>Everyone who can open the request sees every tab but Audit Trail, which also needs <c>audit.view</c>.</summary>
+    public static IReadOnlyList<string> Visible(RequestViewerContext viewer) =>
+        All.Where(tab => tab != AuditTrail || viewer.CanViewAudit).ToList();
+}
+
+/// <param name="ApproverRoles">The roles that can approve (their names in the client).</param>
+public sealed record NextActionParams(
+    IReadOnlyList<string>? ApproverRoles = null,
+    DateOnly? AppointmentDate = null,
+    string? ClinicName = null);
+
+/// <param name="Key">The browser's text key.</param>
+/// <param name="YourTurn">The viewer is one of the people who can do it now.</param>
+public sealed record NextActionView(string Key, NextActionParams Params, bool YourTurn);
+
+/// <summary>What has to happen next, and whether it is the viewer's turn (medical-request-detail.md, section 3.2).</summary>
+public static class NextActionResolver
+{
+    public const string ApprovalRequired = "approval-required";
+    public const string AwaitingClinicScheduling = "awaiting-clinic-scheduling";
+    public const string ExaminationScheduled = "examination-scheduled";
+    public const string AwaitingResults = "awaiting-results";
+    public const string ClearanceReview = "clearance-review";
+    public const string None = "none";
+    public const string RequestRejected = "request-rejected";
+    public const string RequestCancelled = "request-cancelled";
+
+    public static NextActionView Resolve(
+        MedicalRequestStage stage,
+        RequestViewerContext viewer,
+        IReadOnlyList<string> approverRoles,
+        DateOnly? appointmentDate,
+        string? clinicName) => stage switch
+    {
+        // The four-eyes rule: whoever submitted the request can't approve it.
+        MedicalRequestStage.PendingApproval => new NextActionView(
+            ApprovalRequired, new NextActionParams(ApproverRoles: approverRoles), viewer.CanApprove && !viewer.IsSubmitter),
+        MedicalRequestStage.Approved => new NextActionView(AwaitingClinicScheduling, new NextActionParams(), false),
+        MedicalRequestStage.Scheduled => new NextActionView(
+            ExaminationScheduled, new NextActionParams(AppointmentDate: appointmentDate, ClinicName: clinicName), false),
+        MedicalRequestStage.InProgress => new NextActionView(AwaitingResults, new NextActionParams(), false),
+        MedicalRequestStage.ForReview => new NextActionView(ClearanceReview, new NextActionParams(ApproverRoles: approverRoles), viewer.CanApprove),
+        MedicalRequestStage.Rejected => new NextActionView(RequestRejected, new NextActionParams(), false),
+        MedicalRequestStage.Cancelled => new NextActionView(RequestCancelled, new NextActionParams(), false),
+        _ => new NextActionView(None, new NextActionParams(), false),
+    };
+}
+
+/// <param name="Purpose">The purpose's name, e.g. "PEME (Pre-Employment Medical Examination)".</param>
+public sealed record CalloutParams(string Purpose, IReadOnlyList<string> ApproverRoles);
+
+/// <param name="Key">The browser's text key, one per status.</param>
+public sealed record CalloutView(string Key, CalloutParams Params);
+
+public sealed record ChecklistItem(string Key, bool Done);
+
+/// <summary>The Request Initiation Summary card: its callout and checklist (medical-request-detail.md, section 3.2).</summary>
+public static class InitiationSummary
+{
+    public const string InformationCaptured = "information-captured";
+    public const string PriorityAndTargetSet = "priority-and-target-set";
+    public const string DocumentsListed = "documents-listed";
+    public const string SubmittedToApproval = "submitted-to-approval";
+
+    public static CalloutView Callout(MedicalRequestStage stage, string purpose, IReadOnlyList<string> approverRoles) => new(
+        stage switch
+        {
+            MedicalRequestStage.PendingApproval => "pending-approval",
+            MedicalRequestStage.Approved => "approved",
+            MedicalRequestStage.Scheduled => "scheduled",
+            MedicalRequestStage.InProgress => "in-examination",
+            MedicalRequestStage.ForReview => "results-review",
+            MedicalRequestStage.Completed => "completed",
+            MedicalRequestStage.Rejected => "rejected",
+            MedicalRequestStage.Cancelled => "cancelled",
+            _ => "draft",
+        },
+        new CalloutParams(purpose, approverRoles));
+
+    /// <summary>
+    /// From the readiness snapshot stored at submission and the status history: what was true when the request was
+    /// submitted, never a live re-check. A request without a snapshot (older data) shows the first three as not done.
+    /// </summary>
+    public static IReadOnlyList<ChecklistItem> Checklist(
+        SubmissionReadinessSnapshot? snapshot,
+        MedicalRequestStage stage,
+        IReadOnlyList<StatusChangeView> history)
+    {
+        bool Passed(string key) => snapshot?.Rules.Any(r => r.Key == key && r.Passed) == true;
+
+        var details = Passed(ReadinessRuleKeys.RequestDetails);
+        var submitted = history.Any(h => h.ToStatus == MedicalRequestStage.PendingApproval)
+                        || RequestMilestones.Rank(stage) >= 0;
+        return
+        [
+            new(InformationCaptured, details && Passed(ReadinessRuleKeys.ServiceCoverage)),
+            new(PriorityAndTargetSet, details),
+            new(DocumentsListed, Passed(ReadinessRuleKeys.RequiredDocuments)),
+            new(SubmittedToApproval, submitted),
+        ];
+    }
+}

@@ -5,7 +5,9 @@ import type { MedicalRequestStatus } from './types/medicalRequest.ts'
 /** How each status of the API is shown (section 14.3): the label's text key and the badge's tone. */
 const TONES: Record<MedicalRequestStatus, StatusTone> = {
   Draft: 'neutral',
-  Requested: 'info',
+  PendingApproval: 'warning',
+  Approved: 'info',
+  Rejected: 'danger',
   Scheduled: 'info',
   InProgress: 'info',
   ForReview: 'warning',
@@ -13,7 +15,7 @@ const TONES: Record<MedicalRequestStatus, StatusTone> = {
   Cancelled: 'neutral',
 }
 
-/** The status's label, e.g. Requested → "Submitted – For Clinic Confirmation". */
+/** The status's label, e.g. PendingApproval → "Pending Approval". */
 export function statusLabel(status: MedicalRequestStatus): string {
   return t(`medicalRequests.create.submit.status.${status}`)
 }

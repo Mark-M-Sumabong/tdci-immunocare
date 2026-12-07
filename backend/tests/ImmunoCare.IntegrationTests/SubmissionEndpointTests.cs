@@ -91,17 +91,17 @@ public sealed class SubmissionEndpointTests(ApiFactory factory) : IClassFixture<
         Assert.Equal(DraftId, body.GetProperty("id").GetInt32());
         Assert.Equal("IMC-REQ-2026-000001", body.GetProperty("requestNumber").GetString());
         Assert.Equal($"MR-2026-{DraftId:000000}", body.GetProperty("draftNumber").GetString());
-        Assert.Equal("Requested", body.GetProperty("status").GetString());
+        Assert.Equal("PendingApproval", body.GetProperty("status").GetString());
         Assert.Equal(Version + 1, body.GetProperty("version").GetUInt32());
         var readiness = body.GetProperty("readiness");
         Assert.True(readiness.GetProperty("ready").GetBoolean());
         Assert.Equal(1, readiness.GetProperty("schemaVersion").GetInt32());
 
         var request = world.Get(DraftId);
-        Assert.Equal(MedicalRequestStage.Requested, request.Stage);
+        Assert.Equal(MedicalRequestStage.PendingApproval, request.Stage);
         var change = Assert.Single(request.History);
         Assert.Equal((MedicalRequestStage?)MedicalRequestStage.Draft, change.FromStatus);
-        Assert.Equal(MedicalRequestStage.Requested, change.ToStatus);
+        Assert.Equal(MedicalRequestStage.PendingApproval, change.ToStatus);
         var message = Assert.Single(world.Outbox);
         Assert.Equal(DraftId, message.MedicalRequestId);
         Assert.Equal(CrewMemberId, message.CrewMemberId);
@@ -283,7 +283,7 @@ public sealed class SubmissionEndpointTests(ApiFactory factory) : IClassFixture<
         Assert.Equal(409, problem.GetProperty("status").GetInt32());
         var request = problem.GetProperty("request");
         Assert.Equal(DraftId, request.GetProperty("id").GetInt32());
-        Assert.Equal("Requested", request.GetProperty("status").GetString());
+        Assert.Equal("PendingApproval", request.GetProperty("status").GetString());
         // Nothing of the submitted request was served or logged as viewed.
         Assert.DoesNotContain(Log(host).Entries, e => e.Event != AccessEvents.SubmitRefused);
     }
@@ -366,7 +366,7 @@ public sealed class SubmissionEndpointTests(ApiFactory factory) : IClassFixture<
         var body = await Body(await viewer.GetAsync($"{Base}/{DraftId}/confirmation"), HttpStatusCode.OK);
 
         Assert.Equal("IMC-REQ-2026-000001", body.GetProperty("requestNumber").GetString());
-        Assert.Equal("Requested", body.GetProperty("status").GetString());
+        Assert.Equal("PendingApproval", body.GetProperty("status").GetString());
         Assert.Equal(CrewMemberId, body.GetProperty("crewMember").GetProperty("id").GetInt32());
         Assert.Equal("09:00", body.GetProperty("appointment").GetProperty("startTime").GetString());
         var timeline = body.GetProperty("timeline").EnumerateArray()
@@ -374,11 +374,12 @@ public sealed class SubmissionEndpointTests(ApiFactory factory) : IClassFixture<
             .ToList();
         Assert.Equal(
             [
-                (RequestMilestones.Submitted, "completed", true),
-                (RequestMilestones.ClinicConfirmation, "current", false),
-                (RequestMilestones.MedicalProcedure, "upcoming", false),
+                (RequestMilestones.Created, "completed", true),
+                (RequestMilestones.Approved, "current", false),
+                (RequestMilestones.ClinicScheduled, "upcoming", false),
+                (RequestMilestones.MedicalExamination, "upcoming", false),
                 (RequestMilestones.ResultsClearance, "upcoming", false),
-                (RequestMilestones.Completion, "upcoming", false),
+                (RequestMilestones.FitToWork, "upcoming", false),
             ],
             timeline);
         Assert.Equal(WhatsNextItems.All, body.GetProperty("whatsNext").EnumerateArray().Select(k => k.GetString()!));
@@ -543,13 +544,13 @@ public sealed class SubmissionEndpointTests(ApiFactory factory) : IClassFixture<
         {
             lock (gate)
             {
-                request.Stage = MedicalRequestStage.Requested;
+                request.Stage = MedicalRequestStage.PendingApproval;
                 request.Version++;
                 request.Key = details.IdempotencyKey;
                 request.Number = details.SubmissionNumber;
                 request.SubmittedAt = details.SubmittedAt;
                 request.Snapshot = details.ReadinessSnapshot;
-                request.History.Add(new StatusChangeView(MedicalRequestStage.Draft, MedicalRequestStage.Requested, details.SubmittedAt));
+                request.History.Add(new StatusChangeView(MedicalRequestStage.Draft, MedicalRequestStage.PendingApproval, details.SubmittedAt));
                 Outbox.Add(submitted);
             }
         }

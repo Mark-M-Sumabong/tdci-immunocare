@@ -33,7 +33,7 @@ public sealed class SubmitMedicalRequestServiceTests
 
     private static SubmissionState Submitted(string key = Key) => Draft() with
     {
-        Stage = MedicalRequestStage.Requested,
+        Stage = MedicalRequestStage.PendingApproval,
         Version = 9,
         IdempotencyKey = Guid.Parse(key),
         SubmissionNumber = "IMC-REQ-2026-000001",
@@ -51,7 +51,7 @@ public sealed class SubmitMedicalRequestServiceTests
         Assert.Equal(DraftId, submitted.Id);
         Assert.Equal("IMC-REQ-2026-000001", submitted.RequestNumber);
         Assert.Equal("MR-2026-000231", submitted.DraftNumber);
-        Assert.Equal(MedicalRequestStage.Requested, submitted.Status);
+        Assert.Equal(MedicalRequestStage.PendingApproval, submitted.Status);
         Assert.Equal(Now, submitted.SubmittedAt);
         Assert.Equal(6u, submitted.Version);
         Assert.True(submitted.Readiness!.Ready);

@@ -15,10 +15,19 @@ export type MedicalRequestPriority = 'Standard' | 'Urgent' | 'Critical'
 export const MEDICAL_REQUEST_PRIORITIES: readonly MedicalRequestPriority[] = ['Standard', 'Urgent', 'Critical']
 
 /**
- * Backend: MedicalRequestStage. The wizard creates Draft; submitting makes it Requested ("Submitted – For Clinic
- * Confirmation", section 14.3). Cancelled exists for later (nothing sets it yet).
+ * Backend: MedicalRequestStage. The wizard creates Draft; submitting makes it PendingApproval (medical-request-detail.md,
+ * decision 1). Approved, Rejected and Cancelled come from the approval workflow (later).
  */
-export type MedicalRequestStatus = 'Draft' | 'Requested' | 'Scheduled' | 'InProgress' | 'ForReview' | 'Completed' | 'Cancelled'
+export type MedicalRequestStatus =
+  | 'Draft'
+  | 'PendingApproval'
+  | 'Approved'
+  | 'Rejected'
+  | 'Scheduled'
+  | 'InProgress'
+  | 'ForReview'
+  | 'Completed'
+  | 'Cancelled'
 
 /** Backend: DeploymentStatus. The deployment lookup returns Planned and Onboard only. */
 export type DeploymentStatus = 'Planned' | 'Onboard' | 'Completed' | 'Cancelled'
@@ -478,11 +487,12 @@ export type SubmissionResult = {
   readiness: ReadinessSnapshot | null
 }
 
-export type MilestoneKey = 'submitted' | 'clinic-confirmation' | 'medical-procedure' | 'results-clearance' | 'completion'
+/** The six workflow milestones, shared with the request detail page (backend: RequestMilestones). */
+export type MilestoneKey = 'created' | 'approved' | 'clinic-scheduled' | 'medical-examination' | 'results-clearance' | 'fit-to-work'
 
 export type MilestoneState = 'completed' | 'current' | 'upcoming'
 
-export type WhatsNextKey = 'clinic-schedule-confirmation' | 'results-and-evaluation' | 'fit-to-work-clearance'
+export type WhatsNextKey = 'approval' | 'clinic-schedule-confirmation' | 'results-and-evaluation' | 'fit-to-work-clearance'
 
 /** GET .../{id}/confirmation: the submitted page's data (section 14.12). Texts for the keys are the browser's. */
 export type SubmissionConfirmation = {

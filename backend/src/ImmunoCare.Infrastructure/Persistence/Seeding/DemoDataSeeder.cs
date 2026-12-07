@@ -37,7 +37,7 @@ internal sealed class DemoDataSeeder(
     // Open requests per stage (mockup pipeline); completed requests = one per ready crew member.
     private static readonly (MedicalRequestStage Stage, int Count)[] OpenRequestStages =
     [
-        (MedicalRequestStage.Requested, 316),
+        (MedicalRequestStage.PendingApproval, 316),
         (MedicalRequestStage.Scheduled, 298),
         (MedicalRequestStage.InProgress, 201),
         (MedicalRequestStage.ForReview, 112),
@@ -393,7 +393,7 @@ internal sealed class DemoDataSeeder(
         {
             var (minAge, maxAge) = stage switch
             {
-                MedicalRequestStage.Requested => (0, 6),
+                MedicalRequestStage.PendingApproval => (0, 6),
                 MedicalRequestStage.Scheduled => (2, 10),
                 MedicalRequestStage.InProgress => (5, 16),
                 _ => (7, 21),
@@ -407,7 +407,7 @@ internal sealed class DemoDataSeeder(
                     CrewMember = owners.Current,
                     Type = PickRequestType(),
                     Stage = stage,
-                    Clinic = stage == MedicalRequestStage.Requested ? null : Pick(clinics),
+                    Clinic = stage == MedicalRequestStage.PendingApproval ? null : Pick(clinics),
                     RequestedAt = now.AddDays(-_random.Next(minAge, maxAge + 1)).AddHours(-_random.Next(0, 9)).ToUniversalTime(),
                 });
             }

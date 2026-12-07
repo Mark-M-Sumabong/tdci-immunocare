@@ -48,11 +48,14 @@ internal sealed class ClinicScheduleStore(ImmunoCareDbContext db, ICurrentUser c
             return SlotBookings.None;
         }
 
-        // Every request of the client counts, not just the user's own (section 12.3); drafts never do.
+        // Every request of the client counts, not just the user's own (section 12.3); drafts never do, and a rejected
+        // or cancelled request has released its slot (MedicalRequest.HoldsSlot; written out here for SQL).
         var ids = clinicIds.Distinct().ToList();
         var counts = await db.MedicalRequests.AsNoTracking()
             .Where(r => r.ClinicId != null && ids.Contains(r.ClinicId.Value)
                         && r.Stage != MedicalRequestStage.Draft
+                        && r.Stage != MedicalRequestStage.Rejected
+                        && r.Stage != MedicalRequestStage.Cancelled
                         && r.AppointmentDate != null && r.AppointmentDate >= from && r.AppointmentDate <= to
                         && r.AppointmentStartTime != null
                         && (excludeDraftId == null || r.Id != excludeDraftId))

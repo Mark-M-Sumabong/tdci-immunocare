@@ -15,18 +15,19 @@ public sealed class RequestTimelineTests
         [.. items.Select(i => (i.Key, i.State, i.At))];
 
     [Fact]
-    public void JustSubmitted_TheClinicConfirmationIsCurrent()
+    public void JustSubmitted_TheApprovalIsCurrent()
     {
         var timeline = RequestTimeline.Build(
-            MedicalRequestStage.Requested, Submitted, [Change(MedicalRequestStage.Draft, MedicalRequestStage.Requested, Submitted)]);
+            MedicalRequestStage.PendingApproval, Submitted, [Change(MedicalRequestStage.Draft, MedicalRequestStage.PendingApproval, Submitted)]);
 
         Assert.Equal(
             [
-                ("submitted", TimelineState.Completed, Submitted),
-                ("clinic-confirmation", TimelineState.Current, null),
-                ("medical-procedure", TimelineState.Upcoming, null),
+                ("created", TimelineState.Completed, Submitted),
+                ("approved", TimelineState.Current, null),
+                ("clinic-scheduled", TimelineState.Upcoming, null),
+                ("medical-examination", TimelineState.Upcoming, null),
                 ("results-clearance", TimelineState.Upcoming, null),
-                ("completion", TimelineState.Upcoming, null),
+                ("fit-to-work", TimelineState.Upcoming, null),
             ],
             Items(timeline));
     }
@@ -35,7 +36,7 @@ public sealed class RequestTimelineTests
     public void TheMilestones_FollowTheConfig()
     {
         Assert.Equal(
-            ["submitted", "clinic-confirmation", "medical-procedure", "results-clearance", "completion"],
+            ["created", "approved", "clinic-scheduled", "medical-examination", "results-clearance", "fit-to-work"],
             RequestMilestones.All.Select(m => m.Key));
     }
 
@@ -44,27 +45,30 @@ public sealed class RequestTimelineTests
     {
         var timeline = RequestTimeline.Build(MedicalRequestStage.Scheduled, Submitted,
         [
-            Change(MedicalRequestStage.Draft, MedicalRequestStage.Requested, Submitted),
-            Change(MedicalRequestStage.Requested, MedicalRequestStage.Scheduled, Confirmed),
+            Change(MedicalRequestStage.Draft, MedicalRequestStage.PendingApproval, Submitted),
+            Change(MedicalRequestStage.PendingApproval, MedicalRequestStage.Approved, Confirmed),
+            Change(MedicalRequestStage.Approved, MedicalRequestStage.Scheduled, Confirmed.AddHours(2)),
         ]);
 
-        Assert.Equal(("clinic-confirmation", TimelineState.Completed, (DateTimeOffset?)Confirmed), Items(timeline)[1]);
-        Assert.Equal(("medical-procedure", TimelineState.Current, (DateTimeOffset?)null), Items(timeline)[2]);
+        Assert.Equal(("approved", TimelineState.Completed, (DateTimeOffset?)Confirmed), Items(timeline)[1]);
+        Assert.Equal(("clinic-scheduled", TimelineState.Completed, (DateTimeOffset?)Confirmed.AddHours(2)), Items(timeline)[2]);
+        Assert.Equal(("medical-examination", TimelineState.Current, (DateTimeOffset?)null), Items(timeline)[3]);
     }
 
     [Fact]
     public void AMilestoneReachedWithoutHistory_IsCompletedWithoutATime()
     {
-        // Demo requests predate the history: "submitted" falls back to RequestedAt, the others have no time.
+        // Demo requests predate the history: "created" falls back to RequestedAt, the others have no time.
         var timeline = RequestTimeline.Build(MedicalRequestStage.InProgress, Submitted, []);
 
         Assert.Equal(
             [
-                ("submitted", TimelineState.Completed, Submitted),
-                ("clinic-confirmation", TimelineState.Completed, null),
-                ("medical-procedure", TimelineState.Completed, null),
+                ("created", TimelineState.Completed, Submitted),
+                ("approved", TimelineState.Completed, null),
+                ("clinic-scheduled", TimelineState.Completed, null),
+                ("medical-examination", TimelineState.Completed, null),
                 ("results-clearance", TimelineState.Current, null),
-                ("completion", TimelineState.Upcoming, null),
+                ("fit-to-work", TimelineState.Upcoming, null),
             ],
             Items(timeline));
     }
@@ -82,12 +86,12 @@ public sealed class RequestTimelineTests
     {
         var timeline = RequestTimeline.Build(MedicalRequestStage.Cancelled, Submitted,
         [
-            Change(MedicalRequestStage.Draft, MedicalRequestStage.Requested, Submitted),
-            Change(MedicalRequestStage.Requested, MedicalRequestStage.Cancelled, Confirmed),
+            Change(MedicalRequestStage.Draft, MedicalRequestStage.PendingApproval, Submitted),
+            Change(MedicalRequestStage.PendingApproval, MedicalRequestStage.Cancelled, Confirmed),
         ]);
 
         Assert.Equal(
-            [TimelineState.Completed, TimelineState.Upcoming, TimelineState.Upcoming, TimelineState.Upcoming, TimelineState.Upcoming],
+            [TimelineState.Completed, TimelineState.Upcoming, TimelineState.Upcoming, TimelineState.Upcoming, TimelineState.Upcoming, TimelineState.Upcoming],
             timeline.Select(i => i.State));
     }
 
@@ -105,12 +109,12 @@ public sealed class RequestTimelineTests
         var snapshot = SubmissionReadinessSnapshot.From(
             new ReadinessResult(true, [ReadinessRuleResult.Pass(ReadinessRuleKeys.RequestDetails, ReadinessSteps.RequestDetails)]), Submitted);
         var data = new ConfirmationData(
-            1924, "IMC-REQ-2026-000001", "MR-2026-000231", MedicalRequestStage.Requested, Submitted,
+            1924, "IMC-REQ-2026-000001", "MR-2026-000231", MedicalRequestStage.PendingApproval, Submitted,
             new CrewReference(458, "Santos, Jhiron D.", "CR-10456"), new NamedReference(1, "PEME (Pre-Employment Medical Examination)"),
             [new NamedReference(1, "PEME")], new NamedReference(3, "Standard PEME Package – Seafarer"),
             new ClinicReference(7, "HealthFirst Medical Center", "Pasay City"),
             new DateOnly(2027, 2, 19), new TimeOnly(9, 0), "Asia/Manila", CoverageType.PartiallyCovered, 60,
-            snapshot.ToJson(), [new StatusChangeView(MedicalRequestStage.Draft, MedicalRequestStage.Requested, Submitted)]);
+            snapshot.ToJson(), [new StatusChangeView(MedicalRequestStage.Draft, MedicalRequestStage.PendingApproval, Submitted)]);
 
         var view = SubmissionConfirmationView.From(data);
 
@@ -120,7 +124,7 @@ public sealed class RequestTimelineTests
         Assert.Equal(new CoverageView(CoverageType.PartiallyCovered, 60), view.Coverage);
         Assert.Equal(TimelineState.Current, view.Timeline[1].State);
         Assert.Equal(snapshot.ToJson(), view.Readiness!.ToJson());
-        Assert.Equal(["clinic-schedule-confirmation", "results-and-evaluation", "fit-to-work-clearance"], view.WhatsNext);
+        Assert.Equal(["approval", "clinic-schedule-confirmation", "results-and-evaluation", "fit-to-work-clearance"], view.WhatsNext);
     }
 
     [Fact]

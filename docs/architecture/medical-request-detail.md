@@ -1,0 +1,313 @@
+# Medical Request: Request Full Details page
+
+The page at `/medical-requests/{id}`: a header, a crew and request summary strip, a six-step workflow tracker, routed tabs, and the Overview tab. The other seven tabs are placeholders. The design follows `medical-request-draft.md` (the wizard, Steps 1–5) and reuses what it built.
+
+**Status:** Module 0 approved on 2026-12-07: all nine decisions as recommended, including the Step 5 change (decision 1). The summary PDF is postponed (`TODO(pdf)`).
+
+## 1. Audit of the repository (2026-12-07)
+
+| The task asks for | What the repository has | Used as |
+|---|---|---|
+| `AGENTS.md` | Doesn't exist | The conventions in `medical-request-draft.md` section 1 |
+| Level 3 Feature evaluator, module availability | `[RequirePermission]` with permission codes defined in code (`Permissions.cs`) | The same, as for Steps 1–5 |
+| Trusted company scope, ownership | The `ClientId` query filter from the token, plus same-client foreign keys | The same; another company's request answers 404 |
+| `ReadOnlyDetailList` | Doesn't exist (`ReviewGroup` is inside the wizard feature) | A new shared `KeyValueCard` (Module 4); the wizard stays unchanged |
+| `FileListItem` | `FileRow` in `components/files/FileList.tsx` | `FileRow` |
+| `VerticalTimeline`, `StatusBadge`, `CopyableValue` | `components/feedback/` | Reused |
+| Status history, readiness snapshot, confirmation endpoint | `MedicalRequestStatusHistory`, `MedicalRequests.ReadinessSnapshot` (`jsonb`), `GET {id}/confirmation` | Reused |
+| Approvals | A `medical-requests.approve` permission (Administrator, Medical Officer) and an "Approvals" menu item that opens "coming soon". No approval status, entity or screen. | Decision 1 |
+| An approver such as "HR Manager" | No such role. The roles are Administrator, Medical Officer, Crewing Officer and Viewer. | Decision 1 |
+| A working calendar with holidays | None. Working days are Monday–Friday in code (`ScheduleWarnings.AddWorkingDays`). Clinics have their own closure days, and each client has `TimeZoneId` (Asia/Manila). | Decision 2 |
+| SLA settings | None | Decision 2 |
+| Employee photos | None: `CrewMember` has no photo, and there is no store or endpoint | Decision 4 |
+| A PDF library | None (backend: EF Core, Npgsql, OpenIddict, OpenTelemetry, Dapper) | Decision 6 |
+| Dapper for read models | Referenced by Infrastructure | Allowed for the detail queries (Module 2) |
+| Crew role, vessel, employment status | `CrewMember.Position`, `IsActive`; the vessel and joining date come from the request's `CrewDeployment` | The summary strip |
+| "Requested By" | The request's requesting unit (e.g. "HR – Manning & Deployment") | Creation details and the timeline's first "By" |
+
+## 2. Decisions to approve
+
+### Decision 1: the approval step and status model (this changes Step 5)
+
+**Today:** submission moves the request Draft → `Requested`. After that come `Scheduled`, `InProgress`, `ForReview`, `Completed` and `Cancelled`. Statuses are stored by name.
+
+**Proposal:** add three statuses and keep the existing ones (no renames of the existing names except `Requested`, below):
+
+| Status (stored name) | Shown as | Milestone it completes |
+|---|---|---|
+| `Draft` | Draft | — |
+| `PendingApproval` (new) | Pending Approval | Request Created |
+| `Approved` (new) | Approved | Approved |
+| `Scheduled` | Clinic Scheduled | Clinic Scheduled |
+| `InProgress` | Medical Examination | Medical Examination |
+| `ForReview` | Results & Clearance | Results & Clearance |
+| `Completed` | Fit-to-Work / Final | Fit-to-Work / Final |
+| `Rejected` (new) | Rejected | — (ends the request) |
+| `Cancelled` | Cancelled | — (ends the request) |
+
+The task's suggested names (`ClinicScheduled`, `InExamination`, `ResultsUploaded`, `Cleared`) map onto the existing `Scheduled`, `InProgress`, `ForReview` and `Completed`. Renaming those would change stored data and the dashboard for no gain, so only the labels change.
+
+**Transitions:** Draft → PendingApproval (submission). PendingApproval → Approved, Rejected or Cancelled. Approved → Scheduled or Cancelled. Scheduled → InProgress or Cancelled. Then InProgress → ForReview → Completed, as today. Only submission is built here; the approval workflow is out of scope.
+
+**What happens to `Requested`:** the migration changes every stored `Requested` to `PendingApproval`, both on requests and in the status history (`FromStatus`, `ToStatus`), and the enum member is removed. This affects the demo requests and the requests submitted while testing Step 5. The alternative is to keep `Requested` and only show it as "Pending Approval", but the stored name would then mean something different from what it says.
+
+**The approver:** a role, not a person. Anyone holding `medical-requests.approve` can approve: today that is Medical Officer and Administrator. The page names the approver by the roles that hold the permission in that client (Administrator left out), e.g. "Medical Officer". The mockup's "HR Manager" doesn't exist; renaming or adding a role is a grant change and not proposed. **Four-eyes rule:** the person who submitted a request can't approve it (used by the Next Action card's "your turn" now, and by the approval workflow later).
+
+**The clinic slot:** a request waiting for approval keeps its slot (it is counted as booked today, as every non-draft request is), so approval can't lose it. `Rejected` and `Cancelled` requests release their slot; today `Cancelled` is still counted, which Module 1 fixes. Nothing sets either status yet.
+
+**The Step 5 change this needs (needs approval):**
+1. **Submission:** sets `PendingApproval` instead of `Requested` (domain, submit service, store, tests).
+2. **Outbox:** submission still writes `MedicalRequestSubmitted`, ids only (it is what an approver notification will use later). The clinic hand-off moves to a future `MedicalRequestApproved` event, written by the approval workflow. Nothing consumes either event yet, so `TODO(clinic-integration)` moves from submission to approval.
+3. **Texts:**
+   - the success banner: "The request has been submitted and is waiting for approval."
+   - What's Next: approval, then clinic scheduling, the examination, results and clearance
+   - the status label: "Pending Approval"
+4. **Timeline:** the confirmation page's timeline uses the six milestones below instead of its five, so Step 5 and the detail page show the same steps.
+5. **Dashboard:** what it counts as "Requested" (open, not yet booked) becomes PendingApproval + Approved.
+6. **Mocks and the frontend's status type:** follow these changes.
+
+### Decision 2: SLA rules
+
+1. **When the clock starts:** at approval, as the mockup says ("5 working days (from approval)"). Before approval the SLA status is **Not Started**, and Remaining shows "Starts at approval". The mockup's "On Track, 1.2 days" before approval doesn't fit its own rule, so it isn't copied.
+2. **The target:** a number of working days per purpose. This is a new nullable column `MedicalRequestPurposes.SlaTargetWorkingDays`, defaulting to 5 in code when it is empty. It is per purpose, not per package: the mockup states one SLA per service/purpose, and packages already carry their own turnaround.
+3. **The due time:** the end of the Nth working day after the approval day, in the client's time zone (Asia/Manila). The approval day itself doesn't count. If approval falls on a weekend or holiday, counting starts from the next working day.
+4. **Working days:**
+   - Monday to Friday, except the client's holidays: a new `ClientHolidays` table with `ClientId`, `Date` and `Name`.
+   - The Philippine regular holidays for 2026 are seeded as development data, editable later:
+     - Jan 1 (New Year's Day);
+     - Apr 2 (Maundy Thursday) and Apr 3 (Good Friday);
+     - Apr 9 (Araw ng Kagitingan);
+     - May 1 (Labor Day);
+     - Jun 12 (Independence Day);
+     - Aug 31 (National Heroes Day);
+     - Nov 30 (Bonifacio Day);
+     - Dec 25 (Christmas Day);
+     - Dec 30 (Rizal Day).
+   - **Left out until confirmed:** Eid'l Fitr and Eid'l Adha (proclaimed each year), and the special non-working days (e.g. Aug 21, Nov 1, Dec 8, Dec 24, Dec 31).
+   - The task's `CompanyWorkingCalendars` table isn't needed while every client works Monday to Friday. It can be added later without changing the holiday table.
+   - Step 3's turnaround warning keeps its Monday–Friday rule (unchanged wizard).
+5. **Remaining time:** the working time from now until the due time, in days with one decimal, rounded down. Each working day counts as a whole day, so 14:24 on a Tuesday with the due time at the end of Wednesday is 1.4 days. After the due time it is "Overdue by n days", counted the same way. It is worked out on the server only, at the time of the request, with an injected clock.
+6. **The statuses:**
+
+   | SLA status | When |
+   |---|---|
+   | `NotStarted` | Not approved yet (PendingApproval) |
+   | `OnTrack` | Started, not finished, and not At Risk |
+   | `AtRisk` | Started, not finished, and the remaining time is at most 1 working day or at most 20% of the target, whichever is larger |
+   | `Breached` | Not finished by the due time, or finished after it |
+   | `Met` | Finished (Completed) by the due time |
+   | `NotApplicable` | Rejected or Cancelled |
+
+   The task lists four statuses; `Met` and `NotApplicable` are added so a finished or ended request doesn't show a misleading On Track. The SLA stops at `Completed` (Fit-to-Work / Final).
+7. **Estimated completion:**
+   - with an appointment: the appointment date plus the package's typical turnaround (working days, holidays included);
+   - otherwise, after approval: the SLA due date;
+   - before approval: none ("After approval").
+
+### Decision 3: allowed actions (buttons only; the logic is `TODO(actions)`)
+
+No new permission codes, so no grants are needed. One policy function decides, using the status, the viewer's permissions and whether the viewer created the request:
+
+| Action | Allowed when |
+|---|---|
+| Edit Request | Status `PendingApproval`, and the viewer created the request and has `medical-requests.create`. After approval, editing would need a change-request flow (later), so the button is hidden. |
+| Escalate | The request is open (PendingApproval, Approved, Scheduled, InProgress or ForReview), and the viewer either created it (with `medical-requests.create`) or has `medical-requests.approve` |
+| Cancel | PendingApproval, Approved or Scheduled (before the examination, as the existing transition rules say), and the viewer either created it (with `medical-requests.create`) or has `medical-requests.approve` |
+
+What "Edit Request" will mean: while the request is pending approval, reopening the request for changes and resubmitting, with its approval reset. That is for the later actions task; for now each button opens a "Coming soon" dialog.
+
+### Decision 4: crew photo
+
+No photo store or endpoint exists. The page shows initials, with `TODO(photo)`. No photo endpoint is added.
+
+### Decision 5: documents ("Request Form (PEME).pdf")
+
+Only uploaded attachments are listed, with `TODO(request-form-pdf)`. A generated request form needs a PDF library (decision 6) and a template signed off by the business. Generating it from the stored data at submission would be the natural place later.
+
+**What "at request creation" means:** the attachments marked "Include in request" when the request was submitted. Attachments are locked at submission, so their current state is their state at submission.
+
+### Decision 6: Print and Download Summary (PDF)
+
+- **Print:** a print stylesheet only (Module 4). The browser's own "Save as PDF" also works from it.
+- **Download Summary (PDF):** recommended **postponed** with `TODO(pdf)`, the button hidden behind a frontend flag (`features.requestSummaryPdf`, off). Two options if you want it now (each is a new dependency):
+  - **PDFsharp + MigraDoc** (MIT licence: free for any use; layout written in code).
+  - **QuestPDF** (a nicer API, but its Community licence is free only for organisations under USD 1M annual revenue, otherwise a paid licence).
+
+### Decision 7: audit once per page load
+
+- `GET /api/medical-requests/{id}` (the page frame) writes `medical-request.viewed`, with the detail `request {id}: detail` and the crew member as subject, before returning (fail closed, as Step 5).
+- **Tab endpoints** (only Overview for now) write their own `medical-request.viewed` only if this user has no `medical-request.viewed` for this request in the last 30 minutes. This is one indexed lookup in the access log. Opening the page writes one entry. Switching tabs writes none. Someone calling a tab endpoint directly is still audited.
+- **Document downloads are always audited**, as in Step 4 (`medical-request.attachment-downloaded`, never with the file name).
+- **Denials** are audited on their own (`access.denied`), as everywhere.
+
+### Decision 8 (not in the task): who can open a request
+
+Today only the request's creator can read a submitted request. The page belongs to "My Requests", but approvers must also see requests they approve. **Proposal:** the creator, or anyone with `medical-requests.approve`, within the same client. Everyone else gets 404, the same answer as for another company's request, so the page doesn't reveal whether a request exists. A broader "Team Requests" visibility comes with that page.
+
+### Decision 9 (not in the task): which tabs each user sees
+
+Worked out on the server (`visibleTabs`). Everyone who can open the request sees Overview, Request Details, Documents, Process Tracking, SLA & Performance, Cost & Coverage and Notes & Communication. Audit Trail also needs `audit.view` (Administrator today).
+
+The task's "ViewDocuments" action would be a new permission code. Without grants, only Administrator would have it, which would hide documents from the people who uploaded them. So documents follow the request's visibility instead. A separate code can be added later together with a decision about grants.
+
+## 3. Contract
+
+All paths are under `/api/medical-requests`. They are authenticated and scoped to the client in the token. Every endpoint needs `medical-requests.view` and the visibility rule of decision 8. Anything else answers 404.
+
+### 3.1 `GET /{id}`: the page frame
+
+A draft answers `200` with only `{ "id", "status": "Draft", "draftNumber" }`, and the client opens it in the wizard (`/?draft={id}`). The view isn't audited, because the wizard's draft read audits it. Otherwise:
+
+```json
+{
+  "id": 1945,
+  "status": "PendingApproval",
+  "requestNumber": "IMC-REQ-2026-001925",
+  "draftNumber": "MR-2026-001945",
+  "crew": {
+    "id": 8, "displayName": "Aquino, Alvin", "employeeNumber": "CRW-00815", "initials": "AA",
+    "position": "Seafarer", "vesselName": "MV Ocean Star", "employment": "Active"
+  },
+  "servicePurpose": { "purpose": "PEME (Pre-Employment Medical Examination)", "services": ["PEME"] },
+  "deployment": { "vesselName": "MV Ocean Star", "joiningDate": "2026-12-20" },
+  "requestedAt": "2026-12-07T10:31:39Z",
+  "targetCompletion": { "date": "2026-12-28", "workingDays": 14 },
+  "sla": {
+    "status": "NotStarted", "targetWorkingDays": 5, "startsAt": "approval",
+    "startedAt": null, "dueDate": null, "remaining": null
+  },
+  "milestones": [
+    { "key": "created", "state": "completed", "actualAt": "2026-12-07T10:31:39Z", "expectedOn": null },
+    { "key": "approved", "state": "current", "actualAt": null, "expectedOn": null },
+    { "key": "clinic-scheduled", "state": "upcoming", "actualAt": null, "expectedOn": null },
+    { "key": "medical-examination", "state": "upcoming", "actualAt": null, "expectedOn": "2026-12-08" },
+    { "key": "results-clearance", "state": "upcoming", "actualAt": null, "expectedOn": null },
+    { "key": "fit-to-work", "state": "upcoming", "actualAt": null, "expectedOn": null }
+  ],
+  "allowedActions": ["edit", "escalate", "cancel"],
+  "visibleTabs": ["overview", "request-details", "documents", "process-tracking", "sla", "cost-coverage", "notes"]
+}
+```
+
+Field notes:
+- **`crew`:**
+  - `employment` is `Active` or `Inactive` (`CrewMember.IsActive`).
+  - `vesselName` comes from the request's deployment, and is null without one.
+- **`targetCompletion.workingDays`:** the working days from the submission date to the target date.
+- **`sla.dueDate`:** the last working day of the SLA; it ends at the end of that day, Manila time. Null before approval.
+- **`sla.remaining`:** `{ "days": 1.4, "overdue": false }` while the clock runs on an open request, otherwise null.
+- **`milestones`:**
+  - `actualAt` comes from the status history (when the status that completes the milestone was reached).
+  - `expectedOn` (a date) is only filled where the data gives one: for Medical Examination, the appointment date, until the examination starts. It is never shown as if it had happened.
+  - A Rejected or Cancelled request has the milestone it stopped at in the state `stopped`, and the rest `upcoming`.
+- **`allowedActions`:** a subset of `edit`, `escalate` and `cancel` (decision 3).
+- **`visibleTabs`:** decision 9.
+
+### 3.2 `GET /{id}/overview`
+
+```json
+{
+  "creation": {
+    "requestNumber": "IMC-REQ-2026-001925", "requestedAt": "2026-12-07T10:31:39Z",
+    "requestedBy": "HR – Manning & Deployment",
+    "requestType": { "kind": "MedicalService", "otherText": null },
+    "purpose": "PEME (Pre-Employment Medical Examination)", "vesselName": "MV Ocean Star",
+    "priority": "Standard", "coverage": { "type": "CompanyCovered", "companySharePercent": null }
+  },
+  "initiation": {
+    "callout": { "key": "pending-approval", "params": { "purpose": "PEME (Pre-Employment Medical Examination)", "approverRoles": ["Medical Officer"] } },
+    "checklist": [
+      { "key": "information-captured", "done": true },
+      { "key": "priority-and-target-set", "done": true },
+      { "key": "documents-listed", "done": true },
+      { "key": "submitted-to-approval", "done": true }
+    ]
+  },
+  "timeline": [
+    { "key": "created", "state": "completed", "at": "2026-12-07T10:31:39Z", "expectedOn": null, "by": "HR – Manning & Deployment" },
+    { "key": "approved", "state": "next", "at": null, "expectedOn": null, "by": null },
+    { "key": "clinic-scheduled", "state": "after-approval", "at": null, "expectedOn": null, "by": null },
+    { "key": "medical-examination", "state": "pending", "at": null, "expectedOn": null, "by": null },
+    { "key": "results-clearance", "state": "pending", "at": null, "expectedOn": null, "by": null },
+    { "key": "fit-to-work", "state": "pending", "at": null, "expectedOn": null, "by": null }
+  ],
+  "informationAtCreation": {
+    "purpose": "PEME (Pre-Employment Medical Examination)",
+    "targetCompletion": { "date": "2026-12-28", "workingDays": 14 },
+    "slaTargetWorkingDays": 5, "slaStartsAt": "approval", "slaStatus": "NotStarted",
+    "estimatedCompletion": null
+  },
+  "initialDocuments": [
+    { "id": 77, "fileName": "Crew Information Sheet.pdf", "documentType": "Crew Information Sheet", "contentType": "application/pdf", "sizeBytes": 407 }
+  ],
+  "nextAction": { "key": "approval-required", "params": { "approverRoles": ["Medical Officer"] }, "yourTurn": false }
+}
+```
+
+Field notes:
+- **`requestType.kind`:** the stored enum, translated by the client (`medicalRequests.detail.requestType.*`).
+- **The checklist comes from the stored snapshot and the status history, never from a live re-check:**
+  - `information-captured` and `priority-and-target-set`: the snapshot's `request-details` and `service-coverage` rules passed;
+  - `documents-listed`: `required-documents` passed;
+  - `submitted-to-approval`: the history has a `PendingApproval` entry.
+- **Timeline `state`:** `completed`, `next` (the current step, e.g. "Next step – Pending Approval"), `after-approval` (e.g. "Pending (After Approval)"), `pending`, or `stopped`.
+- **Timeline `by`:**
+  - the first step: the requesting unit;
+  - later steps: the display name of the user who made the change.
+- **Callout keys, one per status:** `pending-approval`, `approved`, `scheduled`, `in-examination`, `results-review`, `completed`, `rejected`, `cancelled`. The client builds the text from the key and its parameters.
+- **Next action keys:**
+  - `approval-required`: `yourTurn` if the viewer has `medical-requests.approve` and didn't submit it;
+  - `awaiting-clinic-scheduling`;
+  - `examination-scheduled` (with the date and clinic);
+  - `awaiting-results`;
+  - `clearance-review`: `yourTurn` with `medical-requests.approve`;
+  - `none` (Completed);
+  - `request-rejected`;
+  - `request-cancelled`.
+- **`initialDocuments`:** the attachments marked "Include in request", ordered by upload.
+- **Audit:** this endpoint audits only as decision 7 says.
+
+### 3.3 `GET /{id}/documents/{attachmentId}/content?disposition=inline|attachment`
+
+Serves an included attachment of a submitted request that the viewer can open (decision 8). Same headers as Step 4's draft content endpoint: exact type, `nosniff`, `no-store`, sandbox CSP, and `filename*`. It is audited before streaming (`medical-request.attachment-viewed` or `-downloaded`, without the file name). The client fetches it as a blob with the normal bearer token, so no token or signed link is ever in a URL.
+
+### 3.4 Not added
+
+- `GET .../employees/{id}/photo` (decision 4).
+- `GET /{id}/summary.pdf` (decision 6, unless approved).
+
+### 3.5 Errors
+
+- `401`: not signed in.
+- `403 access.denied` (audited): signed in without `medical-requests.view`.
+- `404`: anything outside the client, anything the viewer can't open (decision 8), an unknown id, and documents not included at submission.
+
+## 4. Milestones (one configuration, shared with Step 5)
+
+| Key | Completed when the status reaches | `actualAt` from |
+|---|---|---|
+| `created` | `PendingApproval` | the history entry Draft → PendingApproval (the submission time) |
+| `approved` | `Approved` | the entry → Approved |
+| `clinic-scheduled` | `Scheduled` | the entry → Scheduled |
+| `medical-examination` | `InProgress` | the entry → InProgress |
+| `results-clearance` | `ForReview` | the entry → ForReview |
+| `fit-to-work` | `Completed` | the entry → Completed |
+
+The current milestone is the first one not completed; the rest are upcoming. For requests migrated from `Requested`, `created` is completed with `RequestedAt`.
+
+## 5. Routes (frontend)
+
+| Route | Shows |
+|---|---|
+| `/medical-requests/{id}` | The detail page, Overview tab |
+| `/medical-requests/{id}/{tab}` | The detail page with a tab: `overview`, `request-details`, `documents`, `process-tracking`, `sla`, `cost-coverage`, `notes` or `audit-trail` |
+| `/medical-requests/{id}/submitted` | The Step 5 confirmation (unchanged; `submitted` is not a tab id) |
+| `/medical-requests/mine` | The My Requests placeholder (breadcrumb and Back to List; any list filters stay in its query string) |
+
+A tab that isn't in `visibleTabs` opens Overview instead, with the address corrected; it is never rendered. The sidebar highlights Medical Requests → My Requests.
+
+## 6. Open questions
+
+1. Who approves: is "Medical Officer" (the roles holding `medical-requests.approve`) the right approver, or should a role be renamed or added later (a grant change)?
+2. Is the SLA target of 5 working days from approval to Completed right for every purpose, until it is configured per purpose?
+3. Should Eid'l Fitr, Eid'l Adha and the special non-working days be in the seeded calendar?

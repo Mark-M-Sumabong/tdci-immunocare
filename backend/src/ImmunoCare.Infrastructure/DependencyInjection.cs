@@ -133,7 +133,7 @@ public static class DependencyInjection
         services.AddScoped<IReviewDrafts, ReviewDraftService>();
 
         // Step 5: Submit Request & Confirmation (section 14). The outbox has no dispatcher yet:
-        // TODO(clinic-integration), TODO(notifications).
+        // TODO(clinic-integration) (after approval), TODO(notifications).
         services.AddScoped<ISubmissionStore, SubmissionStore>();
         services.AddScoped<ISubmitMedicalRequests, SubmitMedicalRequestService>();
         services.AddScoped<ISubmissionConfirmationStore, SubmissionConfirmationStore>();

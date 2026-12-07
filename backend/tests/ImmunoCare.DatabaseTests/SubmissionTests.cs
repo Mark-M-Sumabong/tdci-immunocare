@@ -131,7 +131,7 @@ public sealed class SubmissionTests(TestDatabase database) : IAsyncLifetime
                     "AppointmentStartTime" = '{time}', "AppointmentTimeZoneId" = 'Asia/Manila'
                 WHERE "Id" IN (
                     SELECT "Id" FROM "MedicalRequests"
-                    WHERE "ClientId" = {database.DemoClientId} AND "Stage" = 'Requested' AND "AppointmentDate" IS NULL AND "SubmittedBy" IS NULL
+                    WHERE "ClientId" = {database.DemoClientId} AND "Stage" = 'PendingApproval' AND "AppointmentDate" IS NULL AND "SubmittedBy" IS NULL
                     ORDER BY "Id" DESC LIMIT {count})
                 RETURNING "Id"
                 """, connection);
@@ -165,20 +165,20 @@ public sealed class SubmissionTests(TestDatabase database) : IAsyncLifetime
         var submitted = result.Submitted!;
         Assert.Equal(SubmissionNumber.Format(year, before + 1), submitted.RequestNumber);
         Assert.Matches(new Regex("^MR-[0-9]{4}-[0-9]{6}$"), submitted.DraftNumber);
-        Assert.Equal(MedicalRequestStage.Requested, submitted.Status);
+        Assert.Equal(MedicalRequestStage.PendingApproval, submitted.Status);
         Assert.True(submitted.Readiness!.Ready);
         Assert.Equal(before + 1, await CounterAsync(year));
 
         var id = draft.Id;
         Assert.Equal(
-            $"Requested|{submitted.RequestNumber}|{database.DemoUserId}|True|{key}|1|{submitted.Version}",
+            $"PendingApproval|{submitted.RequestNumber}|{database.DemoUserId}|True|{key}|1|{submitted.Version}",
             await database.ScalarAsync<string>($"""
                 SELECT "Stage" || '|' || "SubmissionNumber" || '|' || "SubmittedBy" || '|' || CASE WHEN "SubmissionAttested" THEN 'True' ELSE 'False' END
                        || '|' || "SubmissionIdempotencyKey" || '|' || ("ReadinessSnapshot" ->> 'schemaVersion') || '|' || xmin::text
                 FROM "MedicalRequests" WHERE "Id" = {id}
                 """));
         Assert.Equal(
-            $"Draft>Requested by {database.DemoUserId}",
+            $"Draft>PendingApproval by {database.DemoUserId}",
             await database.ScalarAsync<string>($"""
                 SELECT string_agg("FromStatus" || '>' || "ToStatus" || ' by ' || "ChangedBy", ';')
                 FROM "MedicalRequestStatusHistory" WHERE "MedicalRequestId" = {id}
@@ -242,7 +242,7 @@ public sealed class SubmissionTests(TestDatabase database) : IAsyncLifetime
         Assert.Equal(["PEME"], confirmation.Services.Select(s => s.Name));
         Assert.Equal(CoverageType.CompanyCovered, confirmation.Coverage!.Type);
         Assert.Equal(
-            [(RequestMilestones.Submitted, TimelineState.Completed), (RequestMilestones.ClinicConfirmation, TimelineState.Current)],
+            [(RequestMilestones.Created, TimelineState.Completed), (RequestMilestones.Approved, TimelineState.Current)],
             confirmation.Timeline.Take(2).Select(t => (t.Key, t.State)));
         Assert.Equal(first.Submitted.SubmittedAt.ToUnixTimeMilliseconds(), confirmation.Timeline[0].At!.Value.ToUnixTimeMilliseconds());
         Assert.True(confirmation.Readiness!.Ready);
@@ -365,10 +365,10 @@ public sealed class SubmissionTests(TestDatabase database) : IAsyncLifetime
             """));
 
         // The database refuses a request past Draft without a final number, and a draft with one.
-        var anyRequested = await database.ScalarAsync<int>(
-            $"""SELECT min("Id") FROM "MedicalRequests" WHERE "ClientId" = {demo} AND "Stage" = 'Requested'""");
+        var anyPending = await database.ScalarAsync<int>(
+            $"""SELECT min("Id") FROM "MedicalRequests" WHERE "ClientId" = {demo} AND "Stage" = 'PendingApproval'""");
         Assert.Equal("23514", await TestDatabase.TryExecuteAsync(database.OwnerConnectionString,
-            $"""UPDATE "MedicalRequests" SET "SubmissionNumber" = NULL WHERE "Id" = {anyRequested}"""));
+            $"""UPDATE "MedicalRequests" SET "SubmissionNumber" = NULL WHERE "Id" = {anyPending}"""));
         var draft = await ReadyDraftAsync(Monday(7), "10:00", withDocuments: false);
         Assert.Equal("23514", await TestDatabase.TryExecuteAsync(database.OwnerConnectionString,
             $"""UPDATE "MedicalRequests" SET "SubmissionNumber" = 'IMC-REQ-2026-999999' WHERE "Id" = {draft.Id}"""));

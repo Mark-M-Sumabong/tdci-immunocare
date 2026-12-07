@@ -9,21 +9,31 @@ public enum MedicalRequestStage
     /// <summary>Being prepared in the Create Medical Request wizard; not submitted, and not counted on the dashboard.</summary>
     Draft,
 
-    /// <summary>Raised by HR or crewing (submitted), not yet booked.</summary>
-    Requested,
+    /// <summary>
+    /// Submitted (Step 5) and waiting for an approver (a user with <c>medical-requests.approve</c>; the submitter
+    /// can't approve their own). Was <c>Requested</c> until the request detail page (medical-request-detail.md,
+    /// decision 1); the migration renamed the stored values.
+    /// </summary>
+    PendingApproval,
 
-    /// <summary>Booked with a clinic.</summary>
+    /// <summary>Approved; waiting for the clinic to confirm the schedule. The SLA clock starts here.</summary>
+    Approved,
+
+    /// <summary>Turned down by an approver. Ends the request; it releases its clinic slot.</summary>
+    Rejected,
+
+    /// <summary>Booked with a clinic ("Clinic Scheduled").</summary>
     Scheduled,
 
-    /// <summary>Exam done; tests or results pending.</summary>
+    /// <summary>The examination is under way or done; results pending ("Medical Examination").</summary>
     InProgress,
 
-    /// <summary>Results waiting for HR or medical review.</summary>
+    /// <summary>Results waiting for HR or medical review ("Results &amp; Clearance").</summary>
     ForReview,
 
-    /// <summary>Reviewed and closed; crew cleared.</summary>
+    /// <summary>Reviewed and closed; crew cleared ("Fit-to-Work / Final"). The SLA clock stops here.</summary>
     Completed,
 
-    /// <summary>Withdrawn or discarded (section 14.3). Nothing sets it yet; cancelling comes with its own workflow.</summary>
+    /// <summary>Withdrawn or discarded (section 14.3). Nothing sets it yet; cancelling comes with its own workflow. It releases its clinic slot.</summary>
     Cancelled,
 }

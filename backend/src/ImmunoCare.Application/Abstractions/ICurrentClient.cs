@@ -22,3 +22,13 @@ public interface IRequestOrigin
 {
     string? IpAddress { get; }
 }
+
+/// <summary>
+/// The signed-in user's permissions (the codes in <c>Permissions</c>), for rules that depend on who is looking, e.g.
+/// which actions a request offers. Endpoint access itself stays with <c>[RequirePermission]</c>. Fails closed: false
+/// outside a signed-in request.
+/// </summary>
+public interface ICurrentPermissions
+{
+    bool Has(string permission);
+}

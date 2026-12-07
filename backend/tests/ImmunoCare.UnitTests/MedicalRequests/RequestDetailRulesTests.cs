@@ -1,0 +1,240 @@
+using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Domain.Medical;
+
+namespace ImmunoCare.UnitTests.MedicalRequests;
+
+/// <summary>The request detail page's rules (medical-request-detail.md, decisions 3 and 9, sections 3.2 and 4).</summary>
+public sealed class RequestDetailRulesTests
+{
+    private static readonly DateTimeOffset Submitted = new(2026, 12, 7, 1, 30, 0, TimeSpan.Zero);
+
+    private static readonly RequestViewerContext Creator = new(IsCreator: true, IsSubmitter: true, CanCreate: true, CanApprove: false, CanViewAudit: false);
+    private static readonly RequestViewerContext Approver = new(IsCreator: false, IsSubmitter: false, CanCreate: true, CanApprove: true, CanViewAudit: true);
+    private static readonly RequestViewerContext CreatorWhoApproves = new(IsCreator: true, IsSubmitter: true, CanCreate: true, CanApprove: true, CanViewAudit: false);
+    private static readonly RequestViewerContext CreatorWithoutCreate = new(IsCreator: true, IsSubmitter: true, CanCreate: false, CanApprove: false, CanViewAudit: false);
+
+    private static StatusChangeView Change(MedicalRequestStage from, MedicalRequestStage to, DateTimeOffset at, int? by = null) => new(from, to, at, by);
+
+    // ---- Actions ----
+
+    [Theory]
+    [InlineData(MedicalRequestStage.PendingApproval, "edit,escalate,cancel")]
+    [InlineData(MedicalRequestStage.Approved, "escalate,cancel")]
+    [InlineData(MedicalRequestStage.Scheduled, "escalate,cancel")]
+    [InlineData(MedicalRequestStage.InProgress, "escalate")]
+    [InlineData(MedicalRequestStage.ForReview, "escalate")]
+    [InlineData(MedicalRequestStage.Completed, "")]
+    [InlineData(MedicalRequestStage.Rejected, "")]
+    [InlineData(MedicalRequestStage.Cancelled, "")]
+    [InlineData(MedicalRequestStage.Draft, "")]
+    public void TheCreator_MayAct_WhileTheRequestIsOpen(MedicalRequestStage stage, string expected) =>
+        Assert.Equal(expected, Names(RequestActionPolicy.Allowed(stage, Creator)));
+
+    [Theory]
+    [InlineData(MedicalRequestStage.PendingApproval, "escalate,cancel")]
+    [InlineData(MedicalRequestStage.Scheduled, "escalate,cancel")]
+    [InlineData(MedicalRequestStage.ForReview, "escalate")]
+    [InlineData(MedicalRequestStage.Completed, "")]
+    public void AnApprover_MayEscalateAndCancel_ButNeverEditsSomeoneElsesRequest(MedicalRequestStage stage, string expected) =>
+        Assert.Equal(expected, Names(RequestActionPolicy.Allowed(stage, Approver)));
+
+    [Fact]
+    public void ACreatorWhoLostTheCreatePermission_MayDoNothing() =>
+        Assert.Empty(RequestActionPolicy.Allowed(MedicalRequestStage.PendingApproval, CreatorWithoutCreate));
+
+    [Fact]
+    public void AViewerWhoIsNeitherCreatorNorApprover_MayDoNothing() =>
+        Assert.Empty(RequestActionPolicy.Allowed(
+            MedicalRequestStage.PendingApproval, new RequestViewerContext(false, false, true, false, true)));
+
+    private static string Names(IEnumerable<RequestAction> actions) => string.Join(',', actions.Select(a => a.ToString().ToLowerInvariant()));
+
+    // ---- Tabs ----
+
+    [Fact]
+    public void EveryTabButAuditTrail_IsVisibleToEveryone()
+    {
+        Assert.Equal(7, RequestDetailTabs.Visible(Creator).Count);
+        Assert.DoesNotContain(RequestDetailTabs.AuditTrail, RequestDetailTabs.Visible(Creator));
+        Assert.Equal(RequestDetailTabs.All, RequestDetailTabs.Visible(Approver));
+    }
+
+    // ---- Next action ----
+
+    [Fact]
+    public void PendingApproval_IsTheApproversTurn_ButNeverTheSubmitters()
+    {
+        string[] roles = ["Medical Officer"];
+
+        var forApprover = NextActionResolver.Resolve(MedicalRequestStage.PendingApproval, Approver, roles, null, null);
+        var forSubmitter = NextActionResolver.Resolve(MedicalRequestStage.PendingApproval, CreatorWhoApproves, roles, null, null);
+
+        Assert.Equal(NextActionResolver.ApprovalRequired, forApprover.Key);
+        Assert.Equal(roles, forApprover.Params.ApproverRoles);
+        Assert.True(forApprover.YourTurn);
+        Assert.False(forSubmitter.YourTurn);
+    }
+
+    [Fact]
+    public void AScheduledRequest_NamesTheAppointment()
+    {
+        var next = NextActionResolver.Resolve(MedicalRequestStage.Scheduled, Creator, [], new DateOnly(2027, 2, 19), "HealthFirst Medical Center");
+
+        Assert.Equal(NextActionResolver.ExaminationScheduled, next.Key);
+        Assert.Equal(new DateOnly(2027, 2, 19), next.Params.AppointmentDate);
+        Assert.Equal("HealthFirst Medical Center", next.Params.ClinicName);
+        Assert.False(next.YourTurn);
+    }
+
+    [Theory]
+    [InlineData(MedicalRequestStage.Approved, NextActionResolver.AwaitingClinicScheduling)]
+    [InlineData(MedicalRequestStage.InProgress, NextActionResolver.AwaitingResults)]
+    [InlineData(MedicalRequestStage.ForReview, NextActionResolver.ClearanceReview)]
+    [InlineData(MedicalRequestStage.Completed, NextActionResolver.None)]
+    [InlineData(MedicalRequestStage.Rejected, NextActionResolver.RequestRejected)]
+    [InlineData(MedicalRequestStage.Cancelled, NextActionResolver.RequestCancelled)]
+    public void EachStatus_HasItsNextAction(MedicalRequestStage stage, string key) =>
+        Assert.Equal(key, NextActionResolver.Resolve(stage, Creator, [], null, null).Key);
+
+    [Fact]
+    public void ClearanceReview_IsAnyApproversTurn() =>
+        Assert.True(NextActionResolver.Resolve(MedicalRequestStage.ForReview, CreatorWhoApproves, [], null, null).YourTurn);
+
+    // ---- Workflow milestones ----
+
+    [Fact]
+    public void APendingRequest_HasCreatedCompleted_AndApprovalCurrent()
+    {
+        var milestones = RequestWorkflow.Build(MedicalRequestStage.PendingApproval, Submitted,
+            [Change(MedicalRequestStage.Draft, MedicalRequestStage.PendingApproval, Submitted, by: 7)], new DateOnly(2027, 2, 19));
+
+        Assert.Equal(
+            [MilestoneState.Completed, MilestoneState.Current, MilestoneState.Upcoming, MilestoneState.Upcoming, MilestoneState.Upcoming, MilestoneState.Upcoming],
+            milestones.Select(m => m.State));
+        Assert.Equal(Submitted, milestones[0].ActualAt);
+        Assert.Equal(7, milestones[0].ActorUserId);
+    }
+
+    [Fact]
+    public void OnlyTheExamination_ExpectsTheAppointmentDate_UntilItStarts()
+    {
+        var appointment = new DateOnly(2027, 2, 19);
+
+        var scheduled = RequestWorkflow.Build(MedicalRequestStage.Scheduled, Submitted, [], appointment);
+        var examined = RequestWorkflow.Build(MedicalRequestStage.InProgress, Submitted, [], appointment);
+
+        Assert.Equal(
+            [null, null, null, appointment, null, null],
+            scheduled.Select(m => m.ExpectedOn));
+        Assert.Null(scheduled[2].ActualAt); // reached without history: completed, no time
+        Assert.All(examined, m => Assert.Null(m.ExpectedOn));
+    }
+
+    [Fact]
+    public void ARejectedRequest_KeepsWhatItReached_AndStopsAtApproval()
+    {
+        var rejected = Submitted.AddDays(1);
+        var milestones = RequestWorkflow.Build(MedicalRequestStage.Rejected, Submitted,
+        [
+            Change(MedicalRequestStage.Draft, MedicalRequestStage.PendingApproval, Submitted),
+            Change(MedicalRequestStage.PendingApproval, MedicalRequestStage.Rejected, rejected),
+        ], new DateOnly(2027, 2, 19));
+
+        Assert.Equal(
+            [MilestoneState.Completed, MilestoneState.Stopped, MilestoneState.Upcoming, MilestoneState.Upcoming, MilestoneState.Upcoming, MilestoneState.Upcoming],
+            milestones.Select(m => m.State));
+        Assert.All(milestones, m => Assert.Null(m.ExpectedOn));
+    }
+
+    [Fact]
+    public void ACancelledScheduledRequest_StopsAtTheExamination()
+    {
+        var milestones = RequestWorkflow.Build(MedicalRequestStage.Cancelled, Submitted,
+        [
+            Change(MedicalRequestStage.Draft, MedicalRequestStage.PendingApproval, Submitted),
+            Change(MedicalRequestStage.PendingApproval, MedicalRequestStage.Approved, Submitted.AddHours(1), by: 3),
+            Change(MedicalRequestStage.Approved, MedicalRequestStage.Scheduled, Submitted.AddHours(2)),
+            Change(MedicalRequestStage.Scheduled, MedicalRequestStage.Cancelled, Submitted.AddHours(3)),
+        ]);
+
+        Assert.Equal(MilestoneState.Completed, milestones[2].State);
+        Assert.Equal(MilestoneState.Stopped, milestones[3].State);
+        Assert.Equal(Submitted.AddHours(1), milestones[1].ActualAt);
+        Assert.Equal(3, milestones[1].ActorUserId);
+    }
+
+    [Fact]
+    public void ACompletedRequest_HasEveryMilestoneCompleted() =>
+        Assert.All(RequestWorkflow.Build(MedicalRequestStage.Completed, Submitted, []), m => Assert.Equal(MilestoneState.Completed, m.State));
+
+    [Theory]
+    [InlineData(MedicalRequestStage.Draft, -1)]
+    [InlineData(MedicalRequestStage.PendingApproval, 0)]
+    [InlineData(MedicalRequestStage.Completed, 5)]
+    [InlineData(MedicalRequestStage.Rejected, -1)]
+    [InlineData(MedicalRequestStage.Cancelled, -1)]
+    public void EachStage_HasItsRank(MedicalRequestStage stage, int rank) => Assert.Equal(rank, RequestMilestones.Rank(stage));
+
+    // ---- Initiation summary ----
+
+    [Theory]
+    [InlineData(MedicalRequestStage.PendingApproval, "pending-approval")]
+    [InlineData(MedicalRequestStage.Approved, "approved")]
+    [InlineData(MedicalRequestStage.Scheduled, "scheduled")]
+    [InlineData(MedicalRequestStage.InProgress, "in-examination")]
+    [InlineData(MedicalRequestStage.ForReview, "results-review")]
+    [InlineData(MedicalRequestStage.Completed, "completed")]
+    [InlineData(MedicalRequestStage.Rejected, "rejected")]
+    [InlineData(MedicalRequestStage.Cancelled, "cancelled")]
+    public void TheCallout_FollowsTheStatus(MedicalRequestStage stage, string key)
+    {
+        var callout = InitiationSummary.Callout(stage, "PEME", ["Medical Officer"]);
+
+        Assert.Equal(key, callout.Key);
+        Assert.Equal("PEME", callout.Params.Purpose);
+        Assert.Equal(["Medical Officer"], callout.Params.ApproverRoles);
+    }
+
+    [Fact]
+    public void TheChecklist_ComesFromTheSubmissionSnapshot()
+    {
+        var snapshot = SubmissionReadinessSnapshot.From(new ReadinessResult(true,
+        [
+            ReadinessRuleResult.Pass(ReadinessRuleKeys.RequestDetails, ReadinessSteps.RequestDetails),
+            ReadinessRuleResult.Pass(ReadinessRuleKeys.ServiceCoverage, ReadinessSteps.ServiceCoverage),
+            ReadinessRuleResult.Pass(ReadinessRuleKeys.RequiredDocuments, ReadinessSteps.ReviewAttach),
+        ]), Submitted);
+
+        var checklist = InitiationSummary.Checklist(snapshot, MedicalRequestStage.PendingApproval,
+            [Change(MedicalRequestStage.Draft, MedicalRequestStage.PendingApproval, Submitted)]);
+
+        Assert.Equal(
+            [
+                new ChecklistItem(InitiationSummary.InformationCaptured, true),
+                new ChecklistItem(InitiationSummary.PriorityAndTargetSet, true),
+                new ChecklistItem(InitiationSummary.DocumentsListed, true),
+                new ChecklistItem(InitiationSummary.SubmittedToApproval, true),
+            ],
+            checklist);
+    }
+
+    [Fact]
+    public void WithoutASnapshot_OnlyTheSubmissionIsChecked()
+    {
+        var checklist = InitiationSummary.Checklist(null, MedicalRequestStage.Scheduled, []);
+
+        Assert.Equal([false, false, false, true], checklist.Select(c => c.Done));
+    }
+
+    [Fact]
+    public void ACancelledRequest_WasStillSubmitted_IfItsHistorySaysSo()
+    {
+        var submitted = InitiationSummary.Checklist(null, MedicalRequestStage.Cancelled,
+            [Change(MedicalRequestStage.Draft, MedicalRequestStage.PendingApproval, Submitted)]);
+        var neverSubmitted = InitiationSummary.Checklist(null, MedicalRequestStage.Cancelled,
+            [Change(MedicalRequestStage.Draft, MedicalRequestStage.Cancelled, Submitted)]);
+
+        Assert.True(submitted[3].Done);
+        Assert.False(neverSubmitted[3].Done);
+    }
+}

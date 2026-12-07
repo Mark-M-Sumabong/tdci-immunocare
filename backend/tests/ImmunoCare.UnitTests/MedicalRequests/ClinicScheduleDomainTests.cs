@@ -150,7 +150,7 @@ public sealed class ClinicScheduleDomainTests
     public void UpdateClinicSchedule_OnlyChangesDrafts()
     {
         var request = Draft();
-        request.Stage = MedicalRequestStage.Requested;
+        request.Stage = MedicalRequestStage.PendingApproval;
 
         Assert.Throws<InvalidOperationException>(() => request.UpdateClinicSchedule(Details()));
     }

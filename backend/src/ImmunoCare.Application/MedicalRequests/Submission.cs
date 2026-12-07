@@ -327,7 +327,7 @@ public sealed class SubmitMedicalRequestService(
 
         return new SubmitResult(
             SubmitOutcome.Submitted,
-            new SubmissionResult(requestId, number, locked.DraftNumber, MedicalRequestStage.Requested, now, version, snapshot));
+            new SubmissionResult(requestId, number, locked.DraftNumber, MedicalRequestStage.PendingApproval, now, version, snapshot));
     }
 
     /// <summary>A request past Draft: the stored answer for the same key, otherwise "not a draft". Null for a draft.</summary>
@@ -344,7 +344,7 @@ public sealed class SubmitMedicalRequestService(
             return new SubmitResult(
                 SubmitOutcome.Replayed,
                 new SubmissionResult(
-                    state.Id, number, state.DraftNumber, MedicalRequestStage.Requested, submittedAt, state.Version,
+                    state.Id, number, state.DraftNumber, MedicalRequestStage.PendingApproval, submittedAt, state.Version,
                     SubmissionReadinessSnapshot.FromJson(state.ReadinessSnapshot)));
         }
 

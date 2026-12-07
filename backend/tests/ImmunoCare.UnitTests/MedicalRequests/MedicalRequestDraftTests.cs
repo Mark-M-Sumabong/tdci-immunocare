@@ -80,7 +80,7 @@ public sealed class MedicalRequestDraftTests
     public void OnlyADraft_CanBeUpdated()
     {
         var request = MedicalRequest.CreateDraft("MR-2026-000123", Details(), Today);
-        request.Stage = MedicalRequestStage.Requested;
+        request.Stage = MedicalRequestStage.PendingApproval;
 
         Assert.Throws<InvalidOperationException>(() => request.UpdateDraft(Details(), Today));
     }

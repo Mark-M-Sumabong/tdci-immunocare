@@ -27,7 +27,7 @@ public sealed class SubmissionDomainTests
 
         request.Submit(Details());
 
-        Assert.Equal(MedicalRequestStage.Requested, request.Stage);
+        Assert.Equal(MedicalRequestStage.PendingApproval, request.Stage);
         Assert.Equal("IMC-REQ-2026-000001", request.SubmissionNumber);
         Assert.Equal("MR-2026-000231", request.RequestNumber);
         Assert.Equal(SubmittedAt, request.RequestedAt);
@@ -46,7 +46,7 @@ public sealed class SubmissionDomainTests
 
         var entry = Assert.Single(request.StatusHistory);
         Assert.Equal(MedicalRequestStage.Draft, entry.FromStatus);
-        Assert.Equal(MedicalRequestStage.Requested, entry.ToStatus);
+        Assert.Equal(MedicalRequestStage.PendingApproval, entry.ToStatus);
         Assert.Equal(SubmittedAt, entry.ChangedAt);
         Assert.Equal(12, entry.ChangedBy);
         Assert.Equal(3, entry.ClientId);
@@ -66,7 +66,7 @@ public sealed class SubmissionDomainTests
     }
 
     [Theory]
-    [InlineData(MedicalRequestStage.Requested)]
+    [InlineData(MedicalRequestStage.PendingApproval)]
     [InlineData(MedicalRequestStage.Scheduled)]
     [InlineData(MedicalRequestStage.Completed)]
     [InlineData(MedicalRequestStage.Cancelled)]
@@ -125,26 +125,46 @@ public sealed class SubmissionDomainTests
     }
 
     [Theory]
-    [InlineData(MedicalRequestStage.Draft, MedicalRequestStage.Requested)]
+    [InlineData(MedicalRequestStage.Draft, MedicalRequestStage.PendingApproval)]
     [InlineData(MedicalRequestStage.Draft, MedicalRequestStage.Cancelled)]
-    [InlineData(MedicalRequestStage.Requested, MedicalRequestStage.Scheduled)]
-    [InlineData(MedicalRequestStage.Requested, MedicalRequestStage.Cancelled)]
+    [InlineData(MedicalRequestStage.PendingApproval, MedicalRequestStage.Approved)]
+    [InlineData(MedicalRequestStage.PendingApproval, MedicalRequestStage.Rejected)]
+    [InlineData(MedicalRequestStage.PendingApproval, MedicalRequestStage.Cancelled)]
+    [InlineData(MedicalRequestStage.Approved, MedicalRequestStage.Scheduled)]
+    [InlineData(MedicalRequestStage.Approved, MedicalRequestStage.Cancelled)]
     [InlineData(MedicalRequestStage.Scheduled, MedicalRequestStage.InProgress)]
+    [InlineData(MedicalRequestStage.Scheduled, MedicalRequestStage.Cancelled)]
     [InlineData(MedicalRequestStage.InProgress, MedicalRequestStage.ForReview)]
     [InlineData(MedicalRequestStage.ForReview, MedicalRequestStage.Completed)]
     public void TheLifecycle_MovesForward(MedicalRequestStage from, MedicalRequestStage to) =>
         Assert.True(MedicalRequest.CanTransition(from, to));
 
     [Theory]
-    [InlineData(MedicalRequestStage.Requested, MedicalRequestStage.Draft)]
+    [InlineData(MedicalRequestStage.PendingApproval, MedicalRequestStage.Draft)]
+    [InlineData(MedicalRequestStage.PendingApproval, MedicalRequestStage.Scheduled)]
+    [InlineData(MedicalRequestStage.Draft, MedicalRequestStage.Approved)]
     [InlineData(MedicalRequestStage.Draft, MedicalRequestStage.Scheduled)]
     [InlineData(MedicalRequestStage.Draft, MedicalRequestStage.Completed)]
-    [InlineData(MedicalRequestStage.Requested, MedicalRequestStage.Requested)]
+    [InlineData(MedicalRequestStage.Approved, MedicalRequestStage.Rejected)]
+    [InlineData(MedicalRequestStage.PendingApproval, MedicalRequestStage.PendingApproval)]
+    [InlineData(MedicalRequestStage.InProgress, MedicalRequestStage.Cancelled)]
     [InlineData(MedicalRequestStage.Completed, MedicalRequestStage.Cancelled)]
-    [InlineData(MedicalRequestStage.Cancelled, MedicalRequestStage.Requested)]
-    [InlineData(MedicalRequestStage.Completed, MedicalRequestStage.Requested)]
+    [InlineData(MedicalRequestStage.Rejected, MedicalRequestStage.Approved)]
+    [InlineData(MedicalRequestStage.Cancelled, MedicalRequestStage.PendingApproval)]
+    [InlineData(MedicalRequestStage.Completed, MedicalRequestStage.PendingApproval)]
     public void TheLifecycle_RefusesBackwardsSkippedAndFinalMoves(MedicalRequestStage from, MedicalRequestStage to) =>
         Assert.False(MedicalRequest.CanTransition(from, to));
+
+    [Theory]
+    [InlineData(MedicalRequestStage.Draft, false)]
+    [InlineData(MedicalRequestStage.PendingApproval, true)]
+    [InlineData(MedicalRequestStage.Approved, true)]
+    [InlineData(MedicalRequestStage.Scheduled, true)]
+    [InlineData(MedicalRequestStage.Completed, true)]
+    [InlineData(MedicalRequestStage.Rejected, false)]
+    [InlineData(MedicalRequestStage.Cancelled, false)]
+    public void ASlot_IsHeldUntilTheRequestEnds(MedicalRequestStage stage, bool holds) =>
+        Assert.Equal(holds, MedicalRequest.HoldsSlot(stage));
 
     [Fact]
     public void SubmissionNumbers_AreFormattedAndRecognised()

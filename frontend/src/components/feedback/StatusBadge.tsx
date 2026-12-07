@@ -4,7 +4,7 @@ import './StatusBadge.css'
 export type StatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger'
 
 type StatusBadgeProps = {
-  /** The status as text (translated), e.g. "Submitted – For Clinic Confirmation". */
+  /** The status as text (translated), e.g. "Pending Approval". */
   label: string
   tone: StatusTone
   /** Read before the label by screen readers, e.g. "Status:" when nothing visible names the badge. */

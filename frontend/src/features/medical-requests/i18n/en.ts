@@ -462,7 +462,7 @@ export const medicalRequestsEn = {
         pageTitle: 'Medical Request Submitted',
         sectionTitle: 'Submit Request — Confirmation',
         bannerTitle: 'Medical Request Submitted Successfully!',
-        bannerMessage: 'The request has been submitted and is waiting for the clinic to confirm the schedule.',
+        bannerMessage: 'The request has been submitted and is waiting for approval. The clinic schedule is confirmed after approval.',
         loading: 'Loading the request…',
         notFound: 'This request is not available. It may belong to another user, or it hasn’t been submitted.',
         loadFailed: 'The request could not be loaded: {{message}}',
@@ -491,8 +491,10 @@ export const medicalRequestsEn = {
       // Labels of the API's statuses (section 14.3).
       status: {
         Draft: 'Draft',
-        Requested: 'Submitted – For Clinic Confirmation',
-        Scheduled: 'Clinic Confirmed',
+        PendingApproval: 'Pending Approval',
+        Approved: 'Approved',
+        Rejected: 'Rejected',
+        Scheduled: 'Clinic Scheduled',
         InProgress: 'In Progress',
         ForReview: 'Results Uploaded',
         Completed: 'Completed',
@@ -502,22 +504,23 @@ export const medicalRequestsEn = {
         title: 'Next Steps',
         state: { completed: 'completed', current: 'in progress', upcoming: 'not started' },
         milestones: {
-          submitted: { label: 'Request Submitted', description: 'The request was submitted for processing.' },
-          'clinic-confirmation': {
-            label: 'Clinic Confirmation',
-            description: 'Clinic will confirm the schedule and send appointment details to the crew.',
+          created: { label: 'Request Created', description: 'The request was submitted for approval.' },
+          approved: { label: 'Approved', description: 'An approver reviews the request and approves or rejects it.' },
+          'clinic-scheduled': {
+            label: 'Clinic Scheduled',
+            description: 'After approval, the clinic confirms the schedule and sends appointment details to the crew.',
           },
-          'medical-procedure': {
-            label: 'Medical Procedure',
-            description: 'Crew to complete required examinations and tests on the scheduled date.',
+          'medical-examination': {
+            label: 'Medical Examination',
+            description: 'Crew completes the required examinations and tests on the scheduled date.',
           },
           'results-clearance': {
             label: 'Results & Clearance',
-            description: 'Clinic will upload results to ImmunoCare for HR review and clearance.',
+            description: 'Clinic uploads the results to ImmunoCare for medical review and clearance.',
           },
-          completion: {
-            label: 'Completion',
-            description: 'Request will be marked as Completed once medically cleared for deployment.',
+          'fit-to-work': {
+            label: 'Fit to Work',
+            description: 'The request is completed once the crew member is medically cleared for deployment.',
           },
         },
       },
@@ -542,6 +545,7 @@ export const medicalRequestsEn = {
         title: 'What’s Next?',
         intro: 'Coming up for this request:',
         items: {
+          approval: 'Approval by an authorized approver',
           'clinic-schedule-confirmation': 'Clinic schedule confirmation',
           'results-and-evaluation': 'Results upload and medical evaluation',
           'fit-to-work-clearance': 'Fit-to-Work clearance and final status',

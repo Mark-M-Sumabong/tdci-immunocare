@@ -125,7 +125,7 @@ public sealed class ServiceCoverageDomainTests
     public void OnlyDrafts_CanBeChanged()
     {
         var request = Draft();
-        request.Stage = MedicalRequestStage.Requested;
+        request.Stage = MedicalRequestStage.PendingApproval;
 
         Assert.Throws<InvalidOperationException>(() => request.UpdateServiceCoverage(Details()));
     }

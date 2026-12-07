@@ -68,9 +68,10 @@ internal sealed class DashboardQueries(ImmunoCareDbContext db, ClientCalendars c
             validCrewByType.Values.Sum(), totalCrew * Enum.GetValues<CertificateType>().Length);
 
         // Requests.
-        // Drafts are not requests yet, and cancelled requests (section 14.3, not used yet) are withdrawn: they count nowhere.
+        // Drafts are not requests yet, and cancelled or rejected requests (not set by anything yet) have ended: they count nowhere.
         var requests = db.MedicalRequests.AsNoTracking()
-            .Where(r => r.CrewMember.IsActive && r.Stage != MedicalRequestStage.Draft && r.Stage != MedicalRequestStage.Cancelled);
+            .Where(r => r.CrewMember.IsActive && r.Stage != MedicalRequestStage.Draft && r.Stage != MedicalRequestStage.Cancelled
+                        && r.Stage != MedicalRequestStage.Rejected);
         var openByStage = await requests
             .Where(r => r.Stage != MedicalRequestStage.Completed)
             .GroupBy(r => r.Stage)
@@ -129,7 +130,8 @@ internal sealed class DashboardQueries(ImmunoCareDbContext db, ClientCalendars c
             ReadinessTargetPercent: target);
 
         var pipeline = new RequestPipelineCounts(
-            openByStage.GetValueOrDefault(MedicalRequestStage.Requested),
+            // "Requested" on the dashboard: submitted and not booked yet, whether or not it is approved.
+            openByStage.GetValueOrDefault(MedicalRequestStage.PendingApproval) + openByStage.GetValueOrDefault(MedicalRequestStage.Approved),
             openByStage.GetValueOrDefault(MedicalRequestStage.Scheduled),
             openByStage.GetValueOrDefault(MedicalRequestStage.InProgress),
             openByStage.GetValueOrDefault(MedicalRequestStage.ForReview),
