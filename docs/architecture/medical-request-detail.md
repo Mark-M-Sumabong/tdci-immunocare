@@ -1016,3 +1016,36 @@ The migration adds a reviewed idempotent script. No existing request, grant or s
 - **Module 3:** `GET schedule-options` with the endpoints.
 - **Between modules:** administrators (who have the new permissions) see the new header actions with untranslated labels until Module 5.
 
+### 10.8 Module 2: infrastructure (2026-12-08)
+
+**Built**
+- **`RequestSchedulingStore`:**
+  - Locks the request row `FOR UPDATE`. A request is visible only if it is past Draft and the viewer created it or may approve, so another client's request, or someone else's request, reads as not found.
+  - Takes the same slot advisory lock as submission, so a confirm, a reschedule and a new request cannot fill one slot twice.
+  - Counts bookings with the submission rule, leaving this request out.
+  - Checks the version against `xmin`. It writes the domain change, the outbox row (ids, dates and times only) and the change history in one `SaveChanges`.
+  - Idempotency: a key already used for a confirmation, in the status history, replays the result. A key used for a reschedule, in the change rows, replays that result. A key used for anything else is 409.
+- **`StageDocumentStore`:** locks the row and checks the stage, the 20-file limit and duplicates again inside the transaction. Saves the attachment with `Stage = clinic-scheduling`.
+- **Registration:** both services and stores are registered in `DependencyInjection`.
+- **Migration `ClinicSchedulingData`** (idempotent, safe to run twice; Down reverses it):
+  - Sets the inclusion kinds by name for `PEME-SEAFARER-STD`. It changes only rows still marked `Examination`.
+  - Adds the Fit-to-Work Evaluation inclusion to every client that lacks it. Its sort order is the drug test's plus 5, or 65.
+  - Adds the four reschedule reasons and the `APPOINTMENT_CONFIRMATION` type for every client.
+  - Makes `MedicalRequestScheduleChanges` append-only with the `PreventLogChange` trigger, as for the other history tables.
+- **Standard data:** the reschedule reasons (`crew-unavailable`, `clinic-request`, `vessel-schedule-change`, `other`) are in `StandardLookups`, marked for product review. `StandardLookupSync` adds them for new clients.
+
+**Tests**
+- New `ClinicSchedulingTests`, against PostgreSQL:
+  - a confirmation writes 7 procedures, the history, the outbox row and the change history;
+  - a double click, a reused key and a stale version;
+  - another client's request, and a request-creation document;
+  - a reschedule, its append-only history, a replay and the limit;
+  - the unique key and the check constraints;
+  - stage uploads;
+  - every client has the reasons and the kinds;
+  - the data migration run twice on a fresh database.
+- The older migration-script tests now expect the extra inclusion and document type.
+- Results: 710 unit, 94 database and 274 integration tests passed. No model changes are pending.
+
+**Not done**
+- The dev database does not have either ClinicScheduling migration yet. It will be migrated only when asked.

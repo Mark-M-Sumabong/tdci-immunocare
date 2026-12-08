@@ -415,7 +415,8 @@ public sealed class AttachmentTests(TestDatabase database) : IAsyncLifetime
             Assert.Null(await TestDatabase.TryExecuteAsync(fresh, all));
             Assert.Null(await TestDatabase.TryExecuteAsync(fresh, all));
 
-            Assert.Equal(5L, await database.ScalarAsync<long>("""SELECT count(*) FROM "DocumentTypes" """, fresh));
+            // Five from Step 4, plus Appointment Confirmation from ClinicSchedulingData.
+            Assert.Equal(6L, await database.ScalarAsync<long>("""SELECT count(*) FROM "DocumentTypes" """, fresh));
             Assert.Equal(4L, await database.ScalarAsync<long>("""SELECT count(*) FROM "PackageRequiredDocumentTypes" """, fresh));
         }
         finally

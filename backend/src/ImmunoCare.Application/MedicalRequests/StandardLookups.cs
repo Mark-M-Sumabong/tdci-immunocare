@@ -37,6 +37,18 @@ public static class StandardLookups
         new("FLEET-PERSONNEL", "Fleet Personnel", 40),
     ];
 
+    /// <summary>
+    /// Why a confirmed appointment was moved (medical-request-detail.md, S5). TODO(product-review): the codes and
+    /// names are a proposal, marked for review. Added for existing clients by the ClinicSchedulingData migration.
+    /// </summary>
+    public static readonly IReadOnlyList<StandardUnit> RescheduleReasons =
+    [
+        new("crew-unavailable", "Crew member unavailable", 10),
+        new("clinic-request", "Requested by the clinic", 20),
+        new("vessel-schedule-change", "Vessel schedule change", 30),
+        new("other", "Other", 90),
+    ];
+
     /// <summary>The standard purpose for requests of a dashboard category (used for requests made before purposes existed).</summary>
     public static string PurposeCodeFor(MedicalRequestType type) => type switch
     {
@@ -53,7 +65,7 @@ public sealed record StandardPurpose(string Code, string Name, MedicalRequestTyp
 public sealed record StandardUnit(string Code, string Name, int SortOrder);
 
 /// <summary>
-/// Adds the standard purposes and requesting units a client is missing. Never changes or removes rows, so a
+/// Adds the standard purposes, requesting units and reschedule reasons a client is missing. Never changes or removes rows, so a
 /// client's own edits (names, order, deactivation) are kept. Safe to run any number of times.
 /// </summary>
 public interface IStandardLookupSync

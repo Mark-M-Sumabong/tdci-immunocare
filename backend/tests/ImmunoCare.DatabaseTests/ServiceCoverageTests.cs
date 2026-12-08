@@ -276,7 +276,8 @@ public sealed class ServiceCoverageTests(TestDatabase database) : IAsyncLifetime
             Assert.Equal(6L, await database.ScalarAsync<long>("""SELECT count(*) FROM "MedicalServiceTypes" """, fresh));
             Assert.Equal(1L, await database.ScalarAsync<long>("""SELECT count(*) FROM "MedicalPackages" """, fresh));
             Assert.Equal(1L, await database.ScalarAsync<long>("""SELECT count(*) FROM "MedicalPackageServiceTypes" """, fresh));
-            Assert.Equal(8L, await database.ScalarAsync<long>("""SELECT count(*) FROM "MedicalPackageInclusions" """, fresh));
+            // Eight from Step 2, plus the Fit-to-Work Evaluation from ClinicSchedulingData.
+            Assert.Equal(9L, await database.ScalarAsync<long>("""SELECT count(*) FROM "MedicalPackageInclusions" """, fresh));
             Assert.Equal(0L, await database.ScalarAsync<long>("""SELECT count(*) FROM "CoveragePolicies" """, fresh));
         }
         finally

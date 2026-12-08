@@ -132,6 +132,10 @@ public static class DependencyInjection
         }
 
         services.AddSingleton(schedulingSettings);
+        services.AddScoped<IRequestSchedulingStore, RequestSchedulingStore>();
+        services.AddScoped<IRequestScheduling, RequestSchedulingService>();
+        services.AddScoped<IStageDocumentStore, StageDocumentStore>();
+        services.AddScoped<IStageDocuments, StageDocumentService>();
 
         // Step 4: Review & Attach (section 13).
         AddAttachmentStorage(services, configuration);
