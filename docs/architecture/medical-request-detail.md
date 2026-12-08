@@ -1084,7 +1084,8 @@ The migration adds a reviewed idempotent script. No existing request, grant or s
 **Tests**
 - Unit: `ScheduleOptionsServiceTests` (21) and the document type list (2).
 - Integration: `ClinicSchedulingEndpointTests` (14), with the real services over in-memory stores. Covers permissions, 404, field errors, the key and its replay, slot taken, the limit, the wrong status, stale version, key reuse, the options' JSON, the upload with its access event, 413 and `documents-closed`.
-- Database: the options against PostgreSQL (visibility, own booking left out, reasons after confirmation) and the type list.
-- Results: 733 unit, 96 database and 288 integration tests passed. No model changes are pending.
+- Integration, `RequestDetailEndpointTests` (2): a confirmed schedule's Overview over HTTP (the Scheduled layout, its sections, Next Action and header actions), and an older Scheduled request without a confirmation keeping the PendingApproval layout (S10).
+- Database: the options against PostgreSQL (visibility, own booking left out, reasons after confirmation) and the type list. Another client's request is refused in the Module 2 tests.
+- Results: 733 unit, 96 database and 290 integration tests passed. No model changes are pending.
 
 **Left for Module 4 onwards:** the frontend. The dev database still doesn't have the ClinicScheduling migrations.

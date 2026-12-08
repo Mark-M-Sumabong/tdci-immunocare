@@ -28,6 +28,8 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
     private const int RequestId = 1924;
     private const int DraftId = 1925;
     private const int ApprovedId = 1926;
+    private const int ScheduledId = 1927;
+    private const int LegacyScheduledId = 1928;
     private const int CrewMemberId = 458;
     private const int DocumentId = 31;
 
@@ -254,6 +256,54 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
     }
 
     [Fact]
+    public async Task AConfirmedSchedule_HasTheScheduledLayout_OverHttp_WithItsActions()
+    {
+        await using var host = Host();
+        var scheduler = host.CreateClient().SignedInAs(
+            Requester, Client, Permissions.MedicalRequestsView, Permissions.MedicalRequestsCreate,
+            Permissions.MedicalRequestsSchedule, Permissions.MedicalRequestsUploadDocuments);
+
+        var frame = await Body(await scheduler.GetAsync($"{Base}/{ScheduledId}"));
+        var body = await Body(await scheduler.GetAsync($"{Base}/{ScheduledId}/overview"));
+        var plain = await Body(await AsRequester(host).GetAsync($"{Base}/{ScheduledId}"));
+
+        Assert.Equal(["reschedule", "upload-document", "escalate", "cancel"], Strings(frame.GetProperty("allowedActions")));
+        Assert.Equal(["escalate", "cancel"], Strings(plain.GetProperty("allowedActions")));
+        Assert.Equal(OverviewLayouts.Scheduled, body.GetProperty("layout").GetString());
+        Assert.Equal(
+            OverviewLayouts.Sections[OverviewLayouts.Scheduled],
+            body.GetProperty("sections").EnumerateArray().Select(s => s.GetProperty("type").GetString()!).ToList());
+
+        var details = Section(body, OverviewSectionTypes.ClinicScheduleDetails);
+        Assert.Equal(("WC-PEME-2026-10402", "Ana Reyes", 1, "10:15"),
+            (details.GetProperty("referenceNumber").GetString(), details.GetProperty("confirmedBy").GetString(),
+                details.GetProperty("rescheduleCount").GetInt32(), details.GetProperty("appointmentStartTime").GetString()));
+        Assert.Equal(("+63 2 8812 5566", "bookings@healthfirst.example"),
+            (details.GetProperty("clinic").GetProperty("phone").GetString(), details.GetProperty("clinic").GetProperty("email").GetString()));
+        var procedures = Section(body, OverviewSectionTypes.ScheduledProcedures).GetProperty("procedures");
+        Assert.Equal([("Examination", "Scheduled"), ("Evaluation", "Pending")],
+            procedures.EnumerateArray().Select(p => (p.GetProperty("kind").GetString(), p.GetProperty("status").GetString())));
+        var next = Section(body, OverviewSectionTypes.NextAction);
+        Assert.Equal(("proceed-to-examination", "10:15"),
+            (next.GetProperty("key").GetString(), next.GetProperty("params").GetProperty("startTime").GetString()));
+    }
+
+    [Fact]
+    public async Task AnOlderScheduledRequest_WithoutAConfirmation_KeepsThePendingApprovalLayout()
+    {
+        await using var host = Host();
+        var scheduler = host.CreateClient().SignedInAs(
+            Requester, Client, Permissions.MedicalRequestsView, Permissions.MedicalRequestsSchedule, Permissions.MedicalRequestsUploadDocuments);
+
+        var frame = await Body(await scheduler.GetAsync($"{Base}/{LegacyScheduledId}"));
+        var body = await Body(await scheduler.GetAsync($"{Base}/{LegacyScheduledId}/overview"));
+
+        Assert.Equal(OverviewLayouts.PendingApproval, body.GetProperty("layout").GetString());
+        Assert.DoesNotContain("reschedule", Strings(frame.GetProperty("allowedActions")));
+        Assert.DoesNotContain("upload-document", Strings(frame.GetProperty("allowedActions")));
+    }
+
+    [Fact]
     public async Task TheApprover_IsToldItIsTheirTurn()
     {
         await using var host = Host();
@@ -363,6 +413,16 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
                 Schedule = new RequestedScheduleData("2206 Taft Ave.", "Pasay City", new TimeOnly(10, 15), "Asia/Manila", "PEME Standard"),
                 Version = 812,
             },
+            [ScheduledId] = Data(ScheduledId, MedicalRequestStage.Scheduled) with
+            {
+                Schedule = new RequestedScheduleData(
+                    "2206 Taft Ave.", "Pasay City", new TimeOnly(10, 15), "Asia/Manila", "PEME Standard", 3, "+63 2 8812 5566", "bookings@healthfirst.example"),
+                Confirmation = new ScheduleConfirmationData("WC-PEME-2026-10402", Submitted.AddDays(1), Requester, 1),
+                Version = 815,
+            },
+
+            // S10: a Scheduled request from before Confirm Schedule existed, with no confirmation record.
+            [LegacyScheduledId] = Data(LegacyScheduledId, MedicalRequestStage.Scheduled),
         };
 
         private static RequestDetailData Data(int id, MedicalRequestStage stage) => new(
@@ -396,7 +456,13 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
                 [new RequestDocumentData(DocumentId, "passport.pdf", "Valid ID / Passport", "application/pdf", 8, Submitted.AddMinutes(-30))]);
 
         public Task<IReadOnlyList<ScheduledProcedureView>> ProceduresAsync(int requestId, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<ScheduledProcedureView>>(Procedures);
+            Task.FromResult<IReadOnlyList<ScheduledProcedureView>>(requestId == ScheduledId
+                ?
+                [
+                    new ScheduledProcedureView(1, "Medical History & Physical Exam", ProcedureKind.Examination, false, ProcedureStatus.Scheduled),
+                    new ScheduledProcedureView(7, "Fit-to-Work Evaluation", ProcedureKind.Evaluation, false, ProcedureStatus.Pending),
+                ]
+                : Procedures);
 
         public Task<IncludedDocumentFile?> IncludedAttachmentAsync(int requestId, int attachmentId, CancellationToken cancellationToken) =>
             Task.FromResult(attachmentId == DocumentId
