@@ -801,3 +801,191 @@ In the Rejected layout, `rejectionDetails` takes the Next Action card's place, a
   - the Approvals queue, notifications and clinic integration (`TODO(clinic-integration)` on `MedicalRequestApproved`);
   - the Clinic Scheduled task: confirming the schedule, the documents table, and the `clinic-scheduling` document stage;
   - Edit, Escalate and Cancel still open "coming soon".
+
+## 10. The Clinic Scheduled stage
+
+**Task:** confirm the schedule, reschedule, and upload documents after submission, then show the Clinic Scheduled Overview (mockup 8). The clinic doesn't use ImmunoCare: staff record its confirmation on its behalf.
+
+**Status: decisions S1–S12 approved on 2026-12-08, with the recommended defaults: rescheduling may change the clinic, at most 3 reschedules, and the documents table applies to the Approved page too.**
+
+### 10.1 Audit of the repository (2026-12-08)
+
+| Area | What exists | What this task needs |
+|---|---|---|
+| Status | `Scheduled` ("Clinic Scheduled") exists. The transitions `Approved → Scheduled`, `Scheduled → InProgress` and `Scheduled → Cancelled` exist. Nothing sets `Scheduled` yet. | No new status, no rename |
+| The slot | The request holds `ClinicId`, `AppointmentDate`, `AppointmentStartTime` and `AppointmentTimeZoneId` from Step 3. A slot's bookings are the requests in a status that holds it (`MedicalRequest.HoldsSlot`, which includes `Approved` and `Scheduled`). Submission serialises a slot with `pg_advisory_xact_lock`. `ClinicAvailability` and `ClinicScheduleValidator` check hours, closures, slot length and capacity. | Reuse all of it. Moving the request to another slot frees the old one automatically, because it is counted from the requests. |
+| `Appointments` table | A separate table used only by the dashboard and its demo data, not linked to requests | Not used |
+| Packages | `MedicalPackageInclusions` (name, `IsConditional`, sort order). There is **no procedure kind**. The standard PEME package also lists two items that aren't tests: "Seafarer Medical Certificate (STCW / Flag State)" and "Digital Results to ImmunoCare". The request's `PackageId` is optional. | A kind on each inclusion, and the request's own copy of its procedures |
+| Attachments | Uploaded only on drafts (Step 4). There is no stage column; the Overview labels every document `request-creation` (A3). `DocumentType` has a code, name, order and active flag. | A stage column, and an upload endpoint for submitted requests |
+| Permissions | `medical-requests.view`, `create`, `submit` and `approve`. Administrator holds every permission by definition. | New permission codes, no grants |
+| Overview today | `Scheduled` uses the PendingApproval layout. Its Next Action is `examination-scheduled`, with the date and clinic. Its actions are Escalate and Cancel (the creator or an approver). | A Clinic Scheduled layout |
+| **Developer data** | 298 seeded requests in `Scheduled`, none with a package or slot (likewise the 201 `InProgress`, 112 `ForReview` and 982 `Completed`). The only `Approved` request is 1949 (Module 6 test). | See S10 |
+
+### 10.2 Decisions to approve
+
+**S1. Status.** `Scheduled` is this stage, so nothing is renamed. Rescheduling stays in `Scheduled`. The next statuses stay as they are: `InProgress` (check-in, in the Medical Examination task) and `Cancelled`.
+
+**S2. Who confirms and reschedules.**
+- **Two new permissions,** granted to no existing role: administrators assign them on Users & Roles, and Administrator has them by definition.
+  - `medical-requests.schedule` ("Confirm and reschedule clinic appointments"). One permission is enough: both actions are the same job.
+  - `medical-requests.upload-documents` ("Upload documents to a submitted request"). The Medical Examination task reuses it.
+- **Recommendation for administrators** (not applied): a Crewing Officer gets both.
+- **The four-eyes rule** doesn't apply, because scheduling isn't an approval.
+- `TODO(clinic-integration)`: a future clinic integration calls the same commands.
+
+**S3. Confirming the schedule (`Approved → Scheduled`).**
+- **The slot:**
+  - The default is the requested slot. Keeping it needs no new capacity check (the request already holds it), only a check that the clinic hasn't closed that day since.
+  - **Another time at the same clinic** goes through the Step 3 hard rules (open hours, closures, slot length, capacity, not in the past), under the same slot lock as submission.
+  - **Another clinic** is a reschedule after confirmation (S5); at confirmation only the time can change.
+  - The Step 3 warnings (after the target completion, too close to joining) are shown in the dialog but don't block it.
+- **The clinic's reference number:** required, 1–50 characters, letters, digits and `-/_.` only.
+- **An optional appointment confirmation:** uploaded first (S6), then linked by its id.
+- **One transaction:**
+  - the status, the confirmed slot and reference, `ConfirmedAt`, `ConfirmedBy`
+  - the procedures (S4)
+  - the status history row with the idempotency key
+  - the outbox event, and the change history
+- **Older Approved requests** without a slot (none in the developer data) can't be confirmed until the slot is chosen in the dialog.
+
+**S4. Procedures.**
+- **Kinds:** each inclusion gains a `Kind`: `Examination`, `Laboratory`, `Imaging`, `Diagnostic` (e.g. ECG), `DrugTest`, `Evaluation` (the clinician's Fit-to-Work evaluation), or `Deliverable` (e.g. a certificate or digital results: not a procedure, not copied).
+- **Seeding the kinds:**
+  - The standard package's items get kinds by name. "Seafarer Medical Certificate" and "Digital Results to ImmunoCare" are `Deliverable`.
+  - **A "Fit-to-Work Evaluation" (`Evaluation`) inclusion is added** to the standard package, because the mockup lists it.
+  - A client's own inclusions get `Examination` until an administrator changes them (**marked for review**).
+- **At confirmation:** every inclusion except `Deliverable` is copied into `MedicalRequestProcedures` (name, kind, conditional flag, order). Later package changes don't alter the request.
+  - A procedure starts as `Scheduled`; the `Evaluation` starts as `Pending`.
+  - A conditional one is shown with "(if required)".
+  - **Without a package:** there are no procedures, and the card says "The clinic confirms the procedures at the visit."
+- The Medical Examination task adds In Progress, Completed, Waived and Not Required to the same model.
+
+**S5. Rescheduling (stays `Scheduled`).**
+- **The new slot:** any accredited, active clinic that offers the request's services, through the Step 3 hard rules and the slot lock. The old slot is freed in the same transaction.
+- **A reason code:** `crew-unavailable`, `clinic-request`, `vessel-schedule-change` or `other`, seeded and **marked for review**.
+- **An optional note,** up to 500 characters, with the warning not to include medical details.
+- **A new reference number:** required when the clinic changes, optional otherwise.
+- **Limits:**
+  - at most 3 reschedules per request (a setting, `Scheduling:MaxReschedules`);
+  - not after the appointment has started.
+- **Changing the clinic** keeps the procedures, because they come from the package, not the clinic.
+- **History:** each reschedule is one `MedicalRequestScheduleChanges` row (old and new clinic, date and time, reason, note, by, at), with the idempotency key.
+- **The SLA keeps running.**
+
+**S6. Stage uploads.**
+- **The stage column:** `MedicalRequestAttachments.Stage` (`request-creation`, `clinic-scheduling`; the Medical Examination task adds `medical-examination`). Existing rows get `request-creation`, which is what A3 already shows.
+- **The upload:** `POST /{id}/documents` on a request in `Approved` or `Scheduled`, with `upload-documents`. It uses the Step 4 checks (content type, size, damaged or encrypted files, SHA-256, cleaned file name) and the same storage.
+  - A stage upload is always included. It can't be changed or deleted in this task (`TODO(stage-document-replace)`).
+- **Document types:** the client's existing ones, plus a new standard type "Appointment Confirmation" (`APPOINTMENT-CONFIRMATION`).
+- **Reading:** downloads use the existing audited content endpoint.
+
+**S7. The documents card as a table (changes the Approved page; needs approval).**
+- Documents at this Stage becomes a table: Document, Status ("Uploaded"), Uploaded On, and Action (View, Download).
+- It is the same section (`stageDocuments`), so the Approved page shows it too. The documents and actions are the same; only the layout changes.
+- On a phone each document stacks as a block.
+- The PendingApproval layout's **Documents at Request Creation** card doesn't change.
+
+**S8. View Clinic Location and Contact Clinic.**
+- **View Clinic Location** opens the clinic's details in the existing `DetailPanel` from Step 3 (address, hours, services). No external map service.
+- **Contact Clinic** shows `tel:` and `mailto:` links when the clinic has a phone or email.
+
+**S9. SLA and the tracker.**
+- The SLA keeps running through this stage.
+- The tracker shows Clinic Scheduled as reached, with its time and the confirmed date. The later milestones keep their expected dates, now counted from the confirmed date.
+
+**S10. Older Scheduled requests (the 298 seeded ones).**
+- **Rule:** a `Scheduled` request with **no confirmation record** keeps today's layout (PendingApproval) and today's Next Action. They have no slot, package or reference, so the new cards would be empty.
+- **No backfill:** existing data isn't changed.
+- **After this task:** every request confirmed with Confirm Schedule shows the Clinic Scheduled layout.
+
+**S11. Outbox (ids and times only).**
+- `MedicalRequestScheduled`: requestId, clientId, crewMemberId, clinicId, appointmentDate, appointmentStartTime, timeZoneId, confirmedBy, confirmedAt.
+- `MedicalRequestRescheduled`: requestId, clientId, crewMemberId, old and new clinicId, date and start time, timeZoneId, reasonCode, changedBy, changedAt. The note is never included.
+- `TODO(clinic-integration)` moves onto these.
+
+**S12. Allowed actions and Next Action.**
+
+| Status | Edit | Confirm Schedule | Reschedule | Upload Document | Escalate | Cancel |
+|---|---|---|---|---|---|---|
+| Approved | — | `schedule` | — | `upload-documents` | as today | as today |
+| Scheduled (confirmed) | — | — | `schedule`, under the limit, before the appointment | `upload-documents` | as today | as today |
+
+- **Header order:** Edit, Approve, Reject, Confirm Schedule, Reschedule, Upload Document, Escalate, Cancel.
+- **Edit Request** stays PendingApproval-only, although the mockup shows it: editing after approval needs a change-request flow (`TODO(change-request)`).
+- **Next Action:**
+  - **Approved:** "Clinic Scheduling" (unchanged), plus a **Confirm Schedule** button for users with `schedule`.
+  - **Scheduled (confirmed):** "Proceed to Medical Examination — Crew to attend the scheduled {purpose} at {clinic} on {date}, {time}." The time is on the clinic's clock.
+
+### 10.3 Endpoints
+
+All of them:
+- need `medical-requests.view` plus their own permission;
+- follow the visibility rule (decision 8);
+- need the header `Idempotency-Key: <uuid>` (except the upload, which is checked by SHA-256);
+- answer 409 `stale-version` when `version` is old.
+
+| Endpoint | Body | 200 |
+|---|---|---|
+| `POST /api/medical-requests/{id}/confirm-schedule` | `{ "version": 812, "appointmentDate": "2026-12-15", "appointmentStartTime": "10:15", "referenceNumber": "WC-PEME-2026-10402", "documentId": 140 }` (`documentId` optional) | `{ "id", "status": "Scheduled", "version" }` |
+| `POST /api/medical-requests/{id}/reschedule` | `{ "version", "clinicId", "appointmentDate", "appointmentStartTime", "reasonCode", "note", "referenceNumber" }` | `{ "id", "status": "Scheduled", "version" }` |
+| `POST /api/medical-requests/{id}/documents` | multipart: `file`, `documentTypeId` | `{ "id", "fileName", "documentType", "contentType", "sizeBytes", "stage", "uploadedAt" }` |
+| `GET /api/medical-requests/{id}/schedule-options?clinicId=&month=` | — | the clinic's slots for the month (as Step 3), for the dialogs |
+
+**Errors**
+
+| Status | Code or field | When |
+|---|---|---|
+| 400 | field errors | slot, reference, reason, note, version, or the document type not allowed |
+| 400 | `idempotency-key` | header missing or not a uuid |
+| 403 | — | a missing permission (`access.denied`, by the filter) |
+| 404 | — | the viewer can't open the request |
+| 409 | `not-approved` (confirm), `not-scheduled` (reschedule) | the wrong status, with the current `status` |
+| 409 | `slot-taken` | the slot is full or closed |
+| 409 | `stale-version` | the request changed |
+| 409 | `idempotency-key-reused` | the key was used for another action |
+| 409 | `reschedule-limit` | the limit is reached |
+| 409 | `appointment-started` | the appointment time has passed |
+| 409 | `document-not-on-request` | the linked document isn't one of this request's own uploads |
+
+A replay with the same key answers 200 with `Idempotent-Replayed: true`.
+
+### 10.4 Section types (new)
+
+```json
+{ "type": "clinicScheduleDetails", "data": {
+    "clinic": { "id": 4, "name": "WellCare Medical Clinic", "address": "2206 Taft Ave.", "city": "Pasay City",
+                "phone": "+63 2 8812 5566", "email": "bookings@wellcare.example" },
+    "appointmentDate": "2026-12-15", "appointmentStartTime": "10:15", "timeZoneId": "Asia/Manila",
+    "purpose": "PEME (Pre-Employment Medical Examination)", "coverage": { "type": "CompanyCovered", "companySharePercent": null },
+    "referenceNumber": "WC-PEME-2026-10402", "confirmedAt": "2026-12-09T03:00:00Z", "confirmedBy": "Cruz, Ana",
+    "rescheduleCount": 0 } }
+
+{ "type": "scheduledProcedures", "data": { "procedures": [
+    { "id": 1, "name": "Medical History & Physical Exam", "kind": "Examination", "conditional": false, "status": "Scheduled" },
+    { "id": 6, "name": "Drug & Alcohol Test", "kind": "DrugTest", "conditional": true, "status": "Scheduled" },
+    { "id": 7, "name": "Fit-to-Work Evaluation", "kind": "Evaluation", "conditional": false, "status": "Pending" } ] } }
+```
+
+`stageDocuments` items gain no fields: their `stage` is now read from the column.
+
+### 10.5 Layouts
+
+| Layout | Sections, in order |
+|---|---|
+| `Scheduled` (confirmed requests only, S10) | `clinicScheduleDetails`, `scheduledProcedures`, `requestTimeline`, `slaTurnaround`, `stageDocuments`, `nextAction` |
+
+PendingApproval, Approved and Rejected are unchanged, except for the documents table (S7, needs approval).
+
+### 10.6 Data (Module 2)
+
+| Table | Columns |
+|---|---|
+| `MedicalPackageInclusions` (extended) | + `Kind` (stored by name; existing rows get their kind by name for the standard package, `Examination` otherwise) |
+| `MedicalRequests` (extended) | + `ScheduleReference` (50), `ScheduleConfirmedAt`, `ScheduleConfirmedBy`, `RescheduleCount` |
+| `MedicalRequestProcedures` (new) | `MedicalRequestId`, `Name` (200), `Kind`, `IsConditional`, `SortOrder`, `Status`, `StatusChangedAt`, `StatusChangedBy`; client-scoped |
+| `MedicalRequestScheduleChanges` (new) | the old and new clinic, date, time and time zone, `ReasonCode`, `Note` (500), `ChangedBy`, `ChangedAt`, `IdempotencyKey` (unique per client and request when set) |
+| `RescheduleReasons` (new) | per client: `Code`, `Name`, `SortOrder`, `IsActive`; seeded, marked for review |
+| `MedicalRequestAttachments` (extended) | + `Stage` (default `request-creation`) |
+| `DocumentTypes` | + the standard type `APPOINTMENT-CONFIRMATION` for every client |
+
+The migration adds a reviewed idempotent script. No existing request, grant or status is changed.
