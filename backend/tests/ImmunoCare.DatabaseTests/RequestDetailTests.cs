@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Authentication;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
@@ -382,5 +383,180 @@ public sealed class RequestDetailTests(TestDatabase database) : IAsyncLifetime
             $"""UPDATE "MedicalRequestPurposes" SET "SlaTargetWorkingDays" = 0 WHERE "ClientId" = {demo} AND "Code" = 'PEME'"""));
         Assert.Equal("23505", await TestDatabase.TryExecuteAsync(database.OwnerConnectionString,
             $"""INSERT INTO "ClientHolidays" ("ClientId", "Date", "Name", "CreatedAt") VALUES ({demo}, DATE '2026-12-25', 'Again', now())"""));
+    }
+
+    // ---- The approval decision (section 9.3) ----
+
+    private sealed class Granted(params string[] permissions) : ICurrentPermissions
+    {
+        public bool Has(string permission) => permissions.Contains(permission);
+    }
+
+    /// <summary>The decision as the API runs it, for this user holding the approve permission (the API's filter checks it).</summary>
+    private async Task<DecideResult> DecideAsync(int userId, int requestId, RequestDecision decision, uint version, string key, string? text = null)
+    {
+        await using var scope = Demo(userId);
+        var provider = scope.ServiceProvider;
+        var service = new RequestDecisionService(
+            provider.GetRequiredService<IRequestDecisionStore>(),
+            provider.GetRequiredService<ICurrentUser>(),
+            new Granted(Permissions.MedicalRequestsApprove),
+            TimeProvider.System);
+        return decision == RequestDecision.Approve
+            ? await service.ApproveAsync(requestId, new ApproveInput(version, text), key, CancellationToken.None)
+            : await service.RejectAsync(requestId, new RejectInput(version, text ?? "Wrong purpose."), key, CancellationToken.None);
+    }
+
+    private async Task<uint> VersionAsync(int requestId) =>
+        (await FindAsync(requestId, database.DemoUserId, false))!.Version;
+
+    private static string NewKey() => Guid.NewGuid().ToString();
+
+    [DatabaseFact]
+    public async Task AnApproval_IsSaved_WithItsHistoryOutboxAndChangeHistory_AndTheStoreReadsIt()
+    {
+        var id = await SubmittedRequestAsync(Tuesday(5), "09:00");
+        var version = await VersionAsync(id);
+        var key = NewKey();
+
+        var result = await DecideAsync(medicalOfficerId, id, RequestDecision.Approve, version, key, "Fit to proceed.");
+
+        Assert.Equal(DecideOutcome.Decided, result.Outcome);
+        Assert.Equal(MedicalRequestStage.Approved, result.Result!.Status);
+        Assert.NotEqual(version, result.Result.Version);
+
+        var data = (await FindAsync(id, database.DemoUserId, false))!;
+        Assert.Equal((MedicalRequestStage.Approved, result.Result.Version), (data.Stage, data.Version));
+        var approval = data.History.Last();
+        Assert.Equal((MedicalRequestStage.PendingApproval, MedicalRequestStage.Approved, medicalOfficerId, "Fit to proceed."),
+            (approval.FromStatus!.Value, approval.ToStatus, approval.ChangedBy!.Value, approval.Note));
+        Assert.Equal(key, await database.ScalarAsync<string>($"""
+            SELECT "IdempotencyKey"::text FROM "MedicalRequestStatusHistory" WHERE "MedicalRequestId" = {id} AND "ToStatus" = 'Approved'
+            """));
+
+        // The requested schedule and the package, for the Approved layout.
+        Assert.Equal(new TimeOnly(9, 0), data.Schedule!.StartTime);
+        Assert.Equal("Asia/Manila", data.Schedule.TimeZoneId);
+        Assert.NotNull(data.Schedule.ClinicCity);
+        Assert.NotNull(data.Schedule.PackageName);
+
+        // The outbox message: ids only, never the note.
+        var payload = await database.ScalarAsync<string>($"""
+            SELECT "Payload"::text FROM "OutboxMessages" WHERE "Type" = 'MedicalRequestApproved' AND ("Payload" ->> 'requestId')::int = {id}
+            """);
+        Assert.Contains($"\"approvedBy\": {medicalOfficerId}", payload, StringComparison.Ordinal);
+        Assert.DoesNotContain("Fit to proceed", payload, StringComparison.Ordinal);
+
+        // The change history of the same transaction: the request's update and the new history row.
+        Assert.Contains("Approved", await database.ScalarAsync<string>($"""
+            SELECT string_agg("Changes"::text, ' ') FROM "AuditLogs" WHERE "EntityType" = 'MedicalRequests' AND "EntityId" = {id}
+            """), StringComparison.Ordinal);
+        Assert.Equal(2, await database.ScalarAsync<long>($"""
+            SELECT count(*) FROM "AuditLogs" a
+            WHERE a."EntityType" = 'MedicalRequestStatusHistory'
+              AND a."EntityId" IN (SELECT "Id" FROM "MedicalRequestStatusHistory" WHERE "MedicalRequestId" = {id})
+            """));
+
+        // The approver's own approver roles.
+        await using var scope = Demo();
+        Assert.Equal(["Medical Officer"], await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>()
+            .UserApproverRolesAsync(medicalOfficerId, CancellationToken.None));
+        Assert.Empty(await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>()
+            .UserApproverRolesAsync(crewingOfficerId, CancellationToken.None));
+    }
+
+    [DatabaseFact]
+    public async Task ARejection_Replays_RefusesItsKeyForTheOtherDecision_AndThenIsNoLongerPending()
+    {
+        var id = await SubmittedRequestAsync(Tuesday(5), "10:30");
+        var version = await VersionAsync(id);
+        var key = NewKey();
+
+        var rejected = await DecideAsync(medicalOfficerId, id, RequestDecision.Reject, version, key, "Wrong purpose.");
+        var replay = await DecideAsync(medicalOfficerId, id, RequestDecision.Reject, version, key, "Wrong purpose.");
+        var otherDecision = await DecideAsync(medicalOfficerId, id, RequestDecision.Approve, version, key);
+        var later = await DecideAsync(medicalOfficerId, id, RequestDecision.Approve, rejected.Result!.Version, NewKey());
+
+        Assert.Equal(DecideOutcome.Decided, rejected.Outcome);
+        Assert.Equal((DecideOutcome.Replayed, rejected.Result), (replay.Outcome, replay.Result));
+        Assert.Equal(DecideOutcome.KeyReused, otherDecision.Outcome);
+        Assert.Equal((DecideOutcome.NotPendingApproval, MedicalRequestStage.Rejected), (later.Outcome, later.Status!.Value));
+        Assert.Equal("Wrong purpose.", (await FindAsync(id, database.DemoUserId, false))!.History.Last().Note);
+        Assert.Equal(1, await database.ScalarAsync<long>($"""
+            SELECT count(*) FROM "OutboxMessages" WHERE "Type" = 'MedicalRequestRejected' AND ("Payload" ->> 'requestId')::int = {id}
+            """));
+    }
+
+    [DatabaseFact]
+    public async Task TheSubmitter_AStaleVersion_AndAnotherClient_AreRefused_AndNothingIsSaved()
+    {
+        var id = await SubmittedRequestAsync(Tuesday(5), "13:30");
+        var version = await VersionAsync(id);
+
+        var own = await DecideAsync(database.DemoUserId, id, RequestDecision.Approve, version, NewKey());
+        var stale = await DecideAsync(medicalOfficerId, id, RequestDecision.Approve, version - 1, NewKey());
+        await using (var otherClient = TestDatabase.Request(services, database.DemoClientId + 1_000_000, medicalOfficerId))
+        {
+            Assert.Null(await otherClient.ServiceProvider.GetRequiredService<IRequestDecisionStore>()
+                .BeginAsync(id, medicalOfficerId, CancellationToken.None));
+        }
+
+        Assert.Equal(DecideOutcome.OwnRequest, own.Outcome);
+        Assert.Equal(DecideOutcome.StaleVersion, stale.Outcome);
+        var data = (await FindAsync(id, database.DemoUserId, false))!;
+        Assert.Equal((MedicalRequestStage.PendingApproval, version, 1), (data.Stage, data.Version, data.History.Count));
+        Assert.Equal(0, await database.ScalarAsync<long>($"""
+            SELECT count(*) FROM "OutboxMessages" WHERE "Type" LIKE 'MedicalRequest%ed' AND "Type" <> 'MedicalRequestSubmitted'
+              AND ("Payload" ->> 'requestId')::int = {id}
+            """));
+    }
+
+    [DatabaseFact]
+    public async Task ADraft_IsNotPendingApproval_ForItsCreator_AndNotFound_ForAnApprover()
+    {
+        var draft = await ReadyDraftAsync(Tuesday(6), "09:00");
+
+        Assert.Equal(DecideOutcome.NotPendingApproval,
+            (await DecideAsync(database.DemoUserId, draft.Id, RequestDecision.Approve, draft.Version, NewKey())).Outcome);
+        Assert.Equal(DecideOutcome.NotFound,
+            (await DecideAsync(medicalOfficerId, draft.Id, RequestDecision.Approve, draft.Version, NewKey())).Outcome);
+    }
+
+    [DatabaseFact]
+    public async Task ADoubleClick_IsOneDecision_AndTwoApprovers_AreOneDecisionAndOneConflict()
+    {
+        var clicked = await SubmittedRequestAsync(Tuesday(6), "10:30");
+        var clickedVersion = await VersionAsync(clicked);
+        var key = NewKey();
+        var doubleClick = await Task.WhenAll(
+            DecideAsync(medicalOfficerId, clicked, RequestDecision.Approve, clickedVersion, key),
+            DecideAsync(medicalOfficerId, clicked, RequestDecision.Approve, clickedVersion, key));
+
+        Assert.Equal([DecideOutcome.Decided, DecideOutcome.Replayed], doubleClick.Select(r => r.Outcome).Order());
+        Assert.Equal(doubleClick[0].Result, doubleClick[1].Result);
+
+        var raced = await SubmittedRequestAsync(Tuesday(6), "13:30");
+        var racedVersion = await VersionAsync(raced);
+        var secondApprover = await UserAsync(SystemRoles.MedicalOfficer);
+        var twoApprovers = await Task.WhenAll(
+            DecideAsync(medicalOfficerId, raced, RequestDecision.Approve, racedVersion, NewKey()),
+            DecideAsync(secondApprover, raced, RequestDecision.Reject, racedVersion, NewKey()));
+
+        Assert.Single(twoApprovers, r => r.Outcome == DecideOutcome.Decided);
+        Assert.Single(twoApprovers, r => r.Outcome == DecideOutcome.NotPendingApproval);
+        Assert.Equal(2, await database.ScalarAsync<long>($"""SELECT count(*) FROM "MedicalRequestStatusHistory" WHERE "MedicalRequestId" = {raced}"""));
+    }
+
+    [DatabaseFact]
+    public async Task ADecisionKey_IsUniquePerRequest_InTheDatabase()
+    {
+        var id = await SubmittedRequestAsync(Tuesday(7), "09:00");
+        var key = NewKey();
+        Assert.Equal(DecideOutcome.Decided, (await DecideAsync(medicalOfficerId, id, RequestDecision.Approve, await VersionAsync(id), key)).Outcome);
+
+        Assert.Equal("23505", await TestDatabase.TryExecuteAsync(database.OwnerConnectionString, $"""
+            INSERT INTO "MedicalRequestStatusHistory" ("ClientId", "MedicalRequestId", "FromStatus", "ToStatus", "ChangedAt", "IdempotencyKey", "CreatedAt")
+            VALUES ({database.DemoClientId}, {id}, 'Approved', 'Cancelled', now(), '{key}', now())
+            """));
     }
 }

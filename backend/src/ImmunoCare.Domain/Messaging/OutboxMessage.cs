@@ -9,8 +9,9 @@ namespace ImmunoCare.Domain.Messaging;
 /// every table, so its insert (ids only) is in the change history.
 /// </summary>
 /// <remarks>
-/// TODO(clinic-integration): a dispatcher that hands an approved request to the clinic. The approval workflow (not built)
-/// will write <c>MedicalRequestApproved</c> for it; <c>MedicalRequestSubmitted</c> is for telling approvers (medical-request-detail.md, decision 1).
+/// TODO(clinic-integration): a dispatcher that hands an approved request to the clinic, from the
+/// <c>MedicalRequestApproved</c> messages the approval writes (medical-request-detail.md, section 9.3).
+/// <c>MedicalRequestSubmitted</c> is for telling approvers (decision 1); <c>MedicalRequestRejected</c> for telling the requester.
 /// TODO(notifications): a dispatcher that notifies the requester and the crew member.
 /// Neither is built; messages wait with <see cref="ProcessedAt"/> null until one is.
 /// </remarks>

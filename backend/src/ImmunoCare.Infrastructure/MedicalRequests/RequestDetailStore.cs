@@ -37,8 +37,13 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
                         .Where(d => d.Id == r.DeploymentId)
                         .Select(d => new { VesselName = d.Vessel.Name, d.JoiningDate })
                         .SingleOrDefault(),
-                    Turnaround = db.MedicalPackages.Where(k => k.Id == r.PackageId).Select(k => k.TypicalTurnaroundWorkingDays).SingleOrDefault(),
+                    Package = db.MedicalPackages
+                        .Where(k => k.Id == r.PackageId)
+                        .Select(k => new { k.Name, k.TypicalTurnaroundWorkingDays })
+                        .SingleOrDefault(),
                     ClinicName = r.Clinic == null ? null : r.Clinic.Name,
+                    ClinicAddress = r.Clinic == null ? null : r.Clinic.Address,
+                    ClinicCity = r.Clinic == null ? null : r.Clinic.City,
                 })
             .SingleOrDefaultAsync(cancellationToken);
         if (row is null)
@@ -56,7 +61,7 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
         var history = await db.MedicalRequestStatusHistory.AsNoTracking()
             .Where(h => h.MedicalRequestId == requestId)
             .OrderBy(h => h.ChangedAt).ThenBy(h => h.Id)
-            .Select(h => new StatusChangeView(h.FromStatus, h.ToStatus, h.ChangedAt, h.ChangedBy))
+            .Select(h => new StatusChangeView(h.FromStatus, h.ToStatus, h.ChangedAt, h.ChangedBy, h.Note))
             .ToListAsync(cancellationToken);
 
         var request = row.Request;
@@ -82,10 +87,13 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
             request.TargetCompletionDate,
             request.AppointmentDate,
             row.ClinicName,
-            row.Turnaround,
+            row.Package?.TypicalTurnaroundWorkingDays,
             request.CompletedAt,
             request.ReadinessSnapshot,
-            history);
+            history,
+            new RequestedScheduleData(
+                row.ClinicAddress, row.ClinicCity, request.AppointmentStartTime, request.AppointmentTimeZoneId, row.Package?.Name),
+            request.Version);
     }
 
     public async Task<IReadOnlyList<RequestDocumentData>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken) =>

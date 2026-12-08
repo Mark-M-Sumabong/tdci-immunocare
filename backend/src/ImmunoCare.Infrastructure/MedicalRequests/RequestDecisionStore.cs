@@ -1,0 +1,110 @@
+using ImmunoCare.Application.Abstractions;
+using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Domain.Medical;
+using ImmunoCare.Domain.Messaging;
+using ImmunoCare.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+
+namespace ImmunoCare.Infrastructure.MedicalRequests;
+
+/// <summary>
+/// The approval decision's database work (medical-request-detail.md, section 9.3). Limited to the current client by
+/// the DbContext's filters and by the lock's <c>ClientId</c>. Visibility follows decision 8 for an approver: any
+/// submitted request, and their own drafts (which are then refused as not pending approval).
+/// </summary>
+internal sealed class RequestDecisionStore(ImmunoCareDbContext db, ICurrentClient currentClient) : IRequestDecisionStore
+{
+    public async Task<IRequestDecisionSession?> BeginAsync(int requestId, int viewerUserId, CancellationToken cancellationToken)
+    {
+        if (currentClient.ClientId is not { } clientId)
+        {
+            return null;
+        }
+
+        var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            // Lock the request row until the transaction ends: a double click, a second tab or a second approver
+            // waits here, then sees the first decision. A lock doesn't change xmin.
+            var locked = await db.Database
+                .SqlQuery<int>($"""
+                    SELECT "Id" AS "Value" FROM "MedicalRequests"
+                    WHERE "Id" = {requestId} AND "ClientId" = {clientId}
+                      AND ("Stage" <> 'Draft' OR "CreatedBy" = {viewerUserId})
+                    FOR UPDATE
+                    """)
+                .ToListAsync(cancellationToken);
+            if (locked.Count == 0)
+            {
+                await transaction.DisposeAsync();
+                return null;
+            }
+
+            // Read under the lock, tracked: the session decides this very instance.
+            var request = await db.MedicalRequests.SingleAsync(r => r.Id == requestId, cancellationToken);
+            return new RequestDecisionSession(db, transaction, request);
+        }
+        catch
+        {
+            await transaction.DisposeAsync();
+            throw;
+        }
+    }
+}
+
+/// <summary>One decision transaction; disposing it without <see cref="CommitAsync"/> rolls everything back.</summary>
+internal sealed class RequestDecisionSession(
+    ImmunoCareDbContext db,
+    IDbContextTransaction transaction,
+    MedicalRequest request) : IRequestDecisionSession
+{
+    private bool committed;
+
+    public DecisionState State { get; } = new(
+        request.Id, request.Stage, request.Version, request.Submitter, request.ClientId, request.CrewMemberId);
+
+    public async Task<MedicalRequestStage?> StatusDecidedByAsync(Guid idempotencyKey, CancellationToken cancellationToken) =>
+        await db.MedicalRequestStatusHistory.AsNoTracking()
+            .Where(h => h.MedicalRequestId == request.Id && h.IdempotencyKey == idempotencyKey)
+            .Select(h => (MedicalRequestStage?)h.ToStatus)
+            .SingleOrDefaultAsync(cancellationToken);
+
+    public async Task<uint> CommitAsync(DecisionDetails details, OutboxEvent outbox, CancellationToken cancellationToken)
+    {
+        // The row is locked, so the version can't have moved; the UPDATE still carries "WHERE xmin = version".
+        db.Entry(request).Property(r => r.Version).OriginalValue = State.Version;
+        if (details.Decision == RequestDecision.Approve)
+        {
+            request.Approve(details.DecidedBy, details.DecidedAt, details.Text, details.IdempotencyKey);
+        }
+        else
+        {
+            request.Reject(details.DecidedBy, details.DecidedAt, details.Text ?? string.Empty, details.IdempotencyKey);
+        }
+
+        db.OutboxMessages.Add(new OutboxMessage
+        {
+            ClientId = request.ClientId,
+            Type = outbox.Type,
+            PayloadVersion = outbox.PayloadVersion,
+            Payload = outbox.Payload,
+            OccurredAt = details.DecidedAt,
+        });
+
+        // The change history (the request's update, the history and outbox inserts) is written in this same save.
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        committed = true;
+        return request.Version;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await transaction.DisposeAsync();
+        if (!committed)
+        {
+            db.ChangeTracker.Clear();
+        }
+    }
+}

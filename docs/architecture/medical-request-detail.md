@@ -706,3 +706,22 @@ In the Rejected layout, `rejectionDetails` takes the Next Action card's place, a
 - **`requestedSchedule.startTime`** is sent as `HH:mm`, as in 9.4.
 - **The `IdempotencyKey` column and its migration** (`ApprovalDecision`) were moved forward from Module 2. Without them the model has a pending change and the database tests can't run.
 - **The regression:** `OverviewBaseline.json` holds the overview captured before the refactor, for fixed facts, in four statuses, as the requester and as an approver. `OverviewBuilderTests.TodaysCards_AreUnchanged` compares the sections with it. For Rejected it compares the first five cards.
+
+**Module 2 (Infrastructure):**
+- **`RequestDecisionStore`** opens a transaction and locks the request row (`FOR UPDATE`, limited to the client). For an approver it sees any submitted request; a draft only for its creator, who is then refused as `not-pending-approval`.
+  - The session looks up the key in the request's history.
+  - It commits the domain decision and the outbox message in one save, which also writes the change history.
+  - If it isn't committed, it rolls back and clears the change tracker.
+- **The detail store** also reads:
+  - the history note;
+  - the requested schedule: the clinic's address and city, the start time, the time zone and the package name;
+  - the version;
+  - the approving user's own approver roles.
+- **Registration:** `IRequestDecisions` and its store are registered. `TODO(clinic-integration)` now points at `MedicalRequestApproved`.
+- **Database tests (6):**
+  - the approval with its history, outbox and change history;
+  - a rejection, its replay, its key used for the other decision, and a later attempt;
+  - the submitter, a stale version and another client refused, with nothing saved;
+  - a draft;
+  - a double click (one decision, one replay) and two approvers racing (one decision, one `not-pending-approval`);
+  - the unique key in the database.

@@ -132,8 +132,7 @@ public static class DependencyInjection
         services.AddScoped<ISubmissionReadiness, SubmissionReadinessService>();
         services.AddScoped<IReviewDrafts, ReviewDraftService>();
 
-        // Step 5: Submit Request & Confirmation (section 14). The outbox has no dispatcher yet:
-        // TODO(clinic-integration) (after approval), TODO(notifications).
+        // Step 5: Submit Request & Confirmation (section 14). The outbox has no dispatcher yet: TODO(notifications).
         services.AddScoped<ISubmissionStore, SubmissionStore>();
         services.AddScoped<ISubmitMedicalRequests, SubmitMedicalRequestService>();
         services.AddScoped<ISubmissionConfirmationStore, SubmissionConfirmationStore>();
@@ -146,6 +145,11 @@ public static class DependencyInjection
         services.AddScoped<IRequestDetails, RequestDetailService>();
         services.AddScoped<IWorkingCalendars, WorkingCalendars>();
         services.AddScoped<IRequestViewHistory, RequestViewHistory>();
+
+        // The approval decision (section 9.3). The outbox has no dispatcher yet: TODO(clinic-integration) delivers
+        // MedicalRequestApproved; TODO(notifications) tells the requester about either decision.
+        services.AddScoped<IRequestDecisionStore, RequestDecisionStore>();
+        services.AddScoped<IRequestDecisions, RequestDecisionService>();
 
         return services;
     }
