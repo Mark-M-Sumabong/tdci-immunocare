@@ -1,0 +1,48 @@
+.form-dialog {
+  display: grid;
+  gap: 14px;
+}
+
+.form-dialog__description {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.form-dialog__description p {
+  margin: 0;
+}
+
+.form-dialog__error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #f6cccc;
+  border-left: 4px solid var(--red-600);
+  border-radius: 8px;
+  background: #fdeeee;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.form-dialog__error svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--red-600);
+}
+
+.form-dialog__spinner {
+  animation: form-dialog-spin 0.9s linear infinite;
+}
+
+@keyframes form-dialog-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .form-dialog__spinner {
+    animation: none;
+  }
+}

@@ -738,3 +738,13 @@ In the Rejected layout, `rejectionDetails` takes the Next Action card's place, a
   - 401, the filter's 403 and `own-request` with its log entry;
   - 404, and the three 409s;
   - the Approved layout and the frame's `version` over HTTP.
+
+**Module 4 (frontend shared building blocks):**
+- **`components/FormDialog.tsx`** is built on the existing `Dialog`, which gives the native `<dialog>`, focus kept inside, Escape to close, and the page hidden from screen readers. On top it adds:
+  - a real `<form>`, so the submit button and Enter submit it. The caller validates.
+  - a busy state: both buttons are disabled, Escape and Cancel don't close, and a spinner shows. Screen readers hear the busy label. The outcome of a running request is never left unknown.
+  - an optional description;
+  - a form-level error (`role="alert"`) for problems that aren't one field's, such as a conflict;
+  - a `danger` tone for Reject.
+  - Every text comes from the caller.
+- **The KeyValueCard footer** already existed (Request Full Details, Module 4). **ActionCard's `actions` slot**, which the Next Action buttons use, also already existed and is hidden in print. Neither needed a change.
