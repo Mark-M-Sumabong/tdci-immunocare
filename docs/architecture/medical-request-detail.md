@@ -2,7 +2,7 @@
 
 The page at `/medical-requests/{id}`: a header, a crew and request summary strip, a six-step workflow tracker, routed tabs, and the Overview tab. The other seven tabs are placeholders. The design follows `medical-request-draft.md` (the wizard, Steps 1–5) and reuses what it built.
 
-**Status:** Module 0 approved on 2026-12-07: all nine decisions as recommended, including the Step 5 change (decision 1). The summary PDF is postponed (`TODO(pdf)`).
+**Status:** Module 0 approved on 2026-12-07: all nine decisions as recommended, including the Step 5 change (decision 1). The summary PDF is postponed (`TODO(pdf)`). Modules 1–7 built and verified on 2026-12-08 (section 7); verification steps in section 8.
 
 ## 1. Audit of the repository (2026-12-07)
 
@@ -448,3 +448,77 @@ These are generic components with no built-in text. Every label comes from the p
 - The saved PDFs are A4, with 2 pages each:
   - page 1: the header, the summary, the tracker and the first row of cards;
   - page 2: the rest.
+
+### Module 7: verification (2026-12-08)
+
+**Decision 1 labels:** the status badges now read as decision 1 says:
+- `InProgress`: "Medical Examination";
+- `ForReview`: "Results & Clearance";
+- `Completed`: "Fit-to-Work / Final".
+
+Module 1 had changed only `Scheduled` ("Clinic Scheduled"). These labels appear on the Step 5 request card and on this page. The dashboard has its own labels.
+
+## 8. Verification
+
+### 8.1 Automated checks (the local equivalent of CI)
+
+From the repository root:
+
+```bash
+dotnet tool restore
+dotnet build ImmunoCare.slnx -c Release
+# Needs a disposable PostgreSQL where immunocare_ci may create databases (see docs/operations/database-accounts.md).
+IMMUNOCARE_TEST_DATABASE="Host=localhost;Port=5439;Username=immunocare_ci;Database=postgres" \
+IMMUNOCARE_REQUIRE_DATABASE_TESTS=true dotnet test ImmunoCare.slnx -c Release --no-build
+ASPNETCORE_ENVIRONMENT=Testing ConnectionStrings__ImmunoCare="Host=localhost;Database=unused" \
+  dotnet ef migrations has-pending-model-changes --project backend/src/ImmunoCare.Infrastructure \
+  --startup-project backend/src/ImmunoCare.Api --configuration Release --no-build
+ASPNETCORE_ENVIRONMENT=Testing ConnectionStrings__ImmunoCare="Host=localhost;Database=unused" \
+  dotnet ef migrations script --idempotent --project backend/src/ImmunoCare.Infrastructure \
+  --startup-project backend/src/ImmunoCare.Api --configuration Release --no-build --output artifacts/migrations.sql
+cd frontend && npm ci && npm run lint && npx tsc -b && npm run build
+```
+
+Stop the Vite dev server before `npm ci`: on Windows it locks Rolldown's native module, and `npm ci` then fails half way.
+
+**Results on 2026-12-08**
+- Build: succeeded, with only the known `ASP0000` warning.
+- Tests: 543 unit, 265 integration and 79 database tests pass.
+- No pending model changes, and the idempotent script was written.
+- `npm ci` reports 0 vulnerabilities; lint, type check and build pass.
+- The container image step (`docker build`) wasn't run, because Docker isn't installed on this machine.
+
+### 8.2 By hand, in the browser
+
+**Before you start**
+- The developer database must be migrated (`dotnet run --project backend/src/ImmunoCare.Api -- --migrate`).
+- Restart the API afterwards.
+- Run the API on the `https` profile and Vite on `http://localhost:5174`.
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | Create a request in the wizard, submit it, and choose **View Request & Tracking** | `/medical-requests/{id}`, with the same request number. The status is Pending Approval. Request Created is done, with the submission time; Approved is the current step. |
+| 2 | Compare the tracker with `MedicalRequestStatusHistory` for that request | Each completed milestone's time is its history entry's `ChangedAt` |
+| 3 | Look at the SLA before approval | "Not Started", with Remaining "Starts at approval" |
+| 4 | Open a request in each status, as its creator and as someone else | The buttons follow decision 3. For example, Edit appears only for the creator while the request is pending approval, and a completed request has none. |
+| 5 | Sign in as a user without `audit.view` and open `/medical-requests/{id}/audit-trail` | The address is replaced by `/medical-requests/{id}` and Overview opens. `/bogus` and `/overview` are corrected in the same way. |
+| 6 | Download a document from Documents at Request Creation | The file downloads. The access log has `medical-request.attachment-downloaded` with `request {id}, attachment {n}`, and no file name. |
+| 7 | Open another company's request id, an unknown id, or another user's request without `medical-requests.approve` | "This request is not available" (404) |
+| 8 | Print, or Save as PDF, in Chrome and Edge | A4. No app chrome, tabs, buttons or footer. No card is cut across pages. |
+| 9 | Open the page once, then switch tabs | One `medical-request.viewed` entry ("request {id}: detail"). Switching tabs adds none. |
+
+**Results on 2026-12-08** (visible Edge, signed in as the Administrator; scripted with Playwright, 52/52)
+- **Rows 1–3:** test request 1950 (IMC-REQ-2026-001929). Its single history row (Draft → PendingApproval at 00:41:28.48862 UTC) equals the page's Request Created time.
+- **Row 4, by status, with the Administrator as a non-creator:** the button sets matched decision 3 for demo requests 983 (PendingApproval), 1299 (Scheduled), 1597 (InProgress), 1798 (ForReview) and 1 (Completed). The tracker, SLA badge, next action and tabs all agreed with the API. As the creator of request 1950, the Administrator saw Edit, Escalate and Cancel.
+- **Row 6:** passed. The log entry's detail was `request 1950, attachment 121`.
+- **Rows 8 and 9:** passed (Modules 5 and 6).
+
+**Not run in the browser; covered by automated tests:**
+- **Rows 4 (by role), 5 (hidden tab) and 7 (another company):** the developer database has only the Administrator user, and only one client with requests.
+- **Where they are covered:**
+  - `RequestActionPolicy` and `RequestDetailTabs` unit tests;
+  - `RequestDetailEndpointTests`: 404 for another user, a draft's overview and unknown ids;
+  - `RequestDetailTests`: another client's request isn't found.
+- The unknown id was checked in the browser (404).
+
+**About the demo data:** the seeded requests have no status history, because they predate it. Their past milestones show as done without dates. For requests past approval with no approval time, the SLA clock starts at submission (`Sla.cs`), so most of them show as Breached.

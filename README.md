@@ -9,7 +9,8 @@ A React frontend calls an ASP.NET Core API, which stores data in PostgreSQL thro
 | --- | --- |
 | Sign-in, roles and permissions, user administration, audit trail | [Module log](docs/modules/README.md) |
 | Medical dashboard | [Module log](docs/modules/README.md) |
-| Create Medical Request (Step 1 and drafts; Steps 2–5 to follow) | [Draft contract, data model and verification](docs/architecture/medical-request-draft.md) |
+| Create Medical Request (Steps 1–5: drafts, attachments and submission) | [Draft contract, data model and verification](docs/architecture/medical-request-draft.md) |
+| Request Full Details (page shell and Overview tab; the other tabs to follow) | [Decisions, contract and verification](docs/architecture/medical-request-detail.md) |
 
 ## Technology stack
 

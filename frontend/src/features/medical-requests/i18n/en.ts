@@ -497,9 +497,9 @@ export const medicalRequestsEn = {
         Approved: 'Approved',
         Rejected: 'Rejected',
         Scheduled: 'Clinic Scheduled',
-        InProgress: 'In Progress',
-        ForReview: 'Results Uploaded',
-        Completed: 'Completed',
+        InProgress: 'Medical Examination',
+        ForReview: 'Results & Clearance',
+        Completed: 'Fit-to-Work / Final',
         Cancelled: 'Cancelled',
       },
       timeline: {
