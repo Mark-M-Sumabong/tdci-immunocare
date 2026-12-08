@@ -1,0 +1,120 @@
+.document-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.document-table th,
+.document-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.document-table thead th {
+  background: #f8fafd;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.document-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.document-table__action-head {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.document-table__document {
+  font-weight: 400;
+}
+
+/* A wrapper, so the header cell itself stays a table cell. */
+.document-table__file {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.document-table__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.document-table__name {
+  color: var(--navy-800);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.document-table__detail {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.document-table__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* A phone: each document is a block, each cell labelled with its column. */
+@media (max-width: 640px) {
+  .document-table,
+  .document-table tbody,
+  .document-table tr,
+  .document-table th,
+  .document-table td {
+    display: block;
+  }
+
+  .document-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .document-table tbody tr {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .document-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .document-table th,
+  .document-table td {
+    padding: 4px 0;
+    border-bottom: 0;
+  }
+
+  .document-table td[data-label] {
+    display: grid;
+    grid-template-columns: 110px 1fr;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .document-table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+  }
+}
+
+@media print {
+  .document-table__actions {
+    display: none;
+  }
+}

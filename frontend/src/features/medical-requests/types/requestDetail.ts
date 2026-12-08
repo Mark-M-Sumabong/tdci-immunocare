@@ -237,6 +237,9 @@ export type OverviewLayout = 'PendingApproval' | 'Approved' | 'Rejected'
 export type RequestOverview = { layout: OverviewLayout; sections: OverviewSection[] }
 
 /** POST /{id}/approve and /reject: 200 (section 9.3). */
+/** A procedure's status (S4). The Medical Examination task adds more. */
+export type ProcedureStatus = 'Scheduled' | 'Pending'
+
 export type DecisionResult = { id: number; status: MedicalRequestStatus; version: number }
 
 /** The problem codes of the decision endpoints (section 9.3). */

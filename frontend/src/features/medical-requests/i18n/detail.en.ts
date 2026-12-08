@@ -220,6 +220,8 @@ export const requestDetailEn = {
     },
     anApprover: 'an authorized approver',
   },
+  /** A procedure's status (S4); the Medical Examination task adds In Progress, Completed, Waived and Not Required. */
+  procedureStatus: { Scheduled: 'Scheduled', Pending: 'Pending' },
   decision: {
     cancel: 'Cancel',
     required: 'required',

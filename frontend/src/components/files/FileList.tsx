@@ -38,7 +38,8 @@ type FileRowProps = {
   className?: string
 }
 
-function TypeIcon({ contentType }: { contentType: string }) {
+/** The icon of a file's type (PDF, image or other); decorative, so screen readers skip it. */
+export function FileTypeIcon({ contentType }: { contentType: string }) {
   if (contentType === 'application/pdf') {
     return <FileText className="file-row__type file-row__type--pdf" size={20} aria-hidden="true" />
   }
@@ -69,7 +70,7 @@ export function FileRow({ fileName, contentType, meta, include, control, actions
           aria-label={include.label}
         />
       ) : null}
-      <TypeIcon contentType={contentType} />
+      <FileTypeIcon contentType={contentType} />
       <span className="file-row__text">
         <span className="file-row__name">{fileName}</span>
         {status ? (

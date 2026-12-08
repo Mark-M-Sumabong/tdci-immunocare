@@ -1089,3 +1089,31 @@ The migration adds a reviewed idempotent script. No existing request, grant or s
 - Results: 733 unit, 96 database and 290 integration tests passed. No model changes are pending.
 
 **Left for Module 4 onwards:** the frontend. The dev database still doesn't have the ClinicScheduling migrations.
+
+### 10.10 Module 4: frontend shared building blocks (2026-12-08)
+
+**Built** (not used by any page yet; Module 5 uses them):
+- **`DocumentTable`** (`components/files`):
+  - a real table: Document, Status, Uploaded On, Action;
+  - each row's document name is its row header, and the caption is visually hidden;
+  - the buttons in the Action cell come from the caller and are reached with Tab;
+  - on a phone (640 px or less) each document stacks as a block, each cell labelled with its column's name;
+  - the Action cell is hidden when printed.
+- **`SlotPicker`** (`components/calendar`):
+  - Step 3's `MonthCalendar` and `TimeSlotGrid`, driven by one month of data (each day with its state and slots), as `schedule-options` returns it;
+  - controlled; choosing another day clears the time;
+  - a chosen time the day no longer lists stays shown, disabled;
+  - side by side when the picker itself is 560 px wide or more (a container query, so it works in a dialog), stacked otherwise.
+- **`ContactLinks`** (`components/feedback`):
+  - `tel:` and `mailto:` links, each with an accessible name from the caller (e.g. "Call WellCare Medical Clinic at …");
+  - `telHref` keeps only the digits and a leading `+`;
+  - `mailtoHref` accepts one address only, without `?`, `#`, `,` or `;`, so a stored value can't add a subject, body or recipients;
+  - anything else is shown as plain text, and nothing is shown when there is neither a phone nor an email.
+- **Procedure statuses:**
+  - `StatusBadge` needed no change: it already takes a label and a tone;
+  - `statusConfig.ts` gains `procedureStatusLabel` and `procedureStatusTone`: Scheduled is info (blue), Pending is neutral (grey);
+  - the texts are `medicalRequests.detail.procedureStatus.*`;
+  - the type is `ProcedureStatus`.
+- `FileList` now exports its type icon as `FileTypeIcon`, so the table shows the same icons. This doesn't change any page.
+
+**Checks:** lint, type check and build pass. No page imports the new components yet, so every existing page is unchanged.
