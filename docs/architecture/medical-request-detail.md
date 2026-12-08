@@ -766,3 +766,38 @@ In the Rejected layout, `rejectionDetails` takes the Next Action card's place, a
 - **`http.ts`** keeps a 403's `code`.
 - **Regression (2026-12-08):** request 1950 (Pending Approval) was opened in Edge before and after the change, at desktop and phone width. Every card and every text line is the same, and there were no page errors. The user signed in each time.
 - The developer database got the `ApprovalDecision` migration with `--migrate` on 2026-12-08.
+
+**Module 6 (verification, 2026-12-08):**
+- **Full local test run:** the Release build has no errors (only the known ASP0000 warning). Unit 608, database 85 and integration 274 tests passed, against the local test PostgreSQL.
+- **Test user:** a Medical Officer was created in the DEMO client with `--create-user` (`medical.officer@demo-maritime.test`, "Test Medical Officer", role `MEDICAL-OFFICER` only). The user typed the password at the hidden prompt. It is the approver who didn't submit the test requests, so the four-eyes rule lets it decide them.
+- **The browser, end to end:** the local API and Vite, with Edge driven by a script after the user signed in as that Medical Officer. 26 of 26 checks passed, with no page errors:
+  - **Approve (request 1949):**
+    - the header shows Approve, Reject, Escalate and Cancel Request, in that order;
+    - Next Action shows Approve and Reject, and the "coming soon" note is gone;
+    - the Reject dialog warns about medical details, and refuses an empty reason without sending anything;
+    - Cancel closes the dialog;
+    - the Approve dialog names the request; approving with a note shows "Request approved";
+    - the Approved layout's six cards are in order, with the note, the approver and their role (Medical Officer);
+    - Next Action reads "Clinic Scheduling" with the clinic and date;
+    - no decision buttons are left;
+    - exactly one POST was sent, with an `Idempotency-Key`;
+    - a stage document opens through the audited endpoint;
+    - the page still shows Approved after a reload.
+  - **Reject (request 1947):**
+    - the success banner and the Rejected layout, with Rejection Details in Next Action's place;
+    - the reason is shown;
+    - the Initiation callout says the request was rejected;
+    - there are no header actions.
+  - **Changed by someone else (request 1946):** with the Approve dialog open, the request was rejected through the API. Approving then showed "changed by someone else", the page reloaded to Rejected, and no decision buttons were left.
+  - Screenshots: Approved (desktop and phone) and Rejected (desktop).
+- **The database afterwards (read-only):**
+  - each decision has one history row, with the note or reason, the decider (user 22) and an idempotency key;
+  - one outbox event each (`MedicalRequestApproved` or `MedicalRequestRejected`), with ids only;
+  - the change history records the stage change, the history row and the outbox row;
+  - the access log records every page view and the document view.
+- **Your own request:** as the Administrator who submitted request 1950, the page shows no decision buttons (Module 5 regression). The API's `own-request` 403 and its `access.denied` entry are covered by the integration tests.
+- **Test data left in the developer database:** requests 1949 (Approved), 1947 and 1946 (Rejected), and the Medical Officer test user.
+- **Open TODOs (unchanged scope):**
+  - the Approvals queue, notifications and clinic integration (`TODO(clinic-integration)` on `MedicalRequestApproved`);
+  - the Clinic Scheduled task: confirming the schedule, the documents table, and the `clinic-scheduling` document stage;
+  - Edit, Escalate and Cancel still open "coming soon".
