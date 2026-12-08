@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  CalendarClock,
+  BadgeCheck,
+  CalendarCheck,
+  Check,
   CheckCircle2,
   CircleAlert,
   ClipboardList,
@@ -11,6 +13,8 @@ import {
   ListChecks,
   Route,
   Sparkles,
+  Timer,
+  X,
   XCircle,
 } from 'lucide-react'
 import { Panel } from '../../../components/Panel.tsx'
@@ -22,16 +26,35 @@ import { FilePreviewDialog, type FilePreviewState } from '../../../components/fi
 import { formatFileSize } from '../../../components/files/fileSize.ts'
 import { ActionCard } from '../../../components/layout/ActionCard.tsx'
 import { KeyValueCard } from '../../../components/layout/KeyValueCard.tsx'
-import { formatDate, formatMoment } from '../create/format.ts'
+import { formatDate, formatMoment, formatTime } from '../create/format.ts'
 import { describeProblem } from '../services/http.ts'
 import type { RequestDetailService } from '../services/requestDetailService.ts'
-import type { ContentDisposition, InitialDocument, OverviewTimelineState, RequestOverview } from '../types/requestDetail.ts'
+import type {
+  ApprovalDetails,
+  ContentDisposition,
+  CreationDetails,
+  InformationAtCreation,
+  InitialDocument,
+  InitiationSummary,
+  NextAction,
+  OverviewSection,
+  OverviewTimelineItem,
+  OverviewTimelineState,
+  RejectionDetails,
+  RequestDecision,
+  RequestedSchedule,
+  RequestOverview,
+  SlaTurnaround,
+  StageDocument,
+} from '../types/requestDetail.ts'
 import {
   approverText,
   coverageLabel,
   dt,
+  formatDays,
   milestoneLabel,
   priorityLabel,
+  remainingText,
   requestKindLabel,
   slaLabel,
   slaTone,
@@ -43,10 +66,16 @@ type OverviewTabProps = {
   state: LoadState<RequestOverview>
   onRetry: () => void
   service: RequestDetailService
+  /** The decisions the viewer may take (from the frame's allowed actions); shown in the Next Action card. */
+  decisions: RequestDecision[]
+  onDecide: (decision: RequestDecision) => void
 }
 
-/** The Overview tab (medical-request-detail.md, section 3.2): six cards, everything as the API worked it out. */
-export function OverviewTab({ requestId, state, onRetry, service }: OverviewTabProps) {
+/**
+ * The Overview tab (medical-request-detail.md, sections 3.2 and 9): the status's layout, one card per section, in
+ * the API's order, everything as the API worked it out.
+ */
+export function OverviewTab({ requestId, state, onRetry, service, decisions, onDecide }: OverviewTabProps) {
   if (state.kind === 'loading') {
     return (
       <p className="request-detail__status" role="status">
@@ -74,24 +103,63 @@ export function OverviewTab({ requestId, state, onRetry, service }: OverviewTabP
     )
   }
 
-  const overview = state.value
   return (
     <div className="request-overview">
-      <CreationDetailsCard creation={overview.creation} />
-      <InitiationSummaryCard initiation={overview.initiation} />
-      <TimelineCard timeline={overview.timeline} />
-      <InformationCard information={overview.informationAtCreation} />
-      <DocumentsCard requestId={requestId} documents={overview.initialDocuments} service={service} />
-      <NextActionCard nextAction={overview.nextAction} />
+      {state.value.sections.map((section) => (
+        <SectionCard key={section.type} section={section} requestId={requestId} service={service} decisions={decisions} onDecide={onDecide} />
+      ))}
     </div>
   )
+}
+
+type SectionCardProps = Pick<OverviewTabProps, 'requestId' | 'service' | 'decisions' | 'onDecide'> & { section: OverviewSection }
+
+/** The section registry: each section type and its card. */
+function SectionCard({ section, requestId, service, decisions, onDecide }: SectionCardProps) {
+  switch (section.type) {
+    case 'creationDetails':
+      return <CreationDetailsCard creation={section.data} />
+    case 'initiationSummary':
+      return <InitiationSummaryCard initiation={section.data} />
+    case 'requestTimeline':
+      return <TimelineCard timeline={section.data.items} />
+    case 'informationAtCreation':
+      return <InformationCard information={section.data} />
+    case 'initialDocuments':
+      return (
+        <DocumentsCard
+          requestId={requestId}
+          documents={section.data.documents}
+          service={service}
+          texts={{ title: dt('overview.documents.title'), listLabel: dt('overview.documents.listLabel'), none: dt('overview.documents.none') }}
+          meta={(document) => dt('overview.documents.meta', { type: document.documentType, size: formatFileSize(document.sizeBytes) })}
+        />
+      )
+    case 'nextAction':
+      return <NextActionCard nextAction={section.data} decisions={decisions} onDecide={onDecide} />
+    case 'approvalDetails':
+      return <ApprovalDetailsCard approval={section.data} />
+    case 'requestedSchedule':
+      return <RequestedScheduleCard schedule={section.data} />
+    case 'slaTurnaround':
+      return <SlaTurnaroundCard sla={section.data} />
+    case 'stageDocuments':
+      return <StageDocumentsCard requestId={requestId} documents={section.data.documents} service={service} />
+    case 'rejectionDetails':
+      return <RejectionDetailsCard rejection={section.data} />
+  }
 }
 
 function Moment({ at }: { at: string | null }) {
   return at ? <time dateTime={at}>{formatMoment(at)}</time> : null
 }
 
-function CreationDetailsCard({ creation }: { creation: RequestOverview['creation'] }) {
+/** An instant as a value, or null (so a key-value row shows its placeholder). */
+function moment(at: string | null) {
+  return at ? <Moment at={at} /> : null
+}
+
+function CreationDetailsCard({ creation }: { creation: CreationDetails }) {
   const text = (key: string) => dt(`overview.creation.${key}`)
   return (
     <KeyValueCard
@@ -111,7 +179,7 @@ function CreationDetailsCard({ creation }: { creation: RequestOverview['creation
   )
 }
 
-function InitiationSummaryCard({ initiation }: { initiation: RequestOverview['initiation'] }) {
+function InitiationSummaryCard({ initiation }: { initiation: InitiationSummary }) {
   const { callout, checklist } = initiation
   return (
     <Panel title={dt('overview.initiation.title')} icon={<ListChecks size={18} aria-hidden="true" />}>
@@ -152,7 +220,7 @@ const TIMELINE_STATES: Record<OverviewTimelineState, TimelineState> = {
   stopped: 'stopped',
 }
 
-function TimelineCard({ timeline }: { timeline: RequestOverview['timeline'] }) {
+function TimelineCard({ timeline }: { timeline: OverviewTimelineItem[] }) {
   const items: VerticalTimelineItem[] = timeline.map((item) => ({
     id: item.key,
     label: milestoneLabel(item.key),
@@ -174,7 +242,7 @@ function TimelineCard({ timeline }: { timeline: RequestOverview['timeline'] }) {
   )
 }
 
-function InformationCard({ information }: { information: RequestOverview['informationAtCreation'] }) {
+function InformationCard({ information }: { information: InformationAtCreation }) {
   const text = (key: string, options?: Record<string, unknown>) => dt(`overview.information.${key}`, options)
   return (
     <KeyValueCard
@@ -205,7 +273,17 @@ function InformationCard({ information }: { information: RequestOverview['inform
 
 type Preview = { document: InitialDocument; state: FilePreviewState }
 
-function DocumentsCard({ requestId, documents, service }: { requestId: number; documents: InitialDocument[]; service: RequestDetailService }) {
+type DocumentsCardProps<T extends InitialDocument> = {
+  requestId: number
+  documents: T[]
+  service: RequestDetailService
+  texts: { title: string; listLabel: string; none: string }
+  /** The line under each file name. */
+  meta: (document: T) => string
+}
+
+/** A card of the request's documents, each with View and Download through the audited content endpoint. */
+function DocumentsCard<T extends InitialDocument>({ requestId, documents, service, texts, meta }: DocumentsCardProps<T>) {
   const text = (key: string, options?: Record<string, unknown>) => dt(`overview.documents.${key}`, options)
   const [preview, setPreview] = useState<Preview | null>(null)
   const [downloadError, setDownloadError] = useState<string | null>(null)
@@ -280,17 +358,17 @@ function DocumentsCard({ requestId, documents, service }: { requestId: number; d
   }
 
   return (
-    <Panel title={text('title')} icon={<FileText size={18} aria-hidden="true" />}>
+    <Panel title={texts.title} icon={<FileText size={18} aria-hidden="true" />}>
       {documents.length === 0 ? (
-        <p className="request-overview__empty">{text('none')}</p>
+        <p className="request-overview__empty">{texts.none}</p>
       ) : (
-        <FileList label={text('listLabel')}>
+        <FileList label={texts.listLabel}>
           {documents.map((document) => (
             <FileRow
               key={document.id}
               fileName={document.fileName}
               contentType={document.contentType}
-              meta={text('meta', { type: document.documentType, size: formatFileSize(document.sizeBytes) })}
+              meta={meta(document)}
               actions={
                 <>
                   <button
@@ -344,13 +422,17 @@ function DocumentsCard({ requestId, documents, service }: { requestId: number; d
   )
 }
 
-function NextActionCard({ nextAction }: { nextAction: RequestOverview['nextAction'] }) {
-  const { key, params, yourTurn } = nextAction
+type NextActionCardProps = { nextAction: NextAction; decisions: RequestDecision[]; onDecide: (decision: RequestDecision) => void }
+
+/** What happens next. An approver who may decide gets Approve and Reject here (A6), as in the page header. */
+function NextActionCard({ nextAction, decisions, onDecide }: NextActionCardProps) {
+  const { key, params } = nextAction
   const item = (part: 'heading' | 'description', options?: Record<string, unknown>) => dt(`overview.nextAction.items.${key}.${part}`, options)
+  const scheduled = params.appointmentDate && params.clinicName ? { date: formatDate(params.appointmentDate), clinic: params.clinicName } : null
   const description =
-    key === 'examination-scheduled'
-      ? params.appointmentDate && params.clinicName
-        ? item('description', { date: formatDate(params.appointmentDate), clinic: params.clinicName })
+    key === 'examination-scheduled' || key === 'awaiting-clinic-scheduling'
+      ? scheduled
+        ? item('description', scheduled)
         : dt('overview.nextAction.scheduleUnknown')
       : item('description', { approvers: approverText(params.approverRoles) })
   const tone = key === 'request-rejected' ? 'danger' : key === 'request-cancelled' || key === 'none' ? 'info' : 'accent'
@@ -362,12 +444,128 @@ function NextActionCard({ nextAction }: { nextAction: RequestOverview['nextActio
       heading={item('heading')}
       description={<p>{description}</p>}
       tone={tone}
-    >
-      {yourTurn ? (
-        <InfoCallout tone="success" icon={<CalendarClock size={18} />}>
-          <p>{dt('overview.nextAction.yourTurn')}</p>
-        </InfoCallout>
-      ) : null}
-    </ActionCard>
+      actions={
+        decisions.length > 0 ? (
+          <>
+            {decisions.includes('approve') ? (
+              <button type="button" className="button button--primary" onClick={() => onDecide('approve')}>
+                <Check size={16} aria-hidden="true" />
+                {dt('actions.approve')}
+              </button>
+            ) : null}
+            {decisions.includes('reject') ? (
+              <button type="button" className="button request-detail__action--danger" onClick={() => onDecide('reject')}>
+                <X size={16} aria-hidden="true" />
+                {dt('actions.reject')}
+              </button>
+            ) : null}
+          </>
+        ) : undefined
+      }
+    />
+  )
+}
+
+function ApprovalDetailsCard({ approval }: { approval: ApprovalDetails }) {
+  const text = (key: string) => dt(`overview.approval.${key}`)
+  return (
+    <KeyValueCard
+      title={text('title')}
+      titleIcon={<BadgeCheck size={18} aria-hidden="true" />}
+      rows={[
+        { id: 'approved-on', label: text('approvedOn'), value: moment(approval.approvedAt) },
+        { id: 'approved-by', label: text('approvedBy'), value: approval.approvedBy },
+        { id: 'approver-role', label: text('approverRole'), value: approval.approverRoles.join(', ') },
+        { id: 'note', label: text('note'), value: approval.note ?? text('noNote') },
+      ]}
+    />
+  )
+}
+
+function RequestedScheduleCard({ schedule }: { schedule: RequestedSchedule }) {
+  const text = (key: string, options?: Record<string, unknown>) => dt(`overview.schedule.${key}`, options)
+  const clinic = schedule.clinic
+  const address = clinic ? [clinic.address, clinic.city].filter(Boolean).join(', ') : ''
+  return (
+    <KeyValueCard
+      title={text('title')}
+      titleIcon={<CalendarCheck size={18} aria-hidden="true" />}
+      rows={[
+        { id: 'clinic', label: text('clinic'), value: clinic?.name },
+        { id: 'address', label: text('address'), value: address },
+        { id: 'date', label: text('date'), value: schedule.date ? formatDate(schedule.date) : null },
+        {
+          id: 'time',
+          label: text('time'),
+          value: schedule.startTime
+            ? schedule.timeZoneId
+              ? text('timeInZone', { time: formatTime(schedule.startTime), zone: schedule.timeZoneId })
+              : formatTime(schedule.startTime)
+            : null,
+        },
+        { id: 'package', label: text('package'), value: schedule.packageName },
+        {
+          id: 'status',
+          label: text('status'),
+          value: <StatusBadge label={text(`statusValue.${schedule.status}`)} tone="warning" />,
+        },
+      ]}
+    />
+  )
+}
+
+function SlaTurnaroundCard({ sla }: { sla: SlaTurnaround }) {
+  const text = (key: string, options?: Record<string, unknown>) => dt(`overview.slaTurnaround.${key}`, options)
+  return (
+    <KeyValueCard
+      title={text('title')}
+      titleIcon={<Timer size={18} aria-hidden="true" />}
+      rows={[
+        { id: 'target', label: text('target'), value: text('days', { days: sla.targetWorkingDays }) },
+        {
+          id: 'elapsed',
+          label: text('elapsed'),
+          value: sla.elapsedDays !== null ? text('days', { days: formatDays(sla.elapsedDays) }) : remainingText(sla),
+        },
+        { id: 'remaining', label: text('remaining'), value: remainingText(sla) },
+        { id: 'due', label: text('due'), value: sla.dueDate ? formatDate(sla.dueDate) : null },
+        { id: 'status', label: text('status'), value: <StatusBadge label={slaLabel(sla.status)} tone={slaTone(sla.status)} /> },
+      ]}
+    />
+  )
+}
+
+function StageDocumentsCard({ requestId, documents, service }: { requestId: number; documents: StageDocument[]; service: RequestDetailService }) {
+  const text = (key: string, options?: Record<string, unknown>) => dt(`overview.stageDocuments.${key}`, options)
+  return (
+    <DocumentsCard
+      requestId={requestId}
+      documents={documents}
+      service={service}
+      texts={{ title: text('title'), listLabel: text('listLabel'), none: text('none') }}
+      meta={(document) =>
+        text('meta', {
+          type: document.documentType,
+          size: formatFileSize(document.sizeBytes),
+          stage: text(`stage.${document.stage}`),
+          uploaded: formatMoment(document.uploadedAt),
+        })
+      }
+    />
+  )
+}
+
+function RejectionDetailsCard({ rejection }: { rejection: RejectionDetails }) {
+  const text = (key: string) => dt(`overview.rejection.${key}`)
+  return (
+    <KeyValueCard
+      title={text('title')}
+      titleIcon={<XCircle size={18} aria-hidden="true" />}
+      rows={[
+        { id: 'rejected-on', label: text('rejectedOn'), value: moment(rejection.rejectedAt) },
+        { id: 'rejected-by', label: text('rejectedBy'), value: rejection.rejectedBy },
+        { id: 'reason', label: text('reason'), value: rejection.reason },
+      ]}
+    />
   )
 }

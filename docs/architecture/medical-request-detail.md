@@ -748,3 +748,21 @@ In the Rejected layout, `rejectionDetails` takes the Next Action card's place, a
   - a `danger` tone for Reject.
   - Every text comes from the caller.
 - **The KeyValueCard footer** already existed (Request Full Details, Module 4). **ActionCard's `actions` slot**, which the Next Action buttons use, also already existed and is hidden in print. Neither needed a change.
+
+**Module 5 (frontend):**
+- **Types:** `RequestOverview` is `{ layout, sections }`, with `OverviewSection` a union of the 9.4 types and their data. The frame has `version`, and `RequestAction` includes `approve` and `reject`.
+- **Section registry:** `OverviewTab` renders the sections in the API's order, through one switch from type to card. Today's six cards are unchanged. The new cards:
+  - Approval Details, Requested Clinic Schedule, SLA & Turnaround and Rejection Details, each a `KeyValueCard`;
+  - Documents at this Stage, which reuses the documents card (view and download through the audited endpoint) and shows each file's stage and upload time. The mockup's table comes with the Clinic Scheduled task.
+- **Decisions:**
+  - Approve and Reject show in the header (in the A4 order) and in the Next Action card, only when `allowedActions` includes them. They replace the "It's your turn" note.
+  - **`DecisionDialog`** is built on `FormDialog`. Approve takes an optional note and Reject a required reason, both up to 500 characters, and both warn against medical details.
+  - **The key:** one `Idempotency-Key` per attempt, kept for the next attempt only when no answer came back. Submission works the same way.
+  - **Errors:**
+    - a field error shows under the field;
+    - `own-request` and a missing permission get their own messages;
+    - any 409 reloads the page and keeps the dialog open with a message.
+  - **After a decision:** a success banner shows, and the frame and the Overview load again. The page stays on screen while they load (`refresh`, as opposed to `retry`).
+- **`http.ts`** keeps a 403's `code`.
+- **Regression (2026-12-08):** request 1950 (Pending Approval) was opened in Edge before and after the change, at desktop and phone width. Every card and every text line is the same, and there were no page errors. The user signed in each time.
+- The developer database got the `ApprovalDecision` migration with `--migrate` on 2026-12-08.

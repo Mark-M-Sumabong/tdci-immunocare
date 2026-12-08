@@ -110,7 +110,8 @@ async function toProblem(response: Response): Promise<ApiProblem> {
         readiness: body.readiness ?? null,
       })
     case 403:
-      return new ApiProblem('forbidden', 403, 'The API refused: your role does not allow creating medical requests.', { traceId })
+      // A refusal with a code (e.g. an approval's 'own-request', section 9.3) keeps it, so the screen can explain it.
+      return new ApiProblem('forbidden', 403, 'The API refused: your role does not allow creating medical requests.', { traceId, code })
     case 404:
       return new ApiProblem('not-found', 404, message, { traceId })
     case 409:

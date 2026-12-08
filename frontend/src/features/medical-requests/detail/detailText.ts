@@ -1,7 +1,7 @@
 import type { StatusTone } from '../../../components/feedback/StatusBadge.tsx'
 import { t } from '../../../i18n/i18n.ts'
 import type { CoverageType, MedicalRequestKind, MedicalRequestPriority, MilestoneKey } from '../types/medicalRequest.ts'
-import type { SlaStatus } from '../types/requestDetail.ts'
+import type { SlaStatus, SlaSummary } from '../types/requestDetail.ts'
 
 /** A text under `medicalRequests.detail.*`. */
 export function dt(key: string, options?: Record<string, unknown>): string {
@@ -59,4 +59,13 @@ const oneDecimal = new Intl.NumberFormat('en', { minimumFractionDigits: 1, maxim
 /** The API's working days (already rounded down to one decimal), e.g. 1.4 → "1.4". */
 export function formatDays(days: number): string {
   return oneDecimal.format(days)
+}
+
+/** The SLA's remaining time: days left, overdue, "Starts at approval" before it starts, or "—". */
+export function remainingText(sla: Pick<SlaSummary, 'status' | 'remaining'>): string {
+  if (sla.remaining) {
+    const days = formatDays(sla.remaining.days)
+    return sla.remaining.overdue ? dt('summary.overdueDays', { days }) : dt('summary.remainingDays', { days })
+  }
+  return sla.status === 'NotStarted' ? dt('summary.startsAtApproval') : dt('summary.notApplicable')
 }

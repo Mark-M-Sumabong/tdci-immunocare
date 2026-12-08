@@ -21,18 +21,22 @@ function toFailure(error: unknown): LoadState<never> {
   return { kind: 'error', message: describeProblem(error) }
 }
 
+export type Loaded<T> = {
+  state: LoadState<T>
+  /** Loads again, showing "loading" meanwhile (after a failure). */
+  retry: () => void
+  /** Loads again while the current value stays on screen (after a decision changed the request). */
+  refresh: () => void
+}
+
 /**
- * Loads `load` while `enabled`, again on `retry`. A result is kept with the key it was loaded for, so a stale answer
- * (an older id or attempt) is never shown.
+ * Loads `load` while `enabled`, again on `retry` or `refresh`. A result is kept with the key it was loaded for, so a
+ * stale answer (an older id or attempt) is never shown; only a refresh keeps the last loaded value until the new one.
  */
-function useLoad<T>(
-  key: string,
-  enabled: boolean,
-  load: (signal: AbortSignal) => Promise<T>,
-): { state: LoadState<T>; retry: () => void } {
-  const [attempt, setAttempt] = useState(0)
+function useLoad<T>(key: string, enabled: boolean, load: (signal: AbortSignal) => Promise<T>): Loaded<T> {
+  const [attempt, setAttempt] = useState({ count: 0, quiet: false })
   const [loaded, setLoaded] = useState<{ key: string; state: LoadState<T> } | null>(null)
-  const fullKey = `${key}:${attempt}`
+  const fullKey = `${key}:${attempt.count}`
 
   useEffect(() => {
     if (!enabled) {
@@ -52,7 +56,14 @@ function useLoad<T>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fullKey, enabled])
 
-  return { state: loaded?.key === fullKey ? loaded.state : { kind: 'loading' }, retry: () => setAttempt((a) => a + 1) }
+  const current =
+    loaded !== null &&
+    (loaded.key === fullKey || (attempt.quiet && loaded.key.startsWith(`${key}:`) && loaded.state.kind === 'loaded'))
+  return {
+    state: current ? loaded.state : { kind: 'loading' },
+    retry: () => setAttempt((a) => ({ count: a.count + 1, quiet: false })),
+    refresh: () => setAttempt((a) => ({ count: a.count + 1, quiet: true })),
+  }
 }
 
 /** GET /{id}: the page frame. Each load writes one access-log entry (decision 7), so it runs once per page load. */

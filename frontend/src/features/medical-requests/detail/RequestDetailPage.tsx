@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import {
   ArrowLeft,
   CalendarDays,
+  Check,
   CircleAlert,
   ClipboardCheck,
   Download,
@@ -14,12 +15,14 @@ import {
   Ship,
   Stethoscope,
   TriangleAlert,
+  X,
   XCircle,
 } from 'lucide-react'
 import { Dialog } from '../../../components/Dialog.tsx'
 import { Panel } from '../../../components/Panel.tsx'
 import { CopyableValue } from '../../../components/feedback/CopyableValue.tsx'
 import { StatusBadge } from '../../../components/feedback/StatusBadge.tsx'
+import { SuccessBanner } from '../../../components/feedback/SuccessBanner.tsx'
 import { EntitySummaryStrip, InitialsAvatar, type SummaryItem } from '../../../components/layout/EntitySummaryStrip.tsx'
 import { PageHeader } from '../../../components/layout/PageHeader.tsx'
 import { HorizontalWorkflowTracker, type WorkflowStep } from '../../../components/navigation/HorizontalWorkflowTracker.tsx'
@@ -29,8 +32,18 @@ import { appPaths, navigate } from '../../../routes/appRoute.ts'
 import { formatDate, formatMoment } from '../create/format.ts'
 import { apiRequestDetailService, type RequestDetailService } from '../services/requestDetailService.ts'
 import { statusLabel, statusTone } from '../statusConfig.ts'
-import { isDraftReference, isRequestTab, type RequestAction, type RequestDetail, type RequestTabId } from '../types/requestDetail.ts'
-import { dt, formatDays, milestoneLabel, slaLabel, slaTone } from './detailText.ts'
+import {
+  REQUEST_ACTION_ORDER,
+  isDraftReference,
+  isRequestTab,
+  type DecisionResult,
+  type RequestAction,
+  type RequestDecision,
+  type RequestDetail,
+  type RequestTabId,
+} from '../types/requestDetail.ts'
+import { DecisionDialog } from './DecisionDialog.tsx'
+import { dt, milestoneLabel, remainingText, slaLabel, slaTone } from './detailText.ts'
 import { OverviewTab } from './OverviewTab.tsx'
 import { useRequestFrame, useRequestOverview } from './useRequestDetail.ts'
 import './RequestDetailPage.css'
@@ -74,6 +87,22 @@ export function RequestDetailPage({ id, tab, onOpenDraft, service = apiRequestDe
 
   const overview = useRequestOverview(id, detail !== null && activeTab === 'overview', service)
   const [comingSoon, setComingSoon] = useState<RequestAction | null>(null)
+  const [deciding, setDeciding] = useState<RequestDecision | null>(null)
+  const [decided, setDecided] = useState<DecisionResult | null>(null)
+  const decisions = detail ? detail.allowedActions.filter((action): action is RequestDecision => action === 'approve' || action === 'reject') : []
+
+  // Approve and Reject open their dialog; every other action is still "coming soon".
+  const selectAction = (action: RequestAction) => (action === 'approve' || action === 'reject' ? setDeciding(action) : setComingSoon(action))
+  // After a decision (or a conflict) the frame and the Overview load again, keeping the page on screen meanwhile.
+  const reload = () => {
+    frame.refresh()
+    overview.refresh()
+  }
+  const onDecided = (result: DecisionResult) => {
+    setDeciding(null)
+    setDecided(result)
+    reload()
+  }
   const printedAt = usePrintTime()
 
   const breadcrumbs = [
@@ -90,7 +119,7 @@ export function RequestDetailPage({ id, tab, onOpenDraft, service = apiRequestDe
         breadcrumbLabel={dt('breadcrumbLabel')}
         onNavigate={(href) => navigate(href)}
         meta={detail ? <HeaderMeta detail={detail} /> : null}
-        actions={detail && detail.allowedActions.length > 0 ? <HeaderActions actions={detail.allowedActions} onSelect={setComingSoon} /> : null}
+        actions={detail && detail.allowedActions.length > 0 ? <HeaderActions actions={detail.allowedActions} onSelect={selectAction} /> : null}
       />
 
       {detail ? (
@@ -119,6 +148,14 @@ export function RequestDetailPage({ id, tab, onOpenDraft, service = apiRequestDe
         </div>
       ) : detail ? (
         <>
+          {decided ? (
+            <div className="print-hidden">
+              <SuccessBanner
+                title={dt(`decision.done.${decided.status === 'Rejected' ? 'rejected' : 'approved'}.title`)}
+                message={dt(`decision.done.${decided.status === 'Rejected' ? 'rejected' : 'approved'}.message`)}
+              />
+            </div>
+          ) : null}
           <RequestSummary detail={detail} />
           <RoutedTabs
             label={dt('tabs.label')}
@@ -128,7 +165,14 @@ export function RequestDetailPage({ id, tab, onOpenDraft, service = apiRequestDe
           />
           <h2 className="print-only request-detail__print-heading">{dt(`tabs.${activeTab}`)}</h2>
           {activeTab === 'overview' ? (
-            <OverviewTab requestId={id} state={overview.state} onRetry={overview.retry} service={service} />
+            <OverviewTab
+              requestId={id}
+              state={overview.state}
+              onRetry={overview.retry}
+              service={service}
+              decisions={decisions}
+              onDecide={setDeciding}
+            />
           ) : (
             <Panel title={dt(`tabs.${activeTab}`)}>
               <p className="request-detail__coming-soon">{dt('tabs.comingSoon')}</p>
@@ -158,6 +202,19 @@ export function RequestDetailPage({ id, tab, onOpenDraft, service = apiRequestDe
           </div>
         ) : null}
       </footer>
+
+      {deciding && detail ? (
+        <DecisionDialog
+          decision={deciding}
+          requestId={id}
+          requestNumber={detail.requestNumber}
+          version={detail.version}
+          service={service}
+          onClose={() => setDeciding(null)}
+          onDecided={onDecided}
+          onChanged={reload}
+        />
+      ) : null}
 
       {comingSoon ? (
         <Dialog
@@ -204,11 +261,14 @@ function HeaderMeta({ detail }: { detail: RequestDetail }) {
   )
 }
 
-const ACTION_ICONS: Record<RequestAction, typeof Pencil> = { edit: Pencil, escalate: TriangleAlert, cancel: XCircle }
+const ACTION_ICONS: Record<RequestAction, typeof Pencil> = { edit: Pencil, approve: Check, reject: X, escalate: TriangleAlert, cancel: XCircle }
 
-/** The viewer's allowed actions, in a fixed order. TODO(actions): each opens "coming soon" until its flow is built. */
+/**
+ * The viewer's allowed actions, in a fixed order (section 9.2, A4). Approve and Reject open their dialogs.
+ * TODO(actions): Edit, Escalate and Cancel open "coming soon" until their flows are built.
+ */
 function HeaderActions({ actions, onSelect }: { actions: RequestAction[]; onSelect: (action: RequestAction) => void }) {
-  const ordered = (['edit', 'escalate', 'cancel'] as const).filter((action) => actions.includes(action))
+  const ordered = REQUEST_ACTION_ORDER.filter((action) => actions.includes(action))
   return (
     <div className="request-detail__actions" role="group" aria-label={dt('actions.label')}>
       {ordered.map((action) => {
@@ -217,7 +277,7 @@ function HeaderActions({ actions, onSelect }: { actions: RequestAction[]; onSele
           <button
             key={action}
             type="button"
-            className={`button${action === 'cancel' ? ' request-detail__action--danger' : ''}`}
+            className={`button${action === 'approve' ? ' button--primary' : action === 'cancel' || action === 'reject' ? ' request-detail__action--danger' : ''}`}
             onClick={() => onSelect(action)}
           >
             <Icon size={16} aria-hidden="true" />
@@ -227,14 +287,6 @@ function HeaderActions({ actions, onSelect }: { actions: RequestAction[]; onSele
       })}
     </div>
   )
-}
-
-function remainingText(sla: RequestDetail['sla']): string {
-  if (sla.remaining) {
-    const days = formatDays(sla.remaining.days)
-    return sla.remaining.overdue ? dt('summary.overdueDays', { days }) : dt('summary.remainingDays', { days })
-  }
-  return sla.status === 'NotStarted' ? dt('summary.startsAtApproval') : dt('summary.notApplicable')
 }
 
 function RequestSummary({ detail }: { detail: RequestDetail }) {
