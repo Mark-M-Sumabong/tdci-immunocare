@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 import {
   ArrowLeft,
   CalendarDays,
@@ -73,6 +74,7 @@ export function RequestDetailPage({ id, tab, onOpenDraft, service = apiRequestDe
 
   const overview = useRequestOverview(id, detail !== null && activeTab === 'overview', service)
   const [comingSoon, setComingSoon] = useState<RequestAction | null>(null)
+  const printedAt = usePrintTime()
 
   const breadcrumbs = [
     { id: 'my-requests', label: dt('breadcrumbs.myRequests'), href: appPaths.myRequests },
@@ -90,6 +92,10 @@ export function RequestDetailPage({ id, tab, onOpenDraft, service = apiRequestDe
         meta={detail ? <HeaderMeta detail={detail} /> : null}
         actions={detail && detail.allowedActions.length > 0 ? <HeaderActions actions={detail.allowedActions} onSelect={setComingSoon} /> : null}
       />
+
+      {detail ? (
+        <p className="print-only request-detail__printed">{dt('printed', { time: formatMoment(printedAt) })}</p>
+      ) : null}
 
       {frame.state.kind === 'loading' || draftId !== null ? (
         <p className="request-detail__status" role="status">
@@ -168,6 +174,20 @@ export function RequestDetailPage({ id, tab, onOpenDraft, service = apiRequestDe
       ) : null}
     </div>
   )
+}
+
+/**
+ * When the page was printed, for the printed copy's note: updated just before the browser lays out the page for
+ * printing (flushSync, so the new time is rendered before the print snapshot).
+ */
+function usePrintTime(): string {
+  const [printedAt, setPrintedAt] = useState(() => new Date().toISOString())
+  useEffect(() => {
+    const update = () => flushSync(() => setPrintedAt(new Date().toISOString()))
+    window.addEventListener('beforeprint', update)
+    return () => window.removeEventListener('beforeprint', update)
+  }, [])
+  return printedAt
 }
 
 function HeaderMeta({ detail }: { detail: RequestDetail }) {

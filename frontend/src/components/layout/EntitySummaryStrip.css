@@ -86,3 +86,23 @@
     border-left: 0;
   }
 }
+
+@media print {
+  .summary-strip__row {
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .summary-strip__lead {
+    flex-basis: 100%;
+  }
+
+  .summary-strip__items {
+    flex-basis: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .summary-strip__footer {
+    padding: 0 12px 10px;
+  }
+}

@@ -178,6 +178,7 @@ export const requestDetailEn = {
     },
     anApprover: 'an authorized approver',
   },
+  printed: 'Printed {{time}} from ImmunoCare. Contains personal medical information: keep it confidential.',
   footer: {
     back: 'Back to List',
     downloadSummary: 'Download Summary (PDF)',

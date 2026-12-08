@@ -124,3 +124,46 @@
     outline-offset: -3px;
   }
 }
+
+@media print {
+  .workflow-tracker {
+    flex-direction: row;
+    gap: 0;
+  }
+
+  .workflow-tracker__step {
+    gap: 5px;
+    padding: 6px 4px 6px calc(var(--tracker-arrow) + 4px);
+    font-size: 10px;
+    border-radius: 0;
+    clip-path: polygon(
+      0 0,
+      calc(100% - var(--tracker-arrow)) 0,
+      100% 50%,
+      calc(100% - var(--tracker-arrow)) 100%,
+      0 100%,
+      var(--tracker-arrow) 50%
+    );
+    margin-left: calc(var(--tracker-arrow) * -1 + 3px);
+  }
+
+  .workflow-tracker__step:first-child {
+    margin-left: 0;
+    padding-left: 6px;
+    clip-path: polygon(0 0, calc(100% - var(--tracker-arrow)) 0, 100% 50%, calc(100% - var(--tracker-arrow)) 100%, 0 100%);
+  }
+
+  .workflow-tracker__step:last-child {
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, var(--tracker-arrow) 50%);
+  }
+
+  .workflow-tracker__marker {
+    width: 16px;
+    height: 16px;
+    font-size: 9px;
+  }
+
+  .workflow-tracker__detail {
+    font-size: 9px;
+  }
+}

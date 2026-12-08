@@ -174,3 +174,39 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.request-detail__printed {
+  margin: 0 0 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* A4: two columns of cards, slightly smaller text, and room between cards that move to a new page. */
+@media print {
+  .request-detail {
+    font-size: 12px;
+  }
+
+  .request-overview {
+    gap: 10px;
+  }
+
+  .request-overview .panel__body,
+  .request-overview .action-card__body {
+    padding: 10px 12px;
+  }
+
+  .request-detail .key-value-list__row {
+    padding: 5px 0;
+    font-size: 11px;
+  }
+
+  .request-detail .vertical-timeline__item:not(:last-child) {
+    padding-bottom: 6px;
+  }
+
+  .request-detail .summary-strip,
+  .request-detail .detail-header {
+    margin-bottom: 10px;
+  }
+}

@@ -427,3 +427,24 @@ These are generic components with no built-in text. Every label comes from the p
 - The page's texts are in `i18n/detail.en.ts`, under `medicalRequests.detail.*`.
 - Milestone names, statuses, request types, priorities and coverage types reuse the Create Medical Request texts.
 - The placeholder page and its texts (`create.submit.detail.*`) are removed.
+
+### Module 6: print (2026-12-08)
+
+**Print rules**
+- `@page { size: A4; margin: 12mm }` is at the top level of `print.css`, so every browser reads it. An open dialog is never printed.
+- **Tracker:** stays a row of chevrons on paper, with smaller text. A4's printable width (about 703 CSS px) is under its 900 px breakpoint, so without this it would print as a vertical stack.
+- **Summary strip:** prints the crew block above its facts, in three columns.
+- **Copy button:** not printed.
+- **The detail page:**
+  - prints two columns of cards, with tighter spacing;
+  - adds a print-only note, "Printed {time} from ImmunoCare. Contains personal medical information: keep it confidential." The time is set on `beforeprint`.
+
+**Summary PDF:** still postponed. It stays behind `features.requestSummaryPdf` (off) with `TODO(pdf)`. The browser's own "Save as PDF" works from the print layout.
+
+**Checked on 2026-12-08, request 1949**
+- Headless Edge 158 and Chrome 158, using the sign-in cookie of a visible session.
+- Every Overview card is shorter than one A4 page; the tallest is 341 of 1031 CSS px. The cards are `break-inside: avoid`, so none is cut.
+- Nothing is wider than the page.
+- The saved PDFs are A4, with 2 pages each:
+  - page 1: the header, the summary, the tracker and the first row of cards;
+  - page 2: the rest.

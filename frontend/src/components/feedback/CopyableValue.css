@@ -46,3 +46,11 @@
 .copyable-value__status--failed {
   color: #991b1b;
 }
+
+/* Paper can't copy: print only the value. */
+@media print {
+  .copyable-value__button,
+  .copyable-value__status {
+    display: none;
+  }
+}

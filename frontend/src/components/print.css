@@ -7,11 +7,13 @@
   display: none;
 }
 
-@media print {
-  @page {
-    margin: 14mm 12mm;
-  }
+/* Applies only when printing; kept outside @media so every browser reads it. */
+@page {
+  size: A4;
+  margin: 12mm;
+}
 
+@media print {
   html,
   body {
     background: #fff !important;
@@ -21,6 +23,7 @@
   .topbar,
   .sidebar,
   .sidebar-backdrop,
+  dialog,
   .print-hidden {
     display: none !important;
   }
