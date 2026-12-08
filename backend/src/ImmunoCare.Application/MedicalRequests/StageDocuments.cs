@@ -86,6 +86,9 @@ public interface IStageDocumentStore
     /// <summary>A document type of the client, whatever its status; null when it doesn't exist in the client.</summary>
     Task<DocumentTypeFacts?> GetDocumentTypeAsync(int documentTypeId, CancellationToken cancellationToken);
 
+    /// <summary>The client's active document types, in their order.</summary>
+    Task<IReadOnlyList<DocumentTypeFacts>> ListDocumentTypesAsync(CancellationToken cancellationToken);
+
     /// <summary>
     /// Records the attachment, always included, with <paramref name="stage"/>. In one transaction it locks the request
     /// row (without changing its version) and checks again that it takes documents, that it has fewer than
@@ -98,6 +101,12 @@ public interface IStageDocumentStore
 public interface IStageDocuments
 {
     Task<StageUploadResult> UploadAsync(int requestId, StageDocumentUploadInput input, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The document types the upload dialog offers; null when the viewer can't open the request or can't upload
+    /// (404). Offered whatever the request's status, so the dialog can say why uploading is closed.
+    /// </summary>
+    Task<IReadOnlyList<DocumentTypeView>?> DocumentTypesAsync(int requestId, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -202,6 +211,17 @@ public sealed class StageDocumentService(
             StageStoreOutcome.DocumentsClosed => Closed(stored.Status ?? request.Stage, request.CrewMemberId),
             _ => new StageUploadResult(StageUploadOutcome.NotFound),
         };
+    }
+
+    public async Task<IReadOnlyList<DocumentTypeView>?> DocumentTypesAsync(int requestId, CancellationToken cancellationToken)
+    {
+        if (currentUser.UserId is not { } userId || !permissions.Has(Permissions.MedicalRequestsUploadDocuments))
+        {
+            return null;
+        }
+
+        var request = await store.GetRequestAsync(requestId, userId, permissions.Has(Permissions.MedicalRequestsApprove), cancellationToken);
+        return request is null ? null : (await store.ListDocumentTypesAsync(cancellationToken)).Select(t => t.View).ToList();
     }
 
     private static StageUploadResult Invalid(AttachmentResult error, int crewMemberId) =>

@@ -134,6 +134,8 @@ public static class DependencyInjection
         services.AddSingleton(schedulingSettings);
         services.AddScoped<IRequestSchedulingStore, RequestSchedulingStore>();
         services.AddScoped<IRequestScheduling, RequestSchedulingService>();
+        services.AddScoped<IScheduleOptionsStore, ScheduleOptionsStore>();
+        services.AddScoped<IScheduleOptions, ScheduleOptionsService>();
         services.AddScoped<IStageDocumentStore, StageDocumentStore>();
         services.AddScoped<IStageDocuments, StageDocumentService>();
 

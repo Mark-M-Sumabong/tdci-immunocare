@@ -34,6 +34,13 @@ internal sealed class StageDocumentStore(ImmunoCareDbContext db, ICurrentClient 
             .Select(t => new DocumentTypeFacts(t.Id, t.Code, t.Name, t.IsActive))
             .SingleOrDefaultAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<DocumentTypeFacts>> ListDocumentTypesAsync(CancellationToken cancellationToken) =>
+        await db.DocumentTypes.AsNoTracking()
+            .Where(t => t.IsActive)
+            .OrderBy(t => t.SortOrder).ThenBy(t => t.Name)
+            .Select(t => new DocumentTypeFacts(t.Id, t.Code, t.Name, t.IsActive))
+            .ToListAsync(cancellationToken);
+
     public async Task<StageStoreResult> AddAsync(
         int requestId, NewAttachment attachment, string stage, int maxFiles, CancellationToken cancellationToken)
     {

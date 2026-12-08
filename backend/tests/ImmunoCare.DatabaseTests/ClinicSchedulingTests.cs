@@ -450,6 +450,53 @@ public sealed class ClinicSchedulingTests(TestDatabase database) : IAsyncLifetim
         }
     }
 
+    // ---- Module 3: the dialogs' reads ----
+
+    [DatabaseFact]
+    public async Task TheScheduleOptions_ReadTheRequestsMonth_WithoutItsOwnBooking_AndFollowVisibility()
+    {
+        var day = Tuesday(7);
+        var id = await ApprovedRequestAsync(day, "09:00");
+
+        ScheduleOptionsResult Options(IServiceProvider provider, params string[] granted) => new ScheduleOptionsService(
+                provider.GetRequiredService<IScheduleOptionsStore>(), provider.GetRequiredService<IClinicScheduleStore>(),
+                provider.GetRequiredService<ICurrentUser>(), new Granted(granted), new SchedulingSettings(), TimeProvider.System)
+            .GetAsync(id, null, null, CancellationToken.None).GetAwaiter().GetResult();
+
+        await using (var scope = Demo(schedulerId))
+        {
+            var approved = Options(scope.ServiceProvider, Permissions.MedicalRequestsSchedule, Permissions.MedicalRequestsApprove);
+            var view = approved.View!;
+            Assert.Equal(("confirm-schedule", healthFirstId, $"{day:yyyy-MM}"), (view.Action, view.Clinic.Id, view.Month));
+            Assert.Equal(new HeldSlotView(healthFirstId, day, "09:00", "Asia/Manila"), view.Current);
+            Assert.Equal("available", view.Days.Single(d => d.Date == day).Slots.Single(s => s.StartTime == "09:00").Status);
+            Assert.Empty(view.Reasons);
+
+            // Someone who neither created the request nor may approve can't see it.
+            Assert.Equal(ScheduleOptionsOutcome.NotFound, Options(scope.ServiceProvider, Permissions.MedicalRequestsSchedule).Outcome);
+        }
+
+        Assert.Equal(ScheduleOutcome.Done, (await ConfirmAsync(id, (await FindAsync(id)).Version, NewKey())).Outcome);
+        await using (var scope = Demo(schedulerId))
+        {
+            var view = Options(scope.ServiceProvider, Permissions.MedicalRequestsSchedule, Permissions.MedicalRequestsApprove).View!;
+            Assert.Equal("reschedule", view.Action);
+            Assert.Equal(["crew-unavailable", "clinic-request", "vessel-schedule-change", "other"], view.Reasons.Select(r => r.Code));
+            Assert.Contains(view.Clinics, c => c.Id == healthFirstId);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task TheUploadDialog_ListsTheClientsActiveDocumentTypes()
+    {
+        await using var scope = Demo(schedulerId);
+
+        var types = await scope.ServiceProvider.GetRequiredService<IStageDocumentStore>().ListDocumentTypesAsync(CancellationToken.None);
+
+        Assert.Contains(types, t => t.Code == StandardDocumentTypes.AppointmentConfirmationCode);
+        Assert.All(types, t => Assert.True(t.IsActive));
+    }
+
     private sealed class Granted(params string[] permissions) : ICurrentPermissions
     {
         public bool Has(string permission) => permissions.Contains(permission);

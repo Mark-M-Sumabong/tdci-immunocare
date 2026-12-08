@@ -45,6 +45,18 @@ public static class AccessEvents
     /// and the reason, e.g. "draft 1924: not-ready (required-documents)"; never names or file names.
     /// </summary>
     public const string SubmitRefused = "medical-request.submit-refused";
+
+    /// <summary>
+    /// A schedule confirmation or reschedule was refused by a rule (slot taken, limit reached, appointment started).
+    /// Detail names the request and the code, e.g. "request 1949: reschedule refused, reschedule-limit"; never names.
+    /// </summary>
+    public const string ScheduleRefused = "medical-request.schedule-refused";
+
+    /// <summary>
+    /// A document was uploaded to a submitted request (S6); SubjectIds is the crew member. Detail names the request
+    /// and the attachment ids; the file name is never logged.
+    /// </summary>
+    public const string DocumentUploaded = "medical-request.document-uploaded";
 }
 
 /// <param name="Event">One of <see cref="AccessEvents"/>.</param>

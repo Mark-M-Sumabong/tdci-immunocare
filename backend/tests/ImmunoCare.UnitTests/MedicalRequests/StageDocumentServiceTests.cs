@@ -151,6 +151,24 @@ public sealed class StageDocumentServiceTests
         Assert.Single(storage.Deleted);
     }
 
+    [Fact]
+    public async Task TheDocumentTypes_AreOffered_ToAnUploaderWhoCanOpenTheRequest()
+    {
+        var (service, store, _) = Service(Request(MedicalRequestStage.Scheduled, confirmed: true));
+
+        var types = await service.DocumentTypesAsync(RequestId, CancellationToken.None);
+
+        Assert.Equal([new DocumentTypeView(AppointmentConfirmation, StandardDocumentTypes.AppointmentConfirmationCode, "Appointment Confirmation")], types);
+        Assert.Equal((Uploader, false), store.AskedAs);
+    }
+
+    [Fact]
+    public async Task TheDocumentTypes_AreNotOffered_WithoutThePermission_OrForARequestTheViewerCantOpen()
+    {
+        Assert.Null(await Service(Request(), canUpload: false).Service.DocumentTypesAsync(RequestId, CancellationToken.None));
+        Assert.Null(await Service(null).Service.DocumentTypesAsync(RequestId, CancellationToken.None));
+    }
+
     private sealed class FakeStore(StageRequestFacts? request) : IStageDocumentStore
     {
         public (int UserId, bool CanApprove)? AskedAs { get; private set; }
@@ -172,6 +190,10 @@ public sealed class StageDocumentServiceTests
                 7 => new DocumentTypeFacts(7, "OLD", "Retired", false),
                 _ => null,
             });
+
+        public Task<IReadOnlyList<DocumentTypeFacts>> ListDocumentTypesAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<DocumentTypeFacts>>(
+                [new DocumentTypeFacts(AppointmentConfirmation, StandardDocumentTypes.AppointmentConfirmationCode, "Appointment Confirmation", true)]);
 
         public Task<StageStoreResult> AddAsync(int requestId, NewAttachment attachment, string stage, int maxFiles, CancellationToken cancellationToken)
         {

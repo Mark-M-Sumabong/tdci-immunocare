@@ -929,7 +929,8 @@ All of them:
 | `POST /api/medical-requests/{id}/confirm-schedule` | `{ "version": 812, "appointmentDate": "2026-12-15", "appointmentStartTime": "10:15", "referenceNumber": "WC-PEME-2026-10402", "documentId": 140 }` (`documentId` optional) | `{ "id", "status": "Scheduled", "version" }` |
 | `POST /api/medical-requests/{id}/reschedule` | `{ "version", "clinicId", "appointmentDate", "appointmentStartTime", "reasonCode", "note", "referenceNumber" }` | `{ "id", "status": "Scheduled", "version" }` |
 | `POST /api/medical-requests/{id}/documents` | multipart: `file`, `documentTypeId` | `{ "id", "fileName", "documentType", "contentType", "sizeBytes", "stage", "uploadedAt" }` |
-| `GET /api/medical-requests/{id}/schedule-options?clinicId=&month=` | — | the clinic's slots for the month (as Step 3), for the dialogs |
+| `GET /api/medical-requests/{id}/schedule-options?clinicId=&month=` | — | the clinic's slots for the month (as Step 3), for the dialogs; shape below |
+| `GET /api/medical-requests/{id}/document-types` (added in Module 3) | — | `[{ "id", "code", "name" }]`: the client's active types, for the upload dialog; needs `upload-documents` |
 
 **Errors**
 
@@ -946,6 +947,8 @@ All of them:
 | 409 | `reschedule-limit` | the limit is reached |
 | 409 | `appointment-started` | the appointment time has passed |
 | 409 | `document-not-on-request` | the linked document isn't one of this request's own uploads |
+| 409 | `not-schedulable` (schedule-options) | neither Approved nor a confirmed schedule, with the current `status` |
+| 409 | `documents-closed` (upload) | the request doesn't take documents now, with the current `status` |
 
 A replay with the same key answers 200 with `Idempotent-Replayed: true`.
 
@@ -1049,3 +1052,39 @@ The migration adds a reviewed idempotent script. No existing request, grant or s
 
 **Not done**
 - The dev database does not have either ClinicScheduling migration yet. It will be migrated only when asked.
+
+### 10.9 Module 3: API, authorization and audit (2026-12-08)
+
+**Built**
+- **`ClinicSchedulingController`:** the endpoints of 10.3. All need `medical-requests.view`. Confirm, reschedule and `schedule-options` also need `schedule`; the upload and `document-types` also need `upload-documents`. A missing permission is refused (403) and logged by the filter, as elsewhere.
+- **`schedule-options`** (`ScheduleOptionsService` and `ScheduleOptionsStore`). It reuses Step 3's availability calculator and booking count, leaving this request's own booking out.
+  ```json
+  { "requestId": 1949, "action": "confirm-schedule",
+    "current": { "clinicId": 4, "appointmentDate": "2026-12-15", "appointmentStartTime": "10:15", "timeZoneId": "Asia/Manila" },
+    "clinic": { "id": 4, "name": "WellCare Medical Clinic", "city": "Pasay City", "timeZoneId": "Asia/Manila" },
+    "month": "2026-12",
+    "days": [ { "date": "2026-12-15", "status": "available", "slots": [ { "startTime": "10:15", "status": "available" } ] } ],
+    "clinics": [], "reasons": [],
+    "targetCompletionDate": "2026-12-31", "turnaroundWorkingDays": 4, "joiningDate": null,
+    "rescheduleCount": 0, "maxReschedules": 3 }
+  ```
+  - `action` is `confirm-schedule` on an Approved request and `reschedule` on a confirmed schedule. Any other status is 409 `not-schedulable`.
+  - **Confirm:** only the request's own clinic (another `clinicId` is a field error, S3). `clinics` and `reasons` are empty. The held clinic is shown even if it has since stopped being offered.
+  - **Reschedule:** `clinics` lists every active, accredited clinic offering the request's services, and `reasons` the client's active reasons. A chosen clinic must be one of them (field error otherwise).
+  - **Days:** Step 3's statuses; days after the joining date are `unavailable`. Only `available` and `full` days carry slots.
+  - **Month:** defaults to the held appointment's month, or the clinic's current month if that has passed.
+  - **Warnings:** the browser works them out from `targetCompletionDate`, `turnaroundWorkingDays` and `joiningDate`, as in Step 3. They don't block.
+- **`document-types`:** the upload dialog's list. The general `lookups/document-types` needs `create`, which a scheduler may not have. 404 when the viewer can't open the request.
+- **Audit:**
+  - Confirmations and reschedules: the status history or schedule change, the outbox and the change history, in their transaction (Module 2).
+  - **New access event `medical-request.schedule-refused`:** a refusal by a rule (slot taken, limit reached, appointment started), written after the transaction, e.g. `request 1949: reschedule refused, reschedule-limit`. If the write fails, the error is logged without the detail and the refusal still stands.
+  - **New access event `medical-request.document-uploaded`:** against the crew member, detail `request 1949, attachment 301, stage clinic-scheduling`. Never the file name.
+- **Answers:** a replay is 200 with `Idempotent-Replayed: true`. A 409 with a wrong status carries `status`. An upload over the request limit is 413 `file-too-large`. The upload answers 200 (the contract), not Step 4's 201.
+
+**Tests**
+- Unit: `ScheduleOptionsServiceTests` (21) and the document type list (2).
+- Integration: `ClinicSchedulingEndpointTests` (14), with the real services over in-memory stores. Covers permissions, 404, field errors, the key and its replay, slot taken, the limit, the wrong status, stale version, key reuse, the options' JSON, the upload with its access event, 413 and `documents-closed`.
+- Database: the options against PostgreSQL (visibility, own booking left out, reasons after confirmation) and the type list.
+- Results: 733 unit, 96 database and 288 integration tests passed. No model changes are pending.
+
+**Left for Module 4 onwards:** the frontend. The dev database still doesn't have the ClinicScheduling migrations.
