@@ -725,3 +725,16 @@ In the Rejected layout, `rejectionDetails` takes the Next Action card's place, a
   - a draft;
   - a double click (one decision, one replay) and two approvers racing (one decision, one `not-pending-approval`);
   - the unique key in the database.
+
+**Module 3 (API, authorization and audit):**
+- **`RequestDecisionController`:** `POST /api/medical-requests/{id}/approve` and `/reject` need both `medical-requests.view` and `medical-requests.approve`. The filter refuses and logs a missing permission (`access.denied`).
+- **The answers follow 9.3:**
+  - A replay answers 200 with `Idempotent-Replayed: true`, as submission does.
+  - `own-request` is a 403 with that `code`. It is written to the access log as `access.denied` (detail `request {id}: approve refused, own-request`) on its own, so a failed log write never turns the refusal into a 500.
+  - The 409s carry their `code`. `not-pending-approval` also carries the current `status`.
+- **Integration tests (9 new):**
+  - approve and its replay, and reject;
+  - every 400 (key, reason, note, version);
+  - 401, the filter's 403 and `own-request` with its log entry;
+  - 404, and the three 409s;
+  - the Approved layout and the frame's `version` over HTTP.

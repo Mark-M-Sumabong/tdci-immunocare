@@ -27,6 +27,7 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
     private const int Colleague = 11;
     private const int RequestId = 1924;
     private const int DraftId = 1925;
+    private const int ApprovedId = 1926;
     private const int CrewMemberId = 458;
     private const int DocumentId = 31;
 
@@ -220,6 +221,39 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
     }
 
     [Fact]
+    public async Task AnApprovedRequest_HasItsLayout_AndTheFrameSendsTheVersion()
+    {
+        await using var host = Host();
+        var client = AsRequester(host);
+
+        var frame = await Body(await client.GetAsync($"{Base}/{ApprovedId}"));
+        var body = await Body(await client.GetAsync($"{Base}/{ApprovedId}/overview"));
+
+        Assert.Equal(812u, frame.GetProperty("version").GetUInt32());
+        Assert.Equal(["escalate", "cancel"], Strings(frame.GetProperty("allowedActions")));
+        Assert.Equal(OverviewLayouts.Approved, body.GetProperty("layout").GetString());
+        Assert.Equal(
+            OverviewLayouts.Sections[OverviewLayouts.Approved],
+            body.GetProperty("sections").EnumerateArray().Select(s => s.GetProperty("type").GetString()!).ToList());
+
+        var approval = Section(body, OverviewSectionTypes.ApprovalDetails);
+        Assert.Equal("Fit to proceed.", approval.GetProperty("note").GetString());
+        Assert.Equal(["Medical Officer"], Strings(approval.GetProperty("approverRoles")));
+        var schedule = Section(body, OverviewSectionTypes.RequestedSchedule);
+        Assert.Equal(("Pasay City", "10:15", "requested"),
+            (schedule.GetProperty("clinic").GetProperty("city").GetString(), schedule.GetProperty("startTime").GetString(),
+                schedule.GetProperty("status").GetString()));
+        var sla = Section(body, OverviewSectionTypes.SlaTurnaround);
+        Assert.True(sla.TryGetProperty("elapsedDays", out _));
+        Assert.Equal("request-creation",
+            Section(body, OverviewSectionTypes.StageDocuments).GetProperty("documents")[0].GetProperty("stage").GetString());
+        var next = Section(body, OverviewSectionTypes.NextAction);
+        Assert.Equal(("awaiting-clinic-scheduling", "HealthFirst Medical Center", "2027-02-19"),
+            (next.GetProperty("key").GetString(), next.GetProperty("params").GetProperty("clinicName").GetString(),
+                next.GetProperty("params").GetProperty("appointmentDate").GetString()));
+    }
+
+    [Fact]
     public async Task TheApprover_IsToldItIsTheirTurn()
     {
         await using var host = Host();
@@ -319,6 +353,16 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
         {
             [RequestId] = Data(RequestId, MedicalRequestStage.PendingApproval),
             [DraftId] = Data(DraftId, MedicalRequestStage.Draft),
+            [ApprovedId] = Data(ApprovedId, MedicalRequestStage.Approved) with
+            {
+                History =
+                [
+                    new(MedicalRequestStage.Draft, MedicalRequestStage.PendingApproval, Submitted, Requester),
+                    new(MedicalRequestStage.PendingApproval, MedicalRequestStage.Approved, Submitted.AddHours(2), MedicalOfficer, "Fit to proceed."),
+                ],
+                Schedule = new RequestedScheduleData("2206 Taft Ave.", "Pasay City", new TimeOnly(10, 15), "Asia/Manila", "PEME Standard"),
+                Version = 812,
+            },
         };
 
         private static RequestDetailData Data(int id, MedicalRequestStage stage) => new(
