@@ -174,7 +174,22 @@ public sealed class ServiceCoverageServiceTests
 
         Assert.Equal([StandardLookups.PemeCode], package.ServiceTypeCodes);
         Assert.Equal(StandardLookups.PemeCode, package.PurposeCode);
-        Assert.Equal(8, package.Inclusions.Count);
+        Assert.Equal(9, package.Inclusions.Count);
         Assert.Equal("Drug & Alcohol Test", Assert.Single(package.Inclusions, i => i.IsConditional).Name);
+    }
+
+    [Fact]
+    public void ThePemePackage_HasAKindPerInclusion_WithTheEvaluationAndTwoDeliverables()
+    {
+        var package = Assert.Single(StandardServiceCoverage.Packages);
+
+        Assert.Equal(
+            [
+                ProcedureKind.Examination, ProcedureKind.Laboratory, ProcedureKind.Imaging, ProcedureKind.Diagnostic,
+                ProcedureKind.Examination, ProcedureKind.DrugTest, ProcedureKind.Evaluation, ProcedureKind.Deliverable,
+                ProcedureKind.Deliverable,
+            ],
+            package.Inclusions.Select(i => i.Kind));
+        Assert.Equal(StandardServiceCoverage.FitToWorkEvaluation, Assert.Single(package.Inclusions, i => i.Kind == ProcedureKind.Evaluation).Name);
     }
 }

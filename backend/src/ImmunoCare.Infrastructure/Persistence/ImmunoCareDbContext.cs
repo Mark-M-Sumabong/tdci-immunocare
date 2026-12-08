@@ -75,6 +75,14 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
     /// <summary>Step 5: events waiting for a dispatcher (section 14.7); not client-filtered.</summary>
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
+    /// <summary>A request's procedures, copied from its package when the clinic's schedule is confirmed.</summary>
+    public DbSet<MedicalRequestProcedure> MedicalRequestProcedures => Set<MedicalRequestProcedure>();
+
+    /// <summary>Every reschedule of a confirmed appointment.</summary>
+    public DbSet<MedicalRequestScheduleChange> MedicalRequestScheduleChanges => Set<MedicalRequestScheduleChange>();
+
+    public DbSet<RescheduleReason> RescheduleReasons => Set<RescheduleReason>();
+
     public DbSet<Vessel> Vessels => Set<Vessel>();
 
     public DbSet<CrewDeployment> CrewDeployments => Set<CrewDeployment>();

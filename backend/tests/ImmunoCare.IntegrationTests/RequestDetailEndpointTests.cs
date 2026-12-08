@@ -382,6 +382,8 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
     /// <summary>Decision 8, as the real store applies it: the creator, or an approver for anything but a draft.</summary>
     private sealed class WorldDetailStore(DetailWorld world) : IRequestDetailStore
     {
+        public IReadOnlyList<ScheduledProcedureView> Procedures { get; set; } = [];
+
         public Task<RequestDetailData?> FindAsync(int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken) =>
             Task.FromResult(
                 world.Requests.TryGetValue(requestId, out var data)
@@ -392,6 +394,9 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
         public Task<IReadOnlyList<RequestDocumentData>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<RequestDocumentData>>(
                 [new RequestDocumentData(DocumentId, "passport.pdf", "Valid ID / Passport", "application/pdf", 8, Submitted.AddMinutes(-30))]);
+
+        public Task<IReadOnlyList<ScheduledProcedureView>> ProceduresAsync(int requestId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<ScheduledProcedureView>>(Procedures);
 
         public Task<IncludedDocumentFile?> IncludedAttachmentAsync(int requestId, int attachmentId, CancellationToken cancellationToken) =>
             Task.FromResult(attachmentId == DocumentId

@@ -124,6 +124,15 @@ public static class DependencyInjection
         services.AddScoped<IClinicAvailability, ClinicAvailabilityService>();
         services.AddScoped<IScheduleRecommendations, ScheduleRecommendationService>();
 
+        // Clinic Scheduled (medical-request-detail.md, section 10): Scheduling:MaxReschedules limits reschedules (S5).
+        var schedulingSettings = configuration.GetSection(SchedulingSettings.Section).Get<SchedulingSettings>() ?? new SchedulingSettings();
+        if (schedulingSettings.MaxReschedules < 0)
+        {
+            throw new InvalidOperationException($"{SchedulingSettings.Section}:MaxReschedules must be 0 or more.");
+        }
+
+        services.AddSingleton(schedulingSettings);
+
         // Step 4: Review & Attach (section 13).
         AddAttachmentStorage(services, configuration);
         services.AddSingleton<IAttachmentScanner, AcceptAllScanner>(); // TODO(av-scan)

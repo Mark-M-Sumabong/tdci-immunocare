@@ -44,6 +44,8 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
                     ClinicName = r.Clinic == null ? null : r.Clinic.Name,
                     ClinicAddress = r.Clinic == null ? null : r.Clinic.Address,
                     ClinicCity = r.Clinic == null ? null : r.Clinic.City,
+                    ClinicPhone = r.Clinic == null ? null : r.Clinic.Phone,
+                    ClinicEmail = r.Clinic == null ? null : r.Clinic.Email,
                 })
             .SingleOrDefaultAsync(cancellationToken);
         if (row is null)
@@ -92,15 +94,27 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
             request.ReadinessSnapshot,
             history,
             new RequestedScheduleData(
-                row.ClinicAddress, row.ClinicCity, request.AppointmentStartTime, request.AppointmentTimeZoneId, row.Package?.Name),
-            request.Version);
+                row.ClinicAddress, row.ClinicCity, request.AppointmentStartTime, request.AppointmentTimeZoneId, row.Package?.Name,
+                request.ClinicId, row.ClinicPhone, row.ClinicEmail),
+            request.Version,
+            // S10: only a request confirmed with Confirm Schedule has a confirmation record.
+            request.ScheduleConfirmedAt is { } confirmedAt
+                ? new ScheduleConfirmationData(request.ScheduleReference, confirmedAt, request.ScheduleConfirmedBy, request.RescheduleCount)
+                : null);
     }
 
     public async Task<IReadOnlyList<RequestDocumentData>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken) =>
         await db.MedicalRequestAttachments.AsNoTracking()
             .Where(a => a.MedicalRequestId == requestId && a.IncludeInRequest && a.DeletedAt == null)
             .OrderBy(a => a.CreatedAt).ThenBy(a => a.Id)
-            .Select(a => new RequestDocumentData(a.Id, a.OriginalFileName, a.DocumentType.Name, a.ContentType, a.SizeBytes, a.CreatedAt))
+            .Select(a => new RequestDocumentData(a.Id, a.OriginalFileName, a.DocumentType.Name, a.ContentType, a.SizeBytes, a.CreatedAt, a.Stage))
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<ScheduledProcedureView>> ProceduresAsync(int requestId, CancellationToken cancellationToken) =>
+        await db.MedicalRequestProcedures.AsNoTracking()
+            .Where(p => p.MedicalRequestId == requestId)
+            .OrderBy(p => p.SortOrder).ThenBy(p => p.Id)
+            .Select(p => new ScheduledProcedureView(p.Id, p.Name, p.Kind, p.IsConditional, p.Status))
             .ToListAsync(cancellationToken);
 
     public Task<IncludedDocumentFile?> IncludedAttachmentAsync(int requestId, int attachmentId, CancellationToken cancellationToken) =>

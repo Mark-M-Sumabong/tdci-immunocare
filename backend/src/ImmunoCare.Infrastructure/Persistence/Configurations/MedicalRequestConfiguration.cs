@@ -40,6 +40,18 @@ internal sealed class MedicalRequestConfiguration : IEntityTypeConfiguration<Med
             .HasPrincipalKey(r => new { r.ClientId, r.Id })
             .OnDelete(DeleteBehavior.Restrict);
 
+        // The Clinic Scheduled stage (section 10.6): the clinic's confirmation, the procedures and the reschedules.
+        builder.Property(r => r.ScheduleReference).HasMaxLength(ScheduleReferenceNumber.MaxLength);
+        builder.Property(r => r.RescheduleCount).HasDefaultValue(0);
+        builder.HasMany(r => r.Procedures).WithOne()
+            .HasForeignKey(p => new { p.ClientId, p.MedicalRequestId })
+            .HasPrincipalKey(r => new { r.ClientId, r.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasMany(r => r.ScheduleChanges).WithOne()
+            .HasForeignKey(c => new { c.ClientId, c.MedicalRequestId })
+            .HasPrincipalKey(r => new { r.ClientId, r.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+
         // PostgreSQL's xmin system column: changes on every update, so a stale save is detected.
         builder.Property(r => r.Version).IsRowVersion();
 
@@ -102,6 +114,19 @@ internal sealed class MedicalRequestConfiguration : IEntityTypeConfiguration<Med
                 + "AND (\"AppointmentDate\" IS NULL) = (\"AppointmentTimeZoneId\" IS NULL) "
                 + "AND (\"AppointmentDate\" IS NULL OR \"ClinicId\" IS NOT NULL) "
                 + "AND (\"AppointmentDate\" IS NOT NULL OR NOT \"ScheduleWarningsAcknowledged\")");
+            // The clinic's confirmation (S3): reference, time and person together, with an appointment; a reference
+            // in the agreed format; reschedules only after a confirmation.
+            t.HasCheckConstraint(
+                "CK_MedicalRequests_ScheduleConfirmation",
+                "(\"ScheduleConfirmedAt\" IS NULL) = (\"ScheduleReference\" IS NULL) "
+                + "AND (\"ScheduleConfirmedAt\" IS NULL) = (\"ScheduleConfirmedBy\" IS NULL) "
+                + "AND (\"ScheduleConfirmedAt\" IS NULL OR \"AppointmentDate\" IS NOT NULL) "
+                + "AND (\"ScheduleConfirmationDocumentId\" IS NULL OR \"ScheduleConfirmedAt\" IS NOT NULL) "
+                + "AND (\"RescheduleCount\" = 0 OR \"ScheduleConfirmedAt\" IS NOT NULL) "
+                + "AND \"RescheduleCount\" >= 0");
+            t.HasCheckConstraint(
+                "CK_MedicalRequests_ScheduleReference",
+                $"\"ScheduleReference\" IS NULL OR \"ScheduleReference\" ~ '{ScheduleReferenceNumber.DatabasePattern}'");
         });
     }
 }

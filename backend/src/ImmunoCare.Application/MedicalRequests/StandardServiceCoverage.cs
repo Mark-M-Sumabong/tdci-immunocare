@@ -1,3 +1,5 @@
+using ImmunoCare.Domain.Medical;
+
 namespace ImmunoCare.Application.MedicalRequests;
 
 /// <summary>
@@ -9,6 +11,9 @@ namespace ImmunoCare.Application.MedicalRequests;
 public static class StandardServiceCoverage
 {
     public const string SeafarerPemePackageCode = "PEME-SEAFARER-STD";
+
+    /// <summary>The clinician's evaluation, added to the standard package with the Clinic Scheduled task (S4).</summary>
+    public const string FitToWorkEvaluation = "Fit-to-Work Evaluation";
 
     /// <summary>The PEME package's typical turnaround (section 12.7): results 4 working days after the appointment.</summary>
     public const int PemeTurnaroundWorkingDays = 4;
@@ -32,14 +37,15 @@ public static class StandardServiceCoverage
             [StandardLookups.PemeCode],
             10,
             [
-                new("Medical History & Physical Exam", false),
-                new("Laboratory Tests (CBC, Urinalysis, etc.)", false),
-                new("Chest X-ray", false),
-                new("ECG", false),
-                new("Vision & Hearing Test", false),
-                new("Drug & Alcohol Test", true),
-                new("Seafarer Medical Certificate (STCW / Flag State)", false),
-                new("Digital Results to ImmunoCare", false),
+                new("Medical History & Physical Exam", false, ProcedureKind.Examination),
+                new("Laboratory Tests (CBC, Urinalysis, etc.)", false, ProcedureKind.Laboratory),
+                new("Chest X-ray", false, ProcedureKind.Imaging),
+                new("ECG", false, ProcedureKind.Diagnostic),
+                new("Vision & Hearing Test", false, ProcedureKind.Examination),
+                new("Drug & Alcohol Test", true, ProcedureKind.DrugTest),
+                new(FitToWorkEvaluation, false, ProcedureKind.Evaluation),
+                new("Seafarer Medical Certificate (STCW / Flag State)", false, ProcedureKind.Deliverable),
+                new("Digital Results to ImmunoCare", false, ProcedureKind.Deliverable),
             ],
             PemeTurnaroundWorkingDays),
     ];
@@ -61,7 +67,8 @@ public sealed record StandardPackage(
     int? TypicalTurnaroundWorkingDays = null);
 
 /// <param name="IsConditional">"If required".</param>
-public sealed record StandardInclusion(string Name, bool IsConditional);
+/// <param name="Kind">What it is (S4); a deliverable isn't a procedure.</param>
+public sealed record StandardInclusion(string Name, bool IsConditional, ProcedureKind Kind = ProcedureKind.Examination);
 
 /// <summary>
 /// Adds the standard service types and packages (<see cref="StandardServiceCoverage"/>) a client is missing, by

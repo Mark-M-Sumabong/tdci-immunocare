@@ -38,6 +38,12 @@ public sealed class MedicalRequestAttachment : AuditableEntity, IClientOwned
     /// <summary>Where the file is stored; generated, never derived from the file name, never returned by the API.</summary>
     public required string StorageKey { get; set; }
 
+    /// <summary>
+    /// The workflow stage it was uploaded at (<see cref="DocumentStage"/>): Step 4's are <c>request-creation</c>; uploads
+    /// after approval are <c>clinic-scheduling</c> (S6).
+    /// </summary>
+    public string Stage { get; set; } = DocumentStage.RequestCreation;
+
     /// <summary>Counts towards the required documents and goes with the request (Step 5). Default true.</summary>
     public bool IncludeInRequest { get; set; } = true;
 
@@ -61,4 +67,15 @@ public sealed class MedicalRequestAttachment : AuditableEntity, IClientOwned
         DeletedAt = at;
         DeletedBy = by;
     }
+}
+
+/// <summary>The workflow stages a document can belong to (S6). Stored: never rename one.</summary>
+public static class DocumentStage
+{
+    public const int MaxLength = 40;
+
+    public const string RequestCreation = "request-creation";
+    public const string ClinicScheduling = "clinic-scheduling";
+
+    public static readonly IReadOnlyList<string> All = [RequestCreation, ClinicScheduling];
 }

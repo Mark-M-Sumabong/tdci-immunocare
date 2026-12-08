@@ -72,6 +72,8 @@ internal sealed class MedicalPackageInclusionConfiguration : IEntityTypeConfigur
     {
         builder.Property(i => i.Name).HasMaxLength(MedicalPackageInclusion.NameMaxLength);
         builder.HasIndex(i => new { i.ClientId, i.PackageId, i.SortOrder });
+        // Clinic Scheduled (S4): existing rows get Examination; the migration sets the standard package's by name.
+        builder.Property(i => i.Kind).HasDefaultValue(ProcedureKind.Examination).HasSentinel(ProcedureKind.Examination);
     }
 }
 

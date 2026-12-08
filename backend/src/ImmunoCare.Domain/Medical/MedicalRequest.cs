@@ -111,6 +111,28 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
     /// <summary>Every status transition, oldest first; appended by the transitions themselves.</summary>
     public List<MedicalRequestStatusChange> StatusHistory { get; set; } = [];
 
+    /// <summary>The clinic's reference number for the confirmed appointment (S3); null until confirmed.</summary>
+    public string? ScheduleReference { get; set; }
+
+    /// <summary>When the clinic's schedule was confirmed; null until then. Requests scheduled before the Clinic
+    /// Scheduled task have none and keep their older Overview (S10).</summary>
+    public DateTimeOffset? ScheduleConfirmedAt { get; set; }
+
+    /// <summary>Who recorded the clinic's confirmation.</summary>
+    public int? ScheduleConfirmedBy { get; set; }
+
+    /// <summary>The clinic's appointment confirmation, if one was uploaded and linked (an attachment of this request).</summary>
+    public int? ScheduleConfirmationDocumentId { get; set; }
+
+    /// <summary>How many times the confirmed appointment was moved (S5).</summary>
+    public int RescheduleCount { get; set; }
+
+    /// <summary>The procedures copied from the package at confirmation (S4), in order.</summary>
+    public List<MedicalRequestProcedure> Procedures { get; set; } = [];
+
+    /// <summary>Every reschedule, oldest first; appended by <see cref="Reschedule"/>.</summary>
+    public List<MedicalRequestScheduleChange> ScheduleChanges { get; set; } = [];
+
     /// <summary>When the crew member was cleared; set only when <see cref="Stage"/> is Completed.</summary>
     public DateTimeOffset? CompletedAt { get; set; }
 
@@ -251,7 +273,7 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
     /// <summary>
     /// The status transitions a request may make (medical-request-detail.md, decision 1). Used now: submission
     /// (Draft → PendingApproval) and the approval decision (→ Approved or Rejected, section 9); the others are here so
-    /// later workflows (clinic confirmation, results, clearance, cancelling) only add a method, not a rule. Cancelling is possible until the examination starts.
+    /// later workflows (results, clearance, cancelling) only add a method, not a rule; the clinic's confirmation is Approved → Scheduled (section 10). Cancelling is possible until the examination starts.
     /// </summary>
     private static readonly HashSet<(MedicalRequestStage From, MedicalRequestStage To)> Transitions =
     [
@@ -332,6 +354,158 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
         var text = MedicalRequestText.Normalize(reason)
                    ?? throw new ArgumentException("A request is rejected only with a reason.", nameof(reason));
         Decide(MedicalRequestStage.Rejected, rejectedBy, rejectedAt, text, idempotencyKey);
+    }
+
+    /// <summary>Whether the clinic's schedule was confirmed with <see cref="ConfirmSchedule"/> (S10).</summary>
+    public bool IsScheduleConfirmed => Stage == MedicalRequestStage.Scheduled && ScheduleConfirmedAt is not null;
+
+    /// <summary>
+    /// Records the clinic's confirmation (medical-request-detail.md, S3): Approved → Scheduled at the request's clinic,
+    /// on the confirmed date and time, with the reference number, who and when, the procedures (S4) and a history
+    /// entry holding the idempotency key. The application has already checked the permission, the version, the slot
+    /// and the document; these checks make an invalid confirmation impossible even if it didn't.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The request isn't approved, or has no clinic.</exception>
+    /// <exception cref="ArgumentException">A detail is missing or malformed.</exception>
+    public void ConfirmSchedule(ScheduleConfirmation confirmation)
+    {
+        if (Stage != MedicalRequestStage.Approved)
+        {
+            throw new InvalidOperationException($"Request {RequestNumber} is {Stage}, not approved; its schedule can't be confirmed.");
+        }
+
+        if (ClinicId is null)
+        {
+            throw new InvalidOperationException($"Request {RequestNumber} has no clinic; its schedule can't be confirmed.");
+        }
+
+        var reference = MedicalRequestText.Normalize(confirmation.ReferenceNumber);
+        if (!ScheduleReferenceNumber.IsValid(reference))
+        {
+            throw new ArgumentException("The clinic's reference number is missing or malformed.", nameof(confirmation));
+        }
+
+        if (confirmation.ConfirmedBy <= 0 || confirmation.IdempotencyKey == Guid.Empty
+            || string.IsNullOrWhiteSpace(confirmation.TimeZoneId) || confirmation.DocumentId <= 0)
+        {
+            throw new ArgumentException("The confirmation needs who made it, an idempotency key and the clinic's time zone.", nameof(confirmation));
+        }
+
+        if (Procedures.Count > 0)
+        {
+            throw new InvalidOperationException($"Request {RequestNumber} already has procedures.");
+        }
+
+        AppointmentDate = confirmation.AppointmentDate;
+        AppointmentStartTime = confirmation.AppointmentStartTime;
+        AppointmentTimeZoneId = confirmation.TimeZoneId;
+        ScheduleReference = reference;
+        ScheduleConfirmedAt = confirmation.ConfirmedAt;
+        ScheduleConfirmedBy = confirmation.ConfirmedBy;
+        ScheduleConfirmationDocumentId = confirmation.DocumentId;
+
+        // A deliverable (a certificate, the digital results) isn't a procedure; the evaluation waits for the results.
+        var order = 0;
+        foreach (var template in confirmation.Procedures.Where(p => p.Kind != ProcedureKind.Deliverable).OrderBy(p => p.SortOrder))
+        {
+            var name = MedicalRequestText.Normalize(template.Name);
+            if (name is null || name.Length > MedicalRequestProcedure.NameMaxLength || !Enum.IsDefined(template.Kind))
+            {
+                throw new ArgumentException("A procedure's name is missing or too long, or its kind is unknown.", nameof(confirmation));
+            }
+
+            Procedures.Add(new MedicalRequestProcedure
+            {
+                ClientId = ClientId,
+                MedicalRequestId = Id,
+                Name = name,
+                Kind = template.Kind,
+                IsConditional = template.IsConditional,
+                SortOrder = order += 10,
+                Status = template.Kind == ProcedureKind.Evaluation ? ProcedureStatus.Pending : ProcedureStatus.Scheduled,
+                StatusChangedAt = confirmation.ConfirmedAt,
+                StatusChangedBy = confirmation.ConfirmedBy,
+            });
+        }
+
+        TransitionTo(MedicalRequestStage.Scheduled, confirmation.ConfirmedAt, confirmation.ConfirmedBy, note: null, confirmation.IdempotencyKey);
+    }
+
+    /// <summary>
+    /// Moves a confirmed appointment (S5): the status stays Scheduled; the slot (any clinic), and the reference when
+    /// given, change; the count goes up; one <see cref="MedicalRequestScheduleChange"/> records the old and the new slot.
+    /// The application has already checked the permission, the version, the slot, the reason and that the appointment
+    /// hasn't started.
+    /// </summary>
+    /// <param name="maxReschedules">The most reschedules a request may have (<c>Scheduling:MaxReschedules</c>).</param>
+    /// <exception cref="InvalidOperationException">The schedule isn't confirmed, or the limit is reached.</exception>
+    /// <exception cref="ArgumentException">A detail is missing or malformed, or the slot is the same.</exception>
+    public void Reschedule(ScheduleChangeDetails change, int maxReschedules)
+    {
+        if (!IsScheduleConfirmed || ClinicId is not { } fromClinic || AppointmentDate is not { } fromDate
+            || AppointmentStartTime is not { } fromTime || AppointmentTimeZoneId is not { } fromZone)
+        {
+            throw new InvalidOperationException($"Request {RequestNumber} has no confirmed appointment to reschedule.");
+        }
+
+        if (RescheduleCount >= maxReschedules)
+        {
+            throw new InvalidOperationException($"Request {RequestNumber} has been rescheduled {RescheduleCount} times, the most allowed.");
+        }
+
+        var reference = MedicalRequestText.Normalize(change.ReferenceNumber);
+        var note = MedicalRequestText.Normalize(change.Note);
+        if (change.ClinicId <= 0 || change.ChangedBy <= 0 || change.IdempotencyKey == Guid.Empty
+            || string.IsNullOrWhiteSpace(change.TimeZoneId) || string.IsNullOrWhiteSpace(change.ReasonCode))
+        {
+            throw new ArgumentException("The reschedule needs a clinic, its time zone, a reason, who made it and an idempotency key.", nameof(change));
+        }
+
+        if (reference is not null && !ScheduleReferenceNumber.IsValid(reference))
+        {
+            throw new ArgumentException("The clinic's reference number is malformed.", nameof(change));
+        }
+
+        if (reference is null && change.ClinicId != fromClinic)
+        {
+            throw new ArgumentException("A new clinic needs its reference number.", nameof(change));
+        }
+
+        if (note?.Length > MedicalRequestScheduleChange.NoteMaxLength)
+        {
+            throw new ArgumentException("The note is too long.", nameof(change));
+        }
+
+        if (change.ClinicId == fromClinic && change.AppointmentDate == fromDate && change.AppointmentStartTime == fromTime)
+        {
+            throw new ArgumentException("The new slot is the same as the current one.", nameof(change));
+        }
+
+        ScheduleChanges.Add(new MedicalRequestScheduleChange
+        {
+            ClientId = ClientId,
+            MedicalRequestId = Id,
+            FromClinicId = fromClinic,
+            FromDate = fromDate,
+            FromStartTime = fromTime,
+            FromTimeZoneId = fromZone,
+            ToClinicId = change.ClinicId,
+            ToDate = change.AppointmentDate,
+            ToStartTime = change.AppointmentStartTime,
+            ToTimeZoneId = change.TimeZoneId,
+            ReasonCode = change.ReasonCode,
+            Note = note,
+            ChangedBy = change.ChangedBy,
+            ChangedAt = change.ChangedAt,
+            IdempotencyKey = change.IdempotencyKey,
+        });
+
+        ClinicId = change.ClinicId;
+        AppointmentDate = change.AppointmentDate;
+        AppointmentStartTime = change.AppointmentStartTime;
+        AppointmentTimeZoneId = change.TimeZoneId;
+        ScheduleReference = reference ?? ScheduleReference;
+        RescheduleCount++;
     }
 
     private void Decide(MedicalRequestStage to, int by, DateTimeOffset at, string? note, Guid idempotencyKey)
@@ -475,6 +649,34 @@ public sealed record SubmissionDetails(
     bool Attested,
     Guid IdempotencyKey,
     string ReadinessSnapshot);
+
+/// <summary>The clinic's confirmation (S3), already checked by the application. The date and time are on the clinic's clock.</summary>
+/// <param name="Procedures">The package's inclusions; empty without a package. Deliverables are left out when copied.</param>
+/// <param name="DocumentId">The linked appointment confirmation, an attachment of this request; optional.</param>
+public sealed record ScheduleConfirmation(
+    DateOnly AppointmentDate,
+    TimeOnly AppointmentStartTime,
+    string TimeZoneId,
+    string ReferenceNumber,
+    int? DocumentId,
+    IReadOnlyList<ProcedureTemplate> Procedures,
+    int ConfirmedBy,
+    DateTimeOffset ConfirmedAt,
+    Guid IdempotencyKey);
+
+/// <summary>A reschedule (S5), already checked by the application. The date and time are on the new clinic's clock.</summary>
+/// <param name="ReferenceNumber">Required when the clinic changes; otherwise null keeps the current one.</param>
+public sealed record ScheduleChangeDetails(
+    int ClinicId,
+    DateOnly AppointmentDate,
+    TimeOnly AppointmentStartTime,
+    string TimeZoneId,
+    string ReasonCode,
+    string? Note,
+    string? ReferenceNumber,
+    int ChangedBy,
+    DateTimeOffset ChangedAt,
+    Guid IdempotencyKey);
 
 /// <summary>How free text is stored: trimmed, and empty text as null.</summary>
 public static class MedicalRequestText

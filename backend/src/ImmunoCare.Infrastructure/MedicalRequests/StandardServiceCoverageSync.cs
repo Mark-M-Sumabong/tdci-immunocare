@@ -89,7 +89,8 @@ internal sealed class StandardServiceCoverageSync(ImmunoCareDbContext db) : ISta
                 Inclusions = standard.Inclusions
                     .Select((inclusion, index) => new MedicalPackageInclusion
                     {
-                        ClientId = clientId, Name = inclusion.Name, IsConditional = inclusion.IsConditional, SortOrder = (index + 1) * 10,
+                        ClientId = clientId, Name = inclusion.Name, IsConditional = inclusion.IsConditional, Kind = inclusion.Kind,
+                        SortOrder = (index + 1) * 10,
                     })
                     .ToList(),
             });

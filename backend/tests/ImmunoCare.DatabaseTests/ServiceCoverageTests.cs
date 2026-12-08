@@ -84,7 +84,7 @@ public sealed class ServiceCoverageTests(TestDatabase database) : IAsyncLifetime
         {
             Assert.Equal(StandardServiceCoverage.ServiceTypes.Count, await database.ScalarAsync<long>(
                 $"""SELECT count(*) FROM "MedicalServiceTypes" WHERE "ClientId" = {client}"""));
-            Assert.Equal(8L, await database.ScalarAsync<long>(
+            Assert.Equal(9L, await database.ScalarAsync<long>(
                 $"""
                 SELECT count(*) FROM "MedicalPackageInclusions" i
                 JOIN "MedicalPackages" p ON p."Id" = i."PackageId"
@@ -131,7 +131,7 @@ public sealed class ServiceCoverageTests(TestDatabase database) : IAsyncLifetime
         Assert.Empty(await lookups.ListPackagesAsync(new PackageQuery([pemeServiceId], periodic), CancellationToken.None));
 
         var details = await lookups.GetPackageAsync(pemePackageId, CancellationToken.None);
-        Assert.Equal(8, details!.Inclusions.Count);
+        Assert.Equal(9, details!.Inclusions.Count);
         Assert.Equal("Medical History & Physical Exam", details.Inclusions[0].Name);
         Assert.StartsWith("Drug", Assert.Single(details.Inclusions, i => i.Conditional).Name, StringComparison.Ordinal);
     }

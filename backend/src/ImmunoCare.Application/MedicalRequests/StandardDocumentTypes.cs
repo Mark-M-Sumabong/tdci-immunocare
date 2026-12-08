@@ -14,12 +14,16 @@ public static class StandardDocumentTypes
     public const string VaccinationRecordCode = "VACCINATION_RECORD";
     public const string OtherCode = "OTHER";
 
+    /// <summary>The clinic's appointment confirmation, uploaded at Clinic Scheduling (S6).</summary>
+    public const string AppointmentConfirmationCode = "APPOINTMENT_CONFIRMATION";
+
     public static readonly IReadOnlyList<StandardDocumentType> All =
     [
         new(CrewInformationSheetCode, "Crew Information Sheet", 10),
         new(PreviousMedicalRecordCode, "Previous Medical Record", 20),
         new(ValidIdPassportCode, "Valid ID / Passport", 30),
         new(VaccinationRecordCode, "Vaccination Record", 40),
+        new(AppointmentConfirmationCode, "Appointment Confirmation", 50),
         new(OtherCode, "Other", 90),
     ];
 

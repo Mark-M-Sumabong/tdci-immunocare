@@ -43,10 +43,24 @@ public sealed record RequestDetailData(
     string? ReadinessSnapshot,
     IReadOnlyList<StatusChangeView> History,
     RequestedScheduleData? Schedule = null,
-    uint Version = 0);
+    uint Version = 0,
+    ScheduleConfirmationData? Confirmation = null);
 
 /// <summary>The requested appointment beyond its clinic name and date (section 9.4, <c>requestedSchedule</c>).</summary>
-public sealed record RequestedScheduleData(string? ClinicAddress, string? ClinicCity, TimeOnly? StartTime, string? TimeZoneId, string? PackageName);
+/// <param name="ClinicId">The clinic, for View Clinic Location (S8).</param>
+/// <param name="ClinicPhone">For Contact Clinic (S8); null when the clinic has none.</param>
+public sealed record RequestedScheduleData(
+    string? ClinicAddress,
+    string? ClinicCity,
+    TimeOnly? StartTime,
+    string? TimeZoneId,
+    string? PackageName,
+    int? ClinicId = null,
+    string? ClinicPhone = null,
+    string? ClinicEmail = null);
+
+/// <summary>The clinic's confirmation (S3); only for a request confirmed with Confirm Schedule (S10).</summary>
+public sealed record ScheduleConfirmationData(string? ReferenceNumber, DateTimeOffset ConfirmedAt, int? ConfirmedBy, int RescheduleCount);
 
 public sealed record CrewSummaryData(int Id, string FamilyName, string GivenName, string EmployeeNumber, string Position, bool IsActive);
 
@@ -56,8 +70,15 @@ public sealed record ApproverRole(string Code, string Name);
 /// <summary>An attachment included in the request at submission (decision 5).</summary>
 public sealed record InitialDocumentView(int Id, string FileName, string DocumentType, string ContentType, long SizeBytes);
 
-/// <summary>An included attachment as the store reads it, with when it was uploaded (section 9, A3).</summary>
-public sealed record RequestDocumentData(int Id, string FileName, string DocumentType, string ContentType, long SizeBytes, DateTimeOffset UploadedAt);
+/// <summary>An included attachment as the store reads it, with when it was uploaded (section 9, A3) and its stage (S6).</summary>
+public sealed record RequestDocumentData(
+    int Id,
+    string FileName,
+    string DocumentType,
+    string ContentType,
+    long SizeBytes,
+    DateTimeOffset UploadedAt,
+    string Stage = DocumentStage.RequestCreation);
 
 /// <summary>An included attachment's stored file. The storage key never leaves the server.</summary>
 public sealed record IncludedDocumentFile(int Id, string FileName, string ContentType, long SizeBytes, string StorageKey);
@@ -76,6 +97,9 @@ public interface IRequestDetailStore
 
     /// <summary>One of those attachments; null when it isn't one of them. Call only for a request <see cref="FindAsync"/> returned.</summary>
     Task<IncludedDocumentFile?> IncludedAttachmentAsync(int requestId, int attachmentId, CancellationToken cancellationToken);
+
+    /// <summary>The request's procedures (S4), in order. Call only for a request <see cref="FindAsync"/> returned.</summary>
+    Task<IReadOnlyList<ScheduledProcedureView>> ProceduresAsync(int requestId, CancellationToken cancellationToken);
 
     /// <summary>Display names of the given users of the client; unknown ids are left out.</summary>
     Task<IReadOnlyDictionary<int, string>> UserNamesAsync(IReadOnlyCollection<int> userIds, CancellationToken cancellationToken);
@@ -218,6 +242,7 @@ public sealed class RequestDetailService(
     ICurrentUser currentUser,
     ICurrentPermissions permissions,
     IFileStorage storage,
+    SchedulingSettings scheduling,
     TimeProvider clock) : IRequestDetails
 {
     public async Task<RequestDetailOutcome?> GetAsync(int requestId, CancellationToken cancellationToken)
@@ -233,7 +258,7 @@ public sealed class RequestDetailService(
         }
 
         var calendar = await calendars.GetAsync(cancellationToken);
-        var detail = RequestDetailBuilder.Detail(data, viewer, calendar, clock.GetUtcNow());
+        var detail = RequestDetailBuilder.Detail(data, viewer, calendar, clock.GetUtcNow(), scheduling.MaxReschedules);
         return new RequestDetailOutcome(detail, null, data.Crew.Id);
     }
 
@@ -245,18 +270,25 @@ public sealed class RequestDetailService(
         }
 
         // Only what the status's layout shows is read.
-        var layout = OverviewLayouts.For(data.Stage);
+        var layout = OverviewLayouts.For(data);
         var calendar = await calendars.GetAsync(cancellationToken);
         IReadOnlyList<RequestDocumentData> documents = OverviewBuilder.NeedsDocuments(layout)
             ? await store.IncludedAttachmentsAsync(data.Id, cancellationToken)
             : [];
-        var actorIds = data.History.Where(h => h.ChangedBy is not null).Select(h => h.ChangedBy!.Value).Distinct().ToList();
+        IReadOnlyList<ScheduledProcedureView> procedures = OverviewBuilder.NeedsProcedures(layout)
+            ? await store.ProceduresAsync(data.Id, cancellationToken)
+            : [];
+        var actorIds = data.History.Where(h => h.ChangedBy is not null).Select(h => h.ChangedBy!.Value)
+            .Concat(data.Confirmation?.ConfirmedBy is { } confirmedBy ? [confirmedBy] : [])
+            .Distinct()
+            .ToList();
         var names = actorIds.Count == 0 ? new Dictionary<int, string>() : await store.UserNamesAsync(actorIds, cancellationToken);
         var approverRoles = ApproverRoleNames(await store.ApproverRolesAsync(cancellationToken));
         IReadOnlyList<string> deciderRoles = OverviewBuilder.NeedsDeciderRoles(layout) && OverviewBuilder.Decider(data) is { } decider
             ? await store.UserApproverRolesAsync(decider, cancellationToken)
             : [];
-        return OverviewBuilder.Build(new OverviewFacts(data, viewer, calendar, clock.GetUtcNow(), documents, names, approverRoles, deciderRoles));
+        return OverviewBuilder.Build(new OverviewFacts(
+            data, viewer, calendar, clock.GetUtcNow(), documents, names, approverRoles, deciderRoles, procedures));
     }
 
     public async Task<AttachmentContent?> GetDocumentAsync(int requestId, int attachmentId, CancellationToken cancellationToken)
@@ -296,7 +328,9 @@ public sealed class RequestDetailService(
             IsSubmitter: (data.SubmittedBy ?? data.CreatedBy) == userId,
             CanCreate: permissions.Has(Permissions.MedicalRequestsCreate),
             CanApprove: canApprove,
-            CanViewAudit: permissions.Has(Permissions.AuditView));
+            CanViewAudit: permissions.Has(Permissions.AuditView),
+            CanSchedule: permissions.Has(Permissions.MedicalRequestsSchedule),
+            CanUploadDocuments: permissions.Has(Permissions.MedicalRequestsUploadDocuments));
         return (data, viewer);
     }
 
@@ -311,7 +345,13 @@ public sealed class RequestDetailService(
 /// <summary>Turns the store's facts into the frame and the shared parts of the Overview (<see cref="OverviewBuilder"/>). Pure.</summary>
 public static class RequestDetailBuilder
 {
-    public static RequestDetailView Detail(RequestDetailData data, RequestViewerContext viewer, WorkingCalendar calendar, DateTimeOffset now)
+    /// <param name="maxReschedules">The reschedule limit (<see cref="SchedulingSettings.MaxReschedules"/>).</param>
+    public static RequestDetailView Detail(
+        RequestDetailData data,
+        RequestViewerContext viewer,
+        WorkingCalendar calendar,
+        DateTimeOffset now,
+        int maxReschedules = SchedulingSettings.DefaultMaxReschedules)
     {
         var sla = Sla(data, calendar, now);
         var milestones = RequestWorkflow.Build(data.Stage, data.RequestedAt, data.History, data.AppointmentDate)
@@ -330,9 +370,18 @@ public static class RequestDetailBuilder
             Target(data, calendar),
             SlaView.From(sla),
             milestones,
-            RequestActionPolicy.Allowed(data.Stage, viewer),
+            RequestActionPolicy.Allowed(data.Stage, viewer, Scheduling(data, now, maxReschedules)),
             RequestDetailTabs.Visible(viewer),
             data.Version);
+    }
+
+    /// <summary>What the scheduling actions depend on (S12).</summary>
+    public static RequestSchedulingFacts Scheduling(RequestDetailData data, DateTimeOffset now, int maxReschedules)
+    {
+        var confirmed = data.Stage == MedicalRequestStage.Scheduled && data.Confirmation is not null;
+        var started = data is { AppointmentDate: { } date, Schedule: { StartTime: { } time, TimeZoneId: { } zone } }
+                      && AppointmentTimes.HasStarted(date, time, zone, now);
+        return new RequestSchedulingFacts(confirmed, data.Confirmation?.RescheduleCount ?? 0, maxReschedules, started);
     }
 
     /// <summary>The timeline card: the workflow milestones with who did each and the card's wording of their state.</summary>

@@ -24,10 +24,15 @@ public static class OverviewSectionTypes
     public const string StageDocuments = "stageDocuments";
     public const string RejectionDetails = "rejectionDetails";
 
+    // Added with the Clinic Scheduled stage (section 10.4).
+    public const string ClinicScheduleDetails = "clinicScheduleDetails";
+    public const string ScheduledProcedures = "scheduledProcedures";
+
     public static readonly IReadOnlyList<string> All =
     [
         CreationDetails, InitiationSummary, RequestTimeline, InformationAtCreation, InitialDocuments, NextAction,
         ApprovalDetails, RequestedSchedule, SlaTurnaround, StageDocuments, RejectionDetails,
+        ClinicScheduleDetails, ScheduledProcedures,
     ];
 }
 
@@ -37,6 +42,7 @@ public static class OverviewLayouts
     public const string PendingApproval = "PendingApproval";
     public const string Approved = "Approved";
     public const string Rejected = "Rejected";
+    public const string Scheduled = "Scheduled";
 
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> Sections = new Dictionary<string, IReadOnlyList<string>>
     {
@@ -55,15 +61,27 @@ public static class OverviewLayouts
             OverviewSectionTypes.CreationDetails, OverviewSectionTypes.InitiationSummary, OverviewSectionTypes.RequestTimeline,
             OverviewSectionTypes.InformationAtCreation, OverviewSectionTypes.InitialDocuments, OverviewSectionTypes.RejectionDetails,
         ],
+        [Scheduled] =
+        [
+            OverviewSectionTypes.ClinicScheduleDetails, OverviewSectionTypes.ScheduledProcedures, OverviewSectionTypes.RequestTimeline,
+            OverviewSectionTypes.SlaTurnaround, OverviewSectionTypes.StageDocuments, OverviewSectionTypes.NextAction,
+        ],
     };
 
-    /// <summary>A status's layout. Statuses without their own use the PendingApproval layout, which they show today.</summary>
-    public static string For(MedicalRequestStage stage) => stage switch
+    /// <summary>
+    /// A status's layout. Statuses without their own use the PendingApproval layout, which they show today; so does a
+    /// Scheduled request without a confirmation record (S10).
+    /// </summary>
+    public static string For(MedicalRequestStage stage, bool scheduleConfirmed = false) => stage switch
     {
         MedicalRequestStage.Approved => Approved,
         MedicalRequestStage.Rejected => Rejected,
+        MedicalRequestStage.Scheduled when scheduleConfirmed => Scheduled,
         _ => PendingApproval,
     };
+
+    /// <summary>The request's layout.</summary>
+    public static string For(RequestDetailData data) => For(data.Stage, data.Confirmation is not null);
 }
 
 /// <param name="Type">One of <see cref="OverviewSectionTypes"/>.</param>
@@ -123,17 +141,42 @@ public sealed record StageDocumentsSection(IReadOnlyList<StageDocumentView> Docu
 /// <param name="RejectedBy">The display name; null when that user no longer exists.</param>
 public sealed record RejectionDetailsView(DateTimeOffset? RejectedAt, string? RejectedBy, string? Reason);
 
-/// <summary>The document stages (A3). Only request creation exists until the Clinic Scheduled task.</summary>
-public static class DocumentStages
-{
-    public const string RequestCreation = "request-creation";
-}
+/// <param name="Clinic">The confirmed clinic with its contact details (S8).</param>
+/// <param name="AppointmentStartTime"><c>HH:mm</c> on the clinic's clock.</param>
+/// <param name="ConfirmedBy">The display name; null when that user no longer exists.</param>
+public sealed record ClinicScheduleDetailsView(
+    ClinicContactView? Clinic,
+    DateOnly? AppointmentDate,
+    string? AppointmentStartTime,
+    string? TimeZoneId,
+    string Purpose,
+    CoverageView? Coverage,
+    string? ReferenceNumber,
+    DateTimeOffset? ConfirmedAt,
+    string? ConfirmedBy,
+    int RescheduleCount);
+
+/// <param name="Id">The clinic, for View Clinic Location (S8).</param>
+public sealed record ClinicContactView(int? Id, string Name, string? Address, string? City, string? Phone, string? Email);
+
+/// <summary>One of the request's procedures (S4): its name, kind and status, never a result.</summary>
+/// <param name="Conditional">Done only when required: shown with "(if required)".</param>
+public sealed record ScheduledProcedureView(
+    int Id,
+    string Name,
+    [property: System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ProcedureKind>))] ProcedureKind Kind,
+    bool Conditional,
+    [property: System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ProcedureStatus>))] ProcedureStatus Status);
+
+/// <summary>Empty without a package: the card says the clinic confirms the procedures at the visit.</summary>
+public sealed record ScheduledProceduresSection(IReadOnlyList<ScheduledProcedureView> Procedures);
 
 /// <summary>Everything the Overview's sections are built from. The service loads only what the layout needs.</summary>
 /// <param name="Documents">The included attachments; empty when the layout shows no documents.</param>
 /// <param name="UserNames">Display names of the users in the history.</param>
 /// <param name="ApproverRoles">The client's roles that can approve, without Administrator.</param>
 /// <param name="DeciderRoles">The approving user's own approver roles, Administrator included; empty when not needed.</param>
+/// <param name="Procedures">The request's procedures; empty when the layout doesn't show them.</param>
 public sealed record OverviewFacts(
     RequestDetailData Data,
     RequestViewerContext Viewer,
@@ -142,14 +185,15 @@ public sealed record OverviewFacts(
     IReadOnlyList<RequestDocumentData> Documents,
     IReadOnlyDictionary<int, string> UserNames,
     IReadOnlyList<string> ApproverRoles,
-    IReadOnlyList<string> DeciderRoles);
+    IReadOnlyList<string> DeciderRoles,
+    IReadOnlyList<ScheduledProcedureView>? Procedures = null);
 
 /// <summary>Builds the Overview: the status's layout, then one builder per section. Pure.</summary>
 public static class OverviewBuilder
 {
     public static RequestOverviewView Build(OverviewFacts facts)
     {
-        var layout = OverviewLayouts.For(facts.Data.Stage);
+        var layout = OverviewLayouts.For(facts.Data);
         var sla = RequestDetailBuilder.Sla(facts.Data, facts.Calendar, facts.Now);
         var sections = OverviewLayouts.Sections[layout]
             .Select(type => new OverviewSection(type, Section(type, facts, sla)))
@@ -160,6 +204,9 @@ public static class OverviewBuilder
     /// <summary>The section types whose data needs the request's documents.</summary>
     public static bool NeedsDocuments(string layout) => OverviewLayouts.Sections[layout]
         .Any(t => t is OverviewSectionTypes.InitialDocuments or OverviewSectionTypes.StageDocuments);
+
+    /// <summary>Whether the layout shows the request's procedures.</summary>
+    public static bool NeedsProcedures(string layout) => OverviewLayouts.Sections[layout].Contains(OverviewSectionTypes.ScheduledProcedures);
 
     /// <summary>Whether the layout names who approved and with which roles.</summary>
     public static bool NeedsDeciderRoles(string layout) => OverviewLayouts.Sections[layout].Contains(OverviewSectionTypes.ApprovalDetails);
@@ -193,19 +240,23 @@ public static class OverviewBuilder
                 sla.Status,
                 RequestDetailBuilder.EstimatedCompletion(data, sla, facts.Calendar)),
             OverviewSectionTypes.InitialDocuments => new InitialDocumentsSection(facts.Documents
+                .Where(d => d.Stage == DocumentStage.RequestCreation)
                 .Select(d => new InitialDocumentView(d.Id, d.FileName, d.DocumentType, d.ContentType, d.SizeBytes))
                 .ToList()),
             OverviewSectionTypes.NextAction => NextActionResolver.Resolve(
-                data.Stage, facts.Viewer, facts.ApproverRoles, data.AppointmentDate, data.ClinicName),
+                data.Stage, facts.Viewer, facts.ApproverRoles, data.AppointmentDate, data.ClinicName,
+                data.Confirmation is null ? null : new ConfirmedScheduleFacts(data.Purpose.Name, StartTime(data))),
             OverviewSectionTypes.ApprovalDetails => ApprovalDetails(facts),
             OverviewSectionTypes.RequestedSchedule => RequestedSchedule(data),
             OverviewSectionTypes.SlaTurnaround => new SlaTurnaroundView(
                 sla.Status, sla.TargetWorkingDays, sla.ElapsedDays, sla.Remaining, sla.StartedAt, sla.DueDate),
             OverviewSectionTypes.StageDocuments => new StageDocumentsSection(facts.Documents
                 .Select(d => new StageDocumentView(
-                    d.Id, d.FileName, d.DocumentType, d.ContentType, d.SizeBytes, DocumentStages.RequestCreation, d.UploadedAt))
+                    d.Id, d.FileName, d.DocumentType, d.ContentType, d.SizeBytes, d.Stage, d.UploadedAt))
                 .ToList()),
             OverviewSectionTypes.RejectionDetails => RejectionDetails(facts),
+            OverviewSectionTypes.ClinicScheduleDetails => ClinicScheduleDetails(facts),
+            OverviewSectionTypes.ScheduledProcedures => new ScheduledProceduresSection(facts.Procedures ?? []),
             _ => throw new InvalidOperationException($"No builder for the Overview section '{type}'."),
         };
     }
@@ -221,6 +272,29 @@ public static class OverviewBuilder
         var change = LastChange(facts.Data, MedicalRequestStage.Rejected);
         return new RejectionDetailsView(change?.ChangedAt, Name(facts, change), change?.Note);
     }
+
+    private static ClinicScheduleDetailsView ClinicScheduleDetails(OverviewFacts facts)
+    {
+        var data = facts.Data;
+        var schedule = data.Schedule;
+        var confirmation = data.Confirmation;
+        var confirmedBy = confirmation?.ConfirmedBy is { } user && facts.UserNames.TryGetValue(user, out var name) ? name : null;
+        return new ClinicScheduleDetailsView(
+            data.ClinicName is { } clinic
+                ? new ClinicContactView(schedule?.ClinicId, clinic, schedule?.ClinicAddress, schedule?.ClinicCity, schedule?.ClinicPhone, schedule?.ClinicEmail)
+                : null,
+            data.AppointmentDate,
+            StartTime(data),
+            schedule?.TimeZoneId,
+            data.Purpose.Name,
+            data.CoverageType is { } coverage ? new CoverageView(coverage, data.CompanySharePercent) : null,
+            confirmation?.ReferenceNumber,
+            confirmation?.ConfirmedAt,
+            confirmedBy,
+            confirmation?.RescheduleCount ?? 0);
+    }
+
+    private static string? StartTime(RequestDetailData data) => data.Schedule?.StartTime?.ToString("HH:mm", CultureInfo.InvariantCulture);
 
     private static RequestedScheduleView RequestedSchedule(RequestDetailData data)
     {

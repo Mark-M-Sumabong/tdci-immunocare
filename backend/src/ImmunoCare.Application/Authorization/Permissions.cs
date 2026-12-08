@@ -20,6 +20,15 @@ public static class Permissions
     public const string MedicalRequestsSubmit = "medical-requests.submit";
     public const string MedicalRequestsApprove = "medical-requests.approve";
 
+    /// <summary>
+    /// Record the clinic's confirmation and reschedule its appointments (medical-request-detail.md, S2). Granted to no
+    /// role: administrators assign it; Administrator has it by definition.
+    /// </summary>
+    public const string MedicalRequestsSchedule = "medical-requests.schedule";
+
+    /// <summary>Upload documents to a submitted request after approval (S2, S6). Granted to no role, as above.</summary>
+    public const string MedicalRequestsUploadDocuments = "medical-requests.upload-documents";
+
     public const string CrewRecordsView = "crew-records.view";
     public const string CrewRecordsEdit = "crew-records.edit";
 
@@ -47,6 +56,8 @@ public static class Permissions
         new(MedicalRequestsCreate, "Medical Requests", "Create medical requests"),
         new(MedicalRequestsSubmit, "Medical Requests", "Submit medical requests"),
         new(MedicalRequestsApprove, "Medical Requests", "Approve or reject medical requests"),
+        new(MedicalRequestsSchedule, "Medical Requests", "Confirm and reschedule clinic appointments"),
+        new(MedicalRequestsUploadDocuments, "Medical Requests", "Upload documents to a submitted request"),
         new(CrewRecordsView, "Crew Medical Records", "View crew medical records"),
         new(CrewRecordsEdit, "Crew Medical Records", "Edit crew medical records"),
         new(ClinicsView, "Clinic Management", "View clinics and contracts"),

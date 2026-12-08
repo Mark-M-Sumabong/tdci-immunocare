@@ -55,6 +55,8 @@ internal sealed class MedicalRequestAttachmentConfiguration : IEntityTypeConfigu
         builder.Property(a => a.Sha256).HasMaxLength(MedicalRequestAttachment.Sha256Length).IsFixedLength();
         builder.Property(a => a.StorageKey).HasMaxLength(MedicalRequestAttachment.StorageKeyMaxLength);
         builder.Property(a => a.IncludeInRequest).HasDefaultValue(true);
+        // S6: the workflow stage; every earlier row is a Step 4 upload.
+        builder.Property(a => a.Stage).HasMaxLength(DocumentStage.MaxLength).HasDefaultValue(DocumentStage.RequestCreation);
         builder.HasIndex(a => a.StorageKey).IsUnique();
 
         // The request's attachments that aren't deleted (listing and counting), and the duplicate check's final
@@ -77,6 +79,9 @@ internal sealed class MedicalRequestAttachmentConfiguration : IEntityTypeConfigu
             t.HasCheckConstraint("CK_MedicalRequestAttachments_Sha256", "\"Sha256\" ~ '^[0-9a-f]{64}$'");
             t.HasCheckConstraint("CK_MedicalRequestAttachments_OriginalFileName", "length(btrim(\"OriginalFileName\")) > 0");
             t.HasCheckConstraint("CK_MedicalRequestAttachments_Deleted", "\"DeletedBy\" IS NULL OR \"DeletedAt\" IS NOT NULL");
+            t.HasCheckConstraint(
+                "CK_MedicalRequestAttachments_Stage",
+                $"\"Stage\" IN ({string.Join(", ", DocumentStage.All.Select(stage => $"'{stage}'"))})");
         });
     }
 }

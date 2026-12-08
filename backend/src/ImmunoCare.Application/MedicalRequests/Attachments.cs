@@ -279,19 +279,9 @@ public sealed class AttachmentService(IAttachmentStore store, IFileStorage stora
         }
 
         // The file's size and the request's count first: cheap, and the most likely problems.
-        if (input.Content is null)
+        if (UploadChecks.Size(input.Content) is { } sizeError)
         {
-            return AttachmentResult.Invalid(AttachmentFields.File, AttachmentMessages.FileRequired, AttachmentErrorCodes.FileRequired);
-        }
-
-        if (input.Content.Length == 0)
-        {
-            return AttachmentResult.Invalid(AttachmentFields.File, AttachmentMessages.FileEmpty, AttachmentErrorCodes.FileEmpty);
-        }
-
-        if (input.Content.Length > AttachmentRules.MaxFileBytes)
-        {
-            return AttachmentResult.Invalid(AttachmentFields.File, AttachmentMessages.FileTooLarge, AttachmentErrorCodes.FileTooLarge);
+            return sizeError;
         }
 
         if (draft.AttachmentCount >= AttachmentRules.MaxFilesPerRequest)
@@ -306,29 +296,18 @@ public sealed class AttachmentService(IAttachmentStore store, IFileStorage stora
                 errors, errors.Has(AttachmentFields.DocumentTypeId) ? AttachmentErrorCodes.DocumentType : AttachmentErrorCodes.Invalid);
         }
 
-        var inspected = await AttachmentFileInspector.InspectAsync(input.Content, cancellationToken);
-        if (inspected.Kind is not { } kind)
+        var content = input.Content!;
+        var (fileError, inspected, kind, contentType) = await UploadChecks.ContentAsync(content, scanner, cancellationToken);
+        if (fileError is not null)
         {
-            return AttachmentResult.Invalid(AttachmentFields.File, AttachmentMessages.FileType, AttachmentErrorCodes.FileType);
+            return fileError;
         }
 
-        if (inspected.Corrupt)
-        {
-            return AttachmentResult.Invalid(AttachmentFields.File, AttachmentMessages.FileCorrupt, AttachmentErrorCodes.FileCorrupt);
-        }
-
-        var contentType = AttachmentFileTypes.ContentType(kind);
-        if (!await scanner.IsCleanAsync(input.Content, contentType, cancellationToken))
-        {
-            return AttachmentResult.Invalid(AttachmentFields.File, AttachmentMessages.FileRejected, AttachmentErrorCodes.FileRejected);
-        }
-
-        input.Content.Position = 0;
         var key = StorageKeys.New(draft.ClientId, clock.GetUtcNow());
         var attachment = new NewAttachment(
-            documentTypeId!.Value, AttachmentFileName.Clean(input.FileName, kind), contentType, inspected.Length, inspected.Sha256, key, include ?? true);
+            documentTypeId!.Value, AttachmentFileName.Clean(input.FileName, kind!.Value), contentType!, inspected!.Length, inspected.Sha256, key, include ?? true);
 
-        await storage.SaveAsync(key, input.Content, cancellationToken);
+        await storage.SaveAsync(key, content, cancellationToken);
         AttachmentStoreResult stored;
         try
         {
@@ -458,5 +437,55 @@ public sealed class AttachmentService(IAttachmentStore store, IFileStorage stora
 
         errors.Add(AttachmentFields.IncludeInRequest, AttachmentMessages.TrueOrFalse);
         return null;
+    }
+}
+
+/// <summary>Step 4's checks of an uploaded file (section 13.3), shared with the stage uploads (S6).</summary>
+public static class UploadChecks
+{
+    /// <summary>A file is there, not empty and not too large; null when it passes.</summary>
+    public static AttachmentResult? Size(Stream? content)
+    {
+        if (content is null)
+        {
+            return AttachmentResult.Invalid(AttachmentFields.File, AttachmentMessages.FileRequired, AttachmentErrorCodes.FileRequired);
+        }
+
+        if (content.Length == 0)
+        {
+            return AttachmentResult.Invalid(AttachmentFields.File, AttachmentMessages.FileEmpty, AttachmentErrorCodes.FileEmpty);
+        }
+
+        return content.Length > AttachmentRules.MaxFileBytes
+            ? AttachmentResult.Invalid(AttachmentFields.File, AttachmentMessages.FileTooLarge, AttachmentErrorCodes.FileTooLarge)
+            : null;
+    }
+
+    /// <summary>
+    /// The content's real type, that it isn't damaged or encrypted, and the scanner. On success the error is null
+    /// and the stream is back at its start.
+    /// </summary>
+    public static async Task<(AttachmentResult? Error, InspectedFile? File, AttachmentFileKind? Kind, string? ContentType)> ContentAsync(
+        Stream content, IAttachmentScanner scanner, CancellationToken cancellationToken)
+    {
+        var inspected = await AttachmentFileInspector.InspectAsync(content, cancellationToken);
+        if (inspected.Kind is not { } kind)
+        {
+            return (AttachmentResult.Invalid(AttachmentFields.File, AttachmentMessages.FileType, AttachmentErrorCodes.FileType), null, null, null);
+        }
+
+        if (inspected.Corrupt)
+        {
+            return (AttachmentResult.Invalid(AttachmentFields.File, AttachmentMessages.FileCorrupt, AttachmentErrorCodes.FileCorrupt), null, null, null);
+        }
+
+        var contentType = AttachmentFileTypes.ContentType(kind);
+        if (!await scanner.IsCleanAsync(content, contentType, cancellationToken))
+        {
+            return (AttachmentResult.Invalid(AttachmentFields.File, AttachmentMessages.FileRejected, AttachmentErrorCodes.FileRejected), null, null, null);
+        }
+
+        content.Position = 0;
+        return (null, inspected, kind, contentType);
     }
 }

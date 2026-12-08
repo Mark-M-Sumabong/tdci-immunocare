@@ -79,4 +79,7 @@ public sealed class MedicalPackageInclusion : AuditableEntity, IClientOwned
     public bool IsConditional { get; set; }
 
     public int SortOrder { get; set; }
+
+    /// <summary>What the inclusion is (S4); a <see cref="ProcedureKind.Deliverable"/> isn't copied onto requests.</summary>
+    public ProcedureKind Kind { get; set; } = ProcedureKind.Examination;
 }

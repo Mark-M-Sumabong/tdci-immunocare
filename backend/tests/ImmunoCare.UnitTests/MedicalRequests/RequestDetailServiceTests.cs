@@ -164,7 +164,7 @@ public sealed class RequestDetailServiceTests
     public async Task WithoutASignedInUser_NothingIsRead()
     {
         var store = new FakeStore(Data());
-        var service = new RequestDetailService(store, new FakeCalendars(), new FakeUser(null), new FakePermissions(), new FakeStorage(), TimeProvider.System);
+        var service = new RequestDetailService(store, new FakeCalendars(), new FakeUser(null), new FakePermissions(), new FakeStorage(), new SchedulingSettings(), TimeProvider.System);
 
         Assert.Null(await service.GetAsync(1924, CancellationToken.None));
         Assert.False(store.Searched);
@@ -201,7 +201,7 @@ public sealed class RequestDetailServiceTests
             new(MedicalRequestStage.PendingApproval, MedicalRequestStage.Approved, approved, MedicalOfficer, "Fit to proceed."),
         ]));
         var service = new RequestDetailService(
-            store, new FakeCalendars(), new FakeUser(Requester), new FakePermissions(Permissions.MedicalRequestsCreate), new FakeStorage(), TimeProvider.System);
+            store, new FakeCalendars(), new FakeUser(Requester), new FakePermissions(Permissions.MedicalRequestsCreate), new FakeStorage(), new SchedulingSettings(), TimeProvider.System);
 
         var overview = (await service.GetOverviewAsync(1924, CancellationToken.None))!;
 
@@ -217,7 +217,7 @@ public sealed class RequestDetailServiceTests
     {
         var store = new FakeStore(Data());
         var service = new RequestDetailService(
-            store, new FakeCalendars(), new FakeUser(Requester), new FakePermissions(Permissions.MedicalRequestsCreate), new FakeStorage(), TimeProvider.System);
+            store, new FakeCalendars(), new FakeUser(Requester), new FakePermissions(Permissions.MedicalRequestsCreate), new FakeStorage(), new SchedulingSettings(), TimeProvider.System);
 
         await service.GetOverviewAsync(1924, CancellationToken.None);
 
@@ -253,7 +253,7 @@ public sealed class RequestDetailServiceTests
     {
         var store = new FakeStore(Data());
         var service = new RequestDetailService(
-            store, new FakeCalendars(), new FakeUser(MedicalOfficer), new FakePermissions(Permissions.MedicalRequestsApprove), new FakeStorage(), TimeProvider.System);
+            store, new FakeCalendars(), new FakeUser(MedicalOfficer), new FakePermissions(Permissions.MedicalRequestsApprove), new FakeStorage(), new SchedulingSettings(), TimeProvider.System);
 
         await service.GetAsync(1924, CancellationToken.None);
 
@@ -281,10 +281,12 @@ public sealed class RequestDetailServiceTests
     }
 
     private static RequestDetailService Service(RequestDetailData? data, int userId, params string[] permissions) =>
-        new(new FakeStore(data), new FakeCalendars(), new FakeUser(userId), new FakePermissions(permissions), new FakeStorage(), TimeProvider.System);
+        new(new FakeStore(data), new FakeCalendars(), new FakeUser(userId), new FakePermissions(permissions), new FakeStorage(), new SchedulingSettings(), TimeProvider.System);
 
     private sealed class FakeStore(RequestDetailData? data) : IRequestDetailStore
     {
+        public IReadOnlyList<ScheduledProcedureView> Procedures { get; set; } = [];
+
         public bool Searched { get; private set; }
 
         public (int UserId, bool CanApprove)? AskedAs { get; private set; }
@@ -300,6 +302,9 @@ public sealed class RequestDetailServiceTests
 
         public Task<IReadOnlyList<RequestDocumentData>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<RequestDocumentData>>([new RequestDocumentData(31, "passport.pdf", "Passport", "application/pdf", 2048, Submitted.AddMinutes(-20))]);
+
+        public Task<IReadOnlyList<ScheduledProcedureView>> ProceduresAsync(int requestId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<ScheduledProcedureView>>(Procedures);
 
         public Task<IncludedDocumentFile?> IncludedAttachmentAsync(int requestId, int attachmentId, CancellationToken cancellationToken) =>
             Task.FromResult(attachmentId == 31 ? new IncludedDocumentFile(31, "passport.pdf", "application/pdf", 4, "key-31") : null);

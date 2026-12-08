@@ -876,7 +876,7 @@ In the Rejected layout, `rejectionDetails` takes the Next Action card's place, a
 - **The stage column:** `MedicalRequestAttachments.Stage` (`request-creation`, `clinic-scheduling`; the Medical Examination task adds `medical-examination`). Existing rows get `request-creation`, which is what A3 already shows.
 - **The upload:** `POST /{id}/documents` on a request in `Approved` or `Scheduled`, with `upload-documents`. It uses the Step 4 checks (content type, size, damaged or encrypted files, SHA-256, cleaned file name) and the same storage.
   - A stage upload is always included. It can't be changed or deleted in this task (`TODO(stage-document-replace)`).
-- **Document types:** the client's existing ones, plus a new standard type "Appointment Confirmation" (`APPOINTMENT-CONFIRMATION`).
+- **Document types:** the client's existing ones, plus a new standard type "Appointment Confirmation" (`APPOINTMENT_CONFIRMATION`: document type codes allow only capitals, digits and `_`).
 - **Reading:** downloads use the existing audited content endpoint.
 
 **S7. The documents card as a table (changes the Approved page; needs approval).**
@@ -981,11 +981,38 @@ PendingApproval, Approved and Rejected are unchanged, except for the documents t
 | Table | Columns |
 |---|---|
 | `MedicalPackageInclusions` (extended) | + `Kind` (stored by name; existing rows get their kind by name for the standard package, `Examination` otherwise) |
-| `MedicalRequests` (extended) | + `ScheduleReference` (50), `ScheduleConfirmedAt`, `ScheduleConfirmedBy`, `RescheduleCount` |
+| `MedicalRequests` (extended) | + `ScheduleReference` (50), `ScheduleConfirmedAt`, `ScheduleConfirmedBy`, `ScheduleConfirmationDocumentId`, `RescheduleCount` |
 | `MedicalRequestProcedures` (new) | `MedicalRequestId`, `Name` (200), `Kind`, `IsConditional`, `SortOrder`, `Status`, `StatusChangedAt`, `StatusChangedBy`; client-scoped |
 | `MedicalRequestScheduleChanges` (new) | the old and new clinic, date, time and time zone, `ReasonCode`, `Note` (500), `ChangedBy`, `ChangedAt`, `IdempotencyKey` (unique per client and request when set) |
 | `RescheduleReasons` (new) | per client: `Code`, `Name`, `SortOrder`, `IsActive`; seeded, marked for review |
 | `MedicalRequestAttachments` (extended) | + `Stage` (default `request-creation`) |
-| `DocumentTypes` | + the standard type `APPOINTMENT-CONFIRMATION` for every client |
+| `DocumentTypes` | + the standard type `APPOINTMENT_CONFIRMATION` for every client |
 
 The migration adds a reviewed idempotent script. No existing request, grant or status is changed.
+
+### 10.7 Module 1: domain and application (2026-12-08)
+
+**Built**
+- **Domain:** `ProcedureKind` and `ProcedureStatus`; `MedicalRequestProcedure`, `MedicalRequestScheduleChange` and `RescheduleReason`; `ScheduleReferenceNumber`; `DocumentStage` and the attachment's `Stage`; the inclusion's `Kind`. `MedicalRequest.ConfirmSchedule` (Approved → Scheduled, with the procedures and a history row holding the key) and `MedicalRequest.Reschedule` (stays Scheduled; one change row; the count goes up).
+- **Application:**
+  - `RequestSchedulingService` (confirm and reschedule) and `RequestSlotRules`, behind `IRequestSchedulingStore`.
+  - `StageDocumentService` (the upload) behind `IStageDocumentStore`. Step 4's file checks moved into `UploadChecks`, shared by both uploads.
+  - The `Scheduled` layout with `clinicScheduleDetails` and `scheduledProcedures`; the Next Action and allowed actions (S12); `SchedulingSettings` (`Scheduling:MaxReschedules`, default 3).
+  - The two permissions, granted to no role (Administrator has them by definition).
+  - The standard package's kinds and its new Fit-to-Work Evaluation inclusion, and the `APPOINTMENT_CONFIRMATION` type, for clients added from now on. Existing clients get them from the Module 2 migration.
+- **Brought forward from Module 2,** so every commit builds and its tests pass: the EF mapping and the schema migration `ClinicScheduling` (columns, tables, check constraints, indexes; no data). The detail store's new reads (procedures, confirmation, clinic phone and email, document stage).
+
+**Contract details settled in this module**
+- **Action names** in `allowedActions`: `confirm-schedule`, `reschedule`, `upload-document`.
+- **Next Action** for a confirmed schedule: key `proceed-to-examination`, params `purpose`, `clinicName`, `appointmentDate` and `startTime`. The two new params are left out of every other Next Action, so the earlier pages' JSON is unchanged. On an Approved request it is the turn of whoever holds `schedule`.
+- **Confirming the requested slot:** if its time has passed, 409 `appointment-started`; if the clinic has closed that day since, 409 `slot-taken`. Another time: past date, not a slot or after the joining date are field errors; a full slot is 409 `slot-taken`.
+- **Reschedule:** choosing the current slot again is a field error; a new clinic must be active, accredited and offer the request's services.
+- **Upload:** only on an Approved request or a confirmed schedule; otherwise 409 `documents-closed` with the current `status`. The 20-file limit counts every stage.
+- **The linked confirmation** (`documentId`) is kept in `ScheduleConfirmationDocumentId`. It must be one of the request's own `clinic-scheduling` uploads (409 `document-not-on-request`).
+- **The Documents at Request Creation card** shows only `request-creation` documents.
+
+**Left for later modules**
+- **Module 2:** the stores, the data part of the migration (kinds by name, the Fit-to-Work inclusion for existing clients, the reasons, the document type), append-only protection for the reschedule history, and the database tests.
+- **Module 3:** `GET schedule-options` with the endpoints.
+- **Between modules:** administrators (who have the new permissions) see the new header actions with untranslated labels until Module 5.
+
