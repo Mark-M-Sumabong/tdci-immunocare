@@ -1,0 +1,966 @@
+{
+  "PendingApproval/requester": {
+    "creation": {
+      "requestNumber": "IMC-REQ-2026-000001",
+      "requestedAt": "2026-12-07T09:30:00+08:00",
+      "requestedBy": "Crewing Department",
+      "requestType": {
+        "kind": "MedicalService",
+        "otherText": null
+      },
+      "purpose": "PEME (Pre-Employment Medical Examination)",
+      "vesselName": "MV Pacific Star",
+      "priority": "Urgent",
+      "coverage": {
+        "type": "PartiallyCovered",
+        "companySharePercent": 60
+      }
+    },
+    "initiation": {
+      "callout": {
+        "key": "pending-approval",
+        "params": {
+          "purpose": "PEME (Pre-Employment Medical Examination)",
+          "approverRoles": [
+            "Medical Officer"
+          ]
+        }
+      },
+      "checklist": [
+        {
+          "key": "information-captured",
+          "done": true
+        },
+        {
+          "key": "priority-and-target-set",
+          "done": true
+        },
+        {
+          "key": "documents-listed",
+          "done": true
+        },
+        {
+          "key": "submitted-to-approval",
+          "done": true
+        }
+      ]
+    },
+    "timeline": [
+      {
+        "key": "created",
+        "state": "completed",
+        "at": "2026-12-07T09:30:00+08:00",
+        "expectedOn": null,
+        "by": "Crewing Department"
+      },
+      {
+        "key": "approved",
+        "state": "next",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      },
+      {
+        "key": "clinic-scheduled",
+        "state": "after-approval",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      },
+      {
+        "key": "medical-examination",
+        "state": "pending",
+        "at": null,
+        "expectedOn": "2026-12-15",
+        "by": null
+      },
+      {
+        "key": "results-clearance",
+        "state": "pending",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      },
+      {
+        "key": "fit-to-work",
+        "state": "pending",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      }
+    ],
+    "informationAtCreation": {
+      "purpose": "PEME (Pre-Employment Medical Examination)",
+      "targetCompletion": {
+        "date": "2026-12-18",
+        "workingDays": 9
+      },
+      "slaTargetWorkingDays": 5,
+      "slaStartsAt": "approval",
+      "slaStatus": "NotStarted",
+      "estimatedCompletion": null
+    },
+    "initialDocuments": [
+      {
+        "id": 31,
+        "fileName": "passport.pdf",
+        "documentType": "Passport",
+        "contentType": "application/pdf",
+        "sizeBytes": 2048
+      }
+    ],
+    "nextAction": {
+      "key": "approval-required",
+      "params": {
+        "approverRoles": [
+          "Medical Officer"
+        ],
+        "appointmentDate": null,
+        "clinicName": null
+      },
+      "yourTurn": false
+    }
+  },
+  "Scheduled/requester": {
+    "creation": {
+      "requestNumber": "IMC-REQ-2026-000001",
+      "requestedAt": "2026-12-07T09:30:00+08:00",
+      "requestedBy": "Crewing Department",
+      "requestType": {
+        "kind": "MedicalService",
+        "otherText": null
+      },
+      "purpose": "PEME (Pre-Employment Medical Examination)",
+      "vesselName": "MV Pacific Star",
+      "priority": "Urgent",
+      "coverage": {
+        "type": "PartiallyCovered",
+        "companySharePercent": 60
+      }
+    },
+    "initiation": {
+      "callout": {
+        "key": "scheduled",
+        "params": {
+          "purpose": "PEME (Pre-Employment Medical Examination)",
+          "approverRoles": [
+            "Medical Officer"
+          ]
+        }
+      },
+      "checklist": [
+        {
+          "key": "information-captured",
+          "done": true
+        },
+        {
+          "key": "priority-and-target-set",
+          "done": true
+        },
+        {
+          "key": "documents-listed",
+          "done": true
+        },
+        {
+          "key": "submitted-to-approval",
+          "done": true
+        }
+      ]
+    },
+    "timeline": [
+      {
+        "key": "created",
+        "state": "completed",
+        "at": "2026-12-07T09:30:00+08:00",
+        "expectedOn": null,
+        "by": "Crewing Department"
+      },
+      {
+        "key": "approved",
+        "state": "completed",
+        "at": "2026-12-07T11:30:00+08:00",
+        "expectedOn": null,
+        "by": "Dr. Cruz"
+      },
+      {
+        "key": "clinic-scheduled",
+        "state": "completed",
+        "at": "2026-12-07T14:30:00+08:00",
+        "expectedOn": null,
+        "by": "Dr. Cruz"
+      },
+      {
+        "key": "medical-examination",
+        "state": "next",
+        "at": null,
+        "expectedOn": "2026-12-15",
+        "by": null
+      },
+      {
+        "key": "results-clearance",
+        "state": "pending",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      },
+      {
+        "key": "fit-to-work",
+        "state": "pending",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      }
+    ],
+    "informationAtCreation": {
+      "purpose": "PEME (Pre-Employment Medical Examination)",
+      "targetCompletion": {
+        "date": "2026-12-18",
+        "workingDays": 9
+      },
+      "slaTargetWorkingDays": 5,
+      "slaStartsAt": "approval",
+      "slaStatus": "OnTrack",
+      "estimatedCompletion": "2026-12-18"
+    },
+    "initialDocuments": [
+      {
+        "id": 31,
+        "fileName": "passport.pdf",
+        "documentType": "Passport",
+        "contentType": "application/pdf",
+        "sizeBytes": 2048
+      }
+    ],
+    "nextAction": {
+      "key": "examination-scheduled",
+      "params": {
+        "approverRoles": null,
+        "appointmentDate": "2026-12-15",
+        "clinicName": "HealthFirst Medical Center"
+      },
+      "yourTurn": false
+    }
+  },
+  "Cancelled/requester": {
+    "creation": {
+      "requestNumber": "IMC-REQ-2026-000001",
+      "requestedAt": "2026-12-07T09:30:00+08:00",
+      "requestedBy": "Crewing Department",
+      "requestType": {
+        "kind": "MedicalService",
+        "otherText": null
+      },
+      "purpose": "PEME (Pre-Employment Medical Examination)",
+      "vesselName": "MV Pacific Star",
+      "priority": "Urgent",
+      "coverage": {
+        "type": "PartiallyCovered",
+        "companySharePercent": 60
+      }
+    },
+    "initiation": {
+      "callout": {
+        "key": "cancelled",
+        "params": {
+          "purpose": "PEME (Pre-Employment Medical Examination)",
+          "approverRoles": [
+            "Medical Officer"
+          ]
+        }
+      },
+      "checklist": [
+        {
+          "key": "information-captured",
+          "done": true
+        },
+        {
+          "key": "priority-and-target-set",
+          "done": true
+        },
+        {
+          "key": "documents-listed",
+          "done": true
+        },
+        {
+          "key": "submitted-to-approval",
+          "done": true
+        }
+      ]
+    },
+    "timeline": [
+      {
+        "key": "created",
+        "state": "completed",
+        "at": "2026-12-07T09:30:00+08:00",
+        "expectedOn": null,
+        "by": "Crewing Department"
+      },
+      {
+        "key": "approved",
+        "state": "stopped",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      },
+      {
+        "key": "clinic-scheduled",
+        "state": "pending",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      },
+      {
+        "key": "medical-examination",
+        "state": "pending",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      },
+      {
+        "key": "results-clearance",
+        "state": "pending",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      },
+      {
+        "key": "fit-to-work",
+        "state": "pending",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      }
+    ],
+    "informationAtCreation": {
+      "purpose": "PEME (Pre-Employment Medical Examination)",
+      "targetCompletion": {
+        "date": "2026-12-18",
+        "workingDays": 9
+      },
+      "slaTargetWorkingDays": 5,
+      "slaStartsAt": "approval",
+      "slaStatus": "NotApplicable",
+      "estimatedCompletion": null
+    },
+    "initialDocuments": [
+      {
+        "id": 31,
+        "fileName": "passport.pdf",
+        "documentType": "Passport",
+        "contentType": "application/pdf",
+        "sizeBytes": 2048
+      }
+    ],
+    "nextAction": {
+      "key": "request-cancelled",
+      "params": {
+        "approverRoles": null,
+        "appointmentDate": null,
+        "clinicName": null
+      },
+      "yourTurn": false
+    }
+  },
+  "Rejected/requester": {
+    "creation": {
+      "requestNumber": "IMC-REQ-2026-000001",
+      "requestedAt": "2026-12-07T09:30:00+08:00",
+      "requestedBy": "Crewing Department",
+      "requestType": {
+        "kind": "MedicalService",
+        "otherText": null
+      },
+      "purpose": "PEME (Pre-Employment Medical Examination)",
+      "vesselName": "MV Pacific Star",
+      "priority": "Urgent",
+      "coverage": {
+        "type": "PartiallyCovered",
+        "companySharePercent": 60
+      }
+    },
+    "initiation": {
+      "callout": {
+        "key": "rejected",
+        "params": {
+          "purpose": "PEME (Pre-Employment Medical Examination)",
+          "approverRoles": [
+            "Medical Officer"
+          ]
+        }
+      },
+      "checklist": [
+        {
+          "key": "information-captured",
+          "done": true
+        },
+        {
+          "key": "priority-and-target-set",
+          "done": true
+        },
+        {
+          "key": "documents-listed",
+          "done": true
+        },
+        {
+          "key": "submitted-to-approval",
+          "done": true
+        }
+      ]
+    },
+    "timeline": [
+      {
+        "key": "created",
+        "state": "completed",
+        "at": "2026-12-07T09:30:00+08:00",
+        "expectedOn": null,
+        "by": "Crewing Department"
+      },
+      {
+        "key": "approved",
+        "state": "stopped",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      },
+      {
+        "key": "clinic-scheduled",
+        "state": "pending",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      },
+      {
+        "key": "medical-examination",
+        "state": "pending",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      },
+      {
+        "key": "results-clearance",
+        "state": "pending",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      },
+      {
+        "key": "fit-to-work",
+        "state": "pending",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      }
+    ],
+    "informationAtCreation": {
+      "purpose": "PEME (Pre-Employment Medical Examination)",
+      "targetCompletion": {
+        "date": "2026-12-18",
+        "workingDays": 9
+      },
+      "slaTargetWorkingDays": 5,
+      "slaStartsAt": "approval",
+      "slaStatus": "NotApplicable",
+      "estimatedCompletion": null
+    },
+    "initialDocuments": [
+      {
+        "id": 31,
+        "fileName": "passport.pdf",
+        "documentType": "Passport",
+        "contentType": "application/pdf",
+        "sizeBytes": 2048
+      }
+    ],
+    "nextAction": {
+      "key": "request-rejected",
+      "params": {
+        "approverRoles": null,
+        "appointmentDate": null,
+        "clinicName": null
+      },
+      "yourTurn": false
+    }
+  },
+  "PendingApproval/approver": {
+    "creation": {
+      "requestNumber": "IMC-REQ-2026-000001",
+      "requestedAt": "2026-12-07T09:30:00+08:00",
+      "requestedBy": "Crewing Department",
+      "requestType": {
+        "kind": "MedicalService",
+        "otherText": null
+      },
+      "purpose": "PEME (Pre-Employment Medical Examination)",
+      "vesselName": "MV Pacific Star",
+      "priority": "Urgent",
+      "coverage": {
+        "type": "PartiallyCovered",
+        "companySharePercent": 60
+      }
+    },
+    "initiation": {
+      "callout": {
+        "key": "pending-approval",
+        "params": {
+          "purpose": "PEME (Pre-Employment Medical Examination)",
+          "approverRoles": [
+            "Medical Officer"
+          ]
+        }
+      },
+      "checklist": [
+        {
+          "key": "information-captured",
+          "done": true
+        },
+        {
+          "key": "priority-and-target-set",
+          "done": true
+        },
+        {
+          "key": "documents-listed",
+          "done": true
+        },
+        {
+          "key": "submitted-to-approval",
+          "done": true
+        }
+      ]
+    },
+    "timeline": [
+      {
+        "key": "created",
+        "state": "completed",
+        "at": "2026-12-07T09:30:00+08:00",
+        "expectedOn": null,
+        "by": "Crewing Department"
+      },
+      {
+        "key": "approved",
+        "state": "next",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      },
+      {
+        "key": "clinic-scheduled",
+        "state": "after-approval",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      },
+      {
+        "key": "medical-examination",
+        "state": "pending",
+        "at": null,
+        "expectedOn": "2026-12-15",
+        "by": null
+      },
+      {
+        "key": "results-clearance",
+        "state": "pending",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      },
+      {
+        "key": "fit-to-work",
+        "state": "pending",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      }
+    ],
+    "informationAtCreation": {
+      "purpose": "PEME (Pre-Employment Medical Examination)",
+      "targetCompletion": {
+        "date": "2026-12-18",
+        "workingDays": 9
+      },
+      "slaTargetWorkingDays": 5,
+      "slaStartsAt": "approval",
+      "slaStatus": "NotStarted",
+      "estimatedCompletion": null
+    },
+    "initialDocuments": [
+      {
+        "id": 31,
+        "fileName": "passport.pdf",
+        "documentType": "Passport",
+        "contentType": "application/pdf",
+        "sizeBytes": 2048
+      }
+    ],
+    "nextAction": {
+      "key": "approval-required",
+      "params": {
+        "approverRoles": [
+          "Medical Officer"
+        ],
+        "appointmentDate": null,
+        "clinicName": null
+      },
+      "yourTurn": true
+    }
+  },
+  "Scheduled/approver": {
+    "creation": {
+      "requestNumber": "IMC-REQ-2026-000001",
+      "requestedAt": "2026-12-07T09:30:00+08:00",
+      "requestedBy": "Crewing Department",
+      "requestType": {
+        "kind": "MedicalService",
+        "otherText": null
+      },
+      "purpose": "PEME (Pre-Employment Medical Examination)",
+      "vesselName": "MV Pacific Star",
+      "priority": "Urgent",
+      "coverage": {
+        "type": "PartiallyCovered",
+        "companySharePercent": 60
+      }
+    },
+    "initiation": {
+      "callout": {
+        "key": "scheduled",
+        "params": {
+          "purpose": "PEME (Pre-Employment Medical Examination)",
+          "approverRoles": [
+            "Medical Officer"
+          ]
+        }
+      },
+      "checklist": [
+        {
+          "key": "information-captured",
+          "done": true
+        },
+        {
+          "key": "priority-and-target-set",
+          "done": true
+        },
+        {
+          "key": "documents-listed",
+          "done": true
+        },
+        {
+          "key": "submitted-to-approval",
+          "done": true
+        }
+      ]
+    },
+    "timeline": [
+      {
+        "key": "created",
+        "state": "completed",
+        "at": "2026-12-07T09:30:00+08:00",
+        "expectedOn": null,
+        "by": "Crewing Department"
+      },
+      {
+        "key": "approved",
+        "state": "completed",
+        "at": "2026-12-07T11:30:00+08:00",
+        "expectedOn": null,
+        "by": "Dr. Cruz"
+      },
+      {
+        "key": "clinic-scheduled",
+        "state": "completed",
+        "at": "2026-12-07T14:30:00+08:00",
+        "expectedOn": null,
+        "by": "Dr. Cruz"
+      },
+      {
+        "key": "medical-examination",
+        "state": "next",
+        "at": null,
+        "expectedOn": "2026-12-15",
+        "by": null
+      },
+      {
+        "key": "results-clearance",
+        "state": "pending",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      },
+      {
+        "key": "fit-to-work",
+        "state": "pending",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      }
+    ],
+    "informationAtCreation": {
+      "purpose": "PEME (Pre-Employment Medical Examination)",
+      "targetCompletion": {
+        "date": "2026-12-18",
+        "workingDays": 9
+      },
+      "slaTargetWorkingDays": 5,
+      "slaStartsAt": "approval",
+      "slaStatus": "OnTrack",
+      "estimatedCompletion": "2026-12-18"
+    },
+    "initialDocuments": [
+      {
+        "id": 31,
+        "fileName": "passport.pdf",
+        "documentType": "Passport",
+        "contentType": "application/pdf",
+        "sizeBytes": 2048
+      }
+    ],
+    "nextAction": {
+      "key": "examination-scheduled",
+      "params": {
+        "approverRoles": null,
+        "appointmentDate": "2026-12-15",
+        "clinicName": "HealthFirst Medical Center"
+      },
+      "yourTurn": false
+    }
+  },
+  "Cancelled/approver": {
+    "creation": {
+      "requestNumber": "IMC-REQ-2026-000001",
+      "requestedAt": "2026-12-07T09:30:00+08:00",
+      "requestedBy": "Crewing Department",
+      "requestType": {
+        "kind": "MedicalService",
+        "otherText": null
+      },
+      "purpose": "PEME (Pre-Employment Medical Examination)",
+      "vesselName": "MV Pacific Star",
+      "priority": "Urgent",
+      "coverage": {
+        "type": "PartiallyCovered",
+        "companySharePercent": 60
+      }
+    },
+    "initiation": {
+      "callout": {
+        "key": "cancelled",
+        "params": {
+          "purpose": "PEME (Pre-Employment Medical Examination)",
+          "approverRoles": [
+            "Medical Officer"
+          ]
+        }
+      },
+      "checklist": [
+        {
+          "key": "information-captured",
+          "done": true
+        },
+        {
+          "key": "priority-and-target-set",
+          "done": true
+        },
+        {
+          "key": "documents-listed",
+          "done": true
+        },
+        {
+          "key": "submitted-to-approval",
+          "done": true
+        }
+      ]
+    },
+    "timeline": [
+      {
+        "key": "created",
+        "state": "completed",
+        "at": "2026-12-07T09:30:00+08:00",
+        "expectedOn": null,
+        "by": "Crewing Department"
+      },
+      {
+        "key": "approved",
+        "state": "stopped",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      },
+      {
+        "key": "clinic-scheduled",
+        "state": "pending",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      },
+      {
+        "key": "medical-examination",
+        "state": "pending",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      },
+      {
+        "key": "results-clearance",
+        "state": "pending",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      },
+      {
+        "key": "fit-to-work",
+        "state": "pending",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      }
+    ],
+    "informationAtCreation": {
+      "purpose": "PEME (Pre-Employment Medical Examination)",
+      "targetCompletion": {
+        "date": "2026-12-18",
+        "workingDays": 9
+      },
+      "slaTargetWorkingDays": 5,
+      "slaStartsAt": "approval",
+      "slaStatus": "NotApplicable",
+      "estimatedCompletion": null
+    },
+    "initialDocuments": [
+      {
+        "id": 31,
+        "fileName": "passport.pdf",
+        "documentType": "Passport",
+        "contentType": "application/pdf",
+        "sizeBytes": 2048
+      }
+    ],
+    "nextAction": {
+      "key": "request-cancelled",
+      "params": {
+        "approverRoles": null,
+        "appointmentDate": null,
+        "clinicName": null
+      },
+      "yourTurn": false
+    }
+  },
+  "Rejected/approver": {
+    "creation": {
+      "requestNumber": "IMC-REQ-2026-000001",
+      "requestedAt": "2026-12-07T09:30:00+08:00",
+      "requestedBy": "Crewing Department",
+      "requestType": {
+        "kind": "MedicalService",
+        "otherText": null
+      },
+      "purpose": "PEME (Pre-Employment Medical Examination)",
+      "vesselName": "MV Pacific Star",
+      "priority": "Urgent",
+      "coverage": {
+        "type": "PartiallyCovered",
+        "companySharePercent": 60
+      }
+    },
+    "initiation": {
+      "callout": {
+        "key": "rejected",
+        "params": {
+          "purpose": "PEME (Pre-Employment Medical Examination)",
+          "approverRoles": [
+            "Medical Officer"
+          ]
+        }
+      },
+      "checklist": [
+        {
+          "key": "information-captured",
+          "done": true
+        },
+        {
+          "key": "priority-and-target-set",
+          "done": true
+        },
+        {
+          "key": "documents-listed",
+          "done": true
+        },
+        {
+          "key": "submitted-to-approval",
+          "done": true
+        }
+      ]
+    },
+    "timeline": [
+      {
+        "key": "created",
+        "state": "completed",
+        "at": "2026-12-07T09:30:00+08:00",
+        "expectedOn": null,
+        "by": "Crewing Department"
+      },
+      {
+        "key": "approved",
+        "state": "stopped",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      },
+      {
+        "key": "clinic-scheduled",
+        "state": "pending",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      },
+      {
+        "key": "medical-examination",
+        "state": "pending",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      },
+      {
+        "key": "results-clearance",
+        "state": "pending",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      },
+      {
+        "key": "fit-to-work",
+        "state": "pending",
+        "at": null,
+        "expectedOn": null,
+        "by": null
+      }
+    ],
+    "informationAtCreation": {
+      "purpose": "PEME (Pre-Employment Medical Examination)",
+      "targetCompletion": {
+        "date": "2026-12-18",
+        "workingDays": 9
+      },
+      "slaTargetWorkingDays": 5,
+      "slaStartsAt": "approval",
+      "slaStatus": "NotApplicable",
+      "estimatedCompletion": null
+    },
+    "initialDocuments": [
+      {
+        "id": 31,
+        "fileName": "passport.pdf",
+        "documentType": "Passport",
+        "contentType": "application/pdf",
+        "sizeBytes": 2048
+      }
+    ],
+    "nextAction": {
+      "key": "request-rejected",
+      "params": {
+        "approverRoles": null,
+        "appointmentDate": null,
+        "clinicName": null
+      },
+      "yourTurn": false
+    }
+  }
+}

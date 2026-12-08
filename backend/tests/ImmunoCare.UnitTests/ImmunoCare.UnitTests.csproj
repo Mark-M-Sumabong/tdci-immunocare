@@ -19,6 +19,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="MedicalRequests/OverviewBaseline.json" LogicalName="OverviewBaseline.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../../src/ImmunoCare.Domain/ImmunoCare.Domain.csproj" />
     <ProjectReference Include="../../src/ImmunoCare.Application/ImmunoCare.Application.csproj" />
   </ItemGroup>

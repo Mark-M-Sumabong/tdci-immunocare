@@ -5,18 +5,27 @@ namespace ImmunoCare.Application.MedicalRequests;
 
 /// <summary>Who is looking at a request, as the rules need it.</summary>
 /// <param name="IsCreator">The viewer created the request.</param>
-/// <param name="IsSubmitter">The viewer submitted it (can't approve it: four-eyes rule).</param>
+/// <param name="IsSubmitter">The viewer submitted it, or created it when older data has no submitter (can't approve it: four-eyes rule).</param>
 /// <param name="CanCreate">Holds <c>medical-requests.create</c>.</param>
 /// <param name="CanApprove">Holds <c>medical-requests.approve</c>.</param>
 /// <param name="CanViewAudit">Holds <c>audit.view</c>.</param>
 public sealed record RequestViewerContext(bool IsCreator, bool IsSubmitter, bool CanCreate, bool CanApprove, bool CanViewAudit);
 
-/// <summary>The request header's actions. Their logic is TODO(actions); this decides only whether each is shown.</summary>
+/// <summary>
+/// The request header's actions, in the header's order. Approve and Reject work (section 9); the others' logic is
+/// TODO(actions), and this decides only whether each is shown.
+/// </summary>
 [JsonConverter(typeof(JsonStringEnumConverter<RequestAction>))]
 public enum RequestAction
 {
     [JsonStringEnumMemberName("edit")]
     Edit,
+
+    [JsonStringEnumMemberName("approve")]
+    Approve,
+
+    [JsonStringEnumMemberName("reject")]
+    Reject,
 
     [JsonStringEnumMemberName("escalate")]
     Escalate,
@@ -25,18 +34,24 @@ public enum RequestAction
     Cancel,
 }
 
-/// <summary>Which actions a viewer may take on a request (medical-request-detail.md, decision 3). The one place this is decided.</summary>
+/// <summary>Which actions a viewer may take on a request (medical-request-detail.md, decision 3 and section 9, A4). The one place this is decided.</summary>
 public static class RequestActionPolicy
 {
     public static IReadOnlyList<RequestAction> Allowed(MedicalRequestStage stage, RequestViewerContext viewer)
     {
         var owner = viewer.IsCreator && viewer.CanCreate;
-        var actions = new List<RequestAction>(3);
+        var actions = new List<RequestAction>(5);
 
         // Editing after submission reopens the request before approval; after approval it needs a change request (later).
         if (stage == MedicalRequestStage.PendingApproval && owner)
         {
             actions.Add(RequestAction.Edit);
+        }
+
+        if (CanDecide(stage, viewer))
+        {
+            actions.Add(RequestAction.Approve);
+            actions.Add(RequestAction.Reject);
         }
 
         if (IsOpen(stage) && (owner || viewer.CanApprove))
@@ -52,6 +67,10 @@ public static class RequestActionPolicy
 
         return actions;
     }
+
+    /// <summary>Approve or reject: pending approval, an approver, and not the submitter (the four-eyes rule).</summary>
+    public static bool CanDecide(MedicalRequestStage stage, RequestViewerContext viewer) =>
+        stage == MedicalRequestStage.PendingApproval && viewer.CanApprove && !viewer.IsSubmitter;
 
     /// <summary>Submitted and not finished: something still has to happen.</summary>
     public static bool IsOpen(MedicalRequestStage stage) => stage is MedicalRequestStage.PendingApproval
@@ -111,8 +130,10 @@ public static class NextActionResolver
     {
         // The four-eyes rule: whoever submitted the request can't approve it.
         MedicalRequestStage.PendingApproval => new NextActionView(
-            ApprovalRequired, new NextActionParams(ApproverRoles: approverRoles), viewer.CanApprove && !viewer.IsSubmitter),
-        MedicalRequestStage.Approved => new NextActionView(AwaitingClinicScheduling, new NextActionParams(), false),
+            ApprovalRequired, new NextActionParams(ApproverRoles: approverRoles), RequestActionPolicy.CanDecide(stage, viewer)),
+        // The clinic confirms the requested appointment (section 9, A6).
+        MedicalRequestStage.Approved => new NextActionView(
+            AwaitingClinicScheduling, new NextActionParams(AppointmentDate: appointmentDate, ClinicName: clinicName), false),
         MedicalRequestStage.Scheduled => new NextActionView(
             ExaminationScheduled, new NextActionParams(AppointmentDate: appointmentDate, ClinicName: clinicName), false),
         MedicalRequestStage.InProgress => new NextActionView(AwaitingResults, new NextActionParams(), false),

@@ -88,11 +88,11 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
             history);
     }
 
-    public async Task<IReadOnlyList<InitialDocumentView>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyList<RequestDocumentData>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken) =>
         await db.MedicalRequestAttachments.AsNoTracking()
             .Where(a => a.MedicalRequestId == requestId && a.IncludeInRequest && a.DeletedAt == null)
             .OrderBy(a => a.CreatedAt).ThenBy(a => a.Id)
-            .Select(a => new InitialDocumentView(a.Id, a.OriginalFileName, a.DocumentType.Name, a.ContentType, a.SizeBytes))
+            .Select(a => new RequestDocumentData(a.Id, a.OriginalFileName, a.DocumentType.Name, a.ContentType, a.SizeBytes, a.CreatedAt))
             .ToListAsync(cancellationToken);
 
     public Task<IncludedDocumentFile?> IncludedAttachmentAsync(int requestId, int attachmentId, CancellationToken cancellationToken) =>
@@ -114,6 +114,14 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
             .Where(r => r.Permissions.Any(p => p.Permission == Permissions.MedicalRequestsApprove))
             .OrderBy(r => r.Name)
             .Select(r => new ApproverRole(r.Code, r.Name))
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<string>> UserApproverRolesAsync(int userId, CancellationToken cancellationToken) =>
+        await db.UserRoles.AsNoTracking()
+            .Where(ur => ur.UserId == userId && ur.Role!.Permissions.Any(p => p.Permission == Permissions.MedicalRequestsApprove))
+            .Select(ur => ur.Role!.Name)
+            .Distinct()
+            .OrderBy(name => name)
             .ToListAsync(cancellationToken);
 }
 

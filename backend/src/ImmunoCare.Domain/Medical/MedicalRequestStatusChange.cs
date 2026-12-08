@@ -25,5 +25,13 @@ public sealed class MedicalRequestStatusChange : AuditableEntity, IClientOwned
     /// <summary>The user who made the change; null for the system.</summary>
     public int? ChangedBy { get; set; }
 
+    /// <summary>The note, or for a rejection its reason (at most <see cref="NoteMaxLength"/> characters).</summary>
     public string? Note { get; set; }
+
+    /// <summary>
+    /// The <c>Idempotency-Key</c> of the request that made a decision (approve, reject, and later transitions), unique
+    /// per client and request when set: a retry with the same key finds this row and gets the same answer.
+    /// Null for submission (its key is on the request) and for older rows.
+    /// </summary>
+    public Guid? IdempotencyKey { get; set; }
 }

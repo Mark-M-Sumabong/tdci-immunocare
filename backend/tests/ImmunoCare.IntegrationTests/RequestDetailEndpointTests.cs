@@ -59,6 +59,10 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
+    /// <summary>The data of the Overview section of this type (section 9.4).</summary>
+    private static JsonElement Section(JsonElement overview, string type) =>
+        overview.GetProperty("sections").EnumerateArray().Single(s => s.GetProperty("type").GetString() == type).GetProperty("data");
+
     private static string[] Strings(JsonElement array) => [.. array.EnumerateArray().Select(e => e.GetString()!)];
 
     // ---- GET {id} ----
@@ -100,7 +104,7 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
 
         var body = await Body(await AsMedicalOfficer(host).GetAsync($"{Base}/{RequestId}"));
 
-        Assert.Equal(["escalate", "cancel"], Strings(body.GetProperty("allowedActions")));
+        Assert.Equal(["approve", "reject", "escalate", "cancel"], Strings(body.GetProperty("allowedActions")));
         Assert.Contains(RequestDetailTabs.AuditTrail, Strings(body.GetProperty("visibleTabs")));
     }
 
@@ -174,34 +178,40 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
         var text = await response.Content.ReadAsStringAsync();
         var body = await Body(response);
 
-        var creation = body.GetProperty("creation");
+        Assert.Equal(OverviewLayouts.PendingApproval, body.GetProperty("layout").GetString());
+        Assert.Equal(
+            OverviewLayouts.Sections[OverviewLayouts.PendingApproval],
+            body.GetProperty("sections").EnumerateArray().Select(s => s.GetProperty("type").GetString()!).ToList());
+
+        var creation = Section(body, OverviewSectionTypes.CreationDetails);
         Assert.Equal("IMC-REQ-2026-000001", creation.GetProperty("requestNumber").GetString());
         Assert.Equal("HR – Manning & Deployment", creation.GetProperty("requestedBy").GetString());
         Assert.Equal("MedicalService", creation.GetProperty("requestType").GetProperty("kind").GetString());
         Assert.Equal("Urgent", creation.GetProperty("priority").GetString());
         Assert.Equal("PartiallyCovered", creation.GetProperty("coverage").GetProperty("type").GetString());
 
-        var callout = body.GetProperty("initiation").GetProperty("callout");
+        var initiation = Section(body, OverviewSectionTypes.InitiationSummary);
+        var callout = initiation.GetProperty("callout");
         Assert.Equal("pending-approval", callout.GetProperty("key").GetString());
         // Administrator holds every permission; it doesn't name who approves.
         Assert.Equal(["Medical Officer"], Strings(callout.GetProperty("params").GetProperty("approverRoles")));
-        Assert.Equal(4, body.GetProperty("initiation").GetProperty("checklist").GetArrayLength());
+        Assert.Equal(4, initiation.GetProperty("checklist").GetArrayLength());
 
-        var timeline = body.GetProperty("timeline");
+        var timeline = Section(body, OverviewSectionTypes.RequestTimeline).GetProperty("items");
         Assert.Equal(("created", "completed", "HR – Manning & Deployment"),
             (timeline[0].GetProperty("key").GetString(), timeline[0].GetProperty("state").GetString(), timeline[0].GetProperty("by").GetString()));
         Assert.Equal("next", timeline[1].GetProperty("state").GetString());
         Assert.Equal("after-approval", timeline[2].GetProperty("state").GetString());
 
-        var information = body.GetProperty("informationAtCreation");
+        var information = Section(body, OverviewSectionTypes.InformationAtCreation);
         Assert.Equal(("approval", "NotStarted", JsonValueKind.Null),
             (information.GetProperty("slaStartsAt").GetString(), information.GetProperty("slaStatus").GetString(),
                 information.GetProperty("estimatedCompletion").ValueKind));
 
-        var document = Assert.Single(body.GetProperty("initialDocuments").EnumerateArray());
+        var document = Assert.Single(Section(body, OverviewSectionTypes.InitialDocuments).GetProperty("documents").EnumerateArray());
         Assert.Equal(DocumentId, document.GetProperty("id").GetInt32());
 
-        var next = body.GetProperty("nextAction");
+        var next = Section(body, OverviewSectionTypes.NextAction);
         Assert.Equal(("approval-required", false), (next.GetProperty("key").GetString(), next.GetProperty("yourTurn").GetBoolean()));
 
         Assert.DoesNotContain("crewMemberId", text, StringComparison.OrdinalIgnoreCase);
@@ -216,7 +226,7 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
 
         var body = await Body(await AsMedicalOfficer(host).GetAsync($"{Base}/{RequestId}/overview"));
 
-        Assert.True(body.GetProperty("nextAction").GetProperty("yourTurn").GetBoolean());
+        Assert.True(Section(body, OverviewSectionTypes.NextAction).GetProperty("yourTurn").GetBoolean());
     }
 
     [Fact]
@@ -335,9 +345,9 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
                     ? data
                     : null);
 
-        public Task<IReadOnlyList<InitialDocumentView>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<InitialDocumentView>>(
-                [new InitialDocumentView(DocumentId, "passport.pdf", "Valid ID / Passport", "application/pdf", 8)]);
+        public Task<IReadOnlyList<RequestDocumentData>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<RequestDocumentData>>(
+                [new RequestDocumentData(DocumentId, "passport.pdf", "Valid ID / Passport", "application/pdf", 8, Submitted.AddMinutes(-30))]);
 
         public Task<IncludedDocumentFile?> IncludedAttachmentAsync(int requestId, int attachmentId, CancellationToken cancellationToken) =>
             Task.FromResult(attachmentId == DocumentId
@@ -350,6 +360,9 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
         public Task<IReadOnlyList<ApproverRole>> ApproverRolesAsync(CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<ApproverRole>>(
                 [new ApproverRole(SystemRoles.Administrator, "Administrator"), new ApproverRole(SystemRoles.MedicalOfficer, "Medical Officer")]);
+
+        public Task<IReadOnlyList<string>> UserApproverRolesAsync(int userId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<string>>(["Medical Officer"]);
     }
 
     private sealed class ManilaCalendars : IWorkingCalendars

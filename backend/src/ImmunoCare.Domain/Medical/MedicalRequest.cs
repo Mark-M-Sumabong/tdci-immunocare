@@ -249,9 +249,9 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
     }
 
     /// <summary>
-    /// The status transitions a request may make (medical-request-detail.md, decision 1). Only Draft → PendingApproval
-    /// is used now (submission); the others are here so later workflows (approval, clinic confirmation, results,
-    /// clearance, cancelling) only add a method, not a rule. Cancelling is possible until the examination starts.
+    /// The status transitions a request may make (medical-request-detail.md, decision 1). Used now: submission
+    /// (Draft → PendingApproval) and the approval decision (→ Approved or Rejected, section 9); the others are here so
+    /// later workflows (clinic confirmation, results, clearance, cancelling) only add a method, not a rule. Cancelling is possible until the examination starts.
     /// </summary>
     private static readonly HashSet<(MedicalRequestStage From, MedicalRequestStage To)> Transitions =
     [
@@ -312,7 +312,49 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
         TransitionTo(MedicalRequestStage.PendingApproval, details.SubmittedAt, details.SubmittedBy, note: null);
     }
 
-    private void TransitionTo(MedicalRequestStage to, DateTimeOffset at, int? by, string? note)
+    /// <summary>Who submitted the request, for the four-eyes rule: the submitter, or the creator for older data.</summary>
+    public int? Submitter => SubmittedBy ?? CreatedBy;
+
+    /// <summary>
+    /// Approves the request (medical-request-detail.md, section 9): PendingApproval → Approved, with a history entry
+    /// holding the approver, the optional note and the idempotency key. The application has already checked the
+    /// permission, the four-eyes rule and the version; these checks make an invalid approval impossible even if it didn't.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The request isn't pending approval, or the approver submitted it.</exception>
+    /// <exception cref="ArgumentException">The approver or key is missing, or the note is too long.</exception>
+    public void Approve(int approvedBy, DateTimeOffset approvedAt, string? note, Guid idempotencyKey) =>
+        Decide(MedicalRequestStage.Approved, approvedBy, approvedAt, MedicalRequestText.Normalize(note), idempotencyKey);
+
+    /// <summary>Rejects the request: PendingApproval → Rejected, with the reason in the history entry. As <see cref="Approve"/>.</summary>
+    /// <exception cref="ArgumentException">Also when the reason is empty.</exception>
+    public void Reject(int rejectedBy, DateTimeOffset rejectedAt, string reason, Guid idempotencyKey)
+    {
+        var text = MedicalRequestText.Normalize(reason)
+                   ?? throw new ArgumentException("A request is rejected only with a reason.", nameof(reason));
+        Decide(MedicalRequestStage.Rejected, rejectedBy, rejectedAt, text, idempotencyKey);
+    }
+
+    private void Decide(MedicalRequestStage to, int by, DateTimeOffset at, string? note, Guid idempotencyKey)
+    {
+        if (Stage != MedicalRequestStage.PendingApproval)
+        {
+            throw new InvalidOperationException($"Request {RequestNumber} is {Stage}, not pending approval.");
+        }
+
+        if (by <= 0 || idempotencyKey == Guid.Empty)
+        {
+            throw new ArgumentException("The decision needs who made it and an idempotency key.", nameof(by));
+        }
+
+        if (Submitter == by)
+        {
+            throw new InvalidOperationException($"Request {RequestNumber} can't be decided by the person who submitted it.");
+        }
+
+        TransitionTo(to, at, by, note, idempotencyKey);
+    }
+
+    private void TransitionTo(MedicalRequestStage to, DateTimeOffset at, int? by, string? note, Guid? idempotencyKey = null)
     {
         if (!CanTransition(Stage, to))
         {
@@ -333,6 +375,7 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
             ChangedAt = at,
             ChangedBy = by,
             Note = note,
+            IdempotencyKey = idempotencyKey,
         });
         Stage = to;
     }

@@ -16,6 +16,11 @@ internal sealed class MedicalRequestStatusChangeConfiguration : IEntityTypeConfi
         builder.Property(h => h.Note).HasMaxLength(MedicalRequestStatusChange.NoteMaxLength);
         // The request's timeline, oldest first. The reference to the request is configured on MedicalRequest.
         builder.HasIndex(h => new { h.ClientId, h.MedicalRequestId, h.ChangedAt });
+        // A decision's idempotency key (medical-request-detail.md, A1): one transition per key on a request.
+        builder.HasIndex(h => new { h.ClientId, h.MedicalRequestId, h.IdempotencyKey })
+            .IsUnique()
+            .HasFilter("\"IdempotencyKey\" IS NOT NULL")
+            .HasDatabaseName("IX_MedicalRequestStatusHistory_IdempotencyKey");
     }
 }
 

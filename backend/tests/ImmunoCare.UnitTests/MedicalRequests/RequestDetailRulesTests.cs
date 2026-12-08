@@ -31,12 +31,19 @@ public sealed class RequestDetailRulesTests
         Assert.Equal(expected, Names(RequestActionPolicy.Allowed(stage, Creator)));
 
     [Theory]
-    [InlineData(MedicalRequestStage.PendingApproval, "escalate,cancel")]
+    [InlineData(MedicalRequestStage.PendingApproval, "approve,reject,escalate,cancel")]
+    [InlineData(MedicalRequestStage.Approved, "escalate,cancel")]
     [InlineData(MedicalRequestStage.Scheduled, "escalate,cancel")]
     [InlineData(MedicalRequestStage.ForReview, "escalate")]
     [InlineData(MedicalRequestStage.Completed, "")]
-    public void AnApprover_MayEscalateAndCancel_ButNeverEditsSomeoneElsesRequest(MedicalRequestStage stage, string expected) =>
+    [InlineData(MedicalRequestStage.Rejected, "")]
+    [InlineData(MedicalRequestStage.Cancelled, "")]
+    public void AnApprover_MayDecideWhilePending_EscalateAndCancel_ButNeverEditsSomeoneElsesRequest(MedicalRequestStage stage, string expected) =>
         Assert.Equal(expected, Names(RequestActionPolicy.Allowed(stage, Approver)));
+
+    [Fact]
+    public void TheSubmitter_NeverDecidesTheirOwnRequest_EvenAsAnApprover() =>
+        Assert.Equal("edit,escalate,cancel", Names(RequestActionPolicy.Allowed(MedicalRequestStage.PendingApproval, CreatorWhoApproves)));
 
     [Fact]
     public void ACreatorWhoLostTheCreatePermission_MayDoNothing() =>
@@ -95,6 +102,19 @@ public sealed class RequestDetailRulesTests
     [InlineData(MedicalRequestStage.Cancelled, NextActionResolver.RequestCancelled)]
     public void EachStatus_HasItsNextAction(MedicalRequestStage stage, string key) =>
         Assert.Equal(key, NextActionResolver.Resolve(stage, Creator, [], null, null).Key);
+
+    [Fact]
+    public void AnApprovedRequest_WaitsForTheClinic_AtTheRequestedClinicAndDate()
+    {
+        var next = NextActionResolver.Resolve(MedicalRequestStage.Approved, Approver, ["Medical Officer"], new DateOnly(2026, 12, 15), "WellCare Medical Clinic");
+
+        Assert.Equal(
+            new NextActionView(
+                NextActionResolver.AwaitingClinicScheduling,
+                new NextActionParams(AppointmentDate: new DateOnly(2026, 12, 15), ClinicName: "WellCare Medical Clinic"),
+                false),
+            next);
+    }
 
     [Fact]
     public void ClearanceReview_IsAnyApproversTurn() =>

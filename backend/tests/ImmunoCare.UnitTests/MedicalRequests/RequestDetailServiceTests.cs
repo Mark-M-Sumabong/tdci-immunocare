@@ -176,16 +176,77 @@ public sealed class RequestDetailServiceTests
         var service = Service(Data(), MedicalOfficer, Permissions.MedicalRequestsApprove, Permissions.AuditView);
 
         var overview = (await service.GetOverviewAsync(1924, CancellationToken.None))!;
+        var initiation = Section<InitiationSummaryView>(overview, OverviewSectionTypes.InitiationSummary);
+        var next = Section<NextActionView>(overview, OverviewSectionTypes.NextAction);
+        var creation = Section<CreationDetailsView>(overview, OverviewSectionTypes.CreationDetails);
 
-        Assert.Equal(["Medical Officer"], overview.Initiation.Callout.Params.ApproverRoles);
-        Assert.Equal(NextActionResolver.ApprovalRequired, overview.NextAction.Key);
-        Assert.True(overview.NextAction.YourTurn);
-        Assert.Equal("pending-approval", overview.Initiation.Callout.Key);
-        Assert.Equal(new CoverageView(CoverageType.PartiallyCovered, 60), overview.Creation.Coverage);
-        Assert.Equal("Crewing Department", overview.Creation.RequestedBy);
+        Assert.Equal(OverviewLayouts.PendingApproval, overview.Layout);
+        Assert.Equal(["Medical Officer"], initiation.Callout.Params.ApproverRoles);
+        Assert.Equal(NextActionResolver.ApprovalRequired, next.Key);
+        Assert.True(next.YourTurn);
+        Assert.Equal("pending-approval", initiation.Callout.Key);
+        Assert.Equal(new CoverageView(CoverageType.PartiallyCovered, 60), creation.Coverage);
+        Assert.Equal("Crewing Department", creation.RequestedBy);
         Assert.Equal(458, overview.CrewMemberId);
-        Assert.Single(overview.InitialDocuments);
+        Assert.Single(Section<InitialDocumentsSection>(overview, OverviewSectionTypes.InitialDocuments).Documents);
     }
+
+    [Fact]
+    public async Task TheApprovedOverview_NamesTheApproversOwnRoles_AdministratorIncluded()
+    {
+        var approved = Submitted.AddHours(2);
+        var store = new FakeStore(Data(MedicalRequestStage.Approved,
+        [
+            new(MedicalRequestStage.Draft, MedicalRequestStage.PendingApproval, Submitted, Requester),
+            new(MedicalRequestStage.PendingApproval, MedicalRequestStage.Approved, approved, MedicalOfficer, "Fit to proceed."),
+        ]));
+        var service = new RequestDetailService(
+            store, new FakeCalendars(), new FakeUser(Requester), new FakePermissions(Permissions.MedicalRequestsCreate), new FakeStorage(), TimeProvider.System);
+
+        var overview = (await service.GetOverviewAsync(1924, CancellationToken.None))!;
+
+        Assert.Equal(OverviewLayouts.Approved, overview.Layout);
+        Assert.Equal(MedicalOfficer, store.RolesAskedFor);
+        var details = Section<ApprovalDetailsView>(overview, OverviewSectionTypes.ApprovalDetails);
+        Assert.Equal((approved, "Dr. Cruz", "Fit to proceed."), (details.ApprovedAt, details.ApprovedBy, details.Note));
+        Assert.Equal(["Administrator", "Medical Officer"], details.ApproverRoles);
+    }
+
+    [Fact]
+    public async Task APendingOverview_DoesNotAskForTheApproversRoles()
+    {
+        var store = new FakeStore(Data());
+        var service = new RequestDetailService(
+            store, new FakeCalendars(), new FakeUser(Requester), new FakePermissions(Permissions.MedicalRequestsCreate), new FakeStorage(), TimeProvider.System);
+
+        await service.GetOverviewAsync(1924, CancellationToken.None);
+
+        Assert.Null(store.RolesAskedFor);
+    }
+
+    [Fact]
+    public async Task TheFrame_SendsTheVersion_AndOffersTheDecisionToAnApproverWhoDidntSubmit()
+    {
+        var service = Service(Data() with { Version = 812 }, MedicalOfficer, Permissions.MedicalRequestsApprove);
+
+        var detail = (await service.GetAsync(1924, CancellationToken.None))!.Detail!;
+
+        Assert.Equal(812u, detail.Version);
+        Assert.Equal([RequestAction.Approve, RequestAction.Reject, RequestAction.Escalate, RequestAction.Cancel], detail.AllowedActions);
+    }
+
+    [Fact]
+    public async Task OlderDataWithoutASubmitter_TreatsTheCreatorAsTheSubmitter()
+    {
+        var service = Service(Data() with { SubmittedBy = null }, Requester, Permissions.MedicalRequestsCreate, Permissions.MedicalRequestsApprove);
+
+        var detail = (await service.GetAsync(1924, CancellationToken.None))!.Detail!;
+
+        Assert.DoesNotContain(RequestAction.Approve, detail.AllowedActions);
+    }
+
+    private static T Section<T>(RequestOverviewView overview, string type) =>
+        (T)overview.Sections.Single(s => s.Type == type).Data;
 
     [Fact]
     public async Task TheStore_IsAskedWithTheViewersApprovePermission()
@@ -228,6 +289,8 @@ public sealed class RequestDetailServiceTests
 
         public (int UserId, bool CanApprove)? AskedAs { get; private set; }
 
+        public int? RolesAskedFor { get; private set; }
+
         public Task<RequestDetailData?> FindAsync(int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken)
         {
             Searched = true;
@@ -235,18 +298,24 @@ public sealed class RequestDetailServiceTests
             return Task.FromResult(data?.Id == requestId ? data : null);
         }
 
-        public Task<IReadOnlyList<InitialDocumentView>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<InitialDocumentView>>([new InitialDocumentView(31, "passport.pdf", "Passport", "application/pdf", 2048)]);
+        public Task<IReadOnlyList<RequestDocumentData>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<RequestDocumentData>>([new RequestDocumentData(31, "passport.pdf", "Passport", "application/pdf", 2048, Submitted.AddMinutes(-20))]);
 
         public Task<IncludedDocumentFile?> IncludedAttachmentAsync(int requestId, int attachmentId, CancellationToken cancellationToken) =>
             Task.FromResult(attachmentId == 31 ? new IncludedDocumentFile(31, "passport.pdf", "application/pdf", 4, "key-31") : null);
 
         public Task<IReadOnlyDictionary<int, string>> UserNamesAsync(IReadOnlyCollection<int> userIds, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyDictionary<int, string>>(new Dictionary<int, string> { [Requester] = "Ana Reyes" });
+            Task.FromResult<IReadOnlyDictionary<int, string>>(new Dictionary<int, string> { [Requester] = "Ana Reyes", [MedicalOfficer] = "Dr. Cruz" });
 
         public Task<IReadOnlyList<ApproverRole>> ApproverRolesAsync(CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<ApproverRole>>(
                 [new ApproverRole(SystemRoles.Administrator, "Administrator"), new ApproverRole(SystemRoles.MedicalOfficer, "Medical Officer")]);
+
+        public Task<IReadOnlyList<string>> UserApproverRolesAsync(int userId, CancellationToken cancellationToken)
+        {
+            RolesAskedFor = userId;
+            return Task.FromResult<IReadOnlyList<string>>(["Administrator", "Medical Officer"]);
+        }
     }
 
     private sealed class FakeStorage : IFileStorage

@@ -5,7 +5,13 @@ namespace ImmunoCare.Application.MedicalRequests;
 
 /// <summary>One stored status transition, as the workflow reads it.</summary>
 /// <param name="ChangedBy">The user who made the change; null for system changes and when not read.</param>
-public sealed record StatusChangeView(MedicalRequestStage? FromStatus, MedicalRequestStage ToStatus, DateTimeOffset ChangedAt, int? ChangedBy = null);
+/// <param name="Note">The note, or a rejection's reason; null when there is none or it wasn't read.</param>
+public sealed record StatusChangeView(
+    MedicalRequestStage? FromStatus,
+    MedicalRequestStage ToStatus,
+    DateTimeOffset ChangedAt,
+    int? ChangedBy = null,
+    string? Note = null);
 
 /// <summary>A workflow milestone: completed once the request has reached <see cref="ReachedAt"/>.</summary>
 /// <param name="Key">The browser's text key, e.g. <c>clinic-scheduled</c>. Never rename one.</param>

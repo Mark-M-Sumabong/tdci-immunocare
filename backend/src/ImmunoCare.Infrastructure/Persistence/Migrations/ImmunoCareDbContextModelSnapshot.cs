@@ -1465,6 +1465,9 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<Guid?>("IdempotencyKey")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("MedicalRequestId")
                         .HasColumnType("integer");
 
@@ -1486,6 +1489,11 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ClientId", "MedicalRequestId", "ChangedAt");
+
+                    b.HasIndex("ClientId", "MedicalRequestId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("IX_MedicalRequestStatusHistory_IdempotencyKey")
+                        .HasFilter("\"IdempotencyKey\" IS NOT NULL");
 
                     b.ToTable("MedicalRequestStatusHistory", null, t =>
                         {

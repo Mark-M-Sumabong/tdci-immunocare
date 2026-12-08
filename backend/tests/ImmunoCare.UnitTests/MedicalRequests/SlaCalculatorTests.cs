@@ -178,4 +178,44 @@ public sealed class SlaCalculatorTests
             SlaStatus.NotApplicable,
             SlaCalculator.Calculate(new SlaFacts(stage, null, null, null, 5), Calendar, At(12, 20, 9)).Status);
     }
+
+    // ---- Elapsed (section 9, A5) ----
+
+    [Fact]
+    public void WhileOpen_ElapsedIsTheTargetLessWhatRemains()
+    {
+        // The window starts Tue 8 December; on Wed 9 December at noon 3.5 days remain.
+        var sla = Calculate(MedicalRequestStage.Approved, At(12, 9, 12));
+
+        Assert.Equal(new SlaRemaining(3.5m, false), sla.Remaining);
+        Assert.Equal(1.5m, sla.ElapsedDays);
+    }
+
+    [Fact]
+    public void OnTheApprovalDay_NothingHasElapsed() =>
+        Assert.Equal(0m, Calculate(MedicalRequestStage.Approved, At(12, 7, 12)).ElapsedDays);
+
+    [Fact]
+    public void WhenOverdue_ElapsedIsTheTargetPlusTheTimeOverdue()
+    {
+        // Due at the end of Mon 14 December; Wed 16 December 06:00 is 1.25 working days later.
+        var sla = Calculate(MedicalRequestStage.Scheduled, At(12, 16, 6));
+
+        Assert.Equal(new SlaRemaining(1.2m, true), sla.Remaining);
+        Assert.Equal(6.2m, sla.ElapsedDays);
+    }
+
+    [Fact]
+    public void WhenCompleted_ElapsedRunsFromTheWindowStartToCompletion_RoundedDown()
+    {
+        Assert.Equal(3.7m, Calculate(MedicalRequestStage.Completed, At(12, 20, 9), completedAt: At(12, 11, 18)).ElapsedDays);
+        Assert.Equal(0m, Calculate(MedicalRequestStage.Completed, At(12, 20, 9), completedAt: At(12, 7, 15)).ElapsedDays);
+    }
+
+    [Theory]
+    [InlineData(MedicalRequestStage.PendingApproval)]
+    [InlineData(MedicalRequestStage.Rejected)]
+    [InlineData(MedicalRequestStage.Cancelled)]
+    public void BeforeApproval_OrWhenEnded_NothingIsElapsed(MedicalRequestStage stage) =>
+        Assert.Null(Calculate(stage, At(12, 9, 12)).ElapsedDays);
 }

@@ -14,6 +14,8 @@ namespace ImmunoCare.Application.MedicalRequests;
 /// <param name="SubmittedBy">Who submitted it; null for drafts and older data.</param>
 /// <param name="PurposeSlaTargetWorkingDays">The purpose's SLA target; null uses the default.</param>
 /// <param name="PackageTurnaroundWorkingDays">The package's typical turnaround, for the estimated completion.</param>
+/// <param name="Schedule">The requested appointment's other details, for the Approved layout.</param>
+/// <param name="Version">The request's concurrency token (frame change F1).</param>
 public sealed record RequestDetailData(
     int Id,
     MedicalRequestStage Stage,
@@ -39,7 +41,12 @@ public sealed record RequestDetailData(
     int? PackageTurnaroundWorkingDays,
     DateTimeOffset? CompletedAt,
     string? ReadinessSnapshot,
-    IReadOnlyList<StatusChangeView> History);
+    IReadOnlyList<StatusChangeView> History,
+    RequestedScheduleData? Schedule = null,
+    uint Version = 0);
+
+/// <summary>The requested appointment beyond its clinic name and date (section 9.4, <c>requestedSchedule</c>).</summary>
+public sealed record RequestedScheduleData(string? ClinicAddress, string? ClinicCity, TimeOnly? StartTime, string? TimeZoneId, string? PackageName);
 
 public sealed record CrewSummaryData(int Id, string FamilyName, string GivenName, string EmployeeNumber, string Position, bool IsActive);
 
@@ -48,6 +55,9 @@ public sealed record ApproverRole(string Code, string Name);
 
 /// <summary>An attachment included in the request at submission (decision 5).</summary>
 public sealed record InitialDocumentView(int Id, string FileName, string DocumentType, string ContentType, long SizeBytes);
+
+/// <summary>An included attachment as the store reads it, with when it was uploaded (section 9, A3).</summary>
+public sealed record RequestDocumentData(int Id, string FileName, string DocumentType, string ContentType, long SizeBytes, DateTimeOffset UploadedAt);
 
 /// <summary>An included attachment's stored file. The storage key never leaves the server.</summary>
 public sealed record IncludedDocumentFile(int Id, string FileName, string ContentType, long SizeBytes, string StorageKey);
@@ -62,7 +72,7 @@ public interface IRequestDetailStore
     Task<RequestDetailData?> FindAsync(int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken);
 
     /// <summary>The attachments marked "Include in request", in upload order. Call only for a request <see cref="FindAsync"/> returned.</summary>
-    Task<IReadOnlyList<InitialDocumentView>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<RequestDocumentData>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken);
 
     /// <summary>One of those attachments; null when it isn't one of them. Call only for a request <see cref="FindAsync"/> returned.</summary>
     Task<IncludedDocumentFile?> IncludedAttachmentAsync(int requestId, int attachmentId, CancellationToken cancellationToken);
@@ -72,6 +82,9 @@ public interface IRequestDetailStore
 
     /// <summary>The client's roles holding <c>medical-requests.approve</c>.</summary>
     Task<IReadOnlyList<ApproverRole>> ApproverRolesAsync(CancellationToken cancellationToken);
+
+    /// <summary>The names of the user's own roles in the client that hold <c>medical-requests.approve</c>, Administrator included.</summary>
+    Task<IReadOnlyList<string>> UserApproverRolesAsync(int userId, CancellationToken cancellationToken);
 }
 
 /// <summary>The current client's working calendar (time zone and holidays).</summary>
@@ -139,7 +152,8 @@ public sealed record RequestDetailView(
     SlaView Sla,
     IReadOnlyList<MilestoneView> Milestones,
     IReadOnlyList<RequestAction> AllowedActions,
-    IReadOnlyList<string> VisibleTabs);
+    IReadOnlyList<string> VisibleTabs,
+    uint Version);
 
 /// <summary>A draft's answer: only enough for the client to open it in the wizard.</summary>
 public sealed record DraftReferenceView(
@@ -181,16 +195,6 @@ public sealed record InformationAtCreationView(
     string SlaStartsAt,
     SlaStatus SlaStatus,
     DateOnly? EstimatedCompletion);
-
-/// <param name="CrewMemberId">The crew member, as the access log's subject; not sent.</param>
-public sealed record RequestOverviewView(
-    CreationDetailsView Creation,
-    InitiationSummaryView Initiation,
-    IReadOnlyList<OverviewTimelineItem> Timeline,
-    InformationAtCreationView InformationAtCreation,
-    IReadOnlyList<InitialDocumentView> InitialDocuments,
-    NextActionView NextAction,
-    [property: JsonIgnore] int CrewMemberId);
 
 /// <summary>The detail page's queries. Pure reads: the API writes the access log (decision 7).</summary>
 public interface IRequestDetails
@@ -240,12 +244,19 @@ public sealed class RequestDetailService(
             return null;
         }
 
+        // Only what the status's layout shows is read.
+        var layout = OverviewLayouts.For(data.Stage);
         var calendar = await calendars.GetAsync(cancellationToken);
-        var documents = await store.IncludedAttachmentsAsync(data.Id, cancellationToken);
+        IReadOnlyList<RequestDocumentData> documents = OverviewBuilder.NeedsDocuments(layout)
+            ? await store.IncludedAttachmentsAsync(data.Id, cancellationToken)
+            : [];
         var actorIds = data.History.Where(h => h.ChangedBy is not null).Select(h => h.ChangedBy!.Value).Distinct().ToList();
         var names = actorIds.Count == 0 ? new Dictionary<int, string>() : await store.UserNamesAsync(actorIds, cancellationToken);
         var approverRoles = ApproverRoleNames(await store.ApproverRolesAsync(cancellationToken));
-        return RequestDetailBuilder.Overview(data, viewer, calendar, clock.GetUtcNow(), documents, names, approverRoles);
+        IReadOnlyList<string> deciderRoles = OverviewBuilder.NeedsDeciderRoles(layout) && OverviewBuilder.Decider(data) is { } decider
+            ? await store.UserApproverRolesAsync(decider, cancellationToken)
+            : [];
+        return OverviewBuilder.Build(new OverviewFacts(data, viewer, calendar, clock.GetUtcNow(), documents, names, approverRoles, deciderRoles));
     }
 
     public async Task<AttachmentContent?> GetDocumentAsync(int requestId, int attachmentId, CancellationToken cancellationToken)
@@ -282,7 +293,7 @@ public sealed class RequestDetailService(
 
         var viewer = new RequestViewerContext(
             IsCreator: data.CreatedBy == userId,
-            IsSubmitter: data.SubmittedBy == userId,
+            IsSubmitter: (data.SubmittedBy ?? data.CreatedBy) == userId,
             CanCreate: permissions.Has(Permissions.MedicalRequestsCreate),
             CanApprove: canApprove,
             CanViewAudit: permissions.Has(Permissions.AuditView));
@@ -297,7 +308,7 @@ public sealed class RequestDetailService(
             .ToList();
 }
 
-/// <summary>Turns the store's facts into the views. Pure, so it is tested without a database or a clock.</summary>
+/// <summary>Turns the store's facts into the frame and the shared parts of the Overview (<see cref="OverviewBuilder"/>). Pure.</summary>
 public static class RequestDetailBuilder
 {
     public static RequestDetailView Detail(RequestDetailData data, RequestViewerContext viewer, WorkingCalendar calendar, DateTimeOffset now)
@@ -320,49 +331,8 @@ public static class RequestDetailBuilder
             SlaView.From(sla),
             milestones,
             RequestActionPolicy.Allowed(data.Stage, viewer),
-            RequestDetailTabs.Visible(viewer));
-    }
-
-    public static RequestOverviewView Overview(
-        RequestDetailData data,
-        RequestViewerContext viewer,
-        WorkingCalendar calendar,
-        DateTimeOffset now,
-        IReadOnlyList<InitialDocumentView> documents,
-        IReadOnlyDictionary<int, string> userNames,
-        IReadOnlyList<string> approverRoles)
-    {
-        var sla = Sla(data, calendar, now);
-        var creation = new CreationDetailsView(
-            data.SubmissionNumber ?? data.DraftNumber,
-            data.RequestedAt,
-            data.RequestingUnit,
-            new RequestTypeView(data.RequestType, data.RequestTypeOtherText),
-            data.Purpose.Name,
-            data.Deployment?.VesselName,
-            data.Priority,
-            data.CoverageType is { } type ? new CoverageView(type, data.CompanySharePercent) : null);
-
-        var initiation = new InitiationSummaryView(
-            InitiationSummary.Callout(data.Stage, data.Purpose.Name, approverRoles),
-            InitiationSummary.Checklist(SubmissionReadinessSnapshot.FromJson(data.ReadinessSnapshot), data.Stage, data.History));
-
-        var information = new InformationAtCreationView(
-            data.Purpose.Name,
-            Target(data, calendar),
-            sla.TargetWorkingDays,
-            "approval",
-            sla.Status,
-            EstimatedCompletion(data, sla, calendar));
-
-        return new RequestOverviewView(
-            creation,
-            initiation,
-            Timeline(data, userNames),
-            information,
-            documents,
-            NextActionResolver.Resolve(data.Stage, viewer, approverRoles, data.AppointmentDate, data.ClinicName),
-            data.Crew.Id);
+            RequestDetailTabs.Visible(viewer),
+            data.Version);
     }
 
     /// <summary>The timeline card: the workflow milestones with who did each and the card's wording of their state.</summary>
@@ -428,7 +398,7 @@ public static class RequestDetailBuilder
         return sla.DueDate;
     }
 
-    private static TargetCompletionView Target(RequestDetailData data, WorkingCalendar calendar)
+    public static TargetCompletionView Target(RequestDetailData data, WorkingCalendar calendar)
     {
         var from = data.RequestedAt is { } requested ? calendar.DateOf(requested) : data.TargetCompletionDate;
         return new TargetCompletionView(data.TargetCompletionDate, calendar.WorkingDaysBetween(from, data.TargetCompletionDate));

@@ -522,3 +522,187 @@ Stop the Vite dev server before `npm ci`: on Windows it locks Rolldown's native 
 - The unknown id was checked in the browser (404).
 
 **About the demo data:** the seeded requests have no status history, because they predate it. Their past milestones show as done without dates. For requests past approval with no approval time, the SLA clock starts at submission (`Sla.cs`), so most of them show as Breached.
+
+## 9. Status-driven Overview and the Approved stage
+
+**Status:** Module 0 approved on 2026-12-08: decisions A1–A6 and frame change F1 as proposed (including the 403 for `own-request`), plus the rejection-reason warning in A6.
+
+### 9.1 Audit of the repository (2026-12-08)
+
+| Needed | What the repository has | Used as |
+|---|---|---|
+| The `PendingApproval → Approved / Rejected` transitions | Allowed in `MedicalRequest.CanTransition` (Module 1). No command, endpoint or button. | A1, A4 |
+| Who approved, when, with what note | `MedicalRequestStatusHistory` has `ChangedBy`, `ChangedAt` and a `Note` (max 500). It is append-only. | A1 |
+| Idempotency | Submission keeps its key on the request (`SubmissionIdempotencyKey`). There is nothing for later transitions. | A1 |
+| Concurrency token | `MedicalRequests.Version` (`xmin`). The page frame doesn't send it. | Frame change F1 |
+| Locking and outbox | Submission locks the row (`FOR UPDATE`) in a transaction, and writes the outbox message and the change history in the same save | Reused |
+| Approvers | `medical-requests.approve`, held by Administrator and Medical Officer. There is no other user in the developer database. | A4 |
+| Attachment stage | None. Attachments are locked at submission, so every existing attachment is from request creation. | A3 |
+| SLA elapsed time | Not calculated. `SlaCalculator` gives the start, due date and remaining time. | A5 |
+| Clinic for the requested schedule | `Clinic` has `Name`, `City`, `Address`, `Phone`, `Email` and `TimeZoneId`. The request keeps `AppointmentDate`, `AppointmentStartTime` and `AppointmentTimeZoneId`. | The `requestedSchedule` section |
+| The Overview | A fixed object with six parts (section 3.2) | A2 |
+
+### 9.2 Decisions to approve
+
+**A1. Where approval data lives: the status history, plus one new column.**
+- The approver and the time come from the history row of the transition (`ChangedBy`, `ChangedAt`). The note or rejection reason goes in that row's existing `Note`.
+- The history stays append-only, because the row is written once, at the transition.
+- **New:** a nullable `MedicalRequestStatusHistory.IdempotencyKey` (uuid), unique per client and request when set.
+  - A retry with the same key finds that row and answers the same result again.
+  - The Clinic Scheduled task's confirmation (and any later transition) can reuse it.
+- **Rejected alternative:** a `MedicalRequestDecisions` table. It would repeat what the history already records.
+
+**A2. The section contract.**
+- **The response:** `GET /{id}/overview` answers `{ "layout": "<name>", "sections": [ { "type": "<type>", "data": { … } } ] }`.
+- **Type names** are constants in one place on the server (`OverviewSectionTypes`) and a union type in the frontend. This document lists them (9.4). A unit test checks that every type a layout uses is in that list.
+- **Layouts (9.5):** PendingApproval, Approved and Rejected. **Every other status** (Scheduled, InProgress, ForReview, Completed, Cancelled) **uses the PendingApproval layout**, which is what they show today.
+- **PendingApproval stays identical:**
+  - Each of today's six parts becomes one section, with **exactly the same data shape** (section 3.2).
+  - A unit test captures today's overview for fixed facts before the refactor, and compares it with the PendingApproval sections afterwards.
+  - Module 5 compares screenshots from before and after.
+
+**A3. Stage documents: everything up to the current stage, each with its stage.**
+- "Documents at this Stage" lists every included attachment up to now. Each one carries the stage it belongs to and when it was uploaded. This matches the Clinic Scheduled mockup, which still shows the creation documents.
+- **No stage column in this task:** every attachment so far is from request creation (`request-creation`).
+- The column is added in the Clinic Scheduled task. That task uploads the first document after submission, the appointment confirmation, with stage `clinic-scheduling`. Existing rows then get `request-creation`.
+
+**A4. Allowed actions: approve and reject.**
+- **Approve and Reject** are allowed when all of these hold:
+  - the status is PendingApproval;
+  - the viewer has `medical-requests.approve`;
+  - the viewer isn't the submitter: `SubmittedBy`, or `CreatedBy` for older data without one.
+- No new permission codes and no grants.
+
+The full matrix after this task:
+
+| Status | Edit | Approve / Reject | Escalate | Cancel |
+|---|---|---|---|---|
+| PendingApproval | the creator, with `create` | an approver who didn't submit it | the creator (with `create`), or an approver | the same as Escalate |
+| Approved | — | — | the same as above | the same as above |
+| Scheduled | — | — | the same | the same |
+| InProgress, ForReview | — | — | the same | — |
+| Completed, Rejected, Cancelled | — | — | — | — |
+
+- **Header order:** Edit Request, Approve, Reject, Escalate, Cancel.
+- **The submitter trying to approve their own request** answers `403` with code `own-request`. It is logged as `access.denied` (detail `request {id}: approve refused, own-request`), separately from the attempt.
+  - This differs from the task, which said 409. 403 is the answer for "not allowed", and only the status and version problems are conflicts.
+
+**A5. Elapsed time.**
+- **Counting:** working time, with the same calendar and rules as Remaining (decision 2). It runs from the start of the SLA window, which is the start of the first working day after approval, because the approval day doesn't count.
+- **Before approval:** none ("Starts at approval").
+- **Open and not yet due:** elapsed = target − remaining, so the two always add up to the target, both with one decimal.
+- **Overdue:** elapsed = target + overdue.
+- **Completed:** the working time from the window start to completion, rounded down to one decimal.
+- **Rejected or Cancelled:** none.
+- **Older data without an approval time:** the same fallback as the SLA (the submission time).
+
+**A6. The layouts.**
+- **Approved and Rejected:** as in the task (9.5).
+- **Approval Details' "approver role":** the approving user's own roles in the client that hold `medical-requests.approve`, Administrator included, because it is a fact about who approved.
+- **The Next Action for Approved** (`awaiting-clinic-scheduling`): its params gain the requested clinic's name and date. Its texts become "Clinic Scheduling" and "Waiting for the clinic to confirm the appointment at {clinic} on {date}."
+- **The Reject dialog** shows under the reason: "Don't include medical details in the reason." The requester and anyone who can open the request will see it, and it is kept in the append-only history.
+- **The Next Action for PendingApproval** stays the same, except for approvers: the "It's your turn… coming soon" note is replaced by the **Approve** and **Reject** buttons. This is the only visible change to the Pending Approval page, as the task asks.
+
+**Frame change F1 (needs approval):** `GET /{id}` gains `"version"`, the concurrency token the dialogs send. `allowedActions` can now include `approve` and `reject`. Both are additions; nothing else in the frame changes.
+
+### 9.3 Endpoints
+
+Both endpoints:
+- require `[RequirePermission(medical-requests.approve)]` and the visibility rule (decision 8);
+- need the header `Idempotency-Key: <uuid>`.
+
+**Requests**
+
+| Endpoint | Body |
+|---|---|
+| `POST /api/medical-requests/{id}/approve` | `{ "version": 123, "note": "optional, at most 500 characters" }` |
+| `POST /api/medical-requests/{id}/reject` | `{ "version": 123, "reason": "required, 1–500 characters" }` |
+
+**200:** `{ "id": 1950, "status": "Approved", "version": 124 }` (or `"Rejected"`). The client then reloads the frame and the Overview.
+- A replay with the same key and the same decision answers the same body.
+- **One transaction:**
+  - lock the row;
+  - check the key, then the status, the four-eyes rule and the version;
+  - write the transition with its history row (note or reason, plus the key);
+  - write the outbox event;
+  - save; the change history is written in the same save.
+
+**Errors**
+
+| Status | When |
+|---|---|
+| `400` | Field errors: `reason` missing or too long, `note` too long, `version` missing. Code `idempotency-key` when the header is missing or isn't a uuid. |
+| `403` | No `medical-requests.approve` (`access.denied`, by the filter). Code `own-request` (A4). |
+| `404` | The viewer can't open the request, or it doesn't exist |
+| `409` | `not-pending-approval` (the body includes the current `status`), `stale-version`, or `idempotency-key-reused` (the key was used for the other decision) |
+
+**Outbox:** written in the same transaction, ids only. `TODO(clinic-integration)` moves onto `MedicalRequestApproved`.
+
+| Event | Payload |
+|---|---|
+| `MedicalRequestApproved` | `{ requestId, clientId, crewMemberId, approvedBy, approvedAt }` |
+| `MedicalRequestRejected` | `{ requestId, clientId, crewMemberId, rejectedBy, rejectedAt }` |
+
+### 9.4 Section types
+
+**Today's six cards, with unchanged data (section 3.2):**
+
+| Type | Data |
+|---|---|
+| `creationDetails` | `creation` |
+| `initiationSummary` | `initiation` |
+| `requestTimeline` | `{ "items": timeline }` |
+| `informationAtCreation` | `informationAtCreation` |
+| `initialDocuments` | `{ "documents": initialDocuments }` |
+| `nextAction` | `nextAction` |
+
+**New:**
+
+```json
+{ "type": "approvalDetails", "data": {
+    "approvedAt": "2026-12-09T02:15:00Z", "approvedBy": "Reyes, Ana", "approverRoles": ["Medical Officer"], "note": null } }
+
+{ "type": "requestedSchedule", "data": {
+    "clinic": { "name": "WellCare Medical Clinic", "address": "2206 Taft Ave.", "city": "Pasay City" },
+    "date": "2026-12-15", "startTime": "10:15", "timeZoneId": "Asia/Manila", "packageName": "PEME Standard",
+    "status": "requested" } }
+
+{ "type": "slaTurnaround", "data": {
+    "status": "OnTrack", "targetWorkingDays": 5, "elapsedDays": 1.8, "remaining": { "days": 3.2, "overdue": false },
+    "startedAt": "2026-12-09T02:15:00Z", "dueDate": "2026-12-16" } }
+
+{ "type": "stageDocuments", "data": { "documents": [
+    { "id": 77, "fileName": "Crew Information Sheet.pdf", "documentType": "Crew Information Sheet",
+      "contentType": "application/pdf", "sizeBytes": 407, "stage": "request-creation", "uploadedAt": "2026-12-07T10:20:00Z" } ] } }
+
+{ "type": "rejectionDetails", "data": {
+    "rejectedAt": "2026-12-09T02:15:00Z", "rejectedBy": "Reyes, Ana", "reason": "Wrong purpose: this crew member needs a periodic exam." } }
+```
+
+**Field notes**
+- **`approvedBy` / `rejectedBy`:** the user's display name, or null when that user no longer exists.
+- **`elapsedDays` and `remaining`:** follow A5. Either can be null.
+- **`stageDocuments`:** downloads use the existing audited content endpoint.
+
+### 9.5 Layouts (three across, in two rows)
+
+| Layout | Sections, in order |
+|---|---|
+| PendingApproval (and every status without its own layout) | `creationDetails`, `initiationSummary`, `requestTimeline`, `informationAtCreation`, `initialDocuments`, `nextAction` |
+| Approved | `approvalDetails`, `requestedSchedule`, `requestTimeline`, `slaTurnaround`, `stageDocuments`, `nextAction` |
+| Rejected | `creationDetails`, `initiationSummary`, `requestTimeline`, `informationAtCreation`, `initialDocuments`, `rejectionDetails` |
+
+In the Rejected layout, `rejectionDetails` takes the Next Action card's place, and the Initiation Summary's callout says the request was rejected. There are no header actions.
+
+### 9.6 Implementation notes
+
+**Module 1 (Domain and Application):**
+- **Domain:** `MedicalRequest.Approve` and `Reject` check the status, the four-eyes rule (`Submitter` = `SubmittedBy ?? CreatedBy`), the key and the text length. They write the history row with the note or reason and the key.
+- **Decisions:** `RequestDecisionService` runs the checks in the 9.3 order. Field errors are answered before the row is locked.
+  - A replay answers the status the key set and the request's current version.
+  - Outbox payloads carry ids only, never the note or reason.
+- **Overview:** `OverviewSectionTypes`, `OverviewLayouts` (config) and `OverviewBuilder` (one builder per section) build it. The service reads documents and the approver's roles only when the layout shows them.
+- **Elapsed:** on the approval day the remaining time can exceed the target, because the rest of that day is counted. Elapsed is then 0, never negative.
+- **`requestedSchedule.startTime`** is sent as `HH:mm`, as in 9.4.
+- **The `IdempotencyKey` column and its migration** (`ApprovalDecision`) were moved forward from Module 2. Without them the model has a pending change and the database tests can't run.
+- **The regression:** `OverviewBaseline.json` holds the overview captured before the refactor, for fixed facts, in four statuses, as the requester and as an approver. `OverviewBuilderTests.TodaysCards_AreUnchanged` compares the sections with it. For Rejected it compares the first five cards.
