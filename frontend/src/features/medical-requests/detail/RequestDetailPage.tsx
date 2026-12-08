@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import {
   ArrowLeft,
+  CalendarCheck,
+  CalendarClock,
   CalendarDays,
   Check,
   CircleAlert,
@@ -15,6 +17,7 @@ import {
   Ship,
   Stethoscope,
   TriangleAlert,
+  Upload,
   X,
   XCircle,
 } from 'lucide-react'
@@ -41,10 +44,15 @@ import {
   type RequestDecision,
   type RequestDetail,
   type RequestTabId,
+  type StageDocument,
+  type StageDocumentUploaded,
 } from '../types/requestDetail.ts'
+import { ConfirmScheduleDialog } from './ConfirmScheduleDialog.tsx'
 import { DecisionDialog } from './DecisionDialog.tsx'
 import { dt, milestoneLabel, remainingText, slaLabel, slaTone } from './detailText.ts'
 import { OverviewTab } from './OverviewTab.tsx'
+import { RescheduleDialog } from './RescheduleDialog.tsx'
+import { UploadDocumentDialog } from './UploadDocumentDialog.tsx'
 import { useRequestFrame, useRequestOverview } from './useRequestDetail.ts'
 import './RequestDetailPage.css'
 
@@ -88,21 +96,44 @@ export function RequestDetailPage({ id, tab, onOpenDraft, service = apiRequestDe
   const overview = useRequestOverview(id, detail !== null && activeTab === 'overview', service)
   const [comingSoon, setComingSoon] = useState<RequestAction | null>(null)
   const [deciding, setDeciding] = useState<RequestDecision | null>(null)
-  const [decided, setDecided] = useState<DecisionResult | null>(null)
-  const decisions = detail ? detail.allowedActions.filter((action): action is RequestDecision => action === 'approve' || action === 'reject') : []
+  const [scheduling, setScheduling] = useState<SchedulingDialog | null>(null)
+  const [done, setDone] = useState<Done | null>(null)
 
-  // Approve and Reject open their dialog; every other action is still "coming soon".
-  const selectAction = (action: RequestAction) => (action === 'approve' || action === 'reject' ? setDeciding(action) : setComingSoon(action))
+  // Approve, Reject and the scheduling actions open their dialogs; Edit, Escalate and Cancel are still "coming soon".
+  const selectAction = (action: RequestAction) => {
+    switch (action) {
+      case 'approve':
+      case 'reject':
+        setDeciding(action)
+        break
+      case 'confirm-schedule':
+      case 'reschedule':
+      case 'upload-document':
+        setScheduling(action)
+        break
+      default:
+        setComingSoon(action)
+    }
+  }
   // After a decision (or a conflict) the frame and the Overview load again, keeping the page on screen meanwhile.
   const reload = () => {
     frame.refresh()
     overview.refresh()
   }
-  const onDecided = (result: DecisionResult) => {
+  const finish = (next: Done) => {
     setDeciding(null)
-    setDecided(result)
+    setScheduling(null)
+    setDone(next)
     reload()
   }
+  const onDecided = (result: DecisionResult) => finish({ kind: result.status === 'Rejected' ? 'rejected' : 'approved' })
+  // The uploads a confirmation can be linked to: this request's clinic-scheduling documents, as the Overview shows them.
+  const confirmations: StageDocument[] =
+    overview.state.kind === 'loaded'
+      ? overview.state.value.sections.flatMap((section) =>
+          section.type === 'stageDocuments' ? section.data.documents.filter((document) => document.stage === 'clinic-scheduling') : [],
+        )
+      : []
   const printedAt = usePrintTime()
 
   const breadcrumbs = [
@@ -148,12 +179,9 @@ export function RequestDetailPage({ id, tab, onOpenDraft, service = apiRequestDe
         </div>
       ) : detail ? (
         <>
-          {decided ? (
+          {done ? (
             <div className="print-hidden">
-              <SuccessBanner
-                title={dt(`decision.done.${decided.status === 'Rejected' ? 'rejected' : 'approved'}.title`)}
-                message={dt(`decision.done.${decided.status === 'Rejected' ? 'rejected' : 'approved'}.message`)}
-              />
+              <SuccessBanner title={doneText(done, 'title')} message={doneText(done, 'message')} />
             </div>
           ) : null}
           <RequestSummary detail={detail} />
@@ -170,8 +198,8 @@ export function RequestDetailPage({ id, tab, onOpenDraft, service = apiRequestDe
               state={overview.state}
               onRetry={overview.retry}
               service={service}
-              decisions={decisions}
-              onDecide={setDeciding}
+              actions={detail.allowedActions}
+              onAction={selectAction}
             />
           ) : (
             <Panel title={dt(`tabs.${activeTab}`)}>
@@ -216,6 +244,42 @@ export function RequestDetailPage({ id, tab, onOpenDraft, service = apiRequestDe
         />
       ) : null}
 
+      {scheduling === 'confirm-schedule' && detail ? (
+        <ConfirmScheduleDialog
+          requestId={id}
+          requestNumber={detail.requestNumber}
+          version={detail.version}
+          confirmations={confirmations}
+          service={service}
+          onClose={() => setScheduling(null)}
+          onConfirmed={() => finish({ kind: 'confirmed' })}
+          onChanged={reload}
+        />
+      ) : null}
+
+      {scheduling === 'reschedule' && detail ? (
+        <RescheduleDialog
+          requestId={id}
+          requestNumber={detail.requestNumber}
+          version={detail.version}
+          service={service}
+          onClose={() => setScheduling(null)}
+          onRescheduled={() => finish({ kind: 'rescheduled' })}
+          onChanged={reload}
+        />
+      ) : null}
+
+      {scheduling === 'upload-document' && detail ? (
+        <UploadDocumentDialog
+          requestId={id}
+          requestNumber={detail.requestNumber}
+          service={service}
+          onClose={() => setScheduling(null)}
+          onUploaded={(document) => finish({ kind: 'uploaded', document })}
+          onChanged={reload}
+        />
+      ) : null}
+
       {comingSoon ? (
         <Dialog
           title={dt('actions.comingSoonTitle', { action: dt(`actions.${comingSoon}`) })}
@@ -231,6 +295,25 @@ export function RequestDetailPage({ id, tab, onOpenDraft, service = apiRequestDe
       ) : null}
     </div>
   )
+}
+
+type SchedulingDialog = Extract<RequestAction, 'confirm-schedule' | 'reschedule' | 'upload-document'>
+
+/** What the last dialog did, for the success banner. */
+type Done =
+  | { kind: 'approved' | 'rejected' | 'confirmed' | 'rescheduled' }
+  | { kind: 'uploaded'; document: StageDocumentUploaded }
+
+function doneText(done: Done, part: 'title' | 'message'): string {
+  switch (done.kind) {
+    case 'approved':
+    case 'rejected':
+      return dt(`decision.done.${done.kind}.${part}`)
+    case 'uploaded':
+      return dt(`scheduling.done.uploaded.${part}`, { name: done.document.fileName })
+    default:
+      return dt(`scheduling.done.${done.kind}.${part}`)
+  }
 }
 
 /**
@@ -261,10 +344,20 @@ function HeaderMeta({ detail }: { detail: RequestDetail }) {
   )
 }
 
-const ACTION_ICONS: Record<RequestAction, typeof Pencil> = { edit: Pencil, approve: Check, reject: X, escalate: TriangleAlert, cancel: XCircle }
+const ACTION_ICONS: Record<RequestAction, typeof Pencil> = {
+  edit: Pencil,
+  approve: Check,
+  reject: X,
+  'confirm-schedule': CalendarCheck,
+  reschedule: CalendarClock,
+  'upload-document': Upload,
+  escalate: TriangleAlert,
+  cancel: XCircle,
+}
 
 /**
- * The viewer's allowed actions, in a fixed order (section 9.2, A4). Approve and Reject open their dialogs.
+ * The viewer's allowed actions, in a fixed order (section 9.2, A4). Approve, Reject, Confirm Schedule, Reschedule and
+ * Upload Document open their dialogs.
  * TODO(actions): Edit, Escalate and Cancel open "coming soon" until their flows are built.
  */
 function HeaderActions({ actions, onSelect }: { actions: RequestAction[]; onSelect: (action: RequestAction) => void }) {
@@ -277,7 +370,7 @@ function HeaderActions({ actions, onSelect }: { actions: RequestAction[]; onSele
           <button
             key={action}
             type="button"
-            className={`button${action === 'approve' ? ' button--primary' : action === 'cancel' || action === 'reject' ? ' request-detail__action--danger' : ''}`}
+            className={`button${action === 'approve' || action === 'confirm-schedule' ? ' button--primary' : action === 'cancel' || action === 'reject' ? ' request-detail__action--danger' : ''}`}
             onClick={() => onSelect(action)}
           >
             <Icon size={16} aria-hidden="true" />

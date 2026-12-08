@@ -460,7 +460,7 @@ public sealed class ClinicSchedulingTests(TestDatabase database) : IAsyncLifetim
 
         ScheduleOptionsResult Options(IServiceProvider provider, params string[] granted) => new ScheduleOptionsService(
                 provider.GetRequiredService<IScheduleOptionsStore>(), provider.GetRequiredService<IClinicScheduleStore>(),
-                provider.GetRequiredService<ICurrentUser>(), new Granted(granted), new SchedulingSettings(), TimeProvider.System)
+                provider.GetRequiredService<ICurrentUser>(), new Granted(granted), new SchedulingSettings(), new ClinicScheduleSettings(), TimeProvider.System)
             .GetAsync(id, null, null, CancellationToken.None).GetAwaiter().GetResult();
 
         await using (var scope = Demo(schedulerId))

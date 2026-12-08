@@ -40,7 +40,7 @@ public sealed record RescheduleReasonView(string Code, string Name);
 /// <param name="Current">The slot the request holds; null for an older request without one.</param>
 /// <param name="Clinics">Reschedule: every active, accredited clinic offering the request's services. Confirm: empty (only the time can change).</param>
 /// <param name="Reasons">Reschedule: the client's active reasons. Confirm: empty.</param>
-/// <param name="TargetCompletionDate">With the turnaround and joining date: the browser works out the Step 3 warnings, which don't block.</param>
+/// <param name="TargetCompletionDate">With the turnaround, joining date and minimum days before joining: the browser works out the Step 3 warnings, which don't block.</param>
 public sealed record ScheduleOptionsView(
     int RequestId,
     string Action,
@@ -53,6 +53,7 @@ public sealed record ScheduleOptionsView(
     DateOnly TargetCompletionDate,
     int? TurnaroundWorkingDays,
     DateOnly? JoiningDate,
+    int MinDaysBeforeJoining,
     int RescheduleCount,
     int MaxReschedules);
 
@@ -115,6 +116,7 @@ public sealed class ScheduleOptionsService(
     ICurrentUser currentUser,
     ICurrentPermissions permissions,
     SchedulingSettings settings,
+    ClinicScheduleSettings scheduleSettings,
     TimeProvider clock) : IScheduleOptions
 {
     public const string NotSchedulable = "not-schedulable";
@@ -245,6 +247,7 @@ public sealed class ScheduleOptionsService(
                 request.WarningFacts.TargetCompletionDate,
                 request.WarningFacts.TurnaroundWorkingDays,
                 joiningDate,
+                scheduleSettings.MinDaysBeforeJoining,
                 request.RescheduleCount,
                 settings.MaxReschedules));
     }

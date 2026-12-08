@@ -41,7 +41,7 @@ public sealed class ScheduleOptionsServiceTests
         }
 
         var service = new ScheduleOptionsService(
-            store, clinics, new FakeUser(Scheduler), new FakePermissions([.. granted]), new SchedulingSettings { MaxReschedules = 3 }, new FixedClock());
+            store, clinics, new FakeUser(Scheduler), new FakePermissions([.. granted]), new SchedulingSettings { MaxReschedules = 3 }, Settings, new FixedClock());
         return (service, clinics, store);
     }
 
@@ -72,8 +72,8 @@ public sealed class ScheduleOptionsServiceTests
 
         Assert.Empty(view.Clinics);
         Assert.Empty(view.Reasons);
-        Assert.Equal((new DateOnly(2026, 3, 31), (int?)4, (DateOnly?)null, 0, 3),
-            (view.TargetCompletionDate, view.TurnaroundWorkingDays, view.JoiningDate, view.RescheduleCount, view.MaxReschedules));
+        Assert.Equal((new DateOnly(2026, 3, 31), (int?)4, (DateOnly?)null, Settings.MinDaysBeforeJoining, 0, 3),
+            (view.TargetCompletionDate, view.TurnaroundWorkingDays, view.JoiningDate, view.MinDaysBeforeJoining, view.RescheduleCount, view.MaxReschedules));
     }
 
     [Fact]

@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react'
 import {
   BadgeCheck,
   CalendarCheck,
@@ -22,16 +21,13 @@ import { InfoCallout } from '../../../components/feedback/InfoCallout.tsx'
 import { StatusBadge } from '../../../components/feedback/StatusBadge.tsx'
 import { VerticalTimeline, type TimelineState, type VerticalTimelineItem } from '../../../components/feedback/VerticalTimeline.tsx'
 import { FileList, FileRow } from '../../../components/files/FileList.tsx'
-import { FilePreviewDialog, type FilePreviewState } from '../../../components/files/FilePreviewDialog.tsx'
 import { formatFileSize } from '../../../components/files/fileSize.ts'
 import { ActionCard } from '../../../components/layout/ActionCard.tsx'
 import { KeyValueCard } from '../../../components/layout/KeyValueCard.tsx'
 import { formatDate, formatMoment, formatTime } from '../create/format.ts'
-import { describeProblem } from '../services/http.ts'
 import type { RequestDetailService } from '../services/requestDetailService.ts'
 import type {
   ApprovalDetails,
-  ContentDisposition,
   CreationDetails,
   InformationAtCreation,
   InitialDocument,
@@ -41,11 +37,10 @@ import type {
   OverviewTimelineItem,
   OverviewTimelineState,
   RejectionDetails,
-  RequestDecision,
+  RequestAction,
   RequestedSchedule,
   RequestOverview,
   SlaTurnaround,
-  StageDocument,
 } from '../types/requestDetail.ts'
 import {
   approverText,
@@ -59,6 +54,8 @@ import {
   slaLabel,
   slaTone,
 } from './detailText.ts'
+import { ClinicScheduleDetailsCard, ScheduledProceduresCard, StageDocumentsCard } from './scheduledCards.tsx'
+import { useDocumentViewer } from './useDocumentViewer.tsx'
 import type { LoadState } from './useRequestDetail.ts'
 
 type OverviewTabProps = {
@@ -66,16 +63,16 @@ type OverviewTabProps = {
   state: LoadState<RequestOverview>
   onRetry: () => void
   service: RequestDetailService
-  /** The decisions the viewer may take (from the frame's allowed actions); shown in the Next Action card. */
-  decisions: RequestDecision[]
-  onDecide: (decision: RequestDecision) => void
+  /** The viewer's allowed actions (from the frame); the cards repeat some of them. */
+  actions: RequestAction[]
+  onAction: (action: RequestAction) => void
 }
 
 /**
  * The Overview tab (medical-request-detail.md, sections 3.2 and 9): the status's layout, one card per section, in
  * the API's order, everything as the API worked it out.
  */
-export function OverviewTab({ requestId, state, onRetry, service, decisions, onDecide }: OverviewTabProps) {
+export function OverviewTab({ requestId, state, onRetry, service, actions, onAction }: OverviewTabProps) {
   if (state.kind === 'loading') {
     return (
       <p className="request-detail__status" role="status">
@@ -106,16 +103,16 @@ export function OverviewTab({ requestId, state, onRetry, service, decisions, onD
   return (
     <div className="request-overview">
       {state.value.sections.map((section) => (
-        <SectionCard key={section.type} section={section} requestId={requestId} service={service} decisions={decisions} onDecide={onDecide} />
+        <SectionCard key={section.type} section={section} requestId={requestId} service={service} actions={actions} onAction={onAction} />
       ))}
     </div>
   )
 }
 
-type SectionCardProps = Pick<OverviewTabProps, 'requestId' | 'service' | 'decisions' | 'onDecide'> & { section: OverviewSection }
+type SectionCardProps = Pick<OverviewTabProps, 'requestId' | 'service' | 'actions' | 'onAction'> & { section: OverviewSection }
 
 /** The section registry: each section type and its card. */
-function SectionCard({ section, requestId, service, decisions, onDecide }: SectionCardProps) {
+function SectionCard({ section, requestId, service, actions, onAction }: SectionCardProps) {
   switch (section.type) {
     case 'creationDetails':
       return <CreationDetailsCard creation={section.data} />
@@ -136,7 +133,7 @@ function SectionCard({ section, requestId, service, decisions, onDecide }: Secti
         />
       )
     case 'nextAction':
-      return <NextActionCard nextAction={section.data} decisions={decisions} onDecide={onDecide} />
+      return <NextActionCard nextAction={section.data} actions={actions} onAction={onAction} />
     case 'approvalDetails':
       return <ApprovalDetailsCard approval={section.data} />
     case 'requestedSchedule':
@@ -144,9 +141,21 @@ function SectionCard({ section, requestId, service, decisions, onDecide }: Secti
     case 'slaTurnaround':
       return <SlaTurnaroundCard sla={section.data} />
     case 'stageDocuments':
-      return <StageDocumentsCard requestId={requestId} documents={section.data.documents} service={service} />
+      return (
+        <StageDocumentsCard
+          requestId={requestId}
+          documents={section.data.documents}
+          service={service}
+          canUpload={actions.includes('upload-document')}
+          onUpload={() => onAction('upload-document')}
+        />
+      )
     case 'rejectionDetails':
       return <RejectionDetailsCard rejection={section.data} />
+    case 'clinicScheduleDetails':
+      return <ClinicScheduleDetailsCard schedule={section.data} />
+    case 'scheduledProcedures':
+      return <ScheduledProceduresCard procedures={section.data.procedures} />
   }
 }
 
@@ -271,8 +280,6 @@ function InformationCard({ information }: { information: InformationAtCreation }
   )
 }
 
-type Preview = { document: InitialDocument; state: FilePreviewState }
-
 type DocumentsCardProps<T extends InitialDocument> = {
   requestId: number
   documents: T[]
@@ -285,77 +292,7 @@ type DocumentsCardProps<T extends InitialDocument> = {
 /** A card of the request's documents, each with View and Download through the audited content endpoint. */
 function DocumentsCard<T extends InitialDocument>({ requestId, documents, service, texts, meta }: DocumentsCardProps<T>) {
   const text = (key: string, options?: Record<string, unknown>) => dt(`overview.documents.${key}`, options)
-  const [preview, setPreview] = useState<Preview | null>(null)
-  const [downloadError, setDownloadError] = useState<string | null>(null)
-
-  // The preview's object URL and request: revoked and aborted when it closes or the tab unmounts.
-  const previewUrl = useRef<string | null>(null)
-  const previewRequest = useRef<AbortController | null>(null)
-  const releasePreview = () => {
-    previewRequest.current?.abort()
-    previewRequest.current = null
-    if (previewUrl.current) {
-      URL.revokeObjectURL(previewUrl.current)
-      previewUrl.current = null
-    }
-  }
-  useEffect(
-    () => () => {
-      previewRequest.current?.abort()
-      if (previewUrl.current) {
-        URL.revokeObjectURL(previewUrl.current)
-      }
-    },
-    [],
-  )
-
-  const fetchFile = async (document: InitialDocument, disposition: ContentDisposition, signal?: AbortSignal) => {
-    const blob = await service.documentContent(requestId, document.id, disposition, signal)
-    // Typed as the API detected it at upload, so the browser shows a PDF as a PDF.
-    return new Blob([blob], { type: document.contentType })
-  }
-
-  const openPreview = (document: InitialDocument) => {
-    releasePreview()
-    const controller = new AbortController()
-    previewRequest.current = controller
-    setPreview({ document, state: { kind: 'loading' } })
-    fetchFile(document, 'inline', controller.signal).then(
-      (blob) => {
-        if (controller.signal.aborted) {
-          return
-        }
-        previewUrl.current = URL.createObjectURL(blob)
-        setPreview({ document, state: { kind: 'ready', url: previewUrl.current } })
-      },
-      () => {
-        if (!controller.signal.aborted) {
-          setPreview({ document, state: { kind: 'error' } })
-        }
-      },
-    )
-  }
-
-  const closePreview = () => {
-    releasePreview()
-    setPreview(null)
-  }
-
-  const download = async (document: InitialDocument) => {
-    setDownloadError(null)
-    try {
-      // Fetched again as a download, so the access log records a download, not a view.
-      const url = URL.createObjectURL(await fetchFile(document, 'attachment'))
-      const link = window.document.createElement('a')
-      link.href = url
-      link.download = document.fileName
-      link.click()
-      // Give the browser a moment to start the download before the URL goes.
-      window.setTimeout(() => URL.revokeObjectURL(url), 10_000)
-    } catch (error) {
-      setDownloadError(text('downloadFailed', { message: describeProblem(error) }))
-    }
-  }
+  const viewer = useDocumentViewer(requestId, service)
 
   return (
     <Panel title={texts.title} icon={<FileText size={18} aria-hidden="true" />}>
@@ -374,7 +311,7 @@ function DocumentsCard<T extends InitialDocument>({ requestId, documents, servic
                   <button
                     type="button"
                     className="button button--small print-hidden"
-                    onClick={() => openPreview(document)}
+                    onClick={() => viewer.view(document)}
                     aria-label={text('view', { name: document.fileName })}
                   >
                     <Eye size={14} aria-hidden="true" />
@@ -383,7 +320,7 @@ function DocumentsCard<T extends InitialDocument>({ requestId, documents, servic
                   <button
                     type="button"
                     className="button button--small print-hidden"
-                    onClick={() => void download(document)}
+                    onClick={() => void viewer.download(document)}
                     aria-label={text('download', { name: document.fileName })}
                   >
                     <Download size={14} aria-hidden="true" />
@@ -395,47 +332,36 @@ function DocumentsCard<T extends InitialDocument>({ requestId, documents, servic
           ))}
         </FileList>
       )}
-      {downloadError ? (
+      {viewer.downloadError ? (
         <p className="request-overview__error" role="alert">
-          {downloadError}
+          {viewer.downloadError}
         </p>
       ) : null}
-      {preview ? (
-        <FilePreviewDialog
-          title={preview.document.fileName}
-          contentType={preview.document.contentType}
-          state={preview.state}
-          texts={{
-            loading: text('preview.loading'),
-            failed: text('preview.failed'),
-            frameTitle: text('preview.frameTitle', { name: preview.document.fileName }),
-            imageAlt: text('preview.imageAlt', { name: preview.document.fileName }),
-            unsupported: text('preview.unsupported'),
-            download: text('preview.download'),
-            close: text('preview.close'),
-          }}
-          onDownload={() => void download(preview.document)}
-          onClose={closePreview}
-        />
-      ) : null}
+      {viewer.dialog}
     </Panel>
   )
 }
 
-type NextActionCardProps = { nextAction: NextAction; decisions: RequestDecision[]; onDecide: (decision: RequestDecision) => void }
+type NextActionCardProps = { nextAction: NextAction; actions: RequestAction[]; onAction: (action: RequestAction) => void }
 
-/** What happens next. An approver who may decide gets Approve and Reject here (A6), as in the page header. */
-function NextActionCard({ nextAction, decisions, onDecide }: NextActionCardProps) {
+/**
+ * What happens next. An approver who may decide gets Approve and Reject here (A6), and someone who may schedule gets
+ * Confirm Schedule (S12), as in the page header.
+ */
+function NextActionCard({ nextAction, actions, onAction }: NextActionCardProps) {
   const { key, params } = nextAction
   const item = (part: 'heading' | 'description', options?: Record<string, unknown>) => dt(`overview.nextAction.items.${key}.${part}`, options)
   const scheduled = params.appointmentDate && params.clinicName ? { date: formatDate(params.appointmentDate), clinic: params.clinicName } : null
   const description =
-    key === 'examination-scheduled' || key === 'awaiting-clinic-scheduling'
-      ? scheduled
-        ? item('description', scheduled)
-        : dt('overview.nextAction.scheduleUnknown')
-      : item('description', { approvers: approverText(params.approverRoles) })
+    key === 'proceed-to-examination' && scheduled
+      ? item('description', { ...scheduled, purpose: params.purpose ?? '', time: params.startTime ? formatTime(params.startTime) : '' })
+      : key === 'examination-scheduled' || key === 'awaiting-clinic-scheduling' || key === 'proceed-to-examination'
+        ? scheduled
+          ? item('description', scheduled)
+          : dt('overview.nextAction.scheduleUnknown')
+        : item('description', { approvers: approverText(params.approverRoles) })
   const tone = key === 'request-rejected' ? 'danger' : key === 'request-cancelled' || key === 'none' ? 'info' : 'accent'
+  const shown = NEXT_ACTION_BUTTONS.filter((action) => actions.includes(action) && (action !== 'confirm-schedule' || key === 'awaiting-clinic-scheduling'))
 
   return (
     <ActionCard
@@ -445,26 +371,31 @@ function NextActionCard({ nextAction, decisions, onDecide }: NextActionCardProps
       description={<p>{description}</p>}
       tone={tone}
       actions={
-        decisions.length > 0 ? (
+        shown.length > 0 ? (
           <>
-            {decisions.includes('approve') ? (
-              <button type="button" className="button button--primary" onClick={() => onDecide('approve')}>
-                <Check size={16} aria-hidden="true" />
-                {dt('actions.approve')}
-              </button>
-            ) : null}
-            {decisions.includes('reject') ? (
-              <button type="button" className="button request-detail__action--danger" onClick={() => onDecide('reject')}>
-                <X size={16} aria-hidden="true" />
-                {dt('actions.reject')}
-              </button>
-            ) : null}
+            {shown.map((action) => {
+              const Icon = action === 'approve' ? Check : action === 'reject' ? X : CalendarCheck
+              return (
+                <button
+                  key={action}
+                  type="button"
+                  className={`button${action === 'reject' ? ' request-detail__action--danger' : ' button--primary'}`}
+                  onClick={() => onAction(action)}
+                >
+                  <Icon size={16} aria-hidden="true" />
+                  {dt(`actions.${action}`)}
+                </button>
+              )
+            })}
           </>
         ) : undefined
       }
     />
   )
 }
+
+/** The actions the Next Action card repeats from the header, in this order. */
+const NEXT_ACTION_BUTTONS: readonly RequestAction[] = ['approve', 'reject', 'confirm-schedule']
 
 function ApprovalDetailsCard({ approval }: { approval: ApprovalDetails }) {
   const text = (key: string) => dt(`overview.approval.${key}`)
@@ -531,26 +462,6 @@ function SlaTurnaroundCard({ sla }: { sla: SlaTurnaround }) {
         { id: 'due', label: text('due'), value: sla.dueDate ? formatDate(sla.dueDate) : null },
         { id: 'status', label: text('status'), value: <StatusBadge label={slaLabel(sla.status)} tone={slaTone(sla.status)} /> },
       ]}
-    />
-  )
-}
-
-function StageDocumentsCard({ requestId, documents, service }: { requestId: number; documents: StageDocument[]; service: RequestDetailService }) {
-  const text = (key: string, options?: Record<string, unknown>) => dt(`overview.stageDocuments.${key}`, options)
-  return (
-    <DocumentsCard
-      requestId={requestId}
-      documents={documents}
-      service={service}
-      texts={{ title: text('title'), listLabel: text('listLabel'), none: text('none') }}
-      meta={(document) =>
-        text('meta', {
-          type: document.documentType,
-          size: formatFileSize(document.sizeBytes),
-          stage: text(`stage.${document.stage}`),
-          uploaded: formatMoment(document.uploadedAt),
-        })
-      }
     />
   )
 }

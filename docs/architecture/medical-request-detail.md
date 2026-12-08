@@ -1117,3 +1117,40 @@ The migration adds a reviewed idempotent script. No existing request, grant or s
 - `FileList` now exports its type icon as `FileTypeIcon`, so the table shows the same icons. This doesn't change any page.
 
 **Checks:** lint, type check and build pass. No page imports the new components yet, so every existing page is unchanged.
+
+### 10.11 Module 5: frontend sections and dialogs (2026-12-08)
+
+**API change:** `schedule-options` now also returns `minDaysBeforeJoining` (from `ClinicScheduleSettings`), so the browser can show the "close to joining" warning without hard-coding the setting.
+
+**Overview cards** (`detail/scheduledCards.tsx`):
+- **Clinic Schedule Details:**
+  - the clinic, address, date, time (in the clinic's time zone), purpose, coverage, reference number, status, and who confirmed it and when;
+  - Contact Clinic shows `ContactLinks`, or "no contact details" when there are none;
+  - View Clinic Location opens a side panel with the address, time zone and contact. It shows only the card's own data, because `lookups/clinics/{id}` needs the `create` permission. TODO(clinic-map).
+- **Scheduled Procedures:** one row per procedure with its status badge; conditional procedures are marked "(if required)".
+- **Stage documents:** shown in `DocumentTable` with View and Download. An Upload button appears in the panel when the viewer may upload. `DocumentTable` now stacks when its own box is 520 px wide or less (a container query), so it also fits a narrow Overview column.
+- The preview and download logic used by both document cards is in `useDocumentViewer`.
+- The Next Action card shows Confirm Schedule only for `awaiting-clinic-scheduling`, and describes `proceed-to-examination` with its purpose and start time.
+
+**Dialogs:** all three are opened from the header actions and from the cards.
+- **Confirm Schedule:**
+  - the calendar starts on the requested slot, marked "Current"; another time at the same clinic can be chosen;
+  - keeping the requested slot sends a null date and time, so no new capacity check is made;
+  - the reference number is required (letters, digits and `- / _ .`, up to 50);
+  - a clinic-scheduling upload can be linked as the confirmation;
+  - warnings (results expected after the target date, close to the joining date) are shown but don't block.
+- **Reschedule:**
+  - clinic (any clinic offering the request's services), date and time, reason, an optional note (up to 500, with a warning against medical details), and the reference number, which is required when the clinic changes;
+  - shows how many reschedules are left, and refuses the same slot;
+  - changing the clinic resets the month and the choice.
+- **Upload Document:**
+  - document type (defaults to Appointment Confirmation) and one file (PDF, JPG or PNG, up to 10 MB, checked in the browser first);
+  - uploads carry no Idempotency-Key, so after no answer the dialog says the file may already be on the request instead of promising a safe retry.
+- **Shared rules** (`scheduleDialogShared.ts`):
+  - Confirm and Reschedule use one Idempotency-Key per attempt, reused only after no answer;
+  - `slot-taken` reloads the month; `stale-version` and the other state conflicts reload the page and keep the dialog open;
+  - field errors from the server are shown at their field.
+- After success the dialog closes, a success banner is shown, and the frame and the Overview load again.
+- Confirm Schedule is a primary button in the header, like Approve.
+
+**Checks:** lint, type check and build pass; the backend builds and its tests pass.

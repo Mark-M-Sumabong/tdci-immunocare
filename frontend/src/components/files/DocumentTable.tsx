@@ -29,42 +29,45 @@ type DocumentTableProps = {
 /**
  * Documents as a table: Document, Status, Uploaded On and Action. A real table, so screen readers announce each
  * cell with its column; the document's name is each row's header. The buttons in the Action cell are reached with
- * Tab like any other. On a phone each document stacks as a block, each cell under its column's name.
+ * Tab like any other. Where the table itself is narrow (a phone, or a narrow card) each document stacks as a block,
+ * each cell under its column's name.
  */
 export function DocumentTable({ caption, columns, rows, className }: DocumentTableProps) {
   return (
-    <table className={`document-table${className ? ` ${className}` : ''}`}>
-      <caption className="visually-hidden">{caption}</caption>
-      <thead>
-        <tr>
-          <th scope="col">{columns.document}</th>
-          <th scope="col">{columns.status}</th>
-          <th scope="col">{columns.uploadedOn}</th>
-          <th scope="col" className="document-table__action-head">
-            {columns.action}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.id}>
-            <th scope="row" className="document-table__document">
-              <span className="document-table__file">
-                <FileTypeIcon contentType={row.contentType} />
-                <span className="document-table__text">
-                  <span className="document-table__name">{row.fileName}</span>
-                  {row.detail ? <span className="document-table__detail">{row.detail}</span> : null}
-                </span>
-              </span>
+    <div className={`document-table-wrap${className ? ` ${className}` : ''}`}>
+      <table className="document-table">
+        <caption className="visually-hidden">{caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{columns.document}</th>
+            <th scope="col">{columns.status}</th>
+            <th scope="col">{columns.uploadedOn}</th>
+            <th scope="col" className="document-table__action-head">
+              {columns.action}
             </th>
-            <td data-label={columns.status}>{row.status}</td>
-            <td data-label={columns.uploadedOn}>{row.uploadedOn}</td>
-            <td data-label={columns.action}>
-              <div className="document-table__actions">{row.actions}</div>
-            </td>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.id}>
+              <th scope="row" className="document-table__document">
+                <span className="document-table__file">
+                  <FileTypeIcon contentType={row.contentType} />
+                  <span className="document-table__text">
+                    <span className="document-table__name">{row.fileName}</span>
+                    {row.detail ? <span className="document-table__detail">{row.detail}</span> : null}
+                  </span>
+                </span>
+              </th>
+              <td data-label={columns.status}>{row.status}</td>
+              <td data-label={columns.uploadedOn}>{row.uploadedOn}</td>
+              <td data-label={columns.action}>
+                <div className="document-table__actions">{row.actions}</div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }

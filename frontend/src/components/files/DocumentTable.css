@@ -1,3 +1,7 @@
+.document-table-wrap {
+  container-type: inline-size;
+}
+
 .document-table {
   width: 100%;
   border-collapse: collapse;
@@ -64,8 +68,8 @@
   gap: 6px;
 }
 
-/* A phone: each document is a block, each cell labelled with its column. */
-@media (max-width: 640px) {
+/* Narrow (a phone, or a narrow card): each document is a block, each cell labelled with its column. */
+@container (max-width: 520px) {
   .document-table,
   .document-table tbody,
   .document-table tr,

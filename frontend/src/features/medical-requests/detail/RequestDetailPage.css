@@ -210,3 +210,113 @@
     margin-bottom: 10px;
   }
 }
+
+/* ---------- Clinic Scheduled cards (section 10) ---------- */
+.clinic-schedule-card__status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.clinic-schedule-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.clinic-schedule-card__contact {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.clinic-schedule-card__label {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.clinic-schedule-card__note {
+  margin-top: 12px;
+}
+
+.procedure-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.procedure-list__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.procedure-list__item:last-child {
+  border-bottom: 0;
+}
+
+.procedure-list__name {
+  min-width: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.procedure-list__conditional {
+  color: var(--muted);
+}
+
+/* ---------- Confirm Schedule, Reschedule and Upload Document dialogs ---------- */
+.schedule-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.schedule-dialog > .button {
+  align-self: flex-start;
+}
+
+.schedule-dialog__clinic {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--navy-800);
+}
+
+.schedule-dialog__warnings-title {
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+
+.schedule-dialog__warnings {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.schedule-dialog__file {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.schedule-dialog__chosen {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}

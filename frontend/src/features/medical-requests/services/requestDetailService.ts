@@ -1,4 +1,14 @@
-import type { ContentDisposition, DecisionResult, RequestFrame, RequestOverview } from '../types/requestDetail.ts'
+import type {
+  ConfirmScheduleInput,
+  ContentDisposition,
+  DecisionResult,
+  RequestDocumentType,
+  RequestFrame,
+  RequestOverview,
+  RescheduleInput,
+  ScheduleOptions,
+  StageDocumentUploaded,
+} from '../types/requestDetail.ts'
 import { UPLOAD_TIMEOUT_MS, requestBlob, requestJson } from './http.ts'
 
 /**
@@ -22,6 +32,27 @@ export interface RequestDetailService {
   approve(id: number, input: { version: number; note: string | null }, idempotencyKey: string): Promise<DecisionResult>
   /** Rejects a request waiting for approval; answers as `approve` does. The reason is required. */
   reject(id: number, input: { version: number; reason: string }, idempotencyKey: string): Promise<DecisionResult>
+  /**
+   * The Confirm Schedule and Reschedule dialogs' data (section 10.3): one clinic's month (`YYYY-MM`; the held
+   * appointment's month when left out). Rejects with 'validation', 'forbidden', 'not-found' or 'conflict'
+   * (code 'not-schedulable').
+   */
+  scheduleOptions(id: number, query: { clinicId?: number; month?: string }, signal?: AbortSignal): Promise<ScheduleOptions>
+  /**
+   * Approved → Scheduled. Same key rules as `approve`. Rejects with 'validation' (field errors, or code
+   * 'idempotency-key'), 'forbidden', 'not-found', or 'conflict' (code 'not-approved', 'slot-taken', 'stale-version',
+   * 'idempotency-key-reused', 'appointment-started' or 'document-not-on-request').
+   */
+  confirmSchedule(id: number, input: ConfirmScheduleInput, idempotencyKey: string): Promise<DecisionResult>
+  /** Moves a confirmed appointment; as `confirmSchedule`, plus 'not-scheduled' and 'reschedule-limit'. */
+  reschedule(id: number, input: RescheduleInput, idempotencyKey: string): Promise<DecisionResult>
+  /** The upload dialog's document types; 'not-found' when the viewer can't open the request. */
+  documentTypes(id: number, signal?: AbortSignal): Promise<RequestDocumentType[]>
+  /**
+   * Uploads one document at the current stage (S6), checked as in Step 4. Rejects with 'validation' (with the
+   * upload's code), 'forbidden', 'not-found', or 'conflict' (code 'documents-closed').
+   */
+  uploadDocument(id: number, file: File, documentTypeId: number): Promise<StageDocumentUploaded>
 }
 
 export const apiRequestDetailService: RequestDetailService = {
@@ -33,4 +64,16 @@ export const apiRequestDetailService: RequestDetailService = {
     requestJson<DecisionResult>(`/${id}/approve`, { method: 'POST', body: input, headers: { 'Idempotency-Key': idempotencyKey } }),
   reject: (id, input, idempotencyKey) =>
     requestJson<DecisionResult>(`/${id}/reject`, { method: 'POST', body: input, headers: { 'Idempotency-Key': idempotencyKey } }),
+  scheduleOptions: (id, query, signal) => requestJson<ScheduleOptions>(`/${id}/schedule-options`, { query, signal }),
+  confirmSchedule: (id, input, idempotencyKey) =>
+    requestJson<DecisionResult>(`/${id}/confirm-schedule`, { method: 'POST', body: input, headers: { 'Idempotency-Key': idempotencyKey } }),
+  reschedule: (id, input, idempotencyKey) =>
+    requestJson<DecisionResult>(`/${id}/reschedule`, { method: 'POST', body: input, headers: { 'Idempotency-Key': idempotencyKey } }),
+  documentTypes: (id, signal) => requestJson<RequestDocumentType[]>(`/${id}/document-types`, { signal }),
+  uploadDocument: (id, file, documentTypeId) => {
+    const form = new FormData()
+    form.append('file', file, file.name)
+    form.append('documentTypeId', String(documentTypeId))
+    return requestJson<StageDocumentUploaded>(`/${id}/documents`, { method: 'POST', body: form, timeoutMs: UPLOAD_TIMEOUT_MS })
+  },
 }
