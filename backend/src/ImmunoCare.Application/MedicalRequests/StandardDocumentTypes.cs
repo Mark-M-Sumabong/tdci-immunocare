@@ -1,3 +1,5 @@
+using ImmunoCare.Domain.Medical;
+
 namespace ImmunoCare.Application.MedicalRequests;
 
 /// <summary>
@@ -17,6 +19,16 @@ public static class StandardDocumentTypes
     /// <summary>The clinic's appointment confirmation, uploaded at Clinic Scheduling (S6).</summary>
     public const string AppointmentConfirmationCode = "APPOINTMENT_CONFIRMATION";
 
+    /// <summary>
+    /// The clinic's reports, uploaded at the Medical Examination (M5), all clinical (M6). TODO(product-review): marked
+    /// for review. Added for existing clients by the MedicalExaminationData migration.
+    /// </summary>
+    public const string MedicalExamReportCode = "MEDICAL_EXAM_REPORT";
+    public const string LaboratoryResultsCode = "LABORATORY_RESULTS";
+    public const string RadiologyReportCode = "RADIOLOGY_REPORT";
+    public const string EcgReportCode = "ECG_REPORT";
+    public const string DrugTestResultCode = "DRUG_TEST_RESULT";
+
     public static readonly IReadOnlyList<StandardDocumentType> All =
     [
         new(CrewInformationSheetCode, "Crew Information Sheet", 10),
@@ -24,6 +36,11 @@ public static class StandardDocumentTypes
         new(ValidIdPassportCode, "Valid ID / Passport", 30),
         new(VaccinationRecordCode, "Vaccination Record", 40),
         new(AppointmentConfirmationCode, "Appointment Confirmation", 50),
+        new(MedicalExamReportCode, "Medical Examination Report", 60, DocumentSensitivity.Clinical),
+        new(LaboratoryResultsCode, "Laboratory Results", 61, DocumentSensitivity.Clinical),
+        new(RadiologyReportCode, "Radiology Report", 62, DocumentSensitivity.Clinical),
+        new(EcgReportCode, "ECG Report", 63, DocumentSensitivity.Clinical),
+        new(DrugTestResultCode, "Drug Test Result", 64, DocumentSensitivity.Clinical),
         new(OtherCode, "Other", 90),
     ];
 
@@ -36,4 +53,5 @@ public static class StandardDocumentTypes
         };
 }
 
-public sealed record StandardDocumentType(string Code, string Name, int SortOrder);
+/// <param name="Sensitivity">Clinical types are only read in full with <c>view-clinical-documents</c> (M6).</param>
+public sealed record StandardDocumentType(string Code, string Name, int SortOrder, DocumentSensitivity Sensitivity = DocumentSensitivity.Standard);

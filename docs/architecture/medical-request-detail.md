@@ -1325,3 +1325,42 @@ New 409 codes: `not-scheduled` (check-in), `before-appointment`, `not-in-examina
 - **Module 2:** the store and session implementations, the data part of the migration (the five clinical types, the waive reasons, `crew-no-show`), append-only protection for the procedure changes, and the database tests.
 - **Module 3:** the endpoints (with `GET waive-reasons`), DI, the audit and the integration tests.
 - **Between modules:** administrators (who have the new permissions) may see Check In and Update Progress in the header with untranslated labels until Module 5. The endpoints arrive in Module 3.
+
+### 11.6 Module 2: infrastructure (2026-12-09)
+
+**Built**
+- **`RequestExaminationStore`:**
+  - Locks the request row `FOR UPDATE`, with the same visibility as scheduling: past Draft, and created by the viewer or the viewer may approve. Another client's request reads as not found.
+  - Reads the request with its procedures under the lock. Check In and Update Progress apply the domain change, add the outbox row and save the change history in one `SaveChanges`, with the version checked against `xmin`.
+  - **Update Progress touches the request's own row** (`ModifiedAt`), so its version moves on even though only procedure rows changed. A tab still holding the old version gets 409 `stale-version`.
+  - Idempotency uses `RequestKeyUses`, shared with scheduling. A check-in key is found in the status history, a progress key in the procedure changes; either replays the result, and a key used for anything else is 409.
+- **Stage uploads** after check-in need no store change: `StageDocumentStore` already rechecks the stage with the check-in under the row lock and saves `medical-examination`.
+- **Registration:** `IRequestExaminationStore` and `IRequestExamination` are registered in `DependencyInjection`.
+- **Migration `MedicalExaminationData`** (idempotent, safe to run twice; Down removes only what nothing refers to):
+  - Adds the five waive reasons to every client (`clinic-unable`, `crew-declined`, `valid-recent-result`, `not-indicated`, `other`).
+  - Adds the reschedule reason `crew-no-show` ("Crew member did not attend", sort order 40) to every client.
+  - Adds the five clinical document types to every client (sort orders 60–64, before Other). A client that already has a type with one of these codes keeps its own row unchanged.
+  - Makes `MedicalRequestProcedureChanges` append-only with the `PreventLogChange` trigger.
+  - Changes no existing document type: all of them stay `Standard`.
+- **Standard data for new clients:** the waive reasons and `crew-no-show` are in `StandardLookups`, and the clinical types (with their sensitivity) in `StandardDocumentTypes`. All are marked for product review. `StandardLookupSync` and `StandardDocumentTypeSync` add them.
+
+**Tests**
+- New `MedicalExaminationTests`, against PostgreSQL. The commands run on a fixed clock on the appointment day, so no data is backdated.
+  - a check-in writes the status, its history at the check-in time with the key, the outbox row and the change history, and the procedures keep their status;
+  - a double click is one check-in; the key is refused for progress; a second check-in is 409 `not-scheduled`;
+  - before the appointment day, a stale version and another client are refused, and nothing is saved;
+  - a progress update (Completed, Waived, Not Required, In Progress) moves the version and writes one change row per procedure; the store reads the completed time and the reason's name; the outbox has no test names; a replay answers the same; the history is append-only;
+  - an unchanged update saves nothing, and a correction is kept in the history;
+  - an inactive waive reason, the evaluation, and another request's procedure are refused;
+  - the check constraints;
+  - a clinical report uploaded after check-in is `medical-examination` and `Clinical`, and is only read with `view-clinical-documents`;
+  - every client has the reasons and the types;
+  - the data migration run twice on a fresh database, keeping a client's own type.
+- The older tests now expect `crew-no-show` and the five extra document types.
+- Results: 811 unit, 106 database and 290 integration tests passed. No model changes are pending.
+
+**Left for Module 3**
+- The upload dialog must say that a clinical type can't be read back without the permission (M6). `DocumentTypeFacts` doesn't carry the sensitivity yet; Module 3 adds it to the document type list.
+
+**Not done**
+- The dev database doesn't have either MedicalExamination migration yet. It will be migrated only when asked.

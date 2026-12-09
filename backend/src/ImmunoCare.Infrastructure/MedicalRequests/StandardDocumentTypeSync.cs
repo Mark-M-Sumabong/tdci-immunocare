@@ -18,7 +18,7 @@ internal static class StandardDocumentTypeSync
             .Where(t => t.ClientId == clientId).Select(t => t.Code).ToListAsync(cancellationToken);
         db.DocumentTypes.AddRange(StandardDocumentTypes.All
             .Where(t => !existing.Contains(t.Code))
-            .Select(t => new DocumentType { ClientId = clientId, Code = t.Code, Name = t.Name, SortOrder = t.SortOrder }));
+            .Select(t => new DocumentType { ClientId = clientId, Code = t.Code, Name = t.Name, SortOrder = t.SortOrder, Sensitivity = t.Sensitivity }));
         await db.SaveChangesAsync(cancellationToken);
 
         var packageCodes = StandardDocumentTypes.RequiredByPackage.Keys.ToList();

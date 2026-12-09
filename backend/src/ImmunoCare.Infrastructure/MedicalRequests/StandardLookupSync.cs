@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace ImmunoCare.Infrastructure.MedicalRequests;
 
 /// <summary>
-/// Adds the standard purposes, requesting units and reschedule reasons (<see cref="StandardLookups"/>) a client is missing, by code.
+/// Adds the standard purposes, requesting units, reschedule reasons and waive reasons (<see cref="StandardLookups"/>) a client is missing, by code.
 /// Existing rows are never changed. Runs without a current client, so it selects each client's rows explicitly.
 /// </summary>
 internal sealed class StandardLookupSync(ImmunoCareDbContext db) : IStandardLookupSync
@@ -28,6 +28,8 @@ internal sealed class StandardLookupSync(ImmunoCareDbContext db) : IStandardLook
             .Where(u => u.ClientId == clientId).Select(u => u.Code).ToListAsync(cancellationToken);
         var reasonCodes = await db.RescheduleReasons.IgnoreQueryFilters()
             .Where(r => r.ClientId == clientId).Select(r => r.Code).ToListAsync(cancellationToken);
+        var waiveCodes = await db.WaiveReasons.IgnoreQueryFilters()
+            .Where(r => r.ClientId == clientId).Select(r => r.Code).ToListAsync(cancellationToken);
 
         db.MedicalRequestPurposes.AddRange(StandardLookups.Purposes
             .Where(p => !purposeCodes.Contains(p.Code))
@@ -41,6 +43,9 @@ internal sealed class StandardLookupSync(ImmunoCareDbContext db) : IStandardLook
         db.RescheduleReasons.AddRange(StandardLookups.RescheduleReasons
             .Where(r => !reasonCodes.Contains(r.Code))
             .Select(r => new RescheduleReason { ClientId = clientId, Code = r.Code, Name = r.Name, SortOrder = r.SortOrder }));
+        db.WaiveReasons.AddRange(StandardLookups.WaiveReasons
+            .Where(r => !waiveCodes.Contains(r.Code))
+            .Select(r => new WaiveReason { ClientId = clientId, Code = r.Code, Name = r.Name, SortOrder = r.SortOrder }));
 
         await db.SaveChangesAsync(cancellationToken);
     }

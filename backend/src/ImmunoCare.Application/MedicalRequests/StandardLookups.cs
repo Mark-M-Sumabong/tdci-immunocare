@@ -46,6 +46,23 @@ public static class StandardLookups
         new("crew-unavailable", "Crew member unavailable", 10),
         new("clinic-request", "Requested by the clinic", 20),
         new("vessel-schedule-change", "Vessel schedule change", 30),
+        new(CrewNoShowCode, "Crew member did not attend", 40),
+        new("other", "Other", 90),
+    ];
+
+    /// <summary>A missed appointment, moved before check-in (M10). Added for existing clients by the MedicalExaminationData migration.</summary>
+    public const string CrewNoShowCode = "crew-no-show";
+
+    /// <summary>
+    /// Why a procedure was waived (medical-request-detail.md, M4). TODO(product-review): the codes and names are a
+    /// proposal, marked for review by the medical officer. Added for existing clients by the MedicalExaminationData migration.
+    /// </summary>
+    public static readonly IReadOnlyList<StandardUnit> WaiveReasons =
+    [
+        new("clinic-unable", "Clinic unable to perform", 10),
+        new("crew-declined", "Crew member declined", 20),
+        new("valid-recent-result", "Valid recent result on file", 30),
+        new("not-indicated", "Not medically indicated", 40),
         new("other", "Other", 90),
     ];
 
@@ -65,7 +82,7 @@ public sealed record StandardPurpose(string Code, string Name, MedicalRequestTyp
 public sealed record StandardUnit(string Code, string Name, int SortOrder);
 
 /// <summary>
-/// Adds the standard purposes, requesting units and reschedule reasons a client is missing. Never changes or removes rows, so a
+/// Adds the standard purposes, requesting units, reschedule reasons and waive reasons a client is missing. Never changes or removes rows, so a
 /// client's own edits (names, order, deactivation) are kept. Safe to run any number of times.
 /// </summary>
 public interface IStandardLookupSync

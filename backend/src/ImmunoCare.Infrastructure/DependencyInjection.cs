@@ -138,6 +138,8 @@ public static class DependencyInjection
         services.AddScoped<IScheduleOptions, ScheduleOptionsService>();
         services.AddScoped<IStageDocumentStore, StageDocumentStore>();
         services.AddScoped<IStageDocuments, StageDocumentService>();
+        services.AddScoped<IRequestExaminationStore, RequestExaminationStore>();
+        services.AddScoped<IRequestExamination, RequestExaminationService>();
 
         // Step 4: Review & Attach (section 13).
         AddAttachmentStorage(services, configuration);

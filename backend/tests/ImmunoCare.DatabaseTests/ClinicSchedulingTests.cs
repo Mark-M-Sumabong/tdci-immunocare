@@ -380,7 +380,7 @@ public sealed class ClinicSchedulingTests(TestDatabase database) : IAsyncLifetim
     {
         foreach (var client in new[] { database.DemoClientId, database.NewClientId })
         {
-            Assert.Equal("crew-unavailable,clinic-request,vessel-schedule-change,other", await database.ScalarAsync<string>(
+            Assert.Equal("crew-unavailable,clinic-request,vessel-schedule-change,crew-no-show,other", await database.ScalarAsync<string>(
                 $"""SELECT string_agg("Code", ',' ORDER BY "SortOrder") FROM "RescheduleReasons" WHERE "ClientId" = {client} AND "IsActive" """));
             Assert.Equal(
                 "Examination,Laboratory,Imaging,Diagnostic,Examination,DrugTest,Evaluation,Deliverable,Deliverable",
@@ -437,7 +437,8 @@ public sealed class ClinicSchedulingTests(TestDatabase database) : IAsyncLifetim
                 + "Seafarer Medical Certificate (STCW / Flag State):Deliverable,Digital Results to ImmunoCare:Deliverable",
                 await database.ScalarAsync<string>(
                     """SELECT string_agg("Name" || ':' || "Kind", ',' ORDER BY "SortOrder") FROM "MedicalPackageInclusions" """, fresh));
-            Assert.Equal(4L, await database.ScalarAsync<long>("""SELECT count(*) FROM "RescheduleReasons" """, fresh));
+            // Four from ClinicSchedulingData, plus crew-no-show from MedicalExaminationData.
+            Assert.Equal(5L, await database.ScalarAsync<long>("""SELECT count(*) FROM "RescheduleReasons" """, fresh));
             Assert.Equal(1L, await database.ScalarAsync<long>(
                 """SELECT count(*) FROM "DocumentTypes" WHERE "Code" = 'APPOINTMENT_CONFIRMATION'""", fresh));
             Assert.Equal(1L, await database.ScalarAsync<long>(
@@ -481,7 +482,7 @@ public sealed class ClinicSchedulingTests(TestDatabase database) : IAsyncLifetim
         {
             var view = Options(scope.ServiceProvider, Permissions.MedicalRequestsSchedule, Permissions.MedicalRequestsApprove).View!;
             Assert.Equal("reschedule", view.Action);
-            Assert.Equal(["crew-unavailable", "clinic-request", "vessel-schedule-change", "other"], view.Reasons.Select(r => r.Code));
+            Assert.Equal(["crew-unavailable", "clinic-request", "vessel-schedule-change", "crew-no-show", "other"], view.Reasons.Select(r => r.Code));
             Assert.Contains(view.Clinics, c => c.Id == healthFirstId);
         }
     }
