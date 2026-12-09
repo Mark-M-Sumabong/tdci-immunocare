@@ -1,0 +1,523 @@
+using System.Security.Cryptography;
+using System.Text;
+using ImmunoCare.Application.Abstractions;
+using ImmunoCare.Application.Authentication;
+using ImmunoCare.Application.Authorization;
+using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Application.Storage;
+using ImmunoCare.Domain.Medical;
+using ImmunoCare.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+
+namespace ImmunoCare.DatabaseTests;
+
+/// <summary>
+/// The Fit-to-Work / Final stage, Module 2 (medical-request-detail.md, section 13): Finalize &amp; Release on a real
+/// PostgreSQL as the API's runtime account, the crew clearance and its supersession, the closed guard, the detail
+/// store's reads, the database's own checks, and the FitToWorkFinalData migration run twice.
+/// </summary>
+[Collection(DatabaseCollection.Name)]
+public sealed class FitToWorkFinalTests(TestDatabase database) : IAsyncLifetime
+{
+    private const string Restrictions = "No work at heights.";
+    private static readonly TimeZoneInfo Manila = TimeZoneInfo.FindSystemTimeZoneById("Asia/Manila");
+
+    private ServiceProvider services = null!;
+    private int crewMemberId;
+    private int pemePurposeId;
+    private int unitId;
+    private int pemeServiceId;
+    private int pemePackageId;
+    private int healthFirstId;
+    private int medicalOfficerId;
+    private int nurseId;
+
+    public async Task InitializeAsync()
+    {
+        services = TestDatabase.Services(database.RuntimeConnectionString);
+        var demo = database.DemoClientId;
+        crewMemberId = await database.ScalarAsync<int>($"""SELECT max("Id") FROM "CrewMembers" WHERE "ClientId" = {demo} AND "IsActive" """);
+        pemePurposeId = await database.ScalarAsync<int>($"""SELECT "Id" FROM "MedicalRequestPurposes" WHERE "ClientId" = {demo} AND "Code" = 'PEME'""");
+        unitId = await database.ScalarAsync<int>($"""SELECT "Id" FROM "RequestingUnits" WHERE "ClientId" = {demo} AND "Code" = 'HR-MANNING'""");
+        pemeServiceId = await database.ScalarAsync<int>($"""SELECT "Id" FROM "MedicalServiceTypes" WHERE "ClientId" = {demo} AND "Code" = 'PEME'""");
+        pemePackageId = await database.ScalarAsync<int>(
+            $"""SELECT "Id" FROM "MedicalPackages" WHERE "ClientId" = {demo} AND "Code" = '{StandardServiceCoverage.SeafarerPemePackageCode}'""");
+        healthFirstId = await database.ScalarAsync<int>(
+            $"""SELECT "Id" FROM "Clinics" WHERE "ClientId" = {demo} AND "Name" = 'HealthFirst Medical Center'""");
+        medicalOfficerId = await UserAsync(SystemRoles.MedicalOfficer);
+        nurseId = await UserAsync(SystemRoles.CrewingOfficer);
+    }
+
+    public async Task DisposeAsync() => await services.DisposeAsync();
+
+    private async Task<int> UserAsync(string role)
+    {
+        await using var owner = TestDatabase.Services(database.OwnerConnectionString);
+        await using var scope = owner.CreateAsyncScope();
+        var created = await scope.ServiceProvider.GetRequiredService<IUserAccounts>().CreateAsync(
+            new NewUser("DEMO", $"final.{role.ToLowerInvariant()}.{Guid.NewGuid():N}@demo.example", $"Final {role}",
+                Convert.ToHexString(RandomNumberGenerator.GetBytes(16)), role),
+            CancellationToken.None);
+        return created.UserId ?? throw new InvalidOperationException($"User not created: {created.Outcome}.");
+    }
+
+    private AsyncServiceScope Demo(int? userId = null) => TestDatabase.Request(services, database.DemoClientId, userId ?? database.DemoUserId);
+
+    private static DateOnly ManilaToday() => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, Manila).DateTime);
+
+    /// <summary>A Thursday far from the days the other tests book, avoiding HealthFirst's holiday closures.</summary>
+    private static DateOnly Thursday(int weeks)
+    {
+        var date = ManilaToday().AddDays(7 * (160 + weeks));
+        while (date.DayOfWeek != DayOfWeek.Thursday)
+        {
+            date = date.AddDays(1);
+        }
+
+        return (date.Month, date.Day) is (12, 25) or (12, 30) or (1, 1) ? date.AddDays(7) : date;
+    }
+
+    /// <summary>A time on the clinic's clock on that day.</summary>
+    private static DateTimeOffset At(DateOnly day, int hour, int minute = 0) =>
+        new DateTimeOffset(day.ToDateTime(new TimeOnly(hour, minute)), TimeSpan.FromHours(8)).ToUniversalTime();
+
+    private static byte[] Pdf(string marker) =>
+        Encoding.ASCII.GetBytes($"%PDF-1.7\n1 0 obj << /Type /Catalog /Marker ({marker}) >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n");
+
+    private async Task<int> TypeIdAsync(string code) =>
+        await database.ScalarAsync<int>($"""SELECT "Id" FROM "DocumentTypes" WHERE "ClientId" = {database.DemoClientId} AND "Code" = '{code}'""");
+
+    private static string NewKey() => Guid.NewGuid().ToString();
+
+    /// <summary>A request of the demo user, submitted, approved, confirmed for 09:00 that day and checked in at 08:55.</summary>
+    private async Task<int> CheckedInRequestAsync(DateOnly day)
+    {
+        int id;
+        uint version;
+        await using (var scope = Demo())
+        {
+            var provider = scope.ServiceProvider;
+            var created = await provider.GetRequiredService<IMedicalRequestDrafts>().CreateAsync(
+                new MedicalRequestDraftInput("MedicalService", null, crewMemberId, pemePurposeId, null, "Urgent", unitId, ManilaToday().AddDays(1200), null),
+                CancellationToken.None);
+            var coverage = await provider.GetRequiredService<IServiceCoverageDrafts>().UpdateAsync(
+                created.Saved!.Id,
+                new ServiceCoverageInput(created.Saved.Version, "advance", [pemeServiceId], null, pemePackageId, "CompanyCovered", null),
+                CancellationToken.None);
+            var schedule = await provider.GetRequiredService<IClinicScheduleDrafts>().UpdateAsync(
+                created.Saved.Id, new ClinicScheduleInput(coverage.Saved!.Version, "advance", healthFirstId, day, "09:00", null), CancellationToken.None);
+            Assert.Equal(DraftSaveOutcome.Saved, schedule.Result.Outcome);
+            foreach (var code in new[]
+                     {
+                         StandardDocumentTypes.CrewInformationSheetCode, StandardDocumentTypes.PreviousMedicalRecordCode,
+                         StandardDocumentTypes.ValidIdPassportCode, StandardDocumentTypes.VaccinationRecordCode,
+                     })
+            {
+                var uploaded = await provider.GetRequiredService<IMedicalRequestAttachments>().UploadAsync(
+                    created.Saved.Id,
+                    new AttachmentUploadInput(new MemoryStream(Pdf($"{code}-{Guid.NewGuid():N}")), $"{code}.pdf", (await TypeIdAsync(code)).ToString(), null),
+                    CancellationToken.None);
+                Assert.Equal(AttachmentOutcome.Saved, uploaded.Outcome);
+            }
+
+            var submitted = await provider.GetRequiredService<ISubmitMedicalRequests>().SubmitAsync(
+                created.Saved.Id, new SubmitInput(schedule.Result.Saved!.Version, true), NewKey(), CancellationToken.None);
+            Assert.Equal(SubmitOutcome.Submitted, submitted.Outcome);
+            (id, version) = (created.Saved.Id, submitted.Submitted!.Version);
+        }
+
+        await using (var scope = Demo(medicalOfficerId))
+        {
+            var provider = scope.ServiceProvider;
+            var decided = await new RequestDecisionService(
+                    provider.GetRequiredService<IRequestDecisionStore>(), provider.GetRequiredService<ICurrentUser>(),
+                    new Granted(Permissions.MedicalRequestsApprove), TimeProvider.System)
+                .ApproveAsync(id, new ApproveInput(version, null), NewKey(), CancellationToken.None);
+            Assert.Equal(DecideOutcome.Decided, decided.Outcome);
+
+            var confirmed = await new RequestSchedulingService(
+                    provider.GetRequiredService<IRequestSchedulingStore>(), provider.GetRequiredService<ICurrentUser>(),
+                    new Granted(Permissions.MedicalRequestsSchedule, Permissions.MedicalRequestsApprove), new SchedulingSettings(), TimeProvider.System)
+                .ConfirmAsync(id, new ConfirmScheduleInput(decided.Result!.Version, null, null, "WC-PEME-2026-30501", null), NewKey(), CancellationToken.None);
+            Assert.Equal(ScheduleOutcome.Done, confirmed.Outcome);
+        }
+
+        await using (var scope = Demo(nurseId))
+        {
+            var checkedIn = await Examination(scope.ServiceProvider, At(day, 9))
+                .CheckInAsync(id, new CheckInInput((await FindAsync(id)).Version, At(day, 8, 55)), NewKey(), CancellationToken.None);
+            Assert.Equal(ExaminationOutcome.Done, checkedIn.Outcome);
+        }
+
+        return id;
+    }
+
+    /// <summary>Checked in, every test Completed but the conditional drug test (Not Required), and the report and certificate uploaded.</summary>
+    private async Task<(int Id, int Report, int Certificate)> ExaminedRequestAsync(DateOnly day)
+    {
+        var id = await CheckedInRequestAsync(day);
+        var tests = await TestsAsync(id);
+        await using (var scope = Demo(nurseId))
+        {
+            var updated = await Examination(scope.ServiceProvider, At(day, 12)).UpdateProgressAsync(
+                id,
+                new ProgressInput(
+                    (await FindAsync(id)).Version,
+                    tests.Select(t => t.Kind == ProcedureKind.DrugTest
+                            ? new ProcedureProgressInput(t.Id, "NotRequired", null, null)
+                            : new ProcedureProgressInput(t.Id, "Completed", At(day, 10), null))
+                        .ToList()),
+                NewKey(), CancellationToken.None);
+            Assert.Equal(ExaminationOutcome.Done, updated.Outcome);
+        }
+
+        return (id, await UploadAsync(id, StandardDocumentTypes.MedicalExamReportCode), await UploadAsync(id, StandardDocumentTypes.ClearanceCertificateCode));
+    }
+
+    private async Task<IReadOnlyList<(int Id, ProcedureKind Kind)>> TestsAsync(int id)
+    {
+        var procedures = await ProceduresAsync(id);
+        return procedures.Where(p => p.Kind != ProcedureKind.Evaluation).Select(p => (p.Id, p.Kind)).ToList();
+    }
+
+    private async Task<int> UploadAsync(int id, string typeCode)
+    {
+        await using var scope = Demo(nurseId);
+        var provider = scope.ServiceProvider;
+        var uploaded = await new StageDocumentService(
+                provider.GetRequiredService<IStageDocumentStore>(), provider.GetRequiredService<IFileStorage>(), new AcceptAllScanner(),
+                provider.GetRequiredService<ICurrentUser>(), new Granted(Permissions.MedicalRequestsUploadDocuments, Permissions.MedicalRequestsApprove),
+                TimeProvider.System)
+            .UploadAsync(
+                id,
+                new StageDocumentUploadInput(new MemoryStream(Pdf($"{typeCode}-{Guid.NewGuid():N}")), $"{typeCode}.pdf", (await TypeIdAsync(typeCode)).ToString()),
+                CancellationToken.None);
+        Assert.Equal(StageUploadOutcome.Uploaded, uploaded.Outcome);
+        return uploaded.Document!.Id;
+    }
+
+    private RequestExaminationService Examination(IServiceProvider provider, DateTimeOffset now) => new(
+        provider.GetRequiredService<IRequestExaminationStore>(), provider.GetRequiredService<ICurrentUser>(),
+        new Granted(Permissions.MedicalRequestsTrackExamination, Permissions.MedicalRequestsApprove), new FixedClock(now));
+
+    private RequestResultsService Results(IServiceProvider provider, DateTimeOffset now) => new(
+        provider.GetRequiredService<IRequestResultsStore>(), provider.GetRequiredService<ICurrentUser>(),
+        new Granted(Permissions.MedicalRequestsRecordResults, Permissions.MedicalRequestsApprove), new FixedClock(now));
+
+    private static string CodeFor(ProcedureKind kind) => kind switch
+    {
+        ProcedureKind.Laboratory => "within-normal",
+        _ => "normal",
+    };
+
+    private async Task<ResultsInput> RestrictedAsync(int id, DateOnly day, int report, int certificate) => new(
+        (await FindAsync(id)).Version,
+        (await ProceduresAsync(id))
+            .Where(p => p.Kind != ProcedureKind.Evaluation && p.Status == ProcedureStatus.Completed)
+            .Select(p => new ProcedureResultInput(p.Id, CodeFor(p.Kind), "Cleared"))
+            .ToList(),
+        "FitWithRestrictions", "ConditionallyCleared", Restrictions, At(day, 15), day.AddMonths(12), [report, certificate]);
+
+    private async Task<ResultsCommandResult> RecordAsync(int id, ResultsInput input, string key, DateTimeOffset now)
+    {
+        await using var scope = Demo(medicalOfficerId);
+        return await Results(scope.ServiceProvider, now).RecordAsync(id, input, key, CancellationToken.None);
+    }
+
+    private async Task<ResultsCommandResult> CorrectAsync(int id, ResultsCorrectionInput input, string key, DateTimeOffset now)
+    {
+        await using var scope = Demo(medicalOfficerId);
+        return await Results(scope.ServiceProvider, now).CorrectAsync(id, input, key, CancellationToken.None);
+    }
+
+    private async Task<RequestDetailData> FindAsync(int id)
+    {
+        await using var scope = Demo();
+        return (await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>().FindAsync(id, database.DemoUserId, false, CancellationToken.None))!;
+    }
+
+    private async Task<IReadOnlyList<ScheduledProcedureView>> ProceduresAsync(int id)
+    {
+        await using var scope = Demo();
+        return await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>().ProceduresAsync(id, CancellationToken.None);
+    }
+
+    private RequestFinalizationService Finalization(IServiceProvider provider, DateTimeOffset now) => new(
+        provider.GetRequiredService<IRequestFinalizationStore>(), provider.GetRequiredService<ICurrentUser>(),
+        new Granted(Permissions.MedicalRequestsFinalize, Permissions.MedicalRequestsViewClearance, Permissions.MedicalRequestsApprove), new FixedClock(now));
+
+    private async Task<FinalizeCommandResult> FinalizeAsync(int id, FinalizeInput input, string key, DateTimeOffset now)
+    {
+        await using var scope = Demo(medicalOfficerId);
+        return await Finalization(scope.ServiceProvider, now).FinalizeAsync(id, input, key, CancellationToken.None);
+    }
+
+    /// <summary>Recorded with the given outcome at 16:00 on the day; the certificate is linked when cleared.</summary>
+    private async Task<int> RecordedAsync(DateOnly day, MedicalClearance clearance, bool withAssessment = true)
+    {
+        var (id, report, certificate) = await ExaminedRequestAsync(day);
+        var cleared = ClearanceRules.NeedsValidity(clearance);
+        var (result, summary) = clearance switch
+        {
+            MedicalClearance.Cleared => ("FitToWork", (string?)null),
+            MedicalClearance.ConditionallyCleared => ("FitWithRestrictions", Restrictions),
+            _ => ("Unfit", null),
+        };
+        var input = new ResultsInput(
+            (await FindAsync(id)).Version,
+            (await ProceduresAsync(id))
+                .Where(p => p.Kind != ProcedureKind.Evaluation && p.Status == ProcedureStatus.Completed)
+                .Select(p => new ProcedureResultInput(p.Id, CodeFor(p.Kind), "Cleared"))
+                .ToList(),
+            result, clearance.ToString(), summary, At(day, 15), cleared ? day.AddMonths(12) : null, cleared ? [report, certificate] : [report]);
+        var recorded = await RecordAsync(id, input, NewKey(), At(day, 16));
+        Assert.Equal(ResultsOutcome.Done, recorded.Outcome);
+        if (withAssessment)
+        {
+            await UploadAsync(id, StandardDocumentTypes.FitToWorkAssessmentCode);
+        }
+
+        return id;
+    }
+
+    // ---- Finalize & Release ----
+
+    [DatabaseFact]
+    public async Task Finalizing_SavesTheStatusCrewClearanceAndOutbox_AndTheStoreReadsTheFinalization()
+    {
+        var day = Thursday(1);
+        var id = await RecordedAsync(day, MedicalClearance.Cleared);
+        var key = NewKey();
+
+        var result = await FinalizeAsync(id, new FinalizeInput((await FindAsync(id)).Version, "Released to crewing.", null), key, At(day.AddDays(1), 9));
+
+        Assert.Equal((FinalizeOutcome.Done, MedicalRequestStage.Completed), (result.Outcome, result.Result!.Status));
+        var data = await FindAsync(id);
+        Assert.Equal((MedicalRequestStage.Completed, result.Result.Version, (DateTimeOffset?)At(day.AddDays(1), 9)), (data.Stage, data.Version, data.CompletedAt));
+        Assert.Equal(new FinalizationData(At(day.AddDays(1), 9), medicalOfficerId, "Released to crewing.", null, "Planning & Deployment"), data.Finalization);
+        Assert.Equal(MedicalClearance.Cleared, data.Results!.Clearance);
+        Assert.Equal(OverviewLayouts.FitToWorkFinal, OverviewLayouts.For(data));
+        Assert.Equal(key, await database.ScalarAsync<string>(
+            $"""SELECT "IdempotencyKey"::text FROM "MedicalRequestStatusHistory" WHERE "MedicalRequestId" = {id} AND "ToStatus" = 'Completed'"""));
+
+        // The crew clearance: ids, codes and dates; current.
+        Assert.Equal($"{crewMemberId}:{pemePurposeId}:FitToWork:Cleared:{day.AddMonths(12):yyyy-MM-dd}:ReadyForOnboarding:False", await database.ScalarAsync<string>($"""
+            SELECT "CrewMemberId" || ':' || "PurposeId" || ':' || "MedicalResult" || ':' || "Clearance" || ':' || "ValidUntil" || ':' || "Readiness" || ':'
+                || CASE WHEN "Superseded" THEN 'True' ELSE 'False' END
+            FROM "CrewMedicalClearances" WHERE "MedicalRequestId" = {id}
+            """));
+
+        // The outbox: codes only.
+        var payload = await database.ScalarAsync<string>($"""
+            SELECT "Payload"::text FROM "OutboxMessages" WHERE "Type" = 'MedicalRequestCompleted' AND ("Payload" ->> 'requestId')::int = {id}
+            """);
+        Assert.Contains("\"readiness\": \"ReadyForOnboarding\"", payload, StringComparison.Ordinal);
+        Assert.DoesNotContain("crewing", payload, StringComparison.Ordinal);
+
+        // A double click's second answer is the first; the closed request refuses another key.
+        var replay = await FinalizeAsync(id, new FinalizeInput(data.Version, null, null), key, At(day.AddDays(1), 9));
+        var again = await FinalizeAsync(id, new FinalizeInput(data.Version, null, null), NewKey(), At(day.AddDays(1), 10));
+        Assert.Equal((FinalizeOutcome.Replayed, result.Result.Version), (replay.Outcome, replay.Result!.Version));
+        Assert.Equal((FinalizeOutcome.WrongStatus, ClosedRequests.Code), (again.Outcome, again.Code));
+        Assert.Equal(1L, await database.ScalarAsync<long>($"""SELECT count(*) FROM "CrewMedicalClearances" WHERE "MedicalRequestId" = {id}"""));
+    }
+
+    [DatabaseFact]
+    public async Task AClosedRequest_RefusesUploadsAndCorrections_WithRequestClosed()
+    {
+        var day = Thursday(2);
+        var id = await RecordedAsync(day, MedicalClearance.Cleared);
+        Assert.Equal(FinalizeOutcome.Done, (await FinalizeAsync(id, new FinalizeInput((await FindAsync(id)).Version, null, null), NewKey(), At(day.AddDays(1), 9))).Outcome);
+
+        StageUploadResult upload;
+        await using (var scope = Demo(nurseId))
+        {
+            var provider = scope.ServiceProvider;
+            upload = await new StageDocumentService(
+                    provider.GetRequiredService<IStageDocumentStore>(), provider.GetRequiredService<IFileStorage>(), new AcceptAllScanner(),
+                    provider.GetRequiredService<ICurrentUser>(), new Granted(Permissions.MedicalRequestsUploadDocuments, Permissions.MedicalRequestsApprove),
+                    TimeProvider.System)
+                .UploadAsync(
+                    id,
+                    new StageDocumentUploadInput(new MemoryStream(Pdf($"late-{Guid.NewGuid():N}")), "late.pdf",
+                        (await TypeIdAsync(StandardDocumentTypes.OtherCode)).ToString()),
+                    CancellationToken.None);
+        }
+
+        var correction = await CorrectAsync(id,
+            new ResultsCorrectionInput((await FindAsync(id)).Version, "entry-error", null, null, null, null, null, day.AddMonths(6), null), NewKey(), At(day.AddDays(1), 10));
+
+        Assert.Equal((StageUploadOutcome.DocumentsClosed, ClosedRequests.Code, MedicalRequestStage.Completed), (upload.Outcome, upload.Code, upload.Status!.Value));
+        Assert.Equal((ResultsOutcome.WrongStatus, ClosedRequests.Code), (correction.Outcome, correction.Code));
+    }
+
+    [DatabaseFact]
+    public async Task AMissingAssessment_IsRefused_AndNotCleared_IsFinalizedWithItsDisposition()
+    {
+        var day = Thursday(3);
+        var missing = await RecordedAsync(day, MedicalClearance.ConditionallyCleared, withAssessment: false);
+        var notCleared = await RecordedAsync(day, MedicalClearance.NotCleared);
+
+        var refused = await FinalizeAsync(missing, new FinalizeInput((await FindAsync(missing)).Version, null, null), NewKey(), At(day.AddDays(1), 9));
+        var finalized = await FinalizeAsync(notCleared, new FinalizeInput((await FindAsync(notCleared)).Version, null, "replacement-requested"), NewKey(), At(day.AddDays(1), 9));
+
+        Assert.Equal((FinalizeOutcome.DocumentsMissing, FinalizeCodes.FinalDocumentsMissing), (refused.Outcome, refused.Code));
+        Assert.Equal([StandardDocumentTypes.FitToWorkAssessmentCode], refused.Missing);
+        Assert.Equal(MedicalRequestStage.ForReview, (await FindAsync(missing)).Stage);
+        Assert.Equal(FinalizeOutcome.Done, finalized.Outcome);
+        Assert.Equal("Replacement requested", (await FindAsync(notCleared)).Finalization!.DispositionName);
+        Assert.Equal("NotReady", await database.ScalarAsync<string>(
+            $"""SELECT "Readiness" FROM "CrewMedicalClearances" WHERE "MedicalRequestId" = {notCleared}"""));
+    }
+
+    [DatabaseFact]
+    public async Task ALaterFinalization_SupersedesTheCrewMembersEarlierClearance_OfThePurpose()
+    {
+        var day = Thursday(4);
+        var first = await RecordedAsync(day, MedicalClearance.Cleared);
+        var second = await RecordedAsync(day, MedicalClearance.ConditionallyCleared);
+
+        Assert.Equal(FinalizeOutcome.Done, (await FinalizeAsync(first, new FinalizeInput((await FindAsync(first)).Version, null, null), NewKey(), At(day.AddDays(1), 9))).Outcome);
+        Assert.Equal(FinalizeOutcome.Done, (await FinalizeAsync(second, new FinalizeInput((await FindAsync(second)).Version, null, null), NewKey(), At(day.AddDays(1), 10))).Outcome);
+
+        Assert.True(await database.ScalarAsync<bool>($"""SELECT "Superseded" FROM "CrewMedicalClearances" WHERE "MedicalRequestId" = {first}"""));
+        Assert.False(await database.ScalarAsync<bool>($"""SELECT "Superseded" FROM "CrewMedicalClearances" WHERE "MedicalRequestId" = {second}"""));
+        Assert.Equal(1L, await database.ScalarAsync<long>($"""
+            SELECT count(*) FROM "CrewMedicalClearances" WHERE "CrewMemberId" = {crewMemberId} AND "PurposeId" = {pemePurposeId} AND NOT "Superseded"
+            """));
+    }
+
+    [DatabaseFact]
+    public async Task TheFinalizationColumns_AndTheCrewClearances_AreCheckedInTheDatabase()
+    {
+        var day = Thursday(5);
+        var open = await RecordedAsync(day, MedicalClearance.Cleared);
+        var done = await RecordedAsync(day, MedicalClearance.Cleared);
+        Assert.Equal(FinalizeOutcome.Done, (await FinalizeAsync(done, new FinalizeInput((await FindAsync(done)).Version, null, null), NewKey(), At(day.AddDays(1), 9))).Outcome);
+        var owner = database.OwnerConnectionString;
+
+        // Finalized only when Completed; a disposition only for Not Cleared.
+        Assert.Equal("23514", await TestDatabase.TryExecuteAsync(owner, $"""UPDATE "MedicalRequests" SET "FinalizedBy" = 1 WHERE "Id" = {open}"""));
+        Assert.Equal("23514", await TestDatabase.TryExecuteAsync(owner, $"""UPDATE "MedicalRequests" SET "DispositionCode" = 'other' WHERE "Id" = {done}"""));
+
+        // Readiness follows the clearance; one current row per crew member and purpose.
+        Assert.Equal("23514", await TestDatabase.TryExecuteAsync(owner,
+            $"""UPDATE "CrewMedicalClearances" SET "Readiness" = 'Expired' WHERE "MedicalRequestId" = {done}"""));
+        Assert.Equal("23505", await TestDatabase.TryExecuteAsync(owner, $"""
+            INSERT INTO "CrewMedicalClearances" ("ClientId", "CrewMemberId", "MedicalRequestId", "PurposeId", "MedicalResult", "Clearance", "ClearedOn",
+                "ValidUntil", "Readiness", "RecordedAt", "RecordedBy", "Superseded", "CreatedAt")
+            SELECT "ClientId", "CrewMemberId", {open}, "PurposeId", "MedicalResult", "Clearance", "ClearedOn", "ValidUntil", "Readiness", now(), 1, FALSE, now()
+            FROM "CrewMedicalClearances" WHERE "MedicalRequestId" = {done}
+            """));
+    }
+
+    // ---- Options and data ----
+
+    [DatabaseFact]
+    public async Task TheOptions_ListTheRequirements_TheReasons_AndTheTeam()
+    {
+        var day = Thursday(6);
+        var id = await RecordedAsync(day, MedicalClearance.NotCleared, withAssessment: false);
+
+        FinalizeOptionsView? options;
+        await using (var scope = Demo(medicalOfficerId))
+        {
+            options = await Finalization(scope.ServiceProvider, At(day.AddDays(1), 9)).OptionsAsync(id, CancellationToken.None);
+        }
+
+        Assert.NotNull(options);
+        Assert.Equal([(StandardDocumentTypes.FitToWorkAssessmentCode, false)], options.Requirements.Select(r => (r.DocumentType.Code, r.Met)));
+        Assert.Equal(["replacement-requested", "reassigned", "contract-withdrawn", "other"], options.DispositionReasons.Select(r => r.Code));
+        Assert.Equal(("Planning & Deployment", true), (options.ReceivingTeam, options.DispositionRequired));
+    }
+
+    [DatabaseFact]
+    public async Task EveryClient_HasTheAssessmentType_DispositionReasons_AndThePemeRequirements()
+    {
+        foreach (var client in new[] { database.DemoClientId, database.NewClientId })
+        {
+            Assert.Equal("Clearance", await database.ScalarAsync<string>(
+                $"""SELECT "Sensitivity" FROM "DocumentTypes" WHERE "ClientId" = {client} AND "Code" = 'FIT_TO_WORK_ASSESSMENT'"""));
+            Assert.Equal("replacement-requested,reassigned,contract-withdrawn,other", await database.ScalarAsync<string>(
+                $"""SELECT string_agg("Code", ',' ORDER BY "SortOrder") FROM "DispositionReasons" WHERE "ClientId" = {client}"""));
+            Assert.Equal("FIT_TO_WORK_ASSESSMENT:False,MEDICAL_CLEARANCE_CERTIFICATE:True", await database.ScalarAsync<string>($"""
+                SELECT string_agg(t."Code" || ':' || CASE WHEN r."ClearedOnly" THEN 'True' ELSE 'False' END, ',' ORDER BY t."Code")
+                FROM "FinalDocumentRequirements" r
+                JOIN "DocumentTypes" t ON t."Id" = r."DocumentTypeId"
+                JOIN "MedicalRequestPurposes" p ON p."Id" = r."PurposeId"
+                WHERE r."ClientId" = {client} AND p."Code" = 'PEME'
+                """));
+        }
+    }
+
+    [DatabaseFact]
+    public async Task TheDataMigration_AddsTheTypeReasonsRequirementsAndTeam_KeepsAClientsOwn_AndRunsTwice()
+    {
+        var name = $"{database.DatabaseName}_final";
+        var server = TestDatabase.ServerConnectionString!;
+        await TestDatabase.TryExecuteAsync(server, $"""CREATE DATABASE "{name}";""");
+        var fresh = new NpgsqlConnectionStringBuilder(server) { Database = name }.ConnectionString;
+        try
+        {
+            string upToSchema, all;
+            await using (var owner = TestDatabase.Services(fresh))
+            await using (var scope = owner.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<ImmunoCareDbContext>();
+                var migrator = db.GetService<IMigrator>();
+                upToSchema = migrator.GenerateScript(
+                    toMigration: db.Database.GetMigrations().Single(m => m.EndsWith("_FitToWorkFinal", StringComparison.Ordinal)),
+                    options: MigrationsSqlGenerationOptions.Idempotent);
+                all = migrator.GenerateScript(options: MigrationsSqlGenerationOptions.Idempotent);
+            }
+
+            // Two clients from before, each with a PEME purpose and the certificate type; one has its own team and requirement.
+            Assert.Null(await TestDatabase.TryExecuteAsync(fresh, upToSchema));
+            Assert.Null(await TestDatabase.TryExecuteAsync(fresh, """
+                INSERT INTO "Clients" ("Code", "Name", "TimeZoneId", "IsActive", "CreatedAt") VALUES
+                    ('OLDCO', 'Old Co', 'Asia/Manila', TRUE, now()), ('OWNCO', 'Own Co', 'Asia/Manila', TRUE, now());
+                UPDATE "Clients" SET "ReceivingTeamName" = 'Fleet Crewing' WHERE "Code" = 'OWNCO';
+                INSERT INTO "MedicalRequestPurposes" ("ClientId", "Code", "Name", "ReportingType", "SortOrder", "IsActive", "CreatedAt")
+                SELECT "Id", 'PEME', 'PEME', 'Peme', 10, TRUE, now() FROM "Clients";
+                INSERT INTO "DocumentTypes" ("ClientId", "Code", "Name", "SortOrder", "IsActive", "Sensitivity", "CreatedAt")
+                SELECT "Id", 'MEDICAL_CLEARANCE_CERTIFICATE', 'Medical Clearance Certificate', 65, TRUE, 'Clearance', now() FROM "Clients";
+                INSERT INTO "FinalDocumentRequirements" ("ClientId", "PurposeId", "DocumentTypeId", "ClearedOnly", "IsActive", "CreatedAt")
+                SELECT c."Id", p."Id", t."Id", FALSE, TRUE, now()
+                FROM "Clients" c JOIN "MedicalRequestPurposes" p ON p."ClientId" = c."Id" JOIN "DocumentTypes" t ON t."ClientId" = c."Id"
+                WHERE c."Code" = 'OWNCO';
+                """));
+
+            Assert.Null(await TestDatabase.TryExecuteAsync(fresh, all));
+            Assert.Null(await TestDatabase.TryExecuteAsync(fresh, all));
+
+            Assert.Equal(2L, await database.ScalarAsync<long>("""SELECT count(*) FROM "DocumentTypes" WHERE "Code" = 'FIT_TO_WORK_ASSESSMENT'""", fresh));
+            Assert.Equal(8L, await database.ScalarAsync<long>("""SELECT count(*) FROM "DispositionReasons" """, fresh));
+            Assert.Equal("OLDCO:FIT_TO_WORK_ASSESSMENT:False,OLDCO:MEDICAL_CLEARANCE_CERTIFICATE:True,OWNCO:MEDICAL_CLEARANCE_CERTIFICATE:False",
+                await database.ScalarAsync<string>("""
+                    SELECT string_agg(c."Code" || ':' || t."Code" || ':' || CASE WHEN r."ClearedOnly" THEN 'True' ELSE 'False' END, ',' ORDER BY c."Code", t."Code")
+                    FROM "FinalDocumentRequirements" r JOIN "Clients" c ON c."Id" = r."ClientId" JOIN "DocumentTypes" t ON t."Id" = r."DocumentTypeId"
+                    """, fresh));
+            Assert.Equal("OLDCO:Planning & Deployment,OWNCO:Fleet Crewing", await database.ScalarAsync<string>(
+                """SELECT string_agg("Code" || ':' || "ReceivingTeamName", ',' ORDER BY "Code") FROM "Clients" """, fresh));
+        }
+        finally
+        {
+            NpgsqlConnection.ClearAllPools();
+            await TestDatabase.TryExecuteAsync(server, $"""DROP DATABASE IF EXISTS "{name}" WITH (FORCE);""");
+        }
+    }
+
+    private sealed class Granted(params string[] permissions) : ICurrentPermissions
+    {
+        public bool Has(string permission) => permissions.Contains(permission);
+    }
+
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now.ToUniversalTime();
+    }
+}

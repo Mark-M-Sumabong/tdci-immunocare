@@ -233,7 +233,6 @@ public sealed class RequestResultsServiceTests
     [Theory]
     [InlineData(MedicalRequestStage.Scheduled)]
     [InlineData(MedicalRequestStage.ForReview)]
-    [InlineData(MedicalRequestStage.Completed)]
     public async Task Record_OutsideTheExamination_IsTheWrongStatus(MedicalRequestStage stage)
     {
         var (service, store) = Service(InExamination() with { Stage = stage });
@@ -241,6 +240,22 @@ public sealed class RequestResultsServiceTests
         var result = await Record(service, Fit());
 
         Assert.Equal((ResultsOutcome.WrongStatus, ResultsCodes.NotInExamination, stage), (result.Outcome, result.Code, result.Status!.Value));
+        Assert.Null(store.RecordedWith);
+    }
+
+    [Theory]
+    [InlineData(MedicalRequestStage.Completed)]
+    [InlineData(MedicalRequestStage.Rejected)]
+    [InlineData(MedicalRequestStage.Cancelled)]
+    public async Task Record_And_Correct_OnAClosedRequest_AreRequestClosed(MedicalRequestStage stage)
+    {
+        var (service, store) = Service(ForReview() with { Stage = stage });
+
+        var recorded = await Record(service, Fit());
+        var corrected = await Correct(service, Correction() with { MedicalResult = "Unfit", Clearance = "NotCleared" });
+
+        Assert.Equal((ResultsOutcome.WrongStatus, ClosedRequests.Code, stage), (recorded.Outcome, recorded.Code, recorded.Status!.Value));
+        Assert.Equal((ResultsOutcome.WrongStatus, ClosedRequests.Code, stage), (corrected.Outcome, corrected.Code, corrected.Status!.Value));
         Assert.Null(store.RecordedWith);
     }
 

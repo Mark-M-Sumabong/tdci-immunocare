@@ -12,6 +12,7 @@ internal sealed class ClientConfiguration : IEntityTypeConfiguration<Client>
         builder.HasIndex(c => c.Code).IsUnique();
         builder.Property(c => c.Name).HasMaxLength(150);
         builder.Property(c => c.TimeZoneId).HasMaxLength(64);
+        builder.Property(c => c.ReceivingTeamName).HasMaxLength(Client.ReceivingTeamNameMaxLength);
         builder.ToTable(t =>
         {
             t.HasCheckConstraint("CK_Clients_Code", "\"Code\" ~ '^[A-Z0-9-]{2,20}$'");

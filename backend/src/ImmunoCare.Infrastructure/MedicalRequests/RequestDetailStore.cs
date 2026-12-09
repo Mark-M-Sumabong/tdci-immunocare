@@ -96,6 +96,19 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
                 linked.FirstOrDefault(d => d.TypeCode == StandardDocumentTypes.ClearanceCertificateCode)?.Id);
         }
 
+        // F10: only a request finalized with Finalize & Release has a finalization record. The disposition's name is shown
+        // even if the reason was deactivated since; the receiving team is the client's current setting.
+        FinalizationData? finalization = null;
+        if (request is { Stage: MedicalRequestStage.Completed, FinalizedBy: { } finalizedBy, CompletedAt: { } finalizedAt })
+        {
+            var disposition = request.DispositionCode is { } code
+                ? await db.DispositionReasons.AsNoTracking().Where(r => r.Code == code).Select(r => r.Name).SingleOrDefaultAsync(cancellationToken) ?? code
+                : null;
+            var team = await db.Clients.AsNoTracking()
+                .Where(c => c.Id == request.ClientId).Select(c => c.ReceivingTeamName).SingleOrDefaultAsync(cancellationToken);
+            finalization = new FinalizationData(finalizedAt, finalizedBy, request.ClosingNote, disposition, ReceivingTeams.Of(team));
+        }
+
         return new RequestDetailData(
             request.Id,
             request.Stage,
@@ -131,7 +144,8 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
                 ? new ScheduleConfirmationData(request.ScheduleReference, confirmedAt, request.ScheduleConfirmedBy, request.RescheduleCount)
                 : null,
             examination,
-            results);
+            results,
+            finalization);
     }
 
     public async Task<IReadOnlyList<RequestDocumentData>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken) =>

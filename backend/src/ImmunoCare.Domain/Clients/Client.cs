@@ -16,6 +16,14 @@ public sealed class Client : AuditableEntity
     /// </summary>
     public required string TimeZoneId { get; set; }
 
+    public const int ReceivingTeamNameMaxLength = 100;
+
+    /// <summary>
+    /// The team that receives a crew member once a request is finalized (section 13, F6), e.g. "Planning &amp;
+    /// Deployment". Seeded and marked for review; null reads as <c>ReceivingTeams.Default</c>. TODO(receiving-team-by-purpose).
+    /// </summary>
+    public string? ReceivingTeamName { get; set; }
+
     /// <summary>An inactive client's data is kept, but nobody can work in it.</summary>
     public bool IsActive { get; set; } = true;
 }

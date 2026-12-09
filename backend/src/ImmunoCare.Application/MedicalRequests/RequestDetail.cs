@@ -46,7 +46,8 @@ public sealed record RequestDetailData(
     uint Version = 0,
     ScheduleConfirmationData? Confirmation = null,
     ExaminationData? Examination = null,
-    ResultsData? Results = null);
+    ResultsData? Results = null,
+    FinalizationData? Finalization = null);
 
 /// <summary>The requested appointment beyond its clinic name and date (section 9.4, <c>requestedSchedule</c>).</summary>
 /// <param name="ClinicId">The clinic, for View Clinic Location (S8).</param>
@@ -70,8 +71,8 @@ public sealed record ScheduleConfirmationData(string? ReferenceNumber, DateTimeO
 public sealed record ExaminationData(DateTimeOffset CheckedInAt, int? CheckedInBy, int ProceduresToUpdate, int ProceduresFinished);
 
 /// <summary>
-/// The recorded results and clearance (section 12); only for a ForReview request with a results record (R11). The
-/// restriction summary is health data: the builders send it only with clinical access (R3).
+/// The recorded results and clearance (section 12); only for a ForReview or Completed request with a results record
+/// (R11). The restriction summary is health data: the builders send it only with clinical access (R3).
 /// </summary>
 /// <param name="RecordedAt">When the results were recorded: the SLA stops here (R6).</param>
 /// <param name="FinalDocumentIds">The documents linked as final (R12).</param>
@@ -86,6 +87,16 @@ public sealed record ResultsData(
     int? RecordedBy,
     IReadOnlyList<int> FinalDocumentIds,
     int? CertificateDocumentId);
+
+/// <summary>The finalization (section 13); only for a Completed request finalized with Finalize &amp; Release (F10).</summary>
+/// <param name="DispositionName">The disposition reason's name in the client: only for Not Cleared.</param>
+/// <param name="ReceivingTeam">The client's receiving team (F6), or its default.</param>
+public sealed record FinalizationData(
+    DateTimeOffset FinalizedAt,
+    int? FinalizedBy,
+    string? ClosingNote,
+    string? DispositionName,
+    string ReceivingTeam);
 
 public sealed record CrewSummaryData(int Id, string FamilyName, string GivenName, string EmployeeNumber, string Position, bool IsActive);
 
@@ -222,7 +233,8 @@ public sealed record RequestDetailView(
     IReadOnlyList<RequestAction> AllowedActions,
     IReadOnlyList<string> VisibleTabs,
     uint Version,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] OutcomeView? Outcome = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] OutcomeView? Outcome = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Closed = false);
 
 /// <summary>A draft's answer: only enough for the client to open it in the wizard.</summary>
 public sealed record DraftReferenceView(
@@ -328,6 +340,7 @@ public sealed class RequestDetailService(
             .Concat(data.Confirmation?.ConfirmedBy is { } confirmedBy ? [confirmedBy] : [])
             .Concat(data.Examination?.CheckedInBy is { } checkedInBy ? [checkedInBy] : [])
             .Concat(data.Results?.RecordedBy is { } recordedBy ? [recordedBy] : [])
+            .Concat(data.Finalization?.FinalizedBy is { } finalizedBy ? [finalizedBy] : [])
             .Distinct()
             .ToList();
         var names = actorIds.Count == 0 ? new Dictionary<int, string>() : await store.UserNamesAsync(actorIds, cancellationToken);
@@ -388,7 +401,8 @@ public sealed class RequestDetailService(
             CanTrackExamination: permissions.Has(Permissions.MedicalRequestsTrackExamination),
             CanViewClinicalDocuments: permissions.Has(Permissions.MedicalRequestsViewClinicalDocuments),
             CanRecordResults: permissions.Has(Permissions.MedicalRequestsRecordResults),
-            CanViewClearance: permissions.Has(Permissions.MedicalRequestsViewClearance));
+            CanViewClearance: permissions.Has(Permissions.MedicalRequestsViewClearance),
+            CanFinalize: permissions.Has(Permissions.MedicalRequestsFinalize));
         return (data, viewer);
     }
 
@@ -431,7 +445,8 @@ public static class RequestDetailBuilder
             RequestActionPolicy.Allowed(data.Stage, viewer, Scheduling(data, now, maxReschedules)),
             RequestDetailTabs.Visible(viewer),
             data.Version,
-            data.Results is { } results && ClearanceAccess.CanSeeOutcome(viewer) ? new OutcomeView(results.MedicalResult, results.Clearance) : null);
+            data.Results is { } results && ClearanceAccess.CanSeeOutcome(viewer) ? new OutcomeView(results.MedicalResult, results.Clearance) : null,
+            Closed: MedicalRequest.IsClosed(data.Stage));
     }
 
     /// <summary>What the scheduling and examination actions depend on (S12, M13).</summary>
@@ -448,7 +463,8 @@ public static class RequestDetailBuilder
             CheckedIn: examination is not null,
             HasProceduresToUpdate: examination?.ProceduresToUpdate > 0,
             TestsFinished: examination is not null && examination.ProceduresFinished >= examination.ProceduresToUpdate,
-            HasResults: data.Stage == MedicalRequestStage.ForReview && data.Results is not null);
+            HasResults: data.Stage == MedicalRequestStage.ForReview && data.Results is not null,
+            Clearance: data.Stage == MedicalRequestStage.ForReview ? data.Results?.Clearance : null);
     }
 
     /// <summary>The timeline card: the workflow milestones with who did each and the card's wording of their state.</summary>

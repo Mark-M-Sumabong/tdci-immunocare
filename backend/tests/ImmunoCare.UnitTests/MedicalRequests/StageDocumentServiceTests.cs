@@ -68,8 +68,6 @@ public sealed class StageDocumentServiceTests
     [InlineData(MedicalRequestStage.PendingApproval, false)]
     [InlineData(MedicalRequestStage.Scheduled, false)]
     [InlineData(MedicalRequestStage.InProgress, false)]
-    [InlineData(MedicalRequestStage.Rejected, false)]
-    [InlineData(MedicalRequestStage.Cancelled, false)]
     public async Task OtherStages_TakeNoDocuments_AndNothingIsStored(MedicalRequestStage stage, bool confirmed)
     {
         var (service, store, storage) = Service(Request(stage, confirmed));
@@ -77,6 +75,21 @@ public sealed class StageDocumentServiceTests
         var result = await service.UploadAsync(RequestId, Upload(Pdf()), CancellationToken.None);
 
         Assert.Equal((StageUploadOutcome.DocumentsClosed, StageDocumentCodes.DocumentsClosed, stage), (result.Outcome, result.Code, result.Status!.Value));
+        Assert.Null(store.Added);
+        Assert.Empty(storage.Files);
+    }
+
+    [Theory]
+    [InlineData(MedicalRequestStage.Completed)]
+    [InlineData(MedicalRequestStage.Rejected)]
+    [InlineData(MedicalRequestStage.Cancelled)]
+    public async Task AClosedRequest_IsRequestClosed_AndNothingIsStored(MedicalRequestStage stage)
+    {
+        var (service, store, storage) = Service(Request(stage, false));
+
+        var result = await service.UploadAsync(RequestId, Upload(Pdf()), CancellationToken.None);
+
+        Assert.Equal((StageUploadOutcome.DocumentsClosed, ClosedRequests.Code, stage), (result.Outcome, result.Code, result.Status!.Value));
         Assert.Null(store.Added);
         Assert.Empty(storage.Files);
     }

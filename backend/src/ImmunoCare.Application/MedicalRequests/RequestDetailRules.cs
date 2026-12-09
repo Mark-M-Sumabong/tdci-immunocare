@@ -15,6 +15,7 @@ namespace ImmunoCare.Application.MedicalRequests;
 /// <param name="CanViewClinicalDocuments">Holds <c>medical-requests.view-clinical-documents</c> (M6): also the per-test results (R3).</param>
 /// <param name="CanRecordResults">Holds <c>medical-requests.record-results</c> (R2).</param>
 /// <param name="CanViewClearance">Holds <c>medical-requests.view-clearance</c> (R3).</param>
+/// <param name="CanFinalize">Holds <c>medical-requests.finalize</c> (section 13, F8).</param>
 public sealed record RequestViewerContext(
     bool IsCreator,
     bool IsSubmitter,
@@ -26,7 +27,8 @@ public sealed record RequestViewerContext(
     bool CanTrackExamination = false,
     bool CanViewClinicalDocuments = false,
     bool CanRecordResults = false,
-    bool CanViewClearance = false);
+    bool CanViewClearance = false,
+    bool CanFinalize = false);
 
 /// <summary>What the scheduling and examination actions depend on (S12, M13).</summary>
 /// <param name="Confirmed">A Scheduled request confirmed with Confirm Schedule (S10).</param>
@@ -35,6 +37,7 @@ public sealed record RequestViewerContext(
 /// <param name="HasProceduresToUpdate">It has procedures Update Progress can change: any but the evaluation (M4, M7).</param>
 /// <param name="TestsFinished">Checked in, and every test but the evaluation is Completed, Waived or Not Required (R10).</param>
 /// <param name="HasResults">A ForReview request whose results were recorded (R11).</param>
+/// <param name="Clearance">Its recorded clearance, for Finalize &amp; Release (F11); null without results.</param>
 public sealed record RequestSchedulingFacts(
     bool Confirmed,
     int RescheduleCount,
@@ -43,7 +46,8 @@ public sealed record RequestSchedulingFacts(
     bool CheckedIn = false,
     bool HasProceduresToUpdate = false,
     bool TestsFinished = false,
-    bool HasResults = false)
+    bool HasResults = false,
+    MedicalClearance? Clearance = null)
 {
     public static readonly RequestSchedulingFacts None = new(false, 0, SchedulingSettings.DefaultMaxReschedules, false);
 }
@@ -79,6 +83,9 @@ public enum RequestAction
 
     [JsonStringEnumMemberName("record-results")]
     RecordResults,
+
+    [JsonStringEnumMemberName("finalize")]
+    Finalize,
 
     [JsonStringEnumMemberName("upload-document")]
     UploadDocument,
@@ -137,6 +144,11 @@ public static class RequestActionPolicy
             actions.Add(RequestAction.RecordResults);
         }
 
+        if (CanFinalize(stage, viewer, scheduling))
+        {
+            actions.Add(RequestAction.Finalize);
+        }
+
         if (viewer.CanUploadDocuments && StageDocumentService.StageOf(stage, scheduling.Confirmed, scheduling.CheckedIn, scheduling.HasResults) is not null)
         {
             actions.Add(RequestAction.UploadDocument);
@@ -189,6 +201,17 @@ public static class RequestActionPolicy
     public static bool CanRecordResults(MedicalRequestStage stage, RequestViewerContext viewer, RequestSchedulingFacts scheduling) =>
         stage == MedicalRequestStage.InProgress && viewer.CanRecordResults && scheduling.CheckedIn && scheduling.TestsFinished;
 
+    /// <summary>
+    /// Finalize &amp; Release (F8, F11): recorded results in Results &amp; Clearance with an outcome other than Pending,
+    /// the permission, and the outcome: nobody finalizes an outcome they can't see.
+    /// </summary>
+    public static bool CanFinalize(MedicalRequestStage stage, RequestViewerContext viewer, RequestSchedulingFacts scheduling) =>
+        stage == MedicalRequestStage.ForReview
+        && scheduling is { HasResults: true, Clearance: { } clearance }
+        && FinalizationRules.CanFinalize(clearance)
+        && viewer.CanFinalize
+        && ClearanceAccess.CanSeeOutcome(viewer);
+
     /// <summary>Submitted and not finished: something still has to happen.</summary>
     public static bool IsOpen(MedicalRequestStage stage) => stage is MedicalRequestStage.PendingApproval
         or MedicalRequestStage.Approved
@@ -221,6 +244,8 @@ public static class RequestDetailTabs
 /// <param name="StartTime">The appointment's start on the clinic's clock, <c>HH:mm</c>; only for <c>proceed-to-examination</c>.</param>
 /// <param name="Done">Procedures finished; only for <c>examination-in-progress</c> (M8).</param>
 /// <param name="Total">Procedures to do, the evaluation not counted; only for <c>examination-in-progress</c>.</param>
+/// <param name="ReceivingTeam">The team that receives the crew member (F6); only for the final keys.</param>
+/// <param name="ValidUntil">The clearance's last valid day; only for <c>clearance-expired</c>.</param>
 public sealed record NextActionParams(
     IReadOnlyList<string>? ApproverRoles = null,
     DateOnly? AppointmentDate = null,
@@ -228,7 +253,9 @@ public sealed record NextActionParams(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Purpose = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? StartTime = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Done = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Total = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Total = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReceivingTeam = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateOnly? ValidUntil = null);
 
 /// <param name="Key">The browser's text key.</param>
 /// <param name="YourTurn">The viewer is one of the people who can do it now.</param>
@@ -252,6 +279,13 @@ public static class NextActionResolver
     public const string NotCleared = "not-cleared";
     public const string FurtherEvaluationRequired = "further-evaluation-required";
     public const string ResultsReleased = "results-released";
+
+    // Fit-to-Work / Final (F11): one per readiness, and a neutral one for viewers who can't see the outcome (R3).
+    public const string OnboardingDeployment = "onboarding-deployment";
+    public const string OnboardingWithRestrictions = "onboarding-with-restrictions";
+    public const string ReplacementRequired = "replacement-required";
+    public const string ClearanceExpired = "clearance-expired";
+    public const string RequestCompleted = "request-completed";
     public const string None = "none";
     public const string RequestRejected = "request-rejected";
     public const string RequestCancelled = "request-cancelled";
@@ -265,7 +299,8 @@ public static class NextActionResolver
         ConfirmedScheduleFacts? confirmed = null,
         ExaminationProgressFacts? examination = null,
         RequestSchedulingFacts? scheduling = null,
-        MedicalClearance? clearance = null) => stage switch
+        MedicalClearance? clearance = null,
+        FinalOutcomeFacts? final = null) => stage switch
     {
         // The four-eyes rule: whoever submitted the request can't approve it.
         MedicalRequestStage.PendingApproval => new NextActionView(
@@ -292,22 +327,44 @@ public static class NextActionResolver
         // Results recorded (R10): by clearance for viewers who can see the outcome, neutral for the others (R3).
         MedicalRequestStage.ForReview when scheduling?.HasResults == true && !ClearanceAccess.CanSeeOutcome(viewer) => new NextActionView(
             ResultsReleased, new NextActionParams(), false),
+        // Finalize & Release is the next step for the three final outcomes: the viewer's turn if they can finalize (F11).
         MedicalRequestStage.ForReview when scheduling?.HasResults == true && clearance is { } outcome => outcome switch
         {
-            MedicalClearance.Cleared => new NextActionView(ProceedToFitToWork, new NextActionParams(), false),
-            MedicalClearance.ConditionallyCleared => new NextActionView(ReviewRestrictions, new NextActionParams(), false),
-            MedicalClearance.NotCleared => new NextActionView(NotCleared, new NextActionParams(), false),
+            MedicalClearance.Cleared => new NextActionView(
+                ProceedToFitToWork, new NextActionParams(), RequestActionPolicy.CanFinalize(stage, viewer, scheduling)),
+            MedicalClearance.ConditionallyCleared => new NextActionView(
+                ReviewRestrictions, new NextActionParams(), RequestActionPolicy.CanFinalize(stage, viewer, scheduling)),
+            MedicalClearance.NotCleared => new NextActionView(
+                NotCleared, new NextActionParams(), RequestActionPolicy.CanFinalize(stage, viewer, scheduling)),
             // A follow-up request is created in the wizard (TODO(follow-up-prefill)): the viewer's turn if they can create one.
             _ => new NextActionView(FurtherEvaluationRequired, new NextActionParams(), viewer.CanCreate),
         },
         // An InProgress request without a check-in record (older data) keeps its earlier Next Action (M11).
         MedicalRequestStage.InProgress => new NextActionView(AwaitingResults, new NextActionParams(), false),
         MedicalRequestStage.ForReview => new NextActionView(ClearanceReview, new NextActionParams(ApproverRoles: approverRoles), viewer.CanApprove),
+        // Finalized (F11): by readiness for viewers who can see the outcome, neutral for the others (R3). Nothing is
+        // sent to the receiving team yet (TODO(notifications)), so the text doesn't claim it was notified.
+        MedicalRequestStage.Completed when final is not null && !ClearanceAccess.CanSeeOutcome(viewer) => new NextActionView(
+            RequestCompleted, new NextActionParams(ReceivingTeam: final.ReceivingTeam), false),
+        MedicalRequestStage.Completed when final is not null => final.Readiness switch
+        {
+            // A new request is created in the wizard (TODO(follow-up-prefill)): the viewer's turn if they can create one.
+            ClearanceReadiness.Expired => new NextActionView(ClearanceExpired, new NextActionParams(ValidUntil: final.ValidUntil), viewer.CanCreate),
+            ClearanceReadiness.ReadyForOnboarding => new NextActionView(
+                OnboardingDeployment, new NextActionParams(ReceivingTeam: final.ReceivingTeam), false),
+            ClearanceReadiness.ReadyWithRestrictions => new NextActionView(
+                OnboardingWithRestrictions, new NextActionParams(ReceivingTeam: final.ReceivingTeam), false),
+            _ => new NextActionView(ReplacementRequired, new NextActionParams(ReceivingTeam: final.ReceivingTeam), false),
+        },
         MedicalRequestStage.Rejected => new NextActionView(RequestRejected, new NextActionParams(), false),
         MedicalRequestStage.Cancelled => new NextActionView(RequestCancelled, new NextActionParams(), false),
         _ => new NextActionView(None, new NextActionParams(), false),
     };
 }
+
+/// <summary>A finalized request's outcome for its Next Action (F11).</summary>
+/// <param name="Readiness">As shown: Expired once Valid Until has passed (F5).</param>
+public sealed record FinalOutcomeFacts(ClearanceReadiness Readiness, DateOnly? ValidUntil, string ReceivingTeam);
 
 /// <summary>A checked-in request's procedures for its Next Action (M8): finished out of all, the evaluation not counted.</summary>
 public sealed record ExaminationProgressFacts(int Done, int Total);

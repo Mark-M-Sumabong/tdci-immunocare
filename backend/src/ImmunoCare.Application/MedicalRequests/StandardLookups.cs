@@ -97,6 +97,18 @@ public static class StandardLookups
     ];
 
     /// <summary>
+    /// Why a crew member who isn't cleared leaves the process (section 13, F9): codes only, so no medical detail is
+    /// typed in. TODO(product-review): marked for review. Added for existing clients by the FitToWorkFinalData migration.
+    /// </summary>
+    public static readonly IReadOnlyList<StandardUnit> DispositionReasons =
+    [
+        new("replacement-requested", "Replacement requested", 10),
+        new("reassigned", "Reassigned to another role", 20),
+        new("contract-withdrawn", "Contract withdrawn", 30),
+        new("other", "Other", 90),
+    ];
+
+    /// <summary>
     /// The client's default validity rule (R5): 12 months, at most 24. TODO(product-review): marked for review.
     /// The same as <see cref="ClearanceValidity.Fallback"/>, which applies while a client has no active rule.
     /// </summary>

@@ -100,7 +100,7 @@ public sealed class AttachmentTests(TestDatabase database) : IAsyncLifetime
         {
             Assert.Equal(
                 "CREW_INFO_SHEET,PREVIOUS_MEDICAL_RECORD,VALID_ID_PASSPORT,VACCINATION_RECORD,APPOINTMENT_CONFIRMATION,"
-                + "MEDICAL_EXAM_REPORT,LABORATORY_RESULTS,RADIOLOGY_REPORT,ECG_REPORT,DRUG_TEST_RESULT,MEDICAL_CLEARANCE_CERTIFICATE,OTHER",
+                + "MEDICAL_EXAM_REPORT,LABORATORY_RESULTS,RADIOLOGY_REPORT,ECG_REPORT,DRUG_TEST_RESULT,MEDICAL_CLEARANCE_CERTIFICATE,FIT_TO_WORK_ASSESSMENT,OTHER",
                 await database.ScalarAsync<string>(
                     $"""SELECT string_agg("Code", ',' ORDER BY "SortOrder") FROM "DocumentTypes" WHERE "ClientId" = {client} AND "IsActive" """));
             Assert.Equal(
@@ -149,7 +149,7 @@ public sealed class AttachmentTests(TestDatabase database) : IAsyncLifetime
             await scope.ServiceProvider.GetRequiredService<IStandardServiceCoverageSync>().SyncClientAsync(newCo, CancellationToken.None);
         }
 
-        Assert.Equal(12L, await database.ScalarAsync<long>($"""SELECT count(*) FROM "DocumentTypes" WHERE "ClientId" = {newCo}"""));
+        Assert.Equal(13L, await database.ScalarAsync<long>($"""SELECT count(*) FROM "DocumentTypes" WHERE "ClientId" = {newCo}"""));
         Assert.Equal("Passport (original)", await database.ScalarAsync<string>(
             $"""SELECT "Name" FROM "DocumentTypes" WHERE "ClientId" = {newCo} AND "Code" = 'VALID_ID_PASSPORT'"""));
         Assert.Equal(1L, await database.ScalarAsync<long>($"""SELECT count(*) FROM "PackageRequiredDocumentTypes" WHERE "PackageId" = {package}"""));
@@ -434,8 +434,9 @@ public sealed class AttachmentTests(TestDatabase database) : IAsyncLifetime
             Assert.Null(await TestDatabase.TryExecuteAsync(fresh, all));
 
             // Five from Step 4, Appointment Confirmation from ClinicSchedulingData, five clinical reports from
-            // MedicalExaminationData and the clearance certificate from ResultsClearanceData.
-            Assert.Equal(12L, await database.ScalarAsync<long>("""SELECT count(*) FROM "DocumentTypes" """, fresh));
+            // MedicalExaminationData, the clearance certificate from ResultsClearanceData and the Fit-to-Work Assessment from
+            // FitToWorkFinalData.
+            Assert.Equal(13L, await database.ScalarAsync<long>("""SELECT count(*) FROM "DocumentTypes" """, fresh));
             Assert.Equal(4L, await database.ScalarAsync<long>("""SELECT count(*) FROM "PackageRequiredDocumentTypes" """, fresh));
         }
         finally

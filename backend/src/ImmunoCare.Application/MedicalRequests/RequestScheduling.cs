@@ -162,6 +162,9 @@ public enum KeyUse
     /// <summary>A correction of recorded results (R7).</summary>
     CorrectResults,
 
+    /// <summary>Finalize &amp; Release to Deployment (section 13).</summary>
+    Finalize,
+
     /// <summary>Another transition (an approval, say).</summary>
     Other,
 }
@@ -328,6 +331,11 @@ public sealed class RequestSchedulingService(
             return replay;
         }
 
+        if (ClosedRequests.IsClosed(state.Stage))
+        {
+            return new ScheduleResult(ScheduleOutcome.WrongStatus, Code: ClosedRequests.Code, Status: state.Stage);
+        }
+
         if (state.Stage != MedicalRequestStage.Approved)
         {
             return new ScheduleResult(ScheduleOutcome.WrongStatus, Code: SchedulingCodes.NotApproved, Status: state.Stage);
@@ -434,6 +442,11 @@ public sealed class RequestSchedulingService(
         if (await Replay(session, key, KeyUse.Reschedule, cancellationToken) is { } replay)
         {
             return replay;
+        }
+
+        if (ClosedRequests.IsClosed(state.Stage))
+        {
+            return new ScheduleResult(ScheduleOutcome.WrongStatus, Code: ClosedRequests.Code, Status: state.Stage);
         }
 
         if (state is not { Stage: MedicalRequestStage.Scheduled, ScheduleConfirmed: true, ClinicId: { } fromClinic, AppointmentDate: { } fromDate, AppointmentStartTime: { } fromTime, TimeZoneId: not null })

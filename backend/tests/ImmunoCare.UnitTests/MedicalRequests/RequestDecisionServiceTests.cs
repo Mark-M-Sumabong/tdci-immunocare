@@ -126,12 +126,28 @@ public sealed class RequestDecisionServiceTests
     [Fact]
     public async Task ARequestNoLongerPending_IsAConflict_WithItsStatus()
     {
-        var (service, store) = Service(Pending() with { Stage = MedicalRequestStage.Cancelled });
+        var (service, store) = Service(Pending() with { Stage = MedicalRequestStage.Approved });
 
         var result = await service.RejectAsync(RequestId, new RejectInput(41, "Late."), KeyText, CancellationToken.None);
 
-        Assert.Equal((DecideOutcome.NotPendingApproval, DecisionCodes.NotPendingApproval, MedicalRequestStage.Cancelled),
+        Assert.Equal((DecideOutcome.NotPendingApproval, DecisionCodes.NotPendingApproval, MedicalRequestStage.Approved),
             (result.Outcome, result.Code, result.Status!.Value));
+        Assert.Null(store.Committed);
+    }
+
+    [Theory]
+    [InlineData(MedicalRequestStage.Completed)]
+    [InlineData(MedicalRequestStage.Rejected)]
+    [InlineData(MedicalRequestStage.Cancelled)]
+    public async Task AClosedRequest_IsRequestClosed_WithItsStatus(MedicalRequestStage stage)
+    {
+        var (service, store) = Service(Pending() with { Stage = stage });
+
+        var approved = await service.ApproveAsync(RequestId, new ApproveInput(41, null), KeyText, CancellationToken.None);
+        var rejected = await service.RejectAsync(RequestId, new RejectInput(41, "Late."), KeyText, CancellationToken.None);
+
+        Assert.Equal((DecideOutcome.NotPendingApproval, ClosedRequests.Code, stage), (approved.Outcome, approved.Code, approved.Status!.Value));
+        Assert.Equal((DecideOutcome.NotPendingApproval, ClosedRequests.Code, stage), (rejected.Outcome, rejected.Code, rejected.Status!.Value));
         Assert.Null(store.Committed);
     }
 

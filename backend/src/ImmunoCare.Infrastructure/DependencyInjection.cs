@@ -142,6 +142,8 @@ public static class DependencyInjection
         services.AddScoped<IRequestExamination, RequestExaminationService>();
         services.AddScoped<IRequestResultsStore, RequestResultsStore>();
         services.AddScoped<IRequestResults, RequestResultsService>();
+        services.AddScoped<IRequestFinalizationStore, RequestFinalizationStore>();
+        services.AddScoped<IRequestFinalization, RequestFinalizationService>();
 
         // Step 4: Review & Attach (section 13).
         AddAttachmentStorage(services, configuration);

@@ -345,6 +345,11 @@ public sealed class RequestResultsService(
             return replay;
         }
 
+        if (ClosedRequests.IsClosed(state.Stage))
+        {
+            return new ResultsCommandResult(ResultsOutcome.WrongStatus, Code: ClosedRequests.Code, Status: state.Stage);
+        }
+
         if (state is not { Stage: MedicalRequestStage.InProgress, CheckedInAt: { } checkedInAt })
         {
             return new ResultsCommandResult(ResultsOutcome.WrongStatus, Code: ResultsCodes.NotInExamination, Status: state.Stage);
@@ -419,6 +424,11 @@ public sealed class RequestResultsService(
         if (await Replay(session, key, KeyUse.CorrectResults, cancellationToken) is { } replay)
         {
             return replay;
+        }
+
+        if (ClosedRequests.IsClosed(state.Stage))
+        {
+            return new ResultsCommandResult(ResultsOutcome.WrongStatus, Code: ClosedRequests.Code, Status: state.Stage);
         }
 
         if (state is not { Stage: MedicalRequestStage.ForReview, Recorded: { } recorded })

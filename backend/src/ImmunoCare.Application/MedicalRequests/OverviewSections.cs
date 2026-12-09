@@ -35,12 +35,19 @@ public static class OverviewSectionTypes
     public const string ResultsClearanceDetails = "resultsClearanceDetails";
     public const string ExaminationResults = "examinationResults";
 
+    // Added with the Fit-to-Work / Final stage (section 13.3). The summary and the documents reuse the
+    // examinationResults and stageDocuments data under their own types, so the browser titles them for this stage.
+    public const string FinalDetails = "finalDetails";
+    public const string ExaminationSummary = "examinationSummary";
+    public const string FinalDocuments = "finalDocuments";
+
     public static readonly IReadOnlyList<string> All =
     [
         CreationDetails, InitiationSummary, RequestTimeline, InformationAtCreation, InitialDocuments, NextAction,
         ApprovalDetails, RequestedSchedule, SlaTurnaround, StageDocuments, RejectionDetails,
         ClinicScheduleDetails, ScheduledProcedures, ExaminationProgress,
         ResultsClearanceDetails, ExaminationResults,
+        FinalDetails, ExaminationSummary, FinalDocuments,
     ];
 }
 
@@ -53,6 +60,7 @@ public static class OverviewLayouts
     public const string Scheduled = "Scheduled";
     public const string InProgress = "InProgress";
     public const string ResultsClearance = "ResultsClearance";
+    public const string FitToWorkFinal = "FitToWorkFinal";
 
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> Sections = new Dictionary<string, IReadOnlyList<string>>
     {
@@ -87,26 +95,34 @@ public static class OverviewLayouts
             OverviewSectionTypes.ResultsClearanceDetails, OverviewSectionTypes.ExaminationResults, OverviewSectionTypes.RequestTimeline,
             OverviewSectionTypes.SlaTurnaround, OverviewSectionTypes.StageDocuments, OverviewSectionTypes.NextAction,
         ],
+        // One layout for the three final outcomes (F10).
+        [FitToWorkFinal] =
+        [
+            OverviewSectionTypes.FinalDetails, OverviewSectionTypes.ExaminationSummary, OverviewSectionTypes.RequestTimeline,
+            OverviewSectionTypes.SlaTurnaround, OverviewSectionTypes.FinalDocuments, OverviewSectionTypes.NextAction,
+        ],
     };
 
     /// <summary>
     /// A status's layout. Statuses without their own use the PendingApproval layout, which they show today; so does a
-    /// Scheduled request without a confirmation record (S10), an InProgress one without a check-in record (M11), and a
-    /// ForReview one without a results record (R11).
+    /// Scheduled request without a confirmation record (S10), an InProgress one without a check-in record (M11), a
+    /// ForReview one without a results record (R11), and a Completed one without a finalization record (F10).
     /// </summary>
-    public static string For(MedicalRequestStage stage, bool scheduleConfirmed = false, bool checkedIn = false, bool hasResults = false) => stage switch
+    public static string For(
+        MedicalRequestStage stage, bool scheduleConfirmed = false, bool checkedIn = false, bool hasResults = false, bool finalized = false) => stage switch
     {
         MedicalRequestStage.Approved => Approved,
         MedicalRequestStage.Rejected => Rejected,
         MedicalRequestStage.Scheduled when scheduleConfirmed => Scheduled,
         MedicalRequestStage.InProgress when checkedIn => InProgress,
         MedicalRequestStage.ForReview when hasResults => ResultsClearance,
+        MedicalRequestStage.Completed when finalized && hasResults => FitToWorkFinal,
         _ => PendingApproval,
     };
 
     /// <summary>The request's layout.</summary>
     public static string For(RequestDetailData data) =>
-        For(data.Stage, data.Confirmation is not null, data.Examination is not null, data.Results is not null);
+        For(data.Stage, data.Confirmation is not null, data.Examination is not null, data.Results is not null, data.Finalization is not null);
 }
 
 /// <param name="Type">One of <see cref="OverviewSectionTypes"/>.</param>
@@ -146,6 +162,9 @@ public sealed record RequestedScheduleView(
 
 /// <param name="ElapsedDays">A5; null before approval. Once stopped (R6), the final turnaround.</param>
 /// <param name="StoppedAt">Only once the results stopped the clock (R6).</param>
+/// <param name="ActualDays">Only in the final layout (F7): the final turnaround.</param>
+/// <param name="VarianceDays">Only in the final layout: actual − target, negative when faster.</param>
+/// <param name="VariancePercent">Only in the final layout: |variance| / target × 100, a whole percent.</param>
 public sealed record SlaTurnaroundView(
     SlaStatus Status,
     int TargetWorkingDays,
@@ -153,7 +172,10 @@ public sealed record SlaTurnaroundView(
     SlaRemaining? Remaining,
     DateTimeOffset? StartedAt,
     DateOnly? DueDate,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? StoppedAt = null);
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? StoppedAt = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] decimal? ActualDays = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] decimal? VarianceDays = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? VariancePercent = null);
 
 /// <summary>
 /// A document at the stage (S6). A clinical one the viewer can't read (M6) is left out of the details: no id, file
@@ -242,6 +264,33 @@ public sealed record ResultsClearanceDetailsView(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool RestrictionsApply = false,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool OutcomeRestricted = false);
 
+/// <summary>
+/// The Fit-to-Work / Final Details card (section 13.3, F8). Who finalized it, when, the receiving team and the closing
+/// note for every viewer; the outcome, readiness and certificate only with view-clearance or clinical access (R3).
+/// No restriction summary: the final card states readiness, not restrictions.
+/// </summary>
+/// <param name="FinalizedBy">The display name; null when that user no longer exists.</param>
+/// <param name="FinalStatus"><c>cleared</c>, <c>cleared-with-restrictions</c> or <c>not-cleared</c>.</param>
+/// <param name="ClearanceType">The request's purpose, e.g. "PEME (Pre-Employment Medical Examination)".</param>
+/// <param name="ClearedOn">When the clinic released the results.</param>
+/// <param name="Readiness">As shown (F5): <c>ready-for-onboarding</c>, <c>ready-with-restrictions</c>, <c>not-ready</c> or <c>expired</c>.</param>
+/// <param name="Disposition">Only for Not Cleared: the disposition reason's name.</param>
+/// <param name="OutcomeRestricted">The viewer may not see the outcome.</param>
+public sealed record FinalDetailsView(
+    DateTimeOffset FinalizedAt,
+    string? FinalizedBy,
+    string ReceivingTeam,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? ClosingNote = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? FinalStatus = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? ClearanceType = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? ClearedOn = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] DateOnly? ValidUntil = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? ValidityMonths = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Readiness = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? CertificateDocumentId = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Disposition = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool OutcomeRestricted = false);
+
 /// <summary>One test's result as the examinationResults section sends it (R4): never a value, only a code.</summary>
 /// <param name="Status">The procedure's status: Completed, Waived or Not Required.</param>
 /// <param name="ResultCode">Only for Completed tests.</param>
@@ -307,7 +356,7 @@ public static class OverviewBuilder
         var layout = OverviewLayouts.For(facts.Data);
         var sla = RequestDetailBuilder.Sla(facts.Data, facts.Calendar, facts.Now);
         var sections = OverviewLayouts.Sections[layout]
-            .Select(type => new OverviewSection(type, Section(type, facts, sla)))
+            .Select(type => new OverviewSection(type, Section(type, facts, sla, layout)))
             .ToList();
         var clinicalRead = sections.Any(s => s.Data is ExaminationResultsSection { Restricted: false }
                                              or ResultsClearanceDetailsView { RestrictionSummary: not null });
@@ -316,11 +365,12 @@ public static class OverviewBuilder
 
     /// <summary>The section types whose data needs the request's documents.</summary>
     public static bool NeedsDocuments(string layout) => OverviewLayouts.Sections[layout]
-        .Any(t => t is OverviewSectionTypes.InitialDocuments or OverviewSectionTypes.StageDocuments);
+        .Any(t => t is OverviewSectionTypes.InitialDocuments or OverviewSectionTypes.StageDocuments or OverviewSectionTypes.FinalDocuments);
 
     /// <summary>Whether the layout shows the request's procedures.</summary>
     public static bool NeedsProcedures(string layout) => OverviewLayouts.Sections[layout]
-        .Any(t => t is OverviewSectionTypes.ScheduledProcedures or OverviewSectionTypes.ExaminationProgress or OverviewSectionTypes.ExaminationResults);
+        .Any(t => t is OverviewSectionTypes.ScheduledProcedures or OverviewSectionTypes.ExaminationProgress
+            or OverviewSectionTypes.ExaminationResults or OverviewSectionTypes.ExaminationSummary);
 
     /// <summary>Whether the layout names who approved and with which roles.</summary>
     public static bool NeedsDeciderRoles(string layout) => OverviewLayouts.Sections[layout].Contains(OverviewSectionTypes.ApprovalDetails);
@@ -328,7 +378,7 @@ public static class OverviewBuilder
     /// <summary>The user who made the decision this layout shows (approval details), if any.</summary>
     public static int? Decider(RequestDetailData data) => LastChange(data, MedicalRequestStage.Approved)?.ChangedBy;
 
-    private static object Section(string type, OverviewFacts facts, SlaResult sla)
+    private static object Section(string type, OverviewFacts facts, SlaResult sla, string layout)
     {
         var data = facts.Data;
         return type switch
@@ -363,25 +413,77 @@ public static class OverviewBuilder
                 data.Confirmation is null ? null : new ConfirmedScheduleFacts(data.Purpose.Name, StartTime(data)),
                 data.Examination is { } examination ? new ExaminationProgressFacts(examination.ProceduresFinished, examination.ProceduresToUpdate) : null,
                 RequestDetailBuilder.Scheduling(data, facts.Now, facts.MaxReschedules),
-                data.Results?.Clearance),
+                data.Results?.Clearance,
+                FinalOutcome(facts)),
             OverviewSectionTypes.ApprovalDetails => ApprovalDetails(facts),
             OverviewSectionTypes.RequestedSchedule => RequestedSchedule(data),
-            OverviewSectionTypes.SlaTurnaround => new SlaTurnaroundView(
-                sla.Status, sla.TargetWorkingDays, sla.ElapsedDays, sla.Remaining, sla.StartedAt, sla.DueDate, sla.StoppedAt),
-            // A document linked to the results is Final (R12); a restricted one doesn't say so, as it says nothing else.
-            OverviewSectionTypes.StageDocuments => new StageDocumentsSection(facts.Documents
-                .Select(d => ClinicalAccess.CanRead(d.Sensitivity, facts.Viewer)
-                    ? new StageDocumentView(d.Id, d.FileName, d.DocumentType, d.ContentType, d.SizeBytes, d.Stage, d.UploadedAt,
-                        Final: data.Results?.FinalDocumentIds.Contains(d.Id) == true)
-                    : new StageDocumentView(null, null, d.DocumentType, null, null, d.Stage, d.UploadedAt, Restricted: true))
-                .ToList()),
+            OverviewSectionTypes.SlaTurnaround => SlaTurnaround(sla, layout),
+            OverviewSectionTypes.StageDocuments or OverviewSectionTypes.FinalDocuments => StageDocuments(facts),
             OverviewSectionTypes.RejectionDetails => RejectionDetails(facts),
             OverviewSectionTypes.ClinicScheduleDetails => ClinicScheduleDetails(facts),
             OverviewSectionTypes.ScheduledProcedures => new ScheduledProceduresSection(facts.Procedures ?? []),
             OverviewSectionTypes.ExaminationProgress => ExaminationProgressSection.From(facts.Procedures ?? []),
             OverviewSectionTypes.ResultsClearanceDetails => ResultsClearanceDetails(facts),
-            OverviewSectionTypes.ExaminationResults => ExaminationResults(facts),
+            OverviewSectionTypes.ExaminationResults or OverviewSectionTypes.ExaminationSummary => ExaminationResults(facts),
+            OverviewSectionTypes.FinalDetails => FinalDetails(facts),
             _ => throw new InvalidOperationException($"No builder for the Overview section '{type}'."),
+        };
+    }
+
+    /// <summary>The variance fields only in the final layout (F7); the other layouts answer as before.</summary>
+    private static SlaTurnaroundView SlaTurnaround(SlaResult sla, string layout)
+    {
+        var view = new SlaTurnaroundView(sla.Status, sla.TargetWorkingDays, sla.ElapsedDays, sla.Remaining, sla.StartedAt, sla.DueDate, sla.StoppedAt);
+        return layout == OverviewLayouts.FitToWorkFinal && SlaVarianceCalculator.Calculate(sla.ElapsedDays, sla.TargetWorkingDays) is { } variance
+            ? view with { ActualDays = variance.ActualDays, VarianceDays = variance.VarianceDays, VariancePercent = variance.VariancePercent }
+            : view;
+    }
+
+    /// <summary>
+    /// A document linked to the results, or uploaded during Results &amp; Clearance, is Final (R12, F4); a restricted
+    /// one doesn't say so, as it says nothing else.
+    /// </summary>
+    private static StageDocumentsSection StageDocuments(OverviewFacts facts) => new(facts.Documents
+        .Select(d => ClinicalAccess.CanRead(d.Sensitivity, facts.Viewer)
+            ? new StageDocumentView(d.Id, d.FileName, d.DocumentType, d.ContentType, d.SizeBytes, d.Stage, d.UploadedAt,
+                Final: FinalDocuments.IsFinal(facts.Data.Results?.FinalDocumentIds.Contains(d.Id) == true, d.Stage))
+            : new StageDocumentView(null, null, d.DocumentType, null, null, d.Stage, d.UploadedAt, Restricted: true))
+        .ToList());
+
+    /// <summary>A finalized request's outcome as its Next Action needs it (F11); null for any other request.</summary>
+    private static FinalOutcomeFacts? FinalOutcome(OverviewFacts facts) =>
+        facts.Data is { Stage: MedicalRequestStage.Completed, Finalization: { } finalization, Results: { } results }
+        && FinalizationRules.CanFinalize(results.Clearance)
+            ? new FinalOutcomeFacts(
+                ClearanceReadinessResolver.Resolve(results.Clearance, results.ValidUntil, facts.Calendar.DateOf(facts.Now)),
+                results.ValidUntil,
+                finalization.ReceivingTeam)
+            : null;
+
+    /// <summary>The field-level access policy of R3 for the final card (F8): what the viewer may not see is left out.</summary>
+    private static FinalDetailsView FinalDetails(OverviewFacts facts)
+    {
+        var data = facts.Data;
+        var finalization = data.Finalization ?? throw new InvalidOperationException("The Fit-to-Work / Final layout needs a finalization record.");
+        var results = data.Results ?? throw new InvalidOperationException("The Fit-to-Work / Final layout needs recorded results.");
+        var finalizedBy = finalization.FinalizedBy is { } user && facts.UserNames.TryGetValue(user, out var name) ? name : null;
+        var view = new FinalDetailsView(finalization.FinalizedAt, finalizedBy, finalization.ReceivingTeam, finalization.ClosingNote);
+        if (!ClearanceAccess.CanSeeOutcome(facts.Viewer))
+        {
+            return view with { OutcomeRestricted = true };
+        }
+
+        return view with
+        {
+            FinalStatus = ClearanceReadinessResolver.FinalStatus(results.Clearance),
+            ClearanceType = data.Purpose.Name,
+            ClearedOn = results.ReleasedAt,
+            ValidUntil = results.ValidUntil,
+            ValidityMonths = ValidityMonths(results.ReleasedAt, results.ValidUntil, data.Schedule?.TimeZoneId),
+            Readiness = ClearanceReadinessResolver.Code(
+                ClearanceReadinessResolver.Resolve(results.Clearance, results.ValidUntil, facts.Calendar.DateOf(facts.Now))),
+            CertificateDocumentId = results.CertificateDocumentId,
+            Disposition = finalization.DispositionName,
         };
     }
 

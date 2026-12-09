@@ -175,8 +175,20 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
     /// <summary>The documents linked to the results as final (R12).</summary>
     public List<MedicalRequestResultDocument> ResultDocuments { get; set; } = [];
 
-    /// <summary>When the crew member was cleared; set only when <see cref="Stage"/> is Completed.</summary>
+    /// <summary>When the request was finalized (section 13); set only when <see cref="Stage"/> is Completed.</summary>
     public DateTimeOffset? CompletedAt { get; set; }
+
+    /// <summary>
+    /// Who finalized it (F9). Null for requests completed before Finalize &amp; Release existed, which keep their older
+    /// Overview (F10).
+    /// </summary>
+    public int? FinalizedBy { get; set; }
+
+    /// <summary>The closing note, at most <see cref="FinalizationRules.ClosingNoteMaxLength"/> characters; no medical details.</summary>
+    public string? ClosingNote { get; set; }
+
+    /// <summary>A <see cref="DispositionReason"/> code: only for Not Cleared (F9).</summary>
+    public string? DispositionCode { get; set; }
 
     /// <summary>
     /// The concurrency token (PostgreSQL's <c>xmin</c>). It changes on every save; an update that carries an older
@@ -337,6 +349,13 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
         stage is not (MedicalRequestStage.Draft or MedicalRequestStage.Rejected or MedicalRequestStage.Cancelled);
 
     public static bool CanTransition(MedicalRequestStage from, MedicalRequestStage to) => Transitions.Contains((from, to));
+
+    /// <summary>
+    /// Closed requests are read-only (F2): Completed, Rejected and Cancelled. Every command that changes a submitted
+    /// request refuses them. TODO(reopen): Completed → ForReview under its own permission.
+    /// </summary>
+    public static bool IsClosed(MedicalRequestStage stage) =>
+        stage is MedicalRequestStage.Completed or MedicalRequestStage.Rejected or MedicalRequestStage.Cancelled;
 
     /// <summary>
     /// Submits the draft (Step 5): Draft → PendingApproval, with the final number, who submitted it, the attestation, the
@@ -864,6 +883,68 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
             case ProcedureStatus.Completed when item.CompletedAt is not { } at || at < checkedInAt || at > now:
                 throw new ArgumentException("A completed procedure needs a time between the check-in and now.", nameof(item));
         }
+    }
+
+    /// <summary>Whether it was finalized with <see cref="Finalize"/> (F10); older Completed requests weren't.</summary>
+    public bool IsFinalized => Stage == MedicalRequestStage.Completed && FinalizedBy is not null;
+
+    /// <summary>
+    /// Finalize &amp; Release to Deployment (section 13, F9): ForReview → Completed for Cleared, Conditionally Cleared
+    /// and Not Cleared, with who, when, the closing note and the disposition. Returns the crew member's clearance row;
+    /// the store marks the earlier current row of the same purpose superseded. The application has already checked the
+    /// permission, the version, the disposition lookup and the required final documents.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">No recorded results in Results &amp; Clearance, or the clearance is Pending.</exception>
+    /// <exception cref="ArgumentException">The disposition is missing for Not Cleared or given otherwise, the note is too long, or a detail is missing.</exception>
+    public CrewMedicalClearance Finalize(FinalizationRecord record)
+    {
+        if (Stage != MedicalRequestStage.ForReview || !HasResults || MedicalResult is not { } result || Clearance is not { } clearance
+            || ResultsReleasedAt is not { } releasedAt)
+        {
+            throw new InvalidOperationException($"Request {RequestNumber} has no recorded results to finalize.");
+        }
+
+        if (!FinalizationRules.CanFinalize(clearance))
+        {
+            throw new InvalidOperationException($"Request {RequestNumber}'s clearance is pending; it can't be finalized.");
+        }
+
+        if (record.FinalizedBy <= 0 || record.IdempotencyKey == Guid.Empty)
+        {
+            throw new ArgumentException("Finalizing needs who did it and an idempotency key.", nameof(record));
+        }
+
+        var disposition = MedicalRequestText.Normalize(record.DispositionCode);
+        if (FinalizationRules.NeedsDisposition(clearance) != (disposition is not null) || disposition?.Length > DispositionReason.CodeMaxLength)
+        {
+            throw new ArgumentException("Only, and always, a Not Cleared outcome has a disposition.", nameof(record));
+        }
+
+        var note = MedicalRequestText.Normalize(record.ClosingNote);
+        if (note?.Length > FinalizationRules.ClosingNoteMaxLength)
+        {
+            throw new ArgumentException("The closing note is too long.", nameof(record));
+        }
+
+        TransitionTo(MedicalRequestStage.Completed, record.FinalizedAt, record.FinalizedBy, note: null, record.IdempotencyKey);
+        CompletedAt = record.FinalizedAt;
+        FinalizedBy = record.FinalizedBy;
+        ClosingNote = note;
+        DispositionCode = disposition;
+        return new CrewMedicalClearance
+        {
+            ClientId = ClientId,
+            CrewMemberId = CrewMemberId,
+            MedicalRequestId = Id,
+            PurposeId = PurposeId,
+            MedicalResult = result,
+            Clearance = clearance,
+            ClearedOn = releasedAt,
+            ValidUntil = ClearanceValidUntil,
+            Readiness = FinalizationRules.ReadinessFor(clearance),
+            RecordedAt = record.FinalizedAt,
+            RecordedBy = record.FinalizedBy,
+        };
     }
 
     private void Decide(MedicalRequestStage to, int by, DateTimeOffset at, string? note, Guid idempotencyKey)

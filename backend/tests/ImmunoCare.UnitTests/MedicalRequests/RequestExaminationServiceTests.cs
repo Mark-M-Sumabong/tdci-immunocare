@@ -356,6 +356,21 @@ public sealed class RequestExaminationServiceTests
         Assert.Equal((ExaminationOutcome.WrongStatus, ExaminationCodes.NotInExamination), (result.Outcome, result.Code));
     }
 
+    [Theory]
+    [InlineData(MedicalRequestStage.Completed)]
+    [InlineData(MedicalRequestStage.Rejected)]
+    [InlineData(MedicalRequestStage.Cancelled)]
+    public async Task CheckIn_And_Progress_OnAClosedRequest_AreRequestClosed(MedicalRequestStage stage)
+    {
+        var checkedIn = await Service(Scheduled() with { Stage = stage }).Service
+            .CheckInAsync(RequestId, new CheckInInput(41, null), KeyText, CancellationToken.None);
+        var progressed = await Service(InExamination() with { Stage = stage }).Service
+            .UpdateProgressAsync(RequestId, Progress(42, Item(PhysicalExam, "Completed")), KeyText, CancellationToken.None);
+
+        Assert.Equal((ExaminationOutcome.WrongStatus, ClosedRequests.Code, stage), (checkedIn.Outcome, checkedIn.Code, checkedIn.Status!.Value));
+        Assert.Equal((ExaminationOutcome.WrongStatus, ClosedRequests.Code, stage), (progressed.Outcome, progressed.Code, progressed.Status!.Value));
+    }
+
     [Fact]
     public async Task Progress_AnOlderInProgressRequestWithoutACheckIn_IsNotUpdated()
     {

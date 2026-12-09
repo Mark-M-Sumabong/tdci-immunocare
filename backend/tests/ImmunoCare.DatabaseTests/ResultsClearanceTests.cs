@@ -490,7 +490,8 @@ public sealed class ResultsClearanceTests(TestDatabase database) : IAsyncLifetim
             Assert.Equal(20L, await database.ScalarAsync<long>("""SELECT count(*) FROM "ResultCodes" """, fresh));
             Assert.Equal(6L, await database.ScalarAsync<long>("""SELECT count(*) FROM "ResultCorrectionReasons" """, fresh));
             Assert.Equal(2L, await database.ScalarAsync<long>("""SELECT count(*) FROM "ClearanceValidityRules" WHERE "PurposeId" IS NULL""", fresh));
-            Assert.Equal(1L, await database.ScalarAsync<long>("""SELECT count(*) FROM "DocumentTypes" WHERE "Sensitivity" = 'Clearance'""", fresh));
+            Assert.Equal(1L, await database.ScalarAsync<long>(
+                """SELECT count(*) FROM "DocumentTypes" WHERE "Code" = 'MEDICAL_CLEARANCE_CERTIFICATE' AND "Sensitivity" = 'Clearance'""", fresh));
             Assert.Equal("Our certificate:Standard", await database.ScalarAsync<string>("""
                 SELECT t."Name" || ':' || t."Sensitivity" FROM "DocumentTypes" t JOIN "Clients" c ON c."Id" = t."ClientId"
                 WHERE c."Code" = 'OWNCO' AND t."Code" = 'MEDICAL_CLEARANCE_CERTIFICATE'

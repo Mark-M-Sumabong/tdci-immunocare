@@ -35,6 +35,13 @@ public static class StandardDocumentTypes
     /// </summary>
     public const string ClearanceCertificateCode = "MEDICAL_CLEARANCE_CERTIFICATE";
 
+    /// <summary>
+    /// The clinic's Fit-to-Work assessment (section 13, F4): it states fitness, not test values, so its sensitivity is
+    /// Clearance, like the certificate. TODO(product-review): marked for review. Added for existing clients by the
+    /// Fit-to-Work data migration.
+    /// </summary>
+    public const string FitToWorkAssessmentCode = "FIT_TO_WORK_ASSESSMENT";
+
     public static readonly IReadOnlyList<StandardDocumentType> All =
     [
         new(CrewInformationSheetCode, "Crew Information Sheet", 10),
@@ -48,8 +55,21 @@ public static class StandardDocumentTypes
         new(EcgReportCode, "ECG Report", 63, DocumentSensitivity.Clinical),
         new(DrugTestResultCode, "Drug Test Result", 64, DocumentSensitivity.Clinical),
         new(ClearanceCertificateCode, "Medical Clearance Certificate", 65, DocumentSensitivity.Clearance),
+        new(FitToWorkAssessmentCode, "Fit-to-Work Assessment", 66, DocumentSensitivity.Clearance),
         new(OtherCode, "Other", 90),
     ];
+
+    /// <summary>
+    /// Purpose code → the final documents it requires before finalizing (section 13, F4), in display order: the
+    /// certificate only when cleared, the assessment for every outcome. TODO(product-review): marked for review. Added
+    /// for existing clients by the FitToWorkFinalData migration; a client that has its own rows keeps them.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, IReadOnlyList<StandardFinalRequirement>> FinalRequirementsByPurpose =
+        new Dictionary<string, IReadOnlyList<StandardFinalRequirement>>(StringComparer.Ordinal)
+        {
+            [StandardLookups.PemeCode] =
+                [new(ClearanceCertificateCode, ClearedOnly: true), new(FitToWorkAssessmentCode, ClearedOnly: false)],
+        };
 
     /// <summary>Package code → the document type codes it requires, in display order.</summary>
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> RequiredByPackage =
@@ -59,6 +79,9 @@ public static class StandardDocumentTypes
                 [CrewInformationSheetCode, PreviousMedicalRecordCode, ValidIdPassportCode, VaccinationRecordCode],
         };
 }
+
+/// <summary>A standard required final document (F4).</summary>
+public sealed record StandardFinalRequirement(string DocumentTypeCode, bool ClearedOnly);
 
 /// <param name="Sensitivity">Clinical types are only read in full with <c>view-clinical-documents</c> (M6).</param>
 public sealed record StandardDocumentType(string Code, string Name, int SortOrder, DocumentSensitivity Sensitivity = DocumentSensitivity.Standard);

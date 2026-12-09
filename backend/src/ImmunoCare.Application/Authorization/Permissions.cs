@@ -54,6 +54,12 @@ public static class Permissions
     /// </summary>
     public const string MedicalRequestsViewClearance = "medical-requests.view-clearance";
 
+    /// <summary>
+    /// Finalize a Results &amp; Clearance request and release the crew member to deployment (section 13, F8). The
+    /// command also needs the outcome (view-clearance or clinical access). Granted to no role, as above.
+    /// </summary>
+    public const string MedicalRequestsFinalize = "medical-requests.finalize";
+
     public const string CrewRecordsView = "crew-records.view";
     public const string CrewRecordsEdit = "crew-records.edit";
 
@@ -87,6 +93,7 @@ public static class Permissions
         new(MedicalRequestsViewClinicalDocuments, "Medical Requests", "View clinical documents and results"),
         new(MedicalRequestsRecordResults, "Medical Requests", "Record examination results and clearance"),
         new(MedicalRequestsViewClearance, "Medical Requests", "View medical clearance"),
+        new(MedicalRequestsFinalize, "Medical Requests", "Finalize and release requests to deployment"),
         new(CrewRecordsView, "Crew Medical Records", "View crew medical records"),
         new(CrewRecordsEdit, "Crew Medical Records", "Edit crew medical records"),
         new(ClinicsView, "Clinic Management", "View clinics and contracts"),

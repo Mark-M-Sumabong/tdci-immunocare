@@ -266,6 +266,11 @@ public sealed class RequestExaminationService(
             return replay;
         }
 
+        if (ClosedRequests.IsClosed(state.Stage))
+        {
+            return new ExaminationResult(ExaminationOutcome.WrongStatus, Code: ClosedRequests.Code, Status: state.Stage);
+        }
+
         if (state is not { Stage: MedicalRequestStage.Scheduled, ScheduleConfirmed: true, ClinicId: { } clinicId, AppointmentDate: { } date, TimeZoneId: { } zone })
         {
             return new ExaminationResult(ExaminationOutcome.WrongStatus, Code: ExaminationCodes.NotScheduled, Status: state.Stage);
@@ -328,6 +333,11 @@ public sealed class RequestExaminationService(
         if (await Replay(session, key, KeyUse.UpdateProgress, MedicalRequestStage.InProgress, cancellationToken) is { } replay)
         {
             return replay;
+        }
+
+        if (ClosedRequests.IsClosed(state.Stage))
+        {
+            return new ExaminationResult(ExaminationOutcome.WrongStatus, Code: ClosedRequests.Code, Status: state.Stage);
         }
 
         if (state is not { Stage: MedicalRequestStage.InProgress, CheckedInAt: { } checkedInAt })

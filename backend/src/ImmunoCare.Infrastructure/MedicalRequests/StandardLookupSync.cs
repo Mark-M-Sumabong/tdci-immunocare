@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace ImmunoCare.Infrastructure.MedicalRequests;
 
 /// <summary>
-/// Adds the standard purposes, requesting units, reschedule, waive and correction reasons, result codes and the default
+/// Adds the standard purposes, requesting units, reschedule, waive, correction and disposition reasons, result codes and the default
 /// validity rule (<see cref="StandardLookups"/>) a client is missing, by code.
 /// Existing rows are never changed. Runs without a current client, so it selects each client's rows explicitly.
 /// </summary>
@@ -35,6 +35,8 @@ internal sealed class StandardLookupSync(ImmunoCareDbContext db) : IStandardLook
             .Where(c => c.ClientId == clientId).Select(c => new { c.Kind, c.Code }).ToListAsync(cancellationToken);
         var correctionCodes = await db.ResultCorrectionReasons.IgnoreQueryFilters()
             .Where(r => r.ClientId == clientId).Select(r => r.Code).ToListAsync(cancellationToken);
+        var dispositionCodes = await db.DispositionReasons.IgnoreQueryFilters()
+            .Where(r => r.ClientId == clientId).Select(r => r.Code).ToListAsync(cancellationToken);
         var hasDefaultRule = await db.ClearanceValidityRules.IgnoreQueryFilters()
             .AnyAsync(r => r.ClientId == clientId && r.PurposeId == null, cancellationToken);
 
@@ -62,6 +64,9 @@ internal sealed class StandardLookupSync(ImmunoCareDbContext db) : IStandardLook
         db.ResultCorrectionReasons.AddRange(StandardLookups.ResultCorrectionReasons
             .Where(r => !correctionCodes.Contains(r.Code))
             .Select(r => new ResultCorrectionReason { ClientId = clientId, Code = r.Code, Name = r.Name, SortOrder = r.SortOrder }));
+        db.DispositionReasons.AddRange(StandardLookups.DispositionReasons
+            .Where(r => !dispositionCodes.Contains(r.Code))
+            .Select(r => new DispositionReason { ClientId = clientId, Code = r.Code, Name = r.Name, SortOrder = r.SortOrder }));
         if (!hasDefaultRule)
         {
             db.ClearanceValidityRules.Add(new ClearanceValidityRule

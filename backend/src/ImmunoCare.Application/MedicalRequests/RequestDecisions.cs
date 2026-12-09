@@ -66,7 +66,7 @@ public enum DecideOutcome
     /// <summary>The viewer submitted the request (four-eyes rule): 403 <c>own-request</c>.</summary>
     OwnRequest,
 
-    /// <summary>The request isn't pending approval: 409, with its current status.</summary>
+    /// <summary>The request isn't pending approval (<c>not-pending-approval</c>) or is closed (<c>request-closed</c>): 409, with its current status.</summary>
     NotPendingApproval,
 
     StaleVersion,
@@ -219,6 +219,11 @@ public sealed class RequestDecisionService(
             return earlier == decided
                 ? new DecideResult(DecideOutcome.Replayed, new DecisionResult(state.Id, earlier, state.Version))
                 : new DecideResult(DecideOutcome.KeyReused, Code: DecisionCodes.IdempotencyKeyReused);
+        }
+
+        if (ClosedRequests.IsClosed(state.Stage))
+        {
+            return new DecideResult(DecideOutcome.NotPendingApproval, Code: ClosedRequests.Code, Status: state.Stage);
         }
 
         if (state.Stage != MedicalRequestStage.PendingApproval)

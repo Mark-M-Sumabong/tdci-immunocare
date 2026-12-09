@@ -71,6 +71,10 @@ internal sealed class MedicalRequestConfiguration : IEntityTypeConfiguration<Med
             .OnDelete(DeleteBehavior.Cascade);
         builder.Property(r => r.RestrictionSummary).HasMaxLength(ClearanceRules.RestrictionSummaryMaxLength);
 
+        // The Fit-to-Work / Final stage (section 13): who finalized it, the closing note and the disposition.
+        builder.Property(r => r.ClosingNote).HasMaxLength(FinalizationRules.ClosingNoteMaxLength);
+        builder.Property(r => r.DispositionCode).HasMaxLength(DispositionReason.CodeMaxLength);
+
         // PostgreSQL's xmin system column: changes on every update, so a stale save is detected.
         builder.Property(r => r.Version).IsRowVersion();
 
@@ -155,6 +159,16 @@ internal sealed class MedicalRequestConfiguration : IEntityTypeConfiguration<Med
                 + "AND (\"ResultsRecordedAt\" IS NULL OR \"Stage\" IN ('ForReview', 'Completed')) "
                 + "AND (\"ResultsReleasedAt\" IS NULL OR \"ResultsReleasedAt\" <= \"ResultsRecordedAt\")");
             t.HasCheckConstraint("CK_MedicalRequests_Clearance", ClearanceSql.Consistent);
+            // The finalization (F9, F10): only a Completed request with recorded results, an outcome other than Pending
+            // and its completion time; the note and the disposition only with it, the disposition only and always for
+            // Not Cleared. Older Completed requests have none of it.
+            t.HasCheckConstraint(
+                "CK_MedicalRequests_Finalization",
+                "(\"FinalizedBy\" IS NULL OR (\"Stage\" = 'Completed' AND \"CompletedAt\" IS NOT NULL "
+                + "AND \"ResultsRecordedAt\" IS NOT NULL AND \"Clearance\" <> 'Pending')) "
+                + "AND (\"ClosingNote\" IS NULL OR \"FinalizedBy\" IS NOT NULL) "
+                + "AND (\"FinalizedBy\" IS NULL OR (\"Clearance\" = 'NotCleared') = (\"DispositionCode\" IS NOT NULL)) "
+                + "AND (\"DispositionCode\" IS NULL OR \"FinalizedBy\" IS NOT NULL)");
             // The check-in (M3): time and person together, only on a confirmed schedule.
             t.HasCheckConstraint(
                 "CK_MedicalRequests_CheckIn",

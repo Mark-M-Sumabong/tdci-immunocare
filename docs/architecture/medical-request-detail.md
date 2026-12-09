@@ -1983,3 +1983,134 @@ Status: pending, waiting for the test data (the database is migrated).
 ### 13.4 Modules (after approval)
 
 0. These decisions and the contract. 1. Domain and application. 2. Infrastructure. 3. API, authorization and audit. 4. Frontend shared building blocks. 5. Frontend final sections and the Finalize dialog. 6. Full lifecycle verification, docs consolidation and the final feature report.
+
+### 13.5 Module 1: domain and application (2026-12-09)
+
+**Domain.**
+- `Medical/Finalization.cs`:
+  - `ClearanceReadiness` (stored by name; `Expired` is never stored);
+  - `FinalizationRules`: what can be finalized, when a disposition is needed, the readiness per clearance, the 500-character note;
+  - the entities `DispositionReason`, `FinalDocumentRequirement` (with `AppliesTo`) and `CrewMedicalClearance`;
+  - the `FinalizationRecord` record.
+- `MedicalRequest`:
+  - new fields `FinalizedBy`, `ClosingNote` and `DispositionCode`;
+  - `IsClosed(stage)` and `IsFinalized`;
+  - `Finalize(record)`. It moves ForReview to Completed (one status-history row, with the key and no note), sets `CompletedAt`, and returns the crew clearance row. It refuses: no results, Pending, a missing or unexpected disposition, a long note, a missing user or key.
+- `Client.ReceivingTeamName` (100 characters).
+
+**Application.** `MedicalRequests/RequestFinalization.cs`:
+- `ClosedRequests`: the `request-closed` code and the refusal detail.
+- `ClearanceReadinessResolver`: Expired the day after Valid Until, on the client's clock. It also gives the browser's codes and the final status code.
+- `SlaVarianceCalculator`.
+- `FinalDocuments`: what counts as final, and the union of the requirement rows each type once, met by the latest final document of the type.
+- `ReceivingTeams`: "Planning & Deployment" when the client has none set.
+- `RequestFinalizationService`: the checks in F9's order, the options, the store and session interfaces, and `MedicalRequestCompletedEvent` (enum names, as `MedicalClearanceRecorded`).
+
+Other application changes:
+- `KeyUse.Finalize`.
+- The `medical-requests.finalize` permission, granted to no role.
+- Access events `closed-change-refused` and `finalize-refused`.
+- `FIT_TO_WORK_ASSESSMENT` in the standard types, sensitivity Clearance. It is offered from the Medical Examination on, like the certificate.
+
+**Closed guard (F2).** Approve, reject, confirm, reschedule, check-in, progress, record and correct now check `ClosedRequests.IsClosed` right after the key's replay.
+- Each answers through its own wrong-status outcome with code `request-closed` and the status, so the API's 409 mapping needs no new case.
+- Uploads answer `request-closed` for a closed status and `documents-closed` otherwise.
+- A replay of the key that closed the request still answers the original result.
+
+**Read side.**
+- `RequestViewerContext.CanFinalize`.
+- `RequestAction.Finalize` ("finalize"), after Record Results. It is offered on ForReview with results, an outcome other than Pending, the permission, and outcome access.
+- `RequestSchedulingFacts.Clearance`.
+- The Results & Clearance Next Action is the finalizer's turn.
+- Final Next Action keys with `receivingTeam` / `validUntil` params; `request-completed` without outcome access.
+- `RequestDetailData.Finalization` (`FinalizationData`).
+- The frame's `closed` flag.
+
+Layout `FitToWorkFinal` (Completed with a finalization record and results):
+- `finalDetails` (`FinalDetailsView`, R3 field policy; no restriction summary);
+- `examinationSummary` (the examinationResults data);
+- `finalDocuments` (the stageDocuments data);
+- variance fields on `slaTurnaround` only in this layout.
+
+Final is now "linked, or uploaded at `results-clearance`" in both document sections.
+
+**Tests.** 100 new unit tests, 1017 in total. They cover:
+- the domain;
+- the rules: readiness with the boundary and time zone, variance, documents, closed statuses;
+- the service: each outcome, pending, missing documents, the disposition, the checks' order, replay, the options;
+- the closed guard on every command;
+- the final Overview and frame.
+
+Four existing tests changed: closed statuses now expect `request-closed`. All 313 integration tests pass.
+
+**Commit.** Modules 1 and 2 are committed together (approved), so `main` never has a model without its migration. Also approved: the disposition is shown only to viewers with outcome access.
+
+### 13.6 Module 2: infrastructure (2026-12-09)
+
+**Mapping** (`FinalizationConfiguration.cs`, with the request's and the client's new columns in their own configurations):
+- `DispositionReasons`: code unique per client, the usual code check.
+- `FinalDocumentRequirements`:
+  - every reference includes the client (purpose, package, document type);
+  - unique per client, purpose, package and type, with `NULLS NOT DISTINCT`;
+  - `CK_FinalDocumentRequirements_Scope`: a purpose or a package.
+- `CrewMedicalClearances`:
+  - references to the request, crew member and purpose, each including the client;
+  - one row per request;
+  - one current row per crew member and purpose (unique filtered index `IX_CrewMedicalClearances_Current`);
+  - `CK_CrewMedicalClearances_Outcome`: readiness follows the clearance, Expired is never stored, Valid Until only when cleared.
+- `MedicalRequests`: `ClosingNote` (500), `DispositionCode` (40), `FinalizedBy`, and `CK_MedicalRequests_Finalization`:
+  - finalized only when Completed, with results, a completion time and an outcome other than Pending;
+  - the note and the disposition only with a finalization;
+  - the disposition only, and always, for Not Cleared.
+  - The 982 seeded Completed requests satisfy it as they are.
+- `Clients.ReceivingTeamName` (100).
+
+**Migrations.**
+- `FitToWorkFinal`: schema only.
+- `FitToWorkFinalData`: values fixed in SQL, each statement adds only what is missing.
+  - the `FIT_TO_WORK_ASSESSMENT` type for every client (a client's own row with that code is kept);
+  - the four disposition reasons;
+  - the PEME requirements (the certificate cleared only, the assessment for every outcome), only for a client with no requirement rows;
+  - `ReceivingTeamName` "Planning & Deployment" where none is set.
+  - No request, status, grant or attachment is changed, and no request is finalized.
+
+**Start-up syncs** for later clients:
+- `StandardLookupSync` adds the disposition reasons.
+- `StandardDocumentTypeSync` adds the assessment type and, for a client with no requirement rows, the PEME requirements.
+- A new client's team reads as the default until it is set.
+
+**Stores.**
+- `RequestFinalizationStore`:
+  - row lock (`FOR UPDATE`), as the results store;
+  - documents with their stage and whether they are linked to the results;
+  - active requirement rows of active types;
+  - the session supersedes the crew member's current row of the purpose, then adds the new row and the outbox message, in one transaction.
+- `RequestKeyUses`: a key that moved the request to Completed is `KeyUse.Finalize`.
+- `RequestDetailStore` reads `FinalizationData`: the disposition reason's name (even if deactivated since) and the client's current team.
+- `DependencyInjection` registers the store and the service.
+
+**Tests.** 8 new database tests:
+- finalizing writes the status, the crew row and an outbox payload of codes only, and the store reads it back;
+- the replay answers the original result, and another key gets `request-closed`;
+- uploads and corrections on a closed request get `request-closed`;
+- a missing assessment is refused;
+- Not Cleared is finalized with its disposition;
+- a later finalization supersedes the earlier one;
+- the database checks and the unique current row;
+- the options;
+- every client has the seeds;
+- the data migration runs twice and keeps a client's own team and requirements.
+
+Four existing database tests count one more standard document type.
+
+Totals: 1017 unit, 313 integration and 123 database tests pass; `has-pending-model-changes` reports none.
+
+**Developer database** (migrated with the user's approval on 2026-12-09, `--migrate`, the API stopped):
+- Applied `20261209143807_FitToWorkFinal` and `20261209143849_FitToWorkFinalData`.
+- Checked read-only afterwards:
+  - both clients have the receiving team "Planning & Deployment";
+  - both have the Fit-to-Work Assessment type (Clearance);
+  - 8 disposition reasons (4 per client);
+  - the PEME requirements per client: the certificate cleared only, the assessment for every outcome;
+  - `CK_MedicalRequests_Finalization` exists.
+- Unchanged: 0 crew clearances, 0 finalized requests, 982 Completed requests (they keep their page), and 0 grants of `medical-requests.finalize`.

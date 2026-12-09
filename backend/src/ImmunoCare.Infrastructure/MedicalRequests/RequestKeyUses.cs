@@ -7,7 +7,7 @@ namespace ImmunoCare.Infrastructure.MedicalRequests;
 
 /// <summary>
 /// What an <c>Idempotency-Key</c> already did on a request, wherever it was stored: a status transition, a
-/// reschedule, a progress update, a recording of results or a correction. Shared by the request commands' stores, so a key is never used twice for
+/// reschedule, a progress update, a recording of results, a correction or a finalization. Shared by the request commands' stores, so a key is never used twice for
 /// different changes.
 /// </summary>
 internal static class RequestKeyUses
@@ -25,6 +25,7 @@ internal static class RequestKeyUses
                 MedicalRequestStage.Scheduled => KeyUse.ConfirmSchedule,
                 MedicalRequestStage.InProgress => KeyUse.CheckIn,
                 MedicalRequestStage.ForReview => KeyUse.RecordResults,
+                MedicalRequestStage.Completed => KeyUse.Finalize,
                 _ => KeyUse.Other,
             };
         }

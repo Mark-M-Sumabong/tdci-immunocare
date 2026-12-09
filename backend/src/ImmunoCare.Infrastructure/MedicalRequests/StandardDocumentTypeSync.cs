@@ -7,7 +7,8 @@ namespace ImmunoCare.Infrastructure.MedicalRequests;
 
 /// <summary>
 /// Adds the standard document types (<see cref="StandardDocumentTypes"/>) a client is missing, by code, and the
-/// required types of a standard package that has none yet (section 13.5). Rows a client has edited are never
+/// required types of a standard package that has none yet (section 13.5), and the standard required final documents
+/// of a client that has none (medical-request-detail.md, section 13, F4). Rows a client has edited are never
 /// changed. Runs after <see cref="StandardServiceCoverageSync"/> has added the packages, without a current client.
 /// </summary>
 internal static class StandardDocumentTypeSync
@@ -39,6 +40,29 @@ internal static class StandardDocumentTypeSync
             db.PackageRequiredDocumentTypes.AddRange(StandardDocumentTypes.RequiredByPackage[package.Code]
                 .Where(typeIds.ContainsKey)
                 .Select(code => new PackageRequiredDocumentType { ClientId = clientId, PackageId = package.Id, DocumentTypeId = typeIds[code] }));
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        // The required final documents (section 13, F4): only for a client with none yet; its own list is left as it is.
+        if (await db.FinalDocumentRequirements.IgnoreQueryFilters().AnyAsync(r => r.ClientId == clientId, cancellationToken))
+        {
+            return;
+        }
+
+        var purposeCodes = StandardDocumentTypes.FinalRequirementsByPurpose.Keys.ToList();
+        var purposes = await db.MedicalRequestPurposes.IgnoreQueryFilters()
+            .Where(p => p.ClientId == clientId && purposeCodes.Contains(p.Code))
+            .Select(p => new { p.Id, p.Code })
+            .ToListAsync(cancellationToken);
+        foreach (var purpose in purposes)
+        {
+            db.FinalDocumentRequirements.AddRange(StandardDocumentTypes.FinalRequirementsByPurpose[purpose.Code]
+                .Where(r => typeIds.ContainsKey(r.DocumentTypeCode))
+                .Select(r => new FinalDocumentRequirement
+                {
+                    ClientId = clientId, PurposeId = purpose.Id, DocumentTypeId = typeIds[r.DocumentTypeCode], ClearedOnly = r.ClearedOnly,
+                }));
         }
 
         await db.SaveChangesAsync(cancellationToken);

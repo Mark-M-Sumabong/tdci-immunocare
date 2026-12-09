@@ -81,6 +81,18 @@ public static class AccessEvents
     /// request and the code, e.g. "request 1949: results refused, tests-unfinished"; never a result or a name.
     /// </summary>
     public const string ResultsRefused = "medical-request.results-refused";
+
+    /// <summary>
+    /// A command was refused because the request is closed (section 13, F2): Completed, Rejected or Cancelled. Detail
+    /// names the request and the command, e.g. "request 1949: check-in refused, request-closed".
+    /// </summary>
+    public const string ClosedChangeRefused = "medical-request.closed-change-refused";
+
+    /// <summary>
+    /// Finalizing was refused by a rule (wrong status, pending outcome, missing documents). Detail names the request
+    /// and the code, e.g. "request 1949: finalize refused, final-documents-missing"; never a result or a name.
+    /// </summary>
+    public const string FinalizeRefused = "medical-request.finalize-refused";
 }
 
 /// <param name="Event">One of <see cref="AccessEvents"/>.</param>

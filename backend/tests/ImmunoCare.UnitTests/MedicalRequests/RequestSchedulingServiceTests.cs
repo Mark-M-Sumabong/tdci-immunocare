@@ -217,6 +217,19 @@ public sealed class RequestSchedulingServiceTests
             (result.Outcome, result.Code, result.Status!.Value));
     }
 
+    [Theory]
+    [InlineData(MedicalRequestStage.Completed)]
+    [InlineData(MedicalRequestStage.Rejected)]
+    [InlineData(MedicalRequestStage.Cancelled)]
+    public async Task Confirm_And_Reschedule_OnAClosedRequest_AreRequestClosed(MedicalRequestStage stage)
+    {
+        var confirmed = await Service(Approved() with { Stage = stage }).Service.ConfirmAsync(RequestId, Confirm(), KeyText, CancellationToken.None);
+        var moved = await Service(Confirmed() with { Stage = stage }).Service.RescheduleAsync(RequestId, Move(), KeyText, CancellationToken.None);
+
+        Assert.Equal((ScheduleOutcome.WrongStatus, ClosedRequests.Code, stage), (confirmed.Outcome, confirmed.Code, confirmed.Status!.Value));
+        Assert.Equal((ScheduleOutcome.WrongStatus, ClosedRequests.Code, stage), (moved.Outcome, moved.Code, moved.Status!.Value));
+    }
+
     [Fact]
     public async Task Confirm_AStaleVersion_IsAConflict_AfterTheStatus()
     {

@@ -102,6 +102,15 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
     /// <summary>The final documents linked to a request's results (R12).</summary>
     public DbSet<MedicalRequestResultDocument> MedicalRequestResultDocuments => Set<MedicalRequestResultDocument>();
 
+    /// <summary>Why a crew member who isn't cleared leaves the process (section 13, F9).</summary>
+    public DbSet<DispositionReason> DispositionReasons => Set<DispositionReason>();
+
+    /// <summary>The documents a request needs before it is finalized (F4).</summary>
+    public DbSet<FinalDocumentRequirement> FinalDocumentRequirements => Set<FinalDocumentRequirement>();
+
+    /// <summary>The crew members' clearances as finalized (F3).</summary>
+    public DbSet<CrewMedicalClearance> CrewMedicalClearances => Set<CrewMedicalClearance>();
+
     public DbSet<Vessel> Vessels => Set<Vessel>();
 
     public DbSet<CrewDeployment> CrewDeployments => Set<CrewDeployment>();

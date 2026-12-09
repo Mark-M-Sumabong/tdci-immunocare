@@ -242,6 +242,9 @@ public sealed class StageDocumentService(
     private static StageUploadResult Invalid(AttachmentResult error, int crewMemberId) =>
         new(StageUploadOutcome.Invalid, Errors: error.Errors, Code: error.Code, CrewMemberId: crewMemberId);
 
+    /// <summary>A closed request (F2) answers <c>request-closed</c>; an open one at a status that takes no documents, <c>documents-closed</c>.</summary>
     private static StageUploadResult Closed(MedicalRequestStage status, int crewMemberId) =>
-        new(StageUploadOutcome.DocumentsClosed, Code: StageDocumentCodes.DocumentsClosed, Status: status, CrewMemberId: crewMemberId);
+        new(StageUploadOutcome.DocumentsClosed,
+            Code: ClosedRequests.IsClosed(status) ? ClosedRequests.Code : StageDocumentCodes.DocumentsClosed,
+            Status: status, CrewMemberId: crewMemberId);
 }
