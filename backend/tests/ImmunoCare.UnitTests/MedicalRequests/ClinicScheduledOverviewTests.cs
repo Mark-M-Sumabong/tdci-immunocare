@@ -204,7 +204,7 @@ public sealed class ClinicScheduledOverviewTests
 
     // ---- Allowed actions (S12) ----
 
-    private static RequestSchedulingFacts Facts(bool confirmed = true, int count = 0, bool started = false) => new(confirmed, count, 3, started);
+    private static RequestSchedulingFacts Facts(bool confirmed = true, int count = 0, bool dayReached = false) => new(confirmed, count, 3, dayReached);
 
     [Theory]
     [InlineData(MedicalRequestStage.PendingApproval, false, "approve,reject,escalate,cancel")]
@@ -230,11 +230,13 @@ public sealed class ClinicScheduledOverviewTests
     }
 
     [Fact]
-    public void Reschedule_IsOfferedOnlyUnderTheLimit_AndBeforeTheAppointment()
+    public void Reschedule_IsOfferedOnlyUnderTheLimit_AndStillAfterAMissedAppointment()
     {
         Assert.Contains(RequestAction.Reschedule, RequestActionPolicy.Allowed(MedicalRequestStage.Scheduled, AsScheduler, Facts(count: 2)));
         Assert.DoesNotContain(RequestAction.Reschedule, RequestActionPolicy.Allowed(MedicalRequestStage.Scheduled, AsScheduler, Facts(count: 3)));
-        Assert.DoesNotContain(RequestAction.Reschedule, RequestActionPolicy.Allowed(MedicalRequestStage.Scheduled, AsScheduler, Facts(started: true)));
+
+        // M10: until check-in, a no-show can be moved.
+        Assert.Contains(RequestAction.Reschedule, RequestActionPolicy.Allowed(MedicalRequestStage.Scheduled, AsScheduler, Facts(dayReached: true)));
     }
 
     [Fact]
@@ -246,12 +248,12 @@ public sealed class ClinicScheduledOverviewTests
     [Fact]
     public void TheFrame_WorksOutTheSchedulingFacts_FromTheConfirmationAndTheClinicsClock()
     {
-        // 15 December 2026, 10:15 in Manila is 02:15 UTC.
-        var before = new DateTimeOffset(2026, 12, 15, 2, 14, 0, TimeSpan.Zero);
-        var at = new DateTimeOffset(2026, 12, 15, 2, 15, 0, TimeSpan.Zero);
+        // The appointment is on 15 December 2026; midnight in Manila is 16:00 UTC the day before.
+        var before = new DateTimeOffset(2026, 12, 14, 15, 59, 0, TimeSpan.Zero);
+        var onTheDay = new DateTimeOffset(2026, 12, 14, 16, 0, 0, TimeSpan.Zero);
 
         Assert.Equal(new RequestSchedulingFacts(true, 2, 3, false), RequestDetailBuilder.Scheduling(Confirmed(rescheduled: 2), before, 3));
-        Assert.Equal(new RequestSchedulingFacts(true, 0, 3, true), RequestDetailBuilder.Scheduling(Confirmed(), at, 3));
+        Assert.Equal(new RequestSchedulingFacts(true, 0, 3, true), RequestDetailBuilder.Scheduling(Confirmed(), onTheDay, 3));
         Assert.False(RequestDetailBuilder.Scheduling(Approved(), before, 3).Confirmed);
     }
 

@@ -44,7 +44,8 @@ public sealed record RequestDetailData(
     IReadOnlyList<StatusChangeView> History,
     RequestedScheduleData? Schedule = null,
     uint Version = 0,
-    ScheduleConfirmationData? Confirmation = null);
+    ScheduleConfirmationData? Confirmation = null,
+    ExaminationData? Examination = null);
 
 /// <summary>The requested appointment beyond its clinic name and date (section 9.4, <c>requestedSchedule</c>).</summary>
 /// <param name="ClinicId">The clinic, for View Clinic Location (S8).</param>
@@ -62,6 +63,11 @@ public sealed record RequestedScheduleData(
 /// <summary>The clinic's confirmation (S3); only for a request confirmed with Confirm Schedule (S10).</summary>
 public sealed record ScheduleConfirmationData(string? ReferenceNumber, DateTimeOffset ConfirmedAt, int? ConfirmedBy, int RescheduleCount);
 
+/// <summary>The check-in and the procedures' progress (M3, M8); only for an InProgress request with a check-in record (M11).</summary>
+/// <param name="ProceduresToUpdate">Its procedures but the evaluation: the ones Update Progress changes.</param>
+/// <param name="ProceduresFinished">Of those, the ones Completed, Waived or Not Required.</param>
+public sealed record ExaminationData(DateTimeOffset CheckedInAt, int? CheckedInBy, int ProceduresToUpdate, int ProceduresFinished);
+
 public sealed record CrewSummaryData(int Id, string FamilyName, string GivenName, string EmployeeNumber, string Position, bool IsActive);
 
 /// <summary>A role that can approve: its code (to leave Administrator out) and its name in the client.</summary>
@@ -71,6 +77,7 @@ public sealed record ApproverRole(string Code, string Name);
 public sealed record InitialDocumentView(int Id, string FileName, string DocumentType, string ContentType, long SizeBytes);
 
 /// <summary>An included attachment as the store reads it, with when it was uploaded (section 9, A3) and its stage (S6).</summary>
+/// <param name="Sensitivity">Its document type's (M6): a clinical one is only shown in full with the permission.</param>
 public sealed record RequestDocumentData(
     int Id,
     string FileName,
@@ -78,10 +85,19 @@ public sealed record RequestDocumentData(
     string ContentType,
     long SizeBytes,
     DateTimeOffset UploadedAt,
-    string Stage = DocumentStage.RequestCreation);
+    string Stage = DocumentStage.RequestCreation,
+    DocumentSensitivity Sensitivity = DocumentSensitivity.Standard);
 
 /// <summary>An included attachment's stored file. The storage key never leaves the server.</summary>
-public sealed record IncludedDocumentFile(int Id, string FileName, string ContentType, long SizeBytes, string StorageKey);
+public sealed record IncludedDocumentFile(
+    int Id, string FileName, string ContentType, long SizeBytes, string StorageKey, DocumentSensitivity Sensitivity = DocumentSensitivity.Standard);
+
+/// <summary>A submitted request's document as GET .../documents/{attachmentId} reads it.</summary>
+/// <param name="Content">The file; null when <paramref name="ClinicalRefused"/>.</param>
+/// <param name="ClinicalRefused">A clinical document and the viewer can't read those (M6): 404, logged as a refusal.</param>
+/// <param name="RequestId">For the refusal's log entry.</param>
+/// <param name="CrewMemberId">For the refusal's log entry.</param>
+public sealed record DocumentReadOutcome(AttachmentContent? Content, bool ClinicalRefused, int RequestId, int AttachmentId, int CrewMemberId);
 
 /// <summary>Reads the detail page's data. Everything is scoped to the current client by the query filter.</summary>
 public interface IRequestDetailStore
@@ -98,7 +114,7 @@ public interface IRequestDetailStore
     /// <summary>One of those attachments; null when it isn't one of them. Call only for a request <see cref="FindAsync"/> returned.</summary>
     Task<IncludedDocumentFile?> IncludedAttachmentAsync(int requestId, int attachmentId, CancellationToken cancellationToken);
 
-    /// <summary>The request's procedures (S4), in order. Call only for a request <see cref="FindAsync"/> returned.</summary>
+    /// <summary>The request's procedures (S4, M4), in order, with the waive reason's name. Call only for a request <see cref="FindAsync"/> returned.</summary>
     Task<IReadOnlyList<ScheduledProcedureView>> ProceduresAsync(int requestId, CancellationToken cancellationToken);
 
     /// <summary>Display names of the given users of the client; unknown ids are left out.</summary>
@@ -230,10 +246,11 @@ public interface IRequestDetails
     Task<RequestOverviewView?> GetOverviewAsync(int requestId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// An initial document's file (decision 5): an attachment included in a submitted request the viewer can open.
-    /// Null otherwise (404). A draft's files are served by Step 4's endpoint.
+    /// A document's file (decision 5, S6): an attachment included in a submitted request the viewer can open. Null
+    /// otherwise (404). A clinical document without the permission is refused (M6). A draft's files are served by
+    /// Step 4's endpoint.
     /// </summary>
-    Task<AttachmentContent?> GetDocumentAsync(int requestId, int attachmentId, CancellationToken cancellationToken);
+    Task<DocumentReadOutcome?> GetDocumentAsync(int requestId, int attachmentId, CancellationToken cancellationToken);
 }
 
 public sealed class RequestDetailService(
@@ -280,6 +297,7 @@ public sealed class RequestDetailService(
             : [];
         var actorIds = data.History.Where(h => h.ChangedBy is not null).Select(h => h.ChangedBy!.Value)
             .Concat(data.Confirmation?.ConfirmedBy is { } confirmedBy ? [confirmedBy] : [])
+            .Concat(data.Examination?.CheckedInBy is { } checkedInBy ? [checkedInBy] : [])
             .Distinct()
             .ToList();
         var names = actorIds.Count == 0 ? new Dictionary<int, string>() : await store.UserNamesAsync(actorIds, cancellationToken);
@@ -288,12 +306,12 @@ public sealed class RequestDetailService(
             ? await store.UserApproverRolesAsync(decider, cancellationToken)
             : [];
         return OverviewBuilder.Build(new OverviewFacts(
-            data, viewer, calendar, clock.GetUtcNow(), documents, names, approverRoles, deciderRoles, procedures));
+            data, viewer, calendar, clock.GetUtcNow(), documents, names, approverRoles, deciderRoles, procedures, scheduling.MaxReschedules));
     }
 
-    public async Task<AttachmentContent?> GetDocumentAsync(int requestId, int attachmentId, CancellationToken cancellationToken)
+    public async Task<DocumentReadOutcome?> GetDocumentAsync(int requestId, int attachmentId, CancellationToken cancellationToken)
     {
-        if (await FindAsync(requestId, cancellationToken) is not var (data, _) || data.Stage == MedicalRequestStage.Draft)
+        if (await FindAsync(requestId, cancellationToken) is not var (data, viewer) || data.Stage == MedicalRequestStage.Draft)
         {
             return null;
         }
@@ -303,10 +321,16 @@ public sealed class RequestDetailService(
             return null;
         }
 
+        if (!ClinicalAccess.CanRead(file.Sensitivity, viewer))
+        {
+            return new DocumentReadOutcome(null, ClinicalRefused: true, data.Id, file.Id, data.Crew.Id);
+        }
+
         var key = file.StorageKey;
-        return new AttachmentContent(
+        var content = new AttachmentContent(
             data.Id, file.Id, data.Crew.Id, file.FileName, file.ContentType, file.SizeBytes,
             token => storage.OpenReadAsync(key, token));
+        return new DocumentReadOutcome(content, ClinicalRefused: false, data.Id, file.Id, data.Crew.Id);
     }
 
     private async Task<(RequestDetailData Data, RequestViewerContext Viewer)?> FindAsync(int requestId, CancellationToken cancellationToken)
@@ -330,7 +354,9 @@ public sealed class RequestDetailService(
             CanApprove: canApprove,
             CanViewAudit: permissions.Has(Permissions.AuditView),
             CanSchedule: permissions.Has(Permissions.MedicalRequestsSchedule),
-            CanUploadDocuments: permissions.Has(Permissions.MedicalRequestsUploadDocuments));
+            CanUploadDocuments: permissions.Has(Permissions.MedicalRequestsUploadDocuments),
+            CanTrackExamination: permissions.Has(Permissions.MedicalRequestsTrackExamination),
+            CanViewClinicalDocuments: permissions.Has(Permissions.MedicalRequestsViewClinicalDocuments));
         return (data, viewer);
     }
 
@@ -375,13 +401,19 @@ public static class RequestDetailBuilder
             data.Version);
     }
 
-    /// <summary>What the scheduling actions depend on (S12).</summary>
+    /// <summary>What the scheduling and examination actions depend on (S12, M13).</summary>
     public static RequestSchedulingFacts Scheduling(RequestDetailData data, DateTimeOffset now, int maxReschedules)
     {
         var confirmed = data.Stage == MedicalRequestStage.Scheduled && data.Confirmation is not null;
-        var started = data is { AppointmentDate: { } date, Schedule: { StartTime: { } time, TimeZoneId: { } zone } }
-                      && AppointmentTimes.HasStarted(date, time, zone, now);
-        return new RequestSchedulingFacts(confirmed, data.Confirmation?.RescheduleCount ?? 0, maxReschedules, started);
+        var dayReached = data is { AppointmentDate: { } date, Schedule.TimeZoneId: { } zone } && LocalNow.In(zone, now).Today >= date;
+        var examination = data.Stage == MedicalRequestStage.InProgress ? data.Examination : null;
+        return new RequestSchedulingFacts(
+            confirmed,
+            data.Confirmation?.RescheduleCount ?? 0,
+            maxReschedules,
+            dayReached,
+            CheckedIn: examination is not null,
+            HasProceduresToUpdate: examination?.ProceduresToUpdate > 0);
     }
 
     /// <summary>The timeline card: the workflow milestones with who did each and the card's wording of their state.</summary>
@@ -468,4 +500,11 @@ public static class RequestDetailBuilder
             data.Deployment?.VesselName,
             crew.IsActive ? "Active" : "Inactive");
     }
+}
+
+/// <summary>Who may read a clinical document (M6): the one place this is decided.</summary>
+public static class ClinicalAccess
+{
+    public static bool CanRead(DocumentSensitivity sensitivity, RequestViewerContext viewer) =>
+        sensitivity != DocumentSensitivity.Clinical || viewer.CanViewClinicalDocuments;
 }

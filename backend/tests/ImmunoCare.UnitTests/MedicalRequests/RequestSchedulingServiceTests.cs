@@ -381,16 +381,16 @@ public sealed class RequestSchedulingServiceTests
     }
 
     [Fact]
-    public async Task Reschedule_AfterTheAppointmentStarted_IsRefused()
+    public async Task Reschedule_AfterAMissedAppointment_IsAllowed_UntilCheckIn()
     {
-        // Monday 10:00 in Manila is 02:00 UTC.
+        // M10. Monday 10:00 in Manila is 02:00 UTC: the appointment has started and the crew member hasn't checked in.
         var atStart = new DateTimeOffset(2026, 2, 23, 2, 0, 0, TimeSpan.Zero);
         var (service, store) = Service(Confirmed(), now: atStart);
 
         var result = await service.RescheduleAsync(RequestId, Move(), KeyText, CancellationToken.None);
 
-        Assert.Equal((ScheduleOutcome.AppointmentStarted, SchedulingCodes.AppointmentStarted), (result.Outcome, result.Code));
-        Assert.Null(store.Rescheduled);
+        Assert.Equal(ScheduleOutcome.Done, result.Outcome);
+        Assert.NotNull(store.Rescheduled);
     }
 
     [Fact]

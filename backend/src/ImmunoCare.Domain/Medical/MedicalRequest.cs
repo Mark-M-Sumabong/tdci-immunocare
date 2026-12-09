@@ -133,6 +133,16 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
     /// <summary>Every reschedule, oldest first; appended by <see cref="Reschedule"/>.</summary>
     public List<MedicalRequestScheduleChange> ScheduleChanges { get; set; } = [];
 
+    /// <summary>When the crew member checked in at the clinic (M3); null until then. Requests in the examination
+    /// before the Medical Examination task have none and keep their older Overview (M11).</summary>
+    public DateTimeOffset? CheckedInAt { get; set; }
+
+    /// <summary>Who recorded the check-in.</summary>
+    public int? CheckedInBy { get; set; }
+
+    /// <summary>Every procedure status change at the examination, oldest first; appended by <see cref="UpdateProgress"/>.</summary>
+    public List<MedicalRequestProcedureChange> ProcedureChanges { get; set; } = [];
+
     /// <summary>When the crew member was cleared; set only when <see cref="Stage"/> is Completed.</summary>
     public DateTimeOffset? CompletedAt { get; set; }
 
@@ -273,7 +283,7 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
     /// <summary>
     /// The status transitions a request may make (medical-request-detail.md, decision 1). Used now: submission
     /// (Draft → PendingApproval) and the approval decision (→ Approved or Rejected, section 9); the others are here so
-    /// later workflows (results, clearance, cancelling) only add a method, not a rule; the clinic's confirmation is Approved → Scheduled (section 10). Cancelling is possible until the examination starts.
+    /// later workflows (results, clearance, cancelling) only add a method, not a rule; the clinic's confirmation is Approved → Scheduled (section 10), the check-in Scheduled → InProgress (section 11). Cancelling is possible until the examination starts.
     /// </summary>
     private static readonly HashSet<(MedicalRequestStage From, MedicalRequestStage To)> Transitions =
     [
@@ -434,8 +444,8 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
     /// <summary>
     /// Moves a confirmed appointment (S5): the status stays Scheduled; the slot (any clinic), and the reference when
     /// given, change; the count goes up; one <see cref="MedicalRequestScheduleChange"/> records the old and the new slot.
-    /// The application has already checked the permission, the version, the slot, the reason and that the appointment
-    /// hasn't started.
+    /// The application has already checked the permission, the version, the slot and the reason. A missed appointment
+    /// can be moved until check-in (M10).
     /// </summary>
     /// <param name="maxReschedules">The most reschedules a request may have (<c>Scheduling:MaxReschedules</c>).</param>
     /// <exception cref="InvalidOperationException">The schedule isn't confirmed, or the limit is reached.</exception>
@@ -506,6 +516,124 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
         AppointmentTimeZoneId = change.TimeZoneId;
         ScheduleReference = reference ?? ScheduleReference;
         RescheduleCount++;
+    }
+
+    /// <summary>Whether the crew member's check-in was recorded with <see cref="CheckIn"/> (M11).</summary>
+    public bool IsCheckedIn => Stage == MedicalRequestStage.InProgress && CheckedInAt is not null;
+
+    /// <summary>
+    /// Records the crew member's arrival at the clinic (medical-request-detail.md, M3): Scheduled → InProgress, with
+    /// when and who, and a history entry at the check-in time holding the idempotency key. The procedures keep their
+    /// status. The application has already checked the permission, the version and that the appointment day has come.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The schedule isn't confirmed.</exception>
+    /// <exception cref="ArgumentException">Who, when or the key is missing.</exception>
+    public void CheckIn(CheckInDetails checkIn)
+    {
+        if (!IsScheduleConfirmed)
+        {
+            throw new InvalidOperationException($"Request {RequestNumber} has no confirmed appointment to check in to.");
+        }
+
+        if (checkIn.RecordedBy <= 0 || checkIn.IdempotencyKey == Guid.Empty || checkIn.CheckedInAt > checkIn.RecordedAt)
+        {
+            throw new ArgumentException("The check-in needs who recorded it, an idempotency key and a time that has passed.", nameof(checkIn));
+        }
+
+        CheckedInAt = checkIn.CheckedInAt;
+        CheckedInBy = checkIn.RecordedBy;
+        TransitionTo(MedicalRequestStage.InProgress, checkIn.CheckedInAt, checkIn.RecordedBy, note: null, checkIn.IdempotencyKey);
+    }
+
+    /// <summary>
+    /// Records the procedures' progress at the clinic (M4); the status stays InProgress. Each changed procedure gets
+    /// one <see cref="MedicalRequestProcedureChange"/>; a procedure sent unchanged is left alone. The application has
+    /// already checked the permission, the version, the reasons and the times; these checks make an invalid update
+    /// impossible even if it didn't.
+    /// </summary>
+    /// <returns>How many procedures changed.</returns>
+    /// <exception cref="InvalidOperationException">The request isn't checked in, or a procedure isn't one of its own.</exception>
+    /// <exception cref="ArgumentException">A status isn't allowed for its procedure, or a detail is missing.</exception>
+    public int UpdateProgress(ProgressUpdate update)
+    {
+        if (!IsCheckedIn)
+        {
+            throw new InvalidOperationException($"Request {RequestNumber} isn't checked in; its progress can't be recorded.");
+        }
+
+        if (update.ChangedBy <= 0 || update.IdempotencyKey == Guid.Empty || update.Procedures.Count == 0)
+        {
+            throw new ArgumentException("The update needs who made it, an idempotency key and at least one procedure.", nameof(update));
+        }
+
+        if (update.Procedures.Select(p => p.ProcedureId).Distinct().Count() != update.Procedures.Count)
+        {
+            throw new ArgumentException("A procedure is listed twice.", nameof(update));
+        }
+
+        var changed = 0;
+        foreach (var item in update.Procedures)
+        {
+            var procedure = Procedures.SingleOrDefault(p => p.Id == item.ProcedureId)
+                            ?? throw new InvalidOperationException($"Procedure {item.ProcedureId} isn't one of request {RequestNumber}'s.");
+            CheckProgress(procedure, item, CheckedInAt!.Value, update.ChangedAt);
+
+            var completedAt = item.Status == ProcedureStatus.Completed ? item.CompletedAt : null;
+            var reason = item.Status == ProcedureStatus.Waived ? item.ReasonCode : null;
+            if (procedure.Status == item.Status && procedure.CompletedAt == completedAt && procedure.WaiveReasonCode == reason)
+            {
+                continue;
+            }
+
+            ProcedureChanges.Add(new MedicalRequestProcedureChange
+            {
+                ClientId = ClientId,
+                MedicalRequestId = Id,
+                MedicalRequestProcedureId = procedure.Id,
+                FromStatus = procedure.Status,
+                ToStatus = item.Status,
+                CompletedAt = completedAt,
+                ReasonCode = reason,
+                ChangedBy = update.ChangedBy,
+                ChangedAt = update.ChangedAt,
+                IdempotencyKey = update.IdempotencyKey,
+            });
+
+            procedure.Status = item.Status;
+            procedure.CompletedAt = completedAt;
+            procedure.WaiveReasonCode = reason;
+            procedure.StatusChangedAt = update.ChangedAt;
+            procedure.StatusChangedBy = update.ChangedBy;
+            changed++;
+        }
+
+        return changed;
+    }
+
+    /// <summary>The M4 rules for one procedure's new status.</summary>
+    private static void CheckProgress(MedicalRequestProcedure procedure, ProcedureProgress item, DateTimeOffset checkedInAt, DateTimeOffset now)
+    {
+        if (procedure.Kind == ProcedureKind.Evaluation)
+        {
+            throw new ArgumentException("The Fit-to-Work evaluation is recorded with the results, not here.", nameof(item));
+        }
+
+        if (!ProcedureStatuses.Settable.Contains(item.Status))
+        {
+            throw new ArgumentException($"A procedure can't be set to {item.Status} here.", nameof(item));
+        }
+
+        switch (item.Status)
+        {
+            case ProcedureStatus.NotRequired when !procedure.IsConditional:
+                throw new ArgumentException("Only a conditional procedure can be not required.", nameof(item));
+            case ProcedureStatus.Waived when procedure.IsConditional:
+                throw new ArgumentException("A conditional procedure is not required rather than waived.", nameof(item));
+            case ProcedureStatus.Waived when string.IsNullOrWhiteSpace(item.ReasonCode) || item.ReasonCode.Length > WaiveReason.CodeMaxLength:
+                throw new ArgumentException("A waived procedure needs its reason code.", nameof(item));
+            case ProcedureStatus.Completed when item.CompletedAt is not { } at || at < checkedInAt || at > now:
+                throw new ArgumentException("A completed procedure needs a time between the check-in and now.", nameof(item));
+        }
     }
 
     private void Decide(MedicalRequestStage to, int by, DateTimeOffset at, string? note, Guid idempotencyKey)
@@ -677,6 +805,18 @@ public sealed record ScheduleChangeDetails(
     int ChangedBy,
     DateTimeOffset ChangedAt,
     Guid IdempotencyKey);
+
+/// <summary>A check-in (M3), already checked by the application.</summary>
+/// <param name="CheckedInAt">When the crew member arrived; not after <paramref name="RecordedAt"/>.</param>
+public sealed record CheckInDetails(DateTimeOffset CheckedInAt, int RecordedBy, DateTimeOffset RecordedAt, Guid IdempotencyKey);
+
+/// <summary>An Update Progress (M4), already checked by the application.</summary>
+public sealed record ProgressUpdate(IReadOnlyList<ProcedureProgress> Procedures, int ChangedBy, DateTimeOffset ChangedAt, Guid IdempotencyKey);
+
+/// <summary>One procedure's new status.</summary>
+/// <param name="CompletedAt">Only for Completed: when the clinic finished it.</param>
+/// <param name="ReasonCode">Only for Waived: a <see cref="WaiveReason.Code"/> of the client.</param>
+public sealed record ProcedureProgress(int ProcedureId, ProcedureStatus Status, DateTimeOffset? CompletedAt, string? ReasonCode);
 
 /// <summary>How free text is stored: trimmed, and empty text as null.</summary>
 public static class MedicalRequestText

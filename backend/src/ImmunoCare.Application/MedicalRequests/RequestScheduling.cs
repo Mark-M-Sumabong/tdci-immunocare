@@ -107,7 +107,7 @@ public enum ScheduleOutcome
 
     RescheduleLimit,
 
-    /// <summary>The current appointment's time has passed.</summary>
+    /// <summary>Confirming: the held slot's time has passed.</summary>
     AppointmentStarted,
 
     /// <summary>The linked document isn't one of this request's own clinic-scheduling uploads.</summary>
@@ -115,7 +115,7 @@ public enum ScheduleOutcome
 }
 
 /// <param name="Status">For <see cref="ScheduleOutcome.WrongStatus"/>: the request's current status.</param>
-/// <param name="Refusal">For a refusal worth auditing (slot taken, limit, started): the access log's detail, ids and codes only.</param>
+/// <param name="Refusal">For a refusal worth auditing (slot taken, limit, a held slot past): the access log's detail, ids and codes only.</param>
 public sealed record ScheduleResult(
     ScheduleOutcome Outcome,
     DecisionResult? Result = null,
@@ -149,6 +149,12 @@ public enum KeyUse
 {
     ConfirmSchedule,
     Reschedule,
+
+    /// <summary>The check-in (Medical Examination, M3).</summary>
+    CheckIn,
+
+    /// <summary>An Update Progress (M4).</summary>
+    UpdateProgress,
 
     /// <summary>Another transition (an approval, say).</summary>
     Other,
@@ -424,7 +430,7 @@ public sealed class RequestSchedulingService(
             return replay;
         }
 
-        if (state is not { Stage: MedicalRequestStage.Scheduled, ScheduleConfirmed: true, ClinicId: { } fromClinic, AppointmentDate: { } fromDate, AppointmentStartTime: { } fromTime, TimeZoneId: { } fromZone })
+        if (state is not { Stage: MedicalRequestStage.Scheduled, ScheduleConfirmed: true, ClinicId: { } fromClinic, AppointmentDate: { } fromDate, AppointmentStartTime: { } fromTime, TimeZoneId: not null })
         {
             return new ScheduleResult(ScheduleOutcome.WrongStatus, Code: SchedulingCodes.NotScheduled, Status: state.Stage);
         }
@@ -441,13 +447,9 @@ public sealed class RequestSchedulingService(
                 Refusal: $"request {requestId}: reschedule refused, {SchedulingCodes.RescheduleLimit}");
         }
 
+        // A missed appointment can be moved until the crew member checks in (M10); after check-in the request is no
+        // longer Scheduled.
         var now = clock.GetUtcNow();
-        if (AppointmentTimes.HasStarted(fromDate, fromTime, fromZone, now))
-        {
-            return new ScheduleResult(
-                ScheduleOutcome.AppointmentStarted, Code: SchedulingCodes.AppointmentStarted,
-                Refusal: $"request {requestId}: reschedule refused, {SchedulingCodes.AppointmentStarted}");
-        }
 
         if (!await session.IsActiveReasonAsync(reason!, cancellationToken))
         {

@@ -22,4 +22,20 @@ public sealed class DocumentType : AuditableEntity, IClientOwned
 
     /// <summary>Inactive types can't be chosen for new files; attachments that already have one keep it.</summary>
     public bool IsActive { get; set; } = true;
+
+    /// <summary>
+    /// Whether its files are clinical (M6): read only with <c>medical-requests.view-clinical-documents</c>. Every
+    /// existing type is Standard; the clinic's report types are Clinical.
+    /// </summary>
+    public DocumentSensitivity Sensitivity { get; set; } = DocumentSensitivity.Standard;
+}
+
+/// <summary>Who may read a document type's files (M6). Stored by name: never rename a value.</summary>
+public enum DocumentSensitivity
+{
+    /// <summary>Anyone who can open the request.</summary>
+    Standard,
+
+    /// <summary>Only viewers with <c>medical-requests.view-clinical-documents</c>; others see the type and date only.</summary>
+    Clinical,
 }

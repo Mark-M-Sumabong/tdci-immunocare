@@ -83,6 +83,11 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
 
     public DbSet<RescheduleReason> RescheduleReasons => Set<RescheduleReason>();
 
+    /// <summary>Every procedure status change at the examination (M4).</summary>
+    public DbSet<MedicalRequestProcedureChange> MedicalRequestProcedureChanges => Set<MedicalRequestProcedureChange>();
+
+    public DbSet<WaiveReason> WaiveReasons => Set<WaiveReason>();
+
     public DbSet<Vessel> Vessels => Set<Vessel>();
 
     public DbSet<CrewDeployment> CrewDeployments => Set<CrewDeployment>();

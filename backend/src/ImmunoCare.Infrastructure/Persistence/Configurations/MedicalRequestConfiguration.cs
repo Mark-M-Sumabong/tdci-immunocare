@@ -52,6 +52,12 @@ internal sealed class MedicalRequestConfiguration : IEntityTypeConfiguration<Med
             .HasPrincipalKey(r => new { r.ClientId, r.Id })
             .OnDelete(DeleteBehavior.Restrict);
 
+        // The Medical Examination stage (section 11.3): the check-in and the procedures' progress history.
+        builder.HasMany(r => r.ProcedureChanges).WithOne()
+            .HasForeignKey(c => new { c.ClientId, c.MedicalRequestId })
+            .HasPrincipalKey(r => new { r.ClientId, r.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+
         // PostgreSQL's xmin system column: changes on every update, so a stale save is detected.
         builder.Property(r => r.Version).IsRowVersion();
 
@@ -124,6 +130,11 @@ internal sealed class MedicalRequestConfiguration : IEntityTypeConfiguration<Med
                 + "AND (\"ScheduleConfirmationDocumentId\" IS NULL OR \"ScheduleConfirmedAt\" IS NOT NULL) "
                 + "AND (\"RescheduleCount\" = 0 OR \"ScheduleConfirmedAt\" IS NOT NULL) "
                 + "AND \"RescheduleCount\" >= 0");
+            // The check-in (M3): time and person together, only on a confirmed schedule.
+            t.HasCheckConstraint(
+                "CK_MedicalRequests_CheckIn",
+                "(\"CheckedInAt\" IS NULL) = (\"CheckedInBy\" IS NULL) "
+                + "AND (\"CheckedInAt\" IS NULL OR \"ScheduleConfirmedAt\" IS NOT NULL)");
             t.HasCheckConstraint(
                 "CK_MedicalRequests_ScheduleReference",
                 $"\"ScheduleReference\" IS NULL OR \"ScheduleReference\" ~ '{ScheduleReferenceNumber.DatabasePattern}'");

@@ -1182,3 +1182,146 @@ The migration adds a reviewed idempotent script. No existing request, grant or s
 | 11 | Look at the stage documents card at desktop width | Decide whether it should span two columns of the Overview grid |
 
 **Results:** not run yet. The browser tools weren't available in this session.
+
+## 11. The Medical Examination stage
+
+**Task:** record the crew member's check-in at the clinic and the progress of each test, take the clinic's reports as stage uploads, and show the Medical Examination Overview. As before, the clinic doesn't use ImmunoCare: staff record what it reports.
+
+**Source:** no task brief was given for this stage. These decisions are drafted from this document (sections 9 and 10) and from what the Results & Clearance brief expects to find already built: "procedures with kinds and statuses, check-in, Update Progress, stage uploads, document sensitivity, and ViewClinicalDocuments", and a Next Action "Awaiting Clinician Evaluation" once every test is Completed, Waived or Not Required. Recording clinical result values is **out of scope** here; Results & Clearance brings in summary-level results.
+
+**Status: decisions M1–M13 approved on 2026-12-09, with the recommended options: the milestone rule stays as it is (M9), and Reschedule is allowed after a missed appointment until check-in (M10).**
+
+### 11.1 Audit of the repository (2026-12-09)
+
+| Area | What exists | What this task needs |
+|---|---|---|
+| Status | `InProgress` ("Medical Examination") exists. The transitions `Scheduled → InProgress` and `InProgress → ForReview` exist. There is **no** `InProgress → Cancelled`. Nothing sets `InProgress` yet. | No new status, no rename |
+| Procedures | `MedicalRequestProcedures` with `Kind` and `Status` (`Pending`, `Scheduled`), copied at confirmation (S4). The `Evaluation` starts `Pending`. Requests without a package have none. | The statuses In Progress, Completed, Waived and Not Required, and their history |
+| Stage uploads | `POST /{id}/documents` in `Approved` and `Scheduled`, with `upload-documents`. Stages `request-creation` and `clinic-scheduling`. | The stage `medical-examination`, and uploads in `InProgress` |
+| Document types | `Code`, `Name`, `SortOrder`, `IsActive`. **No sensitivity.** | A sensitivity, and the clinic's report types |
+| Permissions | `view`, `create`, `submit`, `approve`, `schedule`, `upload-documents`. **No clinical permission.** | New permissions, no grants |
+| Reschedule | Refused once the appointment time has passed (`appointment-started`). | See M10 (no-shows) |
+| Overview today | `InProgress` uses the PendingApproval layout. Next Action `awaiting-results`; tracker label `in-examination`. Actions: Escalate only (Cancel isn't allowed after the examination starts). | A Medical Examination layout |
+| Tracker | `medical-examination` is completed when the status reaches `InProgress`, so during the examination the current milestone is Results & Clearance. | See M9 |
+| **Developer data** | 201 seeded requests in `InProgress`, none with a package, slot or check-in. | See M11 |
+
+### 11.2 Decisions (approved)
+
+**M1. Status.** `InProgress` is this stage; nothing is renamed. Check-in moves `Scheduled → InProgress`. The request leaves this stage only through Record Results & Clearance (`InProgress → ForReview`, the Results & Clearance task). **Cancel stays unavailable** after check-in, as the existing transition rules say.
+
+**M2. Who records check-in and progress.**
+- **New permissions,** granted to no existing role (administrators assign them; Administrator has them by definition):
+  - `medical-requests.track-examination` ("Record check-in and examination progress"). One permission for both: they are the same job.
+  - `medical-requests.view-clinical-documents` ("View clinical documents"), see M6.
+- `upload-documents` is reused for the clinic's reports.
+- **Recommendation for administrators** (not applied): a Crewing Officer gets `track-examination`; a Medical Officer gets `view-clinical-documents`.
+- `TODO(clinic-integration)`: a future clinic integration calls the same commands.
+
+**M3. Check-in (`Scheduled → InProgress`).**
+- Only for a **confirmed** schedule (S10), and only **on or after the appointment date**, on the clinic's clock.
+- **The check-in time:** defaults to now; editable for late entry; not in the future and not before the appointment day starts. Stored with who recorded it.
+- **One transaction:** the status, `CheckedInAt`, `CheckedInBy`, the status history row with the idempotency key, the outbox event, and the change history.
+- Every `Scheduled` procedure stays `Scheduled` until progress is recorded. The `Evaluation` stays `Pending`.
+
+**M4. Update Progress (stays `InProgress`).**
+- One dialog lists every procedure; each can be set to:
+  - **In Progress** or **Completed** (with a completed time: default now, not in the future, not before check-in);
+  - **Not Required**: conditional procedures only;
+  - **Waived**: non-conditional procedures, with a **reason code** (`clinic-unable`, `crew-declined`, `valid-recent-result`, `not-indicated`, `other`; seeded and **marked for review by the medical officer**).
+- **No free text**: no notes, so no medical details can be typed in. Results and findings stay in the uploaded reports.
+- The **Fit-to-Work Evaluation** is not changed here: it stays `Pending` and is recorded by Record Results & Clearance.
+- **Corrections:** while the request is `InProgress`, a status can be changed again (e.g. Completed back to In Progress). Every change is kept in `MedicalRequestProcedureChanges` (old and new status, reason, by, at, idempotency key).
+- Only the procedures sent are changed, and only if something changed.
+
+**M5. Stage uploads.**
+- The upload endpoint also accepts `InProgress`, storing the stage `medical-examination`.
+- **New standard document types** for every client, **marked for review**: Medical Examination Report (`MEDICAL_EXAM_REPORT`), Laboratory Results (`LABORATORY_RESULTS`), Radiology Report (`RADIOLOGY_REPORT`), ECG Report (`ECG_REPORT`), Drug Test Result (`DRUG_TEST_RESULT`). All are **clinical** (M6).
+- Still no replace or delete (`TODO(stage-document-replace)`).
+
+**M6. Document sensitivity and ViewClinicalDocuments.**
+- `DocumentTypes` gains `Sensitivity`: `Standard` or `Clinical`.
+  - **Every existing type stays `Standard`**, so the Pending Approval, Approved and Clinic Scheduled pages don't change. Only the new types in M5 are `Clinical`. Administrators can change a type later (`TODO(document-type-admin)` if there's no screen).
+- **Without `view-clinical-documents`**, a clinical document is **left out of the API response's details**: it is listed as its document type, stage and upload time, with `restricted: true`, **no file name, size or id**, and no View or Download.
+  - The content endpoint refuses it (404, as for a document the viewer can't see), and the refusal is logged as `medical-request.clinical-document-refused`.
+- **With it**, the document is listed and read as today; every read is audited with the existing view and download events.
+- The uploader without the permission can upload a clinical document but not read it back. The upload dialog says so.
+
+**M7. Requests without procedures** (no package). After check-in the Next Action goes straight to "Awaiting Clinician Evaluation". Update Progress isn't offered. The procedures card keeps saying "The clinic confirms the procedures at the visit."
+
+**M8. Next Action.**
+- **Tests still open:** "Examination in progress — {done} of {total} tests complete at {clinic}." (`examination-in-progress`)
+- **All tests Completed, Waived or Not Required** (the Evaluation excepted): "Awaiting Clinician Evaluation — the medical officer reviews the reports and records the results." (`awaiting-clinician-evaluation`). The Record Results button arrives with the Results & Clearance task.
+- **Scheduled (confirmed), on or after the appointment date:** the existing card gains a **Check In** button for users with `track-examination`.
+
+**M9. SLA and the tracker.**
+- The SLA keeps running through this stage.
+- **Recommended:** keep the milestone rule as it is (S9 did the same for Clinic Scheduled). Medical Examination is reached at check-in and shows its check-in time; Results & Clearance is next, with its expected date (the appointment date plus the package's turnaround).
+- **Alternative** (changes the shared milestone configuration and the Step 5 tracker; needs approval): Medical Examination stays the current milestone until results are recorded, shown "In progress since {check-in}".
+
+**M10. No-shows (changes S5; needs approval).** Today a crew member who misses the appointment leaves the request stuck in `Scheduled`, because Reschedule is refused once the appointment time has passed. **Recommended:** allow Reschedule while `Scheduled` and **not checked in**, even after the appointment time, with a new reason code `crew-no-show` (seeded, marked for review). The limit of 3 still applies.
+
+**M11. Older InProgress requests (the 201 seeded ones).** As S10: an `InProgress` request with **no check-in record** keeps today's layout and Next Action. No backfill.
+
+**M12. Outbox (ids, codes and times only).**
+- `MedicalRequestCheckedIn`: requestId, clientId, crewMemberId, clinicId, checkedInAt, checkedInBy.
+- `MedicalRequestProgressUpdated`: requestId, clientId, for each changed procedure its id, kind and new status (and reason code), changedBy, changedAt. No names of tests, no file names.
+
+**M13. Allowed actions.**
+
+| Status | Check In | Reschedule | Update Progress | Upload Document | Escalate | Cancel |
+|---|---|---|---|---|---|---|
+| Scheduled (confirmed) | `track-examination`, on or after the appointment date | as S12, plus M10 | — | `upload-documents` | as today | as today |
+| InProgress (checked in) | — | — | `track-examination`, while procedures are open | `upload-documents` | as today | — |
+
+- **Header order:** Edit, Approve, Reject, Confirm Schedule, Check In, Reschedule, Update Progress, Upload Document, Escalate, Cancel.
+
+### 11.3 Contract sketch (detailed after approval)
+
+| Endpoint | Body | 200 |
+|---|---|---|
+| `POST /api/medical-requests/{id}/check-in` | `{ "version", "checkedInAt" }` + `Idempotency-Key` | `{ "id", "status": "InProgress", "version" }` |
+| `POST /api/medical-requests/{id}/progress` | `{ "version", "procedures": [{ "id", "status", "completedAt", "reasonCode" }] }` + `Idempotency-Key` | `{ "id", "status": "InProgress", "version" }` |
+| `GET /api/medical-requests/{id}/waive-reasons` | — | `[{ "code", "name" }]`, for the dialog |
+
+New 409 codes: `not-scheduled` (check-in), `before-appointment`, `not-in-examination` (progress), `procedure-not-on-request`. A status that doesn't fit the procedure (Waived or Not Required on the wrong kind, or the evaluation) is a 400 field error on `procedures[i].status`, not a 409 (see 11.5).
+
+**Layout `InProgress` (checked-in requests only, M11):** `clinicScheduleDetails` (gains `checkedInAt` and `checkedInBy`, shown only when set; the Scheduled layout is unchanged), `examinationProgress` (new: each procedure's status, completed time and waive reason, plus "{done} of {total}"; no result values), `requestTimeline`, `slaTurnaround`, `stageDocuments` (with `restricted` items, M6), `nextAction`.
+
+**Data:** `MedicalRequests` + `CheckedInAt`, `CheckedInBy`; `MedicalRequestProcedures` + `CompletedAt`, `WaiveReasonCode`; `MedicalRequestProcedureChanges` (new); `WaiveReasons` (new, per client, seeded); `DocumentTypes` + `Sensitivity` (default `Standard`) and the five clinical types; `RescheduleReasons` + `crew-no-show`. A reviewed idempotent script; no existing request, grant or status changed.
+
+### 11.4 Modules (after approval)
+
+0. These decisions and the contract. 1. Domain and application. 2. Infrastructure. 3. API, authorization and audit. 4. Frontend shared building blocks. 5. Frontend sections and dialogs (Check In, Update Progress, restricted documents). 6. Verification and docs.
+
+### 11.5 Module 1: domain and application (2026-12-09)
+
+**Built**
+- **Domain:**
+  - `ProcedureStatus` gains `InProgress`, `Completed`, `Waived` and `NotRequired`; `ProcedureStatuses.IsFinished` and `Settable`.
+  - The procedure gains `CompletedAt` and `WaiveReasonCode`. New `MedicalRequestProcedureChange` (one row per changed procedure) and `WaiveReason` (per client, as `RescheduleReason`).
+  - `DocumentType.Sensitivity` (`Standard` or `Clinical`, default `Standard`); `DocumentStage.MedicalExamination` (`medical-examination`).
+  - `MedicalRequest.CheckIn` (a confirmed schedule → InProgress, with `CheckedInAt` and `CheckedInBy`) and `MedicalRequest.UpdateProgress` (checked in; skips unchanged procedures; one change row each).
+- **Application:**
+  - `RequestExaminationService` (check-in and progress) behind `IRequestExaminationStore`. The key is checked first, then the permission, the version and the fields.
+  - The two permissions (M2, M6), granted to no role. Two refusal events: `medical-request.examination-refused` and `medical-request.clinical-document-refused`.
+  - The `InProgress` layout with `examinationProgress`; the Next Action (M7, M8); `CheckIn` and `UpdateProgress` in the allowed actions (M13); uploads to `medical-examination` once checked in.
+  - `ClinicalAccess.CanRead` is the one place that decides who reads a clinical document. The document endpoint returns a `DocumentReadOutcome`; a refusal is logged (crew member as subject, request and attachment ids only) and answered 404.
+  - Reschedule no longer refuses once the appointment time has passed (M10).
+- **Brought forward from Module 2,** as in 10.7: the EF mapping and the schema migration `MedicalExamination` (columns, the two tables, check constraints, indexes, the attachment stage check; no data). The detail store's new reads: check-in, procedure progress (the waive reason's name, or its code if the reason is gone) and document sensitivity. `RequestKeyUses` finds which command used an idempotency key, for both the scheduling and the examination stores.
+
+**Contract details settled in this module**
+- **Action names:** `check-in`, `update-progress`.
+- **Check-in:** `checkedInAt` is optional (default now). Before the appointment day on the clinic's clock: 409 `before-appointment`, logged as a refusal. A time in the future, or before the appointment day: field error on `checkedInAt`.
+- **Progress:** status names are exact (`Scheduled`, `InProgress`, `Completed`, `Waived`, `NotRequired`). Problems with one procedure are 400 field errors on `procedures[i].<field>`: unknown status, the evaluation, `NotRequired` on a procedure that isn't "if required", `Waived` on one that is, `Waived` without an active reason, a completed time in the future or before the check-in. A procedure id that isn't on the request is 409 `procedure-not-on-request`. A `Completed` item without a time gets now. When nothing changes, nothing is saved: 200 with the same version, and the key is not used up.
+- **Outbox:** `MedicalRequestProgressUpdated` also carries `crewMemberId`, as `MedicalRequestCheckedIn` does (ids and codes only).
+- **Next Action:** `examination-in-progress` with `clinicName`, `done` and `total` (`done` and `total` are left out of every other Next Action); `awaiting-clinician-evaluation` with `approverRoles`, nobody's turn yet. Without procedures (M7) check-in goes straight to `awaiting-clinician-evaluation`. `proceed-to-examination` is now the turn of whoever holds `track-examination`, from the appointment day.
+- **Restricted documents:** in `stageDocuments` a clinical document the viewer can't read has no `id`, `fileName`, `contentType` or `sizeBytes`, and has `restricted: true` (left out when false). The **Documents at Request Creation** card has no restricted row, so it **leaves such a document out**.
+- **`clinicScheduleDetails`** gains `checkedInAt` and `checkedInBy`, left out until checked in. Procedures gain `completedAt` (Completed only) and `waiveReason` (Waived only).
+
+**Departure from M13 (for review)**
+- **Update Progress stays available once every test is finished,** so a mistake can be corrected until the results are recorded (Results & Clearance). M13 said "while procedures are open". It is still not offered without procedures (M7).
+
+**Left for later modules**
+- **Module 2:** the store and session implementations, the data part of the migration (the five clinical types, the waive reasons, `crew-no-show`), append-only protection for the procedure changes, and the database tests.
+- **Module 3:** the endpoints (with `GET waive-reasons`), DI, the audit and the integration tests.
+- **Between modules:** administrators (who have the new permissions) may see Check In and Update Progress in the header with untranslated labels until Module 5. The endpoints arrive in Module 3.

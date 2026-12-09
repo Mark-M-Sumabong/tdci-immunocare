@@ -16,6 +16,9 @@ internal sealed class DocumentTypeConfiguration : IEntityTypeConfiguration<Docum
         builder.Property(t => t.Code).HasMaxLength(DocumentType.CodeMaxLength);
         builder.HasIndex(t => new { t.ClientId, t.Code }).IsUnique();
         builder.Property(t => t.Name).HasMaxLength(DocumentType.NameMaxLength);
+
+        // Every existing type is Standard (M6); only the clinic's report types are Clinical.
+        builder.Property(t => t.Sensitivity).HasDefaultValue(DocumentSensitivity.Standard).HasSentinel(DocumentSensitivity.Standard);
         builder.ToTable(t => t.HasCheckConstraint("CK_DocumentTypes_Code", "\"Code\" ~ '^[A-Z0-9_]+$'"));
     }
 }

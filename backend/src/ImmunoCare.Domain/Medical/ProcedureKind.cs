@@ -23,8 +23,8 @@ public enum ProcedureKind
 }
 
 /// <summary>
-/// Where a request's procedure stands. Stored by name: never rename a value. The Medical Examination task adds
-/// InProgress, Completed, Waived and NotRequired.
+/// Where a request's procedure stands (S4, M4). Stored by name: never rename a value. Never a result: findings stay
+/// in the clinic's reports.
 /// </summary>
 public enum ProcedureStatus
 {
@@ -33,4 +33,27 @@ public enum ProcedureStatus
 
     /// <summary>Booked with the clinic's confirmed appointment.</summary>
     Scheduled,
+
+    /// <summary>Started at the clinic (Medical Examination, M4).</summary>
+    InProgress,
+
+    /// <summary>Done at the clinic, with when.</summary>
+    Completed,
+
+    /// <summary>A required procedure the clinic didn't do, with a reason code.</summary>
+    Waived,
+
+    /// <summary>A conditional ("if required") procedure that wasn't needed.</summary>
+    NotRequired,
+}
+
+public static class ProcedureStatuses
+{
+    /// <summary>Nothing more is expected of the procedure at the clinic: Completed, Waived or Not Required (M8).</summary>
+    public static bool IsFinished(ProcedureStatus status) =>
+        status is ProcedureStatus.Completed or ProcedureStatus.Waived or ProcedureStatus.NotRequired;
+
+    /// <summary>The statuses Update Progress may set (M4). The Fit-to-Work evaluation is recorded with the results.</summary>
+    public static readonly IReadOnlyList<ProcedureStatus> Settable =
+        [ProcedureStatus.Scheduled, ProcedureStatus.InProgress, ProcedureStatus.Completed, ProcedureStatus.Waived, ProcedureStatus.NotRequired];
 }

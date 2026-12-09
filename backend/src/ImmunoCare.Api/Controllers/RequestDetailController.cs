@@ -86,9 +86,23 @@ public sealed class RequestDetailController(IRequestDetails details, IRequestVie
             return ValidationProblem(modelState);
         }
 
-        var content = await details.GetDocumentAsync(id, attachmentId, cancellationToken);
-        if (content is null)
+        var outcome = await details.GetDocumentAsync(id, attachmentId, cancellationToken);
+        if (outcome is null)
         {
+            return DocumentNotFound();
+        }
+
+        if (outcome.Content is not { } content)
+        {
+            // A clinical document without the permission (M6): not found, as any document the viewer can't see, and
+            // logged independently of the request's own transaction. Ids only, never the file name.
+            await accessLog.RecordAsync(
+                new AccessEntry(
+                    AccessEvents.ClinicalDocumentRefused,
+                    SubjectType: SubjectTypes.CrewMember,
+                    SubjectIds: [outcome.CrewMemberId],
+                    Detail: string.Create(CultureInfo.InvariantCulture, $"request {outcome.RequestId}, attachment {outcome.AttachmentId}")),
+                cancellationToken);
             return DocumentNotFound();
         }
 

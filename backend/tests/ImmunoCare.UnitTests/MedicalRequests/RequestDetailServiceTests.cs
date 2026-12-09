@@ -265,8 +265,10 @@ public sealed class RequestDetailServiceTests
     {
         var service = Service(Data(), Requester, Permissions.MedicalRequestsCreate);
 
-        var content = (await service.GetDocumentAsync(1924, 31, CancellationToken.None))!;
+        var outcome = (await service.GetDocumentAsync(1924, 31, CancellationToken.None))!;
+        var content = outcome.Content!;
 
+        Assert.False(outcome.ClinicalRefused);
         Assert.Equal((1924, 31, 458, "passport.pdf"), (content.DraftId, content.AttachmentId, content.CrewMemberId, content.FileName));
         await using var stream = (await content.OpenAsync(CancellationToken.None))!;
         Assert.Equal(4, stream.Length);
@@ -278,6 +280,27 @@ public sealed class RequestDetailServiceTests
         Assert.Null(await Service(Data(), Requester).GetDocumentAsync(1924, 32, CancellationToken.None));
         Assert.Null(await Service(Data(MedicalRequestStage.Draft), Requester).GetDocumentAsync(1924, 31, CancellationToken.None));
         Assert.Null(await Service(null, Requester).GetDocumentAsync(1924, 31, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task AClinicalDocument_IsRefused_WithoutViewClinicalDocuments_AndNothingIsOpened()
+    {
+        var outcome = (await Service(Data(), Requester, Permissions.MedicalRequestsCreate).GetDocumentAsync(1924, 33, CancellationToken.None))!;
+
+        Assert.True(outcome.ClinicalRefused);
+        Assert.Null(outcome.Content);
+        Assert.Equal((1924, 33, 458), (outcome.RequestId, outcome.AttachmentId, outcome.CrewMemberId));
+    }
+
+    [Fact]
+    public async Task AClinicalDocument_IsServed_WithViewClinicalDocuments()
+    {
+        var service = Service(Data(), Requester, Permissions.MedicalRequestsCreate, Permissions.MedicalRequestsViewClinicalDocuments);
+
+        var outcome = (await service.GetDocumentAsync(1924, 33, CancellationToken.None))!;
+
+        Assert.False(outcome.ClinicalRefused);
+        Assert.Equal("lab.pdf", outcome.Content!.FileName);
     }
 
     private static RequestDetailService Service(RequestDetailData? data, int userId, params string[] permissions) =>
@@ -307,7 +330,12 @@ public sealed class RequestDetailServiceTests
             Task.FromResult<IReadOnlyList<ScheduledProcedureView>>(Procedures);
 
         public Task<IncludedDocumentFile?> IncludedAttachmentAsync(int requestId, int attachmentId, CancellationToken cancellationToken) =>
-            Task.FromResult(attachmentId == 31 ? new IncludedDocumentFile(31, "passport.pdf", "application/pdf", 4, "key-31") : null);
+            Task.FromResult(attachmentId switch
+            {
+                31 => new IncludedDocumentFile(31, "passport.pdf", "application/pdf", 4, "key-31"),
+                33 => new IncludedDocumentFile(33, "lab.pdf", "application/pdf", 4, "key-33", DocumentSensitivity.Clinical),
+                _ => null,
+            });
 
         public Task<IReadOnlyDictionary<int, string>> UserNamesAsync(IReadOnlyCollection<int> userIds, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyDictionary<int, string>>(new Dictionary<int, string> { [Requester] = "Ana Reyes", [MedicalOfficer] = "Dr. Cruz" });
@@ -328,7 +356,7 @@ public sealed class RequestDetailServiceTests
         public Task SaveAsync(string key, Stream content, CancellationToken cancellationToken) => Task.CompletedTask;
 
         public Task<Stream?> OpenReadAsync(string key, CancellationToken cancellationToken) =>
-            Task.FromResult<Stream?>(key == "key-31" ? new MemoryStream("%PDF"u8.ToArray()) : null);
+            Task.FromResult<Stream?>(key is "key-31" or "key-33" ? new MemoryStream("%PDF"u8.ToArray()) : null);
 
         public Task<bool> TryDeleteAsync(string key, CancellationToken cancellationToken) => Task.FromResult(true);
     }

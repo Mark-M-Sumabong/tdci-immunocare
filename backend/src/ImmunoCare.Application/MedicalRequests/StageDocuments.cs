@@ -6,8 +6,8 @@ using ImmunoCare.Domain.Medical;
 
 namespace ImmunoCare.Application.MedicalRequests;
 
-// Stage uploads (medical-request-detail.md, S6): POST /api/medical-requests/{id}/documents on an approved request or a
-// confirmed schedule. Always included; they can't be changed or deleted yet (TODO(stage-document-replace)). Files are
+// Stage uploads (medical-request-detail.md, S6, M5): POST /api/medical-requests/{id}/documents on an approved request, a
+// confirmed schedule or a checked-in examination. Always included; they can't be changed or deleted yet (TODO(stage-document-replace)). Files are
 // read through the existing audited content endpoint.
 
 /// <summary>POST .../{id}/documents as received: the multipart form's fields as text, the file as a stream.</summary>
@@ -44,7 +44,7 @@ public enum StageUploadOutcome
     /// <summary>The viewer can't upload (the API's filter normally answers first).</summary>
     Forbidden,
 
-    /// <summary>Not approved and not a confirmed schedule.</summary>
+    /// <summary>Not approved, not a confirmed schedule and not checked in.</summary>
     DocumentsClosed,
 }
 
@@ -60,7 +60,8 @@ public sealed record StageUploadResult(
 
 /// <summary>A submitted request as a stage upload needs it.</summary>
 /// <param name="AttachmentCount">Its attachments that aren't deleted, every stage.</param>
-public sealed record StageRequestFacts(int Id, int ClientId, int CrewMemberId, MedicalRequestStage Stage, bool ScheduleConfirmed, int AttachmentCount);
+/// <param name="CheckedIn">An InProgress request whose check-in was recorded (M11).</param>
+public sealed record StageRequestFacts(int Id, int ClientId, int CrewMemberId, MedicalRequestStage Stage, bool ScheduleConfirmed, int AttachmentCount, bool CheckedIn = false);
 
 /// <summary>What the store reports for a stage upload.</summary>
 public enum StageStoreOutcome
@@ -121,11 +122,15 @@ public sealed class StageDocumentService(
     ICurrentPermissions permissions,
     TimeProvider clock) : IStageDocuments
 {
-    /// <summary>The stage a request at this status uploads to; null when it takes no documents.</summary>
-    public static string? StageOf(MedicalRequestStage stage, bool scheduleConfirmed) => stage switch
+    /// <summary>
+    /// The stage a request at this status uploads to; null when it takes no documents. Older Scheduled and InProgress
+    /// requests (no confirmation or check-in record) take none (S10, M11).
+    /// </summary>
+    public static string? StageOf(MedicalRequestStage stage, bool scheduleConfirmed, bool checkedIn = false) => stage switch
     {
         MedicalRequestStage.Approved => DocumentStage.ClinicScheduling,
         MedicalRequestStage.Scheduled when scheduleConfirmed => DocumentStage.ClinicScheduling,
+        MedicalRequestStage.InProgress when checkedIn => DocumentStage.MedicalExamination,
         _ => null,
     };
 
@@ -147,7 +152,7 @@ public sealed class StageDocumentService(
             return new StageUploadResult(StageUploadOutcome.NotFound);
         }
 
-        if (StageOf(request.Stage, request.ScheduleConfirmed) is not { } stage)
+        if (StageOf(request.Stage, request.ScheduleConfirmed, request.CheckedIn) is not { } stage)
         {
             return Closed(request.Stage, request.CrewMemberId);
         }

@@ -94,21 +94,8 @@ internal sealed class RequestSchedulingSession(
         serviceTypeIds,
         joiningDate);
 
-    public async Task<KeyUse?> KeyUseAsync(Guid idempotencyKey, CancellationToken cancellationToken)
-    {
-        var transition = await db.MedicalRequestStatusHistory.AsNoTracking()
-            .Where(h => h.MedicalRequestId == request.Id && h.IdempotencyKey == idempotencyKey)
-            .Select(h => (MedicalRequestStage?)h.ToStatus)
-            .SingleOrDefaultAsync(cancellationToken);
-        if (transition is { } to)
-        {
-            return to == MedicalRequestStage.Scheduled ? KeyUse.ConfirmSchedule : KeyUse.Other;
-        }
-
-        var rescheduled = await db.MedicalRequestScheduleChanges.AsNoTracking()
-            .AnyAsync(c => c.MedicalRequestId == request.Id && c.IdempotencyKey == idempotencyKey, cancellationToken);
-        return rescheduled ? KeyUse.Reschedule : null;
-    }
+    public Task<KeyUse?> KeyUseAsync(Guid idempotencyKey, CancellationToken cancellationToken) =>
+        RequestKeyUses.FindAsync(db, request.Id, idempotencyKey, cancellationToken);
 
     public Task<ClinicFacts?> GetClinicAsync(int clinicId, CancellationToken cancellationToken) =>
         ClinicQueries.FactsAsync(db, clinicId, cancellationToken);

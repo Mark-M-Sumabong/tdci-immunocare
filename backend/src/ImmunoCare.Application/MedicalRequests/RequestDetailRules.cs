@@ -11,6 +11,8 @@ namespace ImmunoCare.Application.MedicalRequests;
 /// <param name="CanViewAudit">Holds <c>audit.view</c>.</param>
 /// <param name="CanSchedule">Holds <c>medical-requests.schedule</c> (S2).</param>
 /// <param name="CanUploadDocuments">Holds <c>medical-requests.upload-documents</c> (S2).</param>
+/// <param name="CanTrackExamination">Holds <c>medical-requests.track-examination</c> (M2).</param>
+/// <param name="CanViewClinicalDocuments">Holds <c>medical-requests.view-clinical-documents</c> (M6).</param>
 public sealed record RequestViewerContext(
     bool IsCreator,
     bool IsSubmitter,
@@ -18,20 +20,30 @@ public sealed record RequestViewerContext(
     bool CanApprove,
     bool CanViewAudit,
     bool CanSchedule = false,
-    bool CanUploadDocuments = false);
+    bool CanUploadDocuments = false,
+    bool CanTrackExamination = false,
+    bool CanViewClinicalDocuments = false);
 
-/// <summary>What the scheduling actions depend on (S12).</summary>
+/// <summary>What the scheduling and examination actions depend on (S12, M13).</summary>
 /// <param name="Confirmed">A Scheduled request confirmed with Confirm Schedule (S10).</param>
-/// <param name="AppointmentStarted">The appointment's start time has been reached on the clinic's clock.</param>
-public sealed record RequestSchedulingFacts(bool Confirmed, int RescheduleCount, int MaxReschedules, bool AppointmentStarted)
+/// <param name="AppointmentDayReached">The appointment's date has come on the clinic's clock (check-in, M3).</param>
+/// <param name="CheckedIn">An InProgress request whose check-in was recorded (M11).</param>
+/// <param name="HasProceduresToUpdate">It has procedures Update Progress can change: any but the evaluation (M4, M7).</param>
+public sealed record RequestSchedulingFacts(
+    bool Confirmed,
+    int RescheduleCount,
+    int MaxReschedules,
+    bool AppointmentDayReached,
+    bool CheckedIn = false,
+    bool HasProceduresToUpdate = false)
 {
     public static readonly RequestSchedulingFacts None = new(false, 0, SchedulingSettings.DefaultMaxReschedules, false);
 }
 
 /// <summary>
-/// The request header's actions, in the header's order (S12). Approve, Reject (section 9), Confirm Schedule,
-/// Reschedule and Upload Document (section 10) work; the others' logic is TODO(actions), and this decides only
-/// whether each is shown.
+/// The request header's actions, in the header's order (S12, M13). Approve, Reject (section 9), Confirm Schedule,
+/// Reschedule, Upload Document (section 10), Check In and Update Progress (section 11) work; the others' logic is
+/// TODO(actions), and this decides only whether each is shown.
 /// </summary>
 [JsonConverter(typeof(JsonStringEnumConverter<RequestAction>))]
 public enum RequestAction
@@ -48,8 +60,14 @@ public enum RequestAction
     [JsonStringEnumMemberName("confirm-schedule")]
     ConfirmSchedule,
 
+    [JsonStringEnumMemberName("check-in")]
+    CheckIn,
+
     [JsonStringEnumMemberName("reschedule")]
     Reschedule,
+
+    [JsonStringEnumMemberName("update-progress")]
+    UpdateProgress,
 
     [JsonStringEnumMemberName("upload-document")]
     UploadDocument,
@@ -88,12 +106,22 @@ public static class RequestActionPolicy
             actions.Add(RequestAction.ConfirmSchedule);
         }
 
+        if (CanCheckIn(stage, viewer, scheduling))
+        {
+            actions.Add(RequestAction.CheckIn);
+        }
+
         if (CanReschedule(stage, viewer, scheduling))
         {
             actions.Add(RequestAction.Reschedule);
         }
 
-        if (viewer.CanUploadDocuments && StageDocumentService.StageOf(stage, scheduling.Confirmed) is not null)
+        if (CanUpdateProgress(stage, viewer, scheduling))
+        {
+            actions.Add(RequestAction.UpdateProgress);
+        }
+
+        if (viewer.CanUploadDocuments && StageDocumentService.StageOf(stage, scheduling.Confirmed, scheduling.CheckedIn) is not null)
         {
             actions.Add(RequestAction.UploadDocument);
         }
@@ -120,13 +148,26 @@ public static class RequestActionPolicy
     public static bool CanConfirmSchedule(MedicalRequestStage stage, RequestViewerContext viewer) =>
         stage == MedicalRequestStage.Approved && viewer.CanSchedule;
 
-    /// <summary>Reschedule: a confirmed schedule, under the limit, before the appointment (S5).</summary>
+    /// <summary>
+    /// Reschedule: a confirmed schedule under the limit (S5). A missed appointment can be moved until check-in (M10),
+    /// which ends the Scheduled status.
+    /// </summary>
     public static bool CanReschedule(MedicalRequestStage stage, RequestViewerContext viewer, RequestSchedulingFacts scheduling) =>
         stage == MedicalRequestStage.Scheduled
         && viewer.CanSchedule
         && scheduling.Confirmed
-        && scheduling.RescheduleCount < scheduling.MaxReschedules
-        && !scheduling.AppointmentStarted;
+        && scheduling.RescheduleCount < scheduling.MaxReschedules;
+
+    /// <summary>Check In: a confirmed schedule whose appointment day has come, and the viewer tracks the examination (M3).</summary>
+    public static bool CanCheckIn(MedicalRequestStage stage, RequestViewerContext viewer, RequestSchedulingFacts scheduling) =>
+        stage == MedicalRequestStage.Scheduled && viewer.CanTrackExamination && scheduling.Confirmed && scheduling.AppointmentDayReached;
+
+    /// <summary>
+    /// Update Progress: checked in, with procedures to update, and the viewer tracks the examination (M4, M13). Kept
+    /// once every procedure is finished, so a mistake can still be corrected until the results are recorded.
+    /// </summary>
+    public static bool CanUpdateProgress(MedicalRequestStage stage, RequestViewerContext viewer, RequestSchedulingFacts scheduling) =>
+        stage == MedicalRequestStage.InProgress && viewer.CanTrackExamination && scheduling.CheckedIn && scheduling.HasProceduresToUpdate;
 
     /// <summary>Submitted and not finished: something still has to happen.</summary>
     public static bool IsOpen(MedicalRequestStage stage) => stage is MedicalRequestStage.PendingApproval
@@ -158,12 +199,16 @@ public static class RequestDetailTabs
 /// <param name="ApproverRoles">The roles that can approve (their names in the client).</param>
 /// <param name="Purpose">The request's purpose; only for <c>proceed-to-examination</c>.</param>
 /// <param name="StartTime">The appointment's start on the clinic's clock, <c>HH:mm</c>; only for <c>proceed-to-examination</c>.</param>
+/// <param name="Done">Procedures finished; only for <c>examination-in-progress</c> (M8).</param>
+/// <param name="Total">Procedures to do, the evaluation not counted; only for <c>examination-in-progress</c>.</param>
 public sealed record NextActionParams(
     IReadOnlyList<string>? ApproverRoles = null,
     DateOnly? AppointmentDate = null,
     string? ClinicName = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Purpose = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? StartTime = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? StartTime = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Done = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Total = null);
 
 /// <param name="Key">The browser's text key.</param>
 /// <param name="YourTurn">The viewer is one of the people who can do it now.</param>
@@ -177,6 +222,8 @@ public static class NextActionResolver
     public const string ExaminationScheduled = "examination-scheduled";
     public const string ProceedToExamination = "proceed-to-examination";
     public const string AwaitingResults = "awaiting-results";
+    public const string ExaminationInProgress = "examination-in-progress";
+    public const string AwaitingClinicianEvaluation = "awaiting-clinician-evaluation";
     public const string ClearanceReview = "clearance-review";
     public const string None = "none";
     public const string RequestRejected = "request-rejected";
@@ -188,7 +235,9 @@ public static class NextActionResolver
         IReadOnlyList<string> approverRoles,
         DateOnly? appointmentDate,
         string? clinicName,
-        ConfirmedScheduleFacts? confirmed = null) => stage switch
+        ConfirmedScheduleFacts? confirmed = null,
+        ExaminationProgressFacts? examination = null,
+        RequestSchedulingFacts? scheduling = null) => stage switch
     {
         // The four-eyes rule: whoever submitted the request can't approve it.
         MedicalRequestStage.PendingApproval => new NextActionView(
@@ -197,14 +246,21 @@ public static class NextActionResolver
         MedicalRequestStage.Approved => new NextActionView(
             AwaitingClinicScheduling, new NextActionParams(AppointmentDate: appointmentDate, ClinicName: clinicName),
             RequestActionPolicy.CanConfirmSchedule(stage, viewer)),
-        // The crew member attends; nobody in ImmunoCare has to act (S12).
+        // The crew member attends (S12); on the day, staff who track the examination record the check-in (M8).
         MedicalRequestStage.Scheduled when confirmed is not null => new NextActionView(
             ProceedToExamination,
             new NextActionParams(AppointmentDate: appointmentDate, ClinicName: clinicName, Purpose: confirmed.Purpose, StartTime: confirmed.StartTime),
-            false),
+            RequestActionPolicy.CanCheckIn(stage, viewer, scheduling ?? RequestSchedulingFacts.None)),
         // A Scheduled request without a confirmation record (older data) keeps its earlier Next Action (S10).
         MedicalRequestStage.Scheduled => new NextActionView(
             ExaminationScheduled, new NextActionParams(AppointmentDate: appointmentDate, ClinicName: clinicName), false),
+        // Checked in (M8): the tests at the clinic, then the clinician's evaluation (recorded with the results, a later task).
+        MedicalRequestStage.InProgress when examination is { Done: var done, Total: var total } && done < total => new NextActionView(
+            ExaminationInProgress, new NextActionParams(ClinicName: clinicName, Done: done, Total: total),
+            RequestActionPolicy.CanUpdateProgress(stage, viewer, scheduling ?? RequestSchedulingFacts.None)),
+        MedicalRequestStage.InProgress when examination is not null => new NextActionView(
+            AwaitingClinicianEvaluation, new NextActionParams(ApproverRoles: approverRoles), false),
+        // An InProgress request without a check-in record (older data) keeps its earlier Next Action (M11).
         MedicalRequestStage.InProgress => new NextActionView(AwaitingResults, new NextActionParams(), false),
         MedicalRequestStage.ForReview => new NextActionView(ClearanceReview, new NextActionParams(ApproverRoles: approverRoles), viewer.CanApprove),
         MedicalRequestStage.Rejected => new NextActionView(RequestRejected, new NextActionParams(), false),
@@ -212,6 +268,9 @@ public static class NextActionResolver
         _ => new NextActionView(None, new NextActionParams(), false),
     };
 }
+
+/// <summary>A checked-in request's procedures for its Next Action (M8): finished out of all, the evaluation not counted.</summary>
+public sealed record ExaminationProgressFacts(int Done, int Total);
 
 /// <summary>A confirmed schedule's details for its Next Action (S12).</summary>
 /// <param name="StartTime"><c>HH:mm</c> on the clinic's clock.</param>

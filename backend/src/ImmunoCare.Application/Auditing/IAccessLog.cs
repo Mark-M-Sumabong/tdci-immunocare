@@ -57,6 +57,18 @@ public static class AccessEvents
     /// and the attachment ids; the file name is never logged.
     /// </summary>
     public const string DocumentUploaded = "medical-request.document-uploaded";
+
+    /// <summary>
+    /// A check-in was refused by a rule (before the appointment day, M3). Detail names the request and the code, e.g.
+    /// "request 1949: check-in refused, before-appointment"; never names.
+    /// </summary>
+    public const string ExaminationRefused = "medical-request.examination-refused";
+
+    /// <summary>
+    /// A clinical document was asked for without <c>medical-requests.view-clinical-documents</c> (M6); SubjectIds is
+    /// the crew member. Detail names the request and the attachment ids; the file name is never logged.
+    /// </summary>
+    public const string ClinicalDocumentRefused = "medical-request.clinical-document-refused";
 }
 
 /// <param name="Event">One of <see cref="AccessEvents"/>.</param>

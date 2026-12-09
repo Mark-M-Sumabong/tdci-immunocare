@@ -29,6 +29,18 @@ public static class Permissions
     /// <summary>Upload documents to a submitted request after approval (S2, S6). Granted to no role, as above.</summary>
     public const string MedicalRequestsUploadDocuments = "medical-requests.upload-documents";
 
+    /// <summary>
+    /// Record the crew member's check-in and each procedure's progress at the clinic (medical-request-detail.md, M2).
+    /// Granted to no role: administrators assign it; Administrator has it by definition.
+    /// </summary>
+    public const string MedicalRequestsTrackExamination = "medical-requests.track-examination";
+
+    /// <summary>
+    /// Read clinical documents, such as the clinic's reports (M6). Without it they are listed by type and date only.
+    /// Granted to no role, as above.
+    /// </summary>
+    public const string MedicalRequestsViewClinicalDocuments = "medical-requests.view-clinical-documents";
+
     public const string CrewRecordsView = "crew-records.view";
     public const string CrewRecordsEdit = "crew-records.edit";
 
@@ -58,6 +70,8 @@ public static class Permissions
         new(MedicalRequestsApprove, "Medical Requests", "Approve or reject medical requests"),
         new(MedicalRequestsSchedule, "Medical Requests", "Confirm and reschedule clinic appointments"),
         new(MedicalRequestsUploadDocuments, "Medical Requests", "Upload documents to a submitted request"),
+        new(MedicalRequestsTrackExamination, "Medical Requests", "Record check-in and examination progress"),
+        new(MedicalRequestsViewClinicalDocuments, "Medical Requests", "View clinical documents"),
         new(CrewRecordsView, "Crew Medical Records", "View crew medical records"),
         new(CrewRecordsEdit, "Crew Medical Records", "Edit crew medical records"),
         new(ClinicsView, "Clinic Management", "View clinics and contracts"),

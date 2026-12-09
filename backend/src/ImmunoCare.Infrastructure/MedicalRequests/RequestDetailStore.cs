@@ -67,6 +67,18 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
             .ToListAsync(cancellationToken);
 
         var request = row.Request;
+
+        // M11: only a request checked in with Check In has an examination record; its counts drive the Next Action.
+        ExaminationData? examination = null;
+        if (request is { Stage: MedicalRequestStage.InProgress, CheckedInAt: { } checkedInAt })
+        {
+            var statuses = await db.MedicalRequestProcedures.AsNoTracking()
+                .Where(p => p.MedicalRequestId == requestId && p.Kind != ProcedureKind.Evaluation)
+                .Select(p => p.Status)
+                .ToListAsync(cancellationToken);
+            examination = new ExaminationData(checkedInAt, request.CheckedInBy, statuses.Count, statuses.Count(ProcedureStatuses.IsFinished));
+        }
+
         return new RequestDetailData(
             request.Id,
             request.Stage,
@@ -100,27 +112,40 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
             // S10: only a request confirmed with Confirm Schedule has a confirmation record.
             request.ScheduleConfirmedAt is { } confirmedAt
                 ? new ScheduleConfirmationData(request.ScheduleReference, confirmedAt, request.ScheduleConfirmedBy, request.RescheduleCount)
-                : null);
+                : null,
+            examination);
     }
 
     public async Task<IReadOnlyList<RequestDocumentData>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken) =>
         await db.MedicalRequestAttachments.AsNoTracking()
             .Where(a => a.MedicalRequestId == requestId && a.IncludeInRequest && a.DeletedAt == null)
             .OrderBy(a => a.CreatedAt).ThenBy(a => a.Id)
-            .Select(a => new RequestDocumentData(a.Id, a.OriginalFileName, a.DocumentType.Name, a.ContentType, a.SizeBytes, a.CreatedAt, a.Stage))
+            .Select(a => new RequestDocumentData(
+                a.Id, a.OriginalFileName, a.DocumentType.Name, a.ContentType, a.SizeBytes, a.CreatedAt, a.Stage, a.DocumentType.Sensitivity))
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<ScheduledProcedureView>> ProceduresAsync(int requestId, CancellationToken cancellationToken) =>
-        await db.MedicalRequestProcedures.AsNoTracking()
-            .Where(p => p.MedicalRequestId == requestId)
-            .OrderBy(p => p.SortOrder).ThenBy(p => p.Id)
-            .Select(p => new ScheduledProcedureView(p.Id, p.Name, p.Kind, p.IsConditional, p.Status))
+        await (
+                from p in db.MedicalRequestProcedures.AsNoTracking()
+                where p.MedicalRequestId == requestId
+                orderby p.SortOrder, p.Id
+                select new ScheduledProcedureView(
+                    p.Id,
+                    p.Name,
+                    p.Kind,
+                    p.IsConditional,
+                    p.Status,
+                    p.CompletedAt,
+                    // The reason's name; its code when the client's lookup no longer has it.
+                    p.WaiveReasonCode == null
+                        ? null
+                        : db.WaiveReasons.Where(w => w.Code == p.WaiveReasonCode).Select(w => w.Name).FirstOrDefault() ?? p.WaiveReasonCode))
             .ToListAsync(cancellationToken);
 
     public Task<IncludedDocumentFile?> IncludedAttachmentAsync(int requestId, int attachmentId, CancellationToken cancellationToken) =>
         db.MedicalRequestAttachments.AsNoTracking()
             .Where(a => a.Id == attachmentId && a.MedicalRequestId == requestId && a.IncludeInRequest && a.DeletedAt == null)
-            .Select(a => new IncludedDocumentFile(a.Id, a.OriginalFileName, a.ContentType, a.SizeBytes, a.StorageKey))
+            .Select(a => new IncludedDocumentFile(a.Id, a.OriginalFileName, a.ContentType, a.SizeBytes, a.StorageKey, a.DocumentType.Sensitivity))
             .SingleOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyDictionary<int, string>> UserNamesAsync(IReadOnlyCollection<int> userIds, CancellationToken cancellationToken)

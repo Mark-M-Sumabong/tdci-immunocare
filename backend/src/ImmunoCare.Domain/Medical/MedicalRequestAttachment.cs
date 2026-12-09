@@ -40,7 +40,7 @@ public sealed class MedicalRequestAttachment : AuditableEntity, IClientOwned
 
     /// <summary>
     /// The workflow stage it was uploaded at (<see cref="DocumentStage"/>): Step 4's are <c>request-creation</c>; uploads
-    /// after approval are <c>clinic-scheduling</c> (S6).
+    /// after approval are <c>clinic-scheduling</c> (S6), after check-in <c>medical-examination</c> (M5).
     /// </summary>
     public string Stage { get; set; } = DocumentStage.RequestCreation;
 
@@ -77,5 +77,8 @@ public static class DocumentStage
     public const string RequestCreation = "request-creation";
     public const string ClinicScheduling = "clinic-scheduling";
 
-    public static readonly IReadOnlyList<string> All = [RequestCreation, ClinicScheduling];
+    /// <summary>Uploads after check-in, such as the clinic's reports (M5).</summary>
+    public const string MedicalExamination = "medical-examination";
+
+    public static readonly IReadOnlyList<string> All = [RequestCreation, ClinicScheduling, MedicalExamination];
 }
