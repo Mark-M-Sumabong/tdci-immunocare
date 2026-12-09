@@ -13,6 +13,7 @@ import {
   Route,
   Sparkles,
   Timer,
+  UserCheck,
   X,
   XCircle,
 } from 'lucide-react'
@@ -54,6 +55,7 @@ import {
   slaLabel,
   slaTone,
 } from './detailText.ts'
+import { ExaminationProgressCard } from './examinationCards.tsx'
 import { ClinicScheduleDetailsCard, ScheduledProceduresCard, StageDocumentsCard } from './scheduledCards.tsx'
 import { useDocumentViewer } from './useDocumentViewer.tsx'
 import type { LoadState } from './useRequestDetail.ts'
@@ -157,8 +159,7 @@ function SectionCard({ section, requestId, service, actions, onAction }: Section
     case 'scheduledProcedures':
       return <ScheduledProceduresCard procedures={section.data.procedures} />
     case 'examinationProgress':
-      // TODO(examination): the Examination Progress card arrives in Module 5.
-      return null
+      return <ExaminationProgressCard progress={section.data} />
   }
 }
 
@@ -356,7 +357,11 @@ function NextActionCard({ nextAction, actions, onAction }: NextActionCardProps) 
   const item = (part: 'heading' | 'description', options?: Record<string, unknown>) => dt(`overview.nextAction.items.${key}.${part}`, options)
   const scheduled = params.appointmentDate && params.clinicName ? { date: formatDate(params.appointmentDate), clinic: params.clinicName } : null
   const description =
-    key === 'proceed-to-examination' && scheduled
+    key === 'examination-in-progress'
+      ? item('description', { done: params.done ?? 0, total: params.total ?? 0, clinic: params.clinicName ?? '' })
+      : key === 'awaiting-clinician-evaluation'
+        ? item('description')
+        : key === 'proceed-to-examination' && scheduled
       ? item('description', { ...scheduled, purpose: params.purpose ?? '', time: params.startTime ? formatTime(params.startTime) : '' })
       : key === 'examination-scheduled' || key === 'awaiting-clinic-scheduling' || key === 'proceed-to-examination'
         ? scheduled
@@ -364,7 +369,14 @@ function NextActionCard({ nextAction, actions, onAction }: NextActionCardProps) 
           : dt('overview.nextAction.scheduleUnknown')
         : item('description', { approvers: approverText(params.approverRoles) })
   const tone = key === 'request-rejected' ? 'danger' : key === 'request-cancelled' || key === 'none' ? 'info' : 'accent'
-  const shown = NEXT_ACTION_BUTTONS.filter((action) => actions.includes(action) && (action !== 'confirm-schedule' || key === 'awaiting-clinic-scheduling'))
+  // Confirm Schedule only while waiting on the clinic; Update Progress only while tests are open (M8). The header
+  // keeps offering Update Progress afterwards, for corrections.
+  const shown = NEXT_ACTION_BUTTONS.filter(
+    (action) =>
+      actions.includes(action) &&
+      (action !== 'confirm-schedule' || key === 'awaiting-clinic-scheduling') &&
+      (action !== 'update-progress' || key === 'examination-in-progress'),
+  )
 
   return (
     <ActionCard
@@ -377,7 +389,7 @@ function NextActionCard({ nextAction, actions, onAction }: NextActionCardProps) 
         shown.length > 0 ? (
           <>
             {shown.map((action) => {
-              const Icon = action === 'approve' ? Check : action === 'reject' ? X : CalendarCheck
+              const Icon = NEXT_ACTION_ICONS[action] ?? CalendarCheck
               return (
                 <button
                   key={action}
@@ -398,7 +410,15 @@ function NextActionCard({ nextAction, actions, onAction }: NextActionCardProps) 
 }
 
 /** The actions the Next Action card repeats from the header, in this order. */
-const NEXT_ACTION_BUTTONS: readonly RequestAction[] = ['approve', 'reject', 'confirm-schedule']
+const NEXT_ACTION_BUTTONS: readonly RequestAction[] = ['approve', 'reject', 'confirm-schedule', 'check-in', 'update-progress']
+
+const NEXT_ACTION_ICONS: Partial<Record<RequestAction, typeof Check>> = {
+  approve: Check,
+  reject: X,
+  'confirm-schedule': CalendarCheck,
+  'check-in': UserCheck,
+  'update-progress': ListChecks,
+}
 
 function ApprovalDetailsCard({ approval }: { approval: ApprovalDetails }) {
   const text = (key: string) => dt(`overview.approval.${key}`)

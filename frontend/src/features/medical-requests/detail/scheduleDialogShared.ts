@@ -8,7 +8,8 @@ import type { RequestDetailService } from '../services/requestDetailService.ts'
 import type { ScheduleDayStatus, ScheduleOptions } from '../types/requestDetail.ts'
 import { dt } from './detailText.ts'
 
-// What the Confirm Schedule, Reschedule and Upload Document dialogs share (medical-request-detail.md, section 10).
+// What the Confirm Schedule, Reschedule, Upload Document, Check In and Update Progress dialogs share
+// (medical-request-detail.md, sections 10 and 11).
 
 /** The clinic's reference number, as the API checks it (S3). */
 export const REFERENCE_PATTERN = /^[A-Za-z0-9/_.-]{1,50}$/
@@ -163,9 +164,10 @@ const CONFLICT_MESSAGES: Record<string, string> = {
   'reschedule-limit': 'problems.limit',
   'document-not-on-request': 'problems.documentNotOnRequest',
   'documents-closed': 'problems.documentsClosed',
+  'before-appointment': 'problems.beforeAppointment',
 }
 
-/** A failed confirm, reschedule or upload, as its dialog shows it. Only `fields` are shown at their field. */
+/** A failed confirm, reschedule, upload, check-in or progress update, as its dialog shows it. Only `fields` are shown at their field. */
 export function classifyCommandProblem(error: unknown, fields: readonly string[]): CommandOutcome {
   const outcome = (message: string | null, more: Partial<CommandOutcome> = {}): CommandOutcome => ({
     message,
@@ -205,7 +207,7 @@ export function classifyCommandProblem(error: unknown, fields: readonly string[]
       if (known) {
         return outcome(st(known), { slotTaken: error.code === 'slot-taken', changed: error.code === 'documents-closed' })
       }
-      // not-approved, not-scheduled, stale-version, idempotency-key-reused.
+      // not-approved, not-scheduled, not-in-examination, procedure-not-on-request, stale-version, idempotency-key-reused.
       return outcome(st('problems.changed'), { changed: true })
     }
     default:

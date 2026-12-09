@@ -320,3 +320,65 @@
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+
+/* ---------- Medical Examination: progress card and Update Progress dialog ---------- */
+.procedure-list__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.procedure-list__detail {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.progress-meter + .procedure-list {
+  margin-top: 12px;
+}
+
+.progress-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.progress-form__item {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.progress-form__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.progress-form__name {
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--navy-800);
+  overflow-wrap: anywhere;
+}
+
+.progress-form__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  align-items: start;
+  gap: 10px;
+}
+
+.progress-form__fields > .button {
+  justify-self: start;
+}

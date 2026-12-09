@@ -42,7 +42,10 @@ import {
   isDraftReference,
   isRequestTab,
   isRestrictedDocument,
+  type ClinicScheduleDetails,
   type DecisionResult,
+  type ExaminationAction,
+  type ExaminationProgress,
   type RequestAction,
   type RequestDecision,
   type RequestDetail,
@@ -50,11 +53,13 @@ import {
   type ReadableStageDocument,
   type StageDocumentUploaded,
 } from '../types/requestDetail.ts'
+import { CheckInDialog } from './CheckInDialog.tsx'
 import { ConfirmScheduleDialog } from './ConfirmScheduleDialog.tsx'
 import { DecisionDialog } from './DecisionDialog.tsx'
 import { dt, milestoneLabel, remainingText, slaLabel, slaTone } from './detailText.ts'
 import { OverviewTab } from './OverviewTab.tsx'
 import { RescheduleDialog } from './RescheduleDialog.tsx'
+import { UpdateProgressDialog } from './UpdateProgressDialog.tsx'
 import { UploadDocumentDialog } from './UploadDocumentDialog.tsx'
 import { useRequestFrame, useRequestOverview } from './useRequestDetail.ts'
 import './RequestDetailPage.css'
@@ -100,10 +105,12 @@ export function RequestDetailPage({ id, tab, onOpenDraft, service = apiRequestDe
   const [comingSoon, setComingSoon] = useState<RequestAction | null>(null)
   const [deciding, setDeciding] = useState<RequestDecision | null>(null)
   const [scheduling, setScheduling] = useState<SchedulingDialog | null>(null)
+  const [examining, setExamining] = useState<ExaminationAction | null>(null)
   const [done, setDone] = useState<Done | null>(null)
 
-  // Approve, Reject and the scheduling actions open their dialogs; Edit, Escalate and Cancel are still "coming soon".
-  // TODO(examination): Check In and Update Progress open their dialogs in Module 5; until then "coming soon".
+  // Approve, Reject, the scheduling and the examination actions open their dialogs; Edit, Escalate and Cancel are still
+  // "coming soon". Check In and Update Progress need the Overview's schedule and procedures, so from another tab they
+  // open the Overview first and the dialog once it has loaded.
   const selectAction = (action: RequestAction) => {
     switch (action) {
       case 'approve':
@@ -114,6 +121,13 @@ export function RequestDetailPage({ id, tab, onOpenDraft, service = apiRequestDe
       case 'reschedule':
       case 'upload-document':
         setScheduling(action)
+        break
+      case 'check-in':
+      case 'update-progress':
+        if (activeTab !== 'overview') {
+          navigate(appPaths.request(id))
+        }
+        setExamining(action)
         break
       default:
         setComingSoon(action)
@@ -127,6 +141,7 @@ export function RequestDetailPage({ id, tab, onOpenDraft, service = apiRequestDe
   const finish = (next: Done) => {
     setDeciding(null)
     setScheduling(null)
+    setExamining(null)
     setDone(next)
     reload()
   }
@@ -142,6 +157,12 @@ export function RequestDetailPage({ id, tab, onOpenDraft, service = apiRequestDe
             : [],
         )
       : []
+  // What Check In and Update Progress work from: the Overview's appointment and procedures.
+  const loadedSections = overview.state.kind === 'loaded' ? overview.state.value.sections : []
+  const schedule: ClinicScheduleDetails | null =
+    loadedSections.flatMap((section) => (section.type === 'clinicScheduleDetails' ? [section.data] : []))[0] ?? null
+  const progress: ExaminationProgress | null =
+    loadedSections.flatMap((section) => (section.type === 'examinationProgress' ? [section.data] : []))[0] ?? null
   const printedAt = usePrintTime()
 
   const breadcrumbs = [
@@ -281,9 +302,39 @@ export function RequestDetailPage({ id, tab, onOpenDraft, service = apiRequestDe
         <UploadDocumentDialog
           requestId={id}
           requestNumber={detail.requestNumber}
+          // At the Medical Examination stage it is mostly the clinic's report that is uploaded (M5).
+          preferredTypeCode={detail.status === 'InProgress' ? 'MEDICAL_EXAM_REPORT' : undefined}
           service={service}
           onClose={() => setScheduling(null)}
           onUploaded={(document) => finish({ kind: 'uploaded', document })}
+          onChanged={reload}
+        />
+      ) : null}
+
+      {examining === 'check-in' && detail && schedule ? (
+        <CheckInDialog
+          requestId={id}
+          requestNumber={detail.requestNumber}
+          version={detail.version}
+          schedule={schedule}
+          service={service}
+          onClose={() => setExamining(null)}
+          onCheckedIn={() => finish({ kind: 'checkedIn' })}
+          onChanged={reload}
+        />
+      ) : null}
+
+      {examining === 'update-progress' && detail && progress ? (
+        <UpdateProgressDialog
+          requestId={id}
+          requestNumber={detail.requestNumber}
+          version={detail.version}
+          procedures={progress.procedures}
+          checkedInAt={schedule?.checkedInAt ?? null}
+          timeZoneId={schedule?.timeZoneId ?? null}
+          service={service}
+          onClose={() => setExamining(null)}
+          onUpdated={() => finish({ kind: 'progressUpdated' })}
           onChanged={reload}
         />
       ) : null}
@@ -309,7 +360,7 @@ type SchedulingDialog = Extract<RequestAction, 'confirm-schedule' | 'reschedule'
 
 /** What the last dialog did, for the success banner. */
 type Done =
-  | { kind: 'approved' | 'rejected' | 'confirmed' | 'rescheduled' }
+  | { kind: 'approved' | 'rejected' | 'confirmed' | 'rescheduled' | 'checkedIn' | 'progressUpdated' }
   | { kind: 'uploaded'; document: StageDocumentUploaded }
 
 function doneText(done: Done, part: 'title' | 'message'): string {
@@ -366,8 +417,8 @@ const ACTION_ICONS: Record<RequestAction, typeof Pencil> = {
 }
 
 /**
- * The viewer's allowed actions, in a fixed order (section 9.2, A4). Approve, Reject, Confirm Schedule, Reschedule and
- * Upload Document open their dialogs.
+ * The viewer's allowed actions, in a fixed order (section 9.2, A4). Approve, Reject, Confirm Schedule, Check In,
+ * Reschedule, Update Progress and Upload Document open their dialogs.
  * TODO(actions): Edit, Escalate and Cancel open "coming soon" until their flows are built.
  */
 function HeaderActions({ actions, onSelect }: { actions: RequestAction[]; onSelect: (action: RequestAction) => void }) {

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { FileDropZone } from '../../../components/files/FileDropZone.tsx'
 import { formatFileSize } from '../../../components/files/fileSize.ts'
 import { FormDialog } from '../../../components/FormDialog.tsx'
+import { InfoCallout } from '../../../components/feedback/InfoCallout.tsx'
 import { SelectField } from '../../../components/form/SelectField.tsx'
 import { describeProblem } from '../services/http.ts'
 import type { RequestDetailService } from '../services/requestDetailService.ts'
@@ -17,6 +18,8 @@ type TypesState = { kind: 'loading' } | { kind: 'loaded'; value: RequestDocument
 type UploadDocumentDialogProps = {
   requestId: number
   requestNumber: string
+  /** The type chosen first; the clinic's confirmation when left out. */
+  preferredTypeCode?: string
   service: RequestDetailService
   onClose: () => void
   onUploaded: (document: StageDocumentUploaded) => void
@@ -27,8 +30,17 @@ type UploadDocumentDialogProps = {
 /**
  * Upload Document (S6): one file at the request's current stage, checked as in Step 4 (PDF, JPG or PNG, up to
  * 10 MB; the server decides by the content). An upload can't be removed, so the dialog never sends twice by itself.
+ * A clinical type (M6) carries a warning: without view-clinical-documents the uploader can't open it afterwards.
  */
-export function UploadDocumentDialog({ requestId, requestNumber, service, onClose, onUploaded, onChanged }: UploadDocumentDialogProps) {
+export function UploadDocumentDialog({
+  requestId,
+  requestNumber,
+  preferredTypeCode = DEFAULT_TYPE_CODE,
+  service,
+  onClose,
+  onUploaded,
+  onChanged,
+}: UploadDocumentDialogProps) {
   const [types, setTypes] = useState<TypesState>({ kind: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [typeId, setTypeId] = useState('')
@@ -43,7 +55,7 @@ export function UploadDocumentDialog({ requestId, requestNumber, service, onClos
     service.documentTypes(requestId, controller.signal).then(
       (value) => {
         setTypes({ kind: 'loaded', value })
-        const preferred = value.find((type) => type.code === DEFAULT_TYPE_CODE) ?? (value.length === 1 ? value[0] : undefined)
+        const preferred = value.find((type) => type.code === preferredTypeCode) ?? (value.length === 1 ? value[0] : undefined)
         setTypeId((current) => (current === '' && preferred ? String(preferred.id) : current))
       },
       (problem: unknown) => {
@@ -53,8 +65,9 @@ export function UploadDocumentDialog({ requestId, requestNumber, service, onClos
       },
     )
     return () => controller.abort()
-  }, [requestId, service, attempt])
+  }, [requestId, service, preferredTypeCode, attempt])
 
+  const chosenType = types.kind === 'loaded' ? types.value.find((type) => String(type.id) === typeId) : undefined
   const clear = (field: string) => setFieldErrors((errors) => withoutFields(errors, field))
 
   const choose = (files: File[]) => {
@@ -134,6 +147,11 @@ export function UploadDocumentDialog({ requestId, requestNumber, service, onClos
           error={fieldErrors.documentTypeId ?? (types.kind === 'error' ? st('upload.typesFailed', { message: types.message }) : undefined)}
           disabled={busy || types.kind !== 'loaded'}
         />
+        {chosenType?.clinical ? (
+          <InfoCallout tone="warning" title={st('upload.clinicalTitle')}>
+            <p>{st('upload.clinicalWarning')}</p>
+          </InfoCallout>
+        ) : null}
         {types.kind === 'error' ? (
           <button type="button" className="button button--small" onClick={() => setAttempt((n) => n + 1)}>
             {st('calendar.retry')}

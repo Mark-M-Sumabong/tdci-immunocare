@@ -167,6 +167,13 @@ export function ClinicScheduleDetailsCard({ schedule }: { schedule: ClinicSchedu
           },
           { id: 'confirmed-on', label: text('confirmedOn'), value: schedule.confirmedAt ? <time dateTime={schedule.confirmedAt}>{formatMoment(schedule.confirmedAt)}</time> : null },
           { id: 'confirmed-by', label: text('confirmedBy'), value: schedule.confirmedBy },
+          // Only once checked in (M3); the Scheduled layout is unchanged.
+          ...(schedule.checkedInAt
+            ? [
+                { id: 'checked-in-on', label: text('checkedInAt'), value: <time dateTime={schedule.checkedInAt}>{formatMoment(schedule.checkedInAt)}</time> },
+                { id: 'checked-in-by', label: text('checkedInBy'), value: schedule.checkedInBy ?? null },
+              ]
+            : []),
         ]}
         footer={
           clinic ? (

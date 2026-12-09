@@ -1412,3 +1412,24 @@ New 409 codes: `not-scheduled` (check-in), `before-appointment`, `not-in-examina
 **Not yet:** Check In and Update Progress still open "coming soon", and the Overview shows nothing for `examinationProgress`. Both come in Module 5.
 
 **Checks:** `npm run lint`, `npx tsc -b` and `npm run build` pass. The frontend has no test framework.
+
+### 11.9 Module 5: frontend sections and dialogs (2026-12-09)
+
+**Built**
+- **Check In** (`CheckInDialog`): the appointment, then "Checked in at" on the clinic's clock (`datetime-local`), filled in with now.
+  - Left as filled in, it sends no time, so the server records its own "now". Changed, it records a late entry, checked before sending: not in the future and not before the appointment day.
+  - The key is kept after no answer, as in the scheduling dialogs. `before-appointment` has its own message; the other conflicts reload the page.
+- **Update Progress** (`UpdateProgressDialog`): one block per test with its current status and a status select.
+  - The select offers Scheduled, In Progress and Completed, plus Not Required on a conditional test or Waived on any other.
+  - Completed asks for the completed time (filled in with now; left as it is, the server's now; not in the future, not before check-in). Waived asks for a reason from `waive-reasons`.
+  - The Fit-to-Work Evaluation is shown as "recorded with the results", not editable. There are no notes anywhere.
+  - Only tests whose status, time or reason changed are sent. With nothing changed, it says so and sends nothing.
+  - The API's field errors (`procedures[i].field`) are shown on the right test.
+- **Examination Progress card:** `ProgressMeter` ("2 of 6 tests complete"), then each test with its status, its completed time or waive reason, and "(if required)" on conditional tests. The evaluation shows "Recorded with the results".
+- **Clinic Schedule Details:** Checked In On and Checked In By, only once checked in.
+- **Next Action:** the texts for `examination-in-progress` and `awaiting-clinician-evaluation`. The card repeats Check In when the viewer has it, and Update Progress only while tests are open. The header keeps Update Progress afterwards, for corrections (M13 departure, 11.6).
+- **Upload Document:** choosing a clinical type shows a warning that only users allowed to view clinical documents can open it afterwards. At the Medical Examination stage the Medical Examination Report is chosen first.
+- **From another tab,** Check In and Update Progress open the Overview first, since they work from its appointment and procedures. The dialog opens once the Overview has loaded.
+- `TextField` takes `datetime-local` and `max`.
+
+**Checks:** `npm run lint`, `npx tsc -b` and `npm run build` pass. The frontend has no test framework; the dialogs are tried in the browser in Module 6, which needs the dev database migrated.
