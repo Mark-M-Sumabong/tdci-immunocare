@@ -1154,3 +1154,31 @@ The migration adds a reviewed idempotent script. No existing request, grant or s
 - Confirm Schedule is a primary button in the header, like Approve.
 
 **Checks:** lint, type check and build pass; the backend builds and its tests pass.
+
+### 10.12 Module 6: verification (2026-12-09)
+
+**Automated checks** (the commands in 8.1), run on 2026-12-09:
+- Build: succeeded, with only the known `ASP0000` warning.
+- Tests: 733 unit, 290 integration and 96 database tests pass.
+- No pending model changes.
+- Frontend lint, type check and build pass.
+
+**Developer database:** migrated on 2026-12-09 with `--migrate`, applying `ClinicScheduling` and `ClinicSchedulingData`. Restart the API afterwards.
+
+**By hand, in the browser** (API on the `https` profile, Vite on `http://localhost:5174`):
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | Open an Approved request with a requested slot; choose **Confirm Schedule** and keep the slot | The status becomes Scheduled. The Overview shows Clinic Schedule Details, Scheduled Procedures and the stage documents. The Next Action is Proceed to Medical Examination. |
+| 2 | Confirm another Approved request, choosing a different time at the same clinic | The new time is shown, and the clinic's capacity for the old and new slots is correct |
+| 3 | **Reschedule** to another clinic, without and then with a reference number | Without one, "Enter the clinic's reference number." With one, the new clinic and time are shown, and the history has the reason |
+| 4 | Reschedule until the limit, then try once more | The dialog says the limit is reached, and the access log has `medical-request.schedule-refused` (`request {id}: reschedule refused, reschedule-limit`) |
+| 5 | **Upload Document** a PDF, then a file over 10 MB | The PDF appears in the stage documents table with "Uploaded". The large file is refused in the dialog before sending. |
+| 6 | View and download the uploaded document | The access log has the view and the download, with `request {id}, attachment {n}`, and no file name |
+| 7 | As a user without the schedule permission, call `confirm-schedule` | 403, logged as `access.denied` by the filter (10.3). The buttons aren't shown to that user. |
+| 8 | Open another client's Scheduled request | "This request is not available" (404) |
+| 9 | Print a Scheduled request | A4. No buttons or dialogs, and no card cut across pages |
+| 10 | Compare the Pending Approval and Rejected pages before and after | Unchanged |
+| 11 | Look at the stage documents card at desktop width | Decide whether it should span two columns of the Overview grid |
+
+**Results:** not run yet. The browser tools weren't available in this session.
