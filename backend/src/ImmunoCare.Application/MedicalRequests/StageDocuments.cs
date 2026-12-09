@@ -171,7 +171,7 @@ public sealed class StageDocumentService(
 
         var documentTypeId = int.TryParse(input.DocumentTypeId, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0 ? id : (int?)null;
         var type = documentTypeId is { } typeId ? await store.GetDocumentTypeAsync(typeId, cancellationToken) : null;
-        if (type is not { IsActive: true })
+        if (type is not { IsActive: true } || !type.OfferedAt(stage))
         {
             var message = string.IsNullOrEmpty(input.DocumentTypeId) ? AttachmentMessages.ChooseDocumentType : AttachmentMessages.DocumentTypeUnavailable;
             return Invalid(
@@ -226,7 +226,14 @@ public sealed class StageDocumentService(
         }
 
         var request = await store.GetRequestAsync(requestId, userId, permissions.Has(Permissions.MedicalRequestsApprove), cancellationToken);
-        return request is null ? null : (await store.ListDocumentTypesAsync(cancellationToken)).Select(t => t.View).ToList();
+        if (request is null)
+        {
+            return null;
+        }
+
+        // Clinical types only where they can be uploaded (M5); a closed request lists the standard ones.
+        var stage = StageOf(request.Stage, request.ScheduleConfirmed, request.CheckedIn);
+        return (await store.ListDocumentTypesAsync(cancellationToken)).Where(t => t.OfferedAt(stage)).Select(t => t.View).ToList();
     }
 
     private static StageUploadResult Invalid(AttachmentResult error, int crewMemberId) =>

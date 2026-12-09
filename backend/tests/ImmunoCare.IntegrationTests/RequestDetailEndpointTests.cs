@@ -30,6 +30,8 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
     private const int ApprovedId = 1926;
     private const int ScheduledId = 1927;
     private const int LegacyScheduledId = 1928;
+    private const int CheckedInId = 1929;
+    private const int ClinicalDocumentId = 33;
     private const int CrewMemberId = 458;
     private const int DocumentId = 31;
 
@@ -289,6 +291,61 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
     }
 
     [Fact]
+    public async Task ACheckedInRequest_HasTheMedicalExaminationLayout_OverHttp_WithRestrictedClinicalDocuments()
+    {
+        await using var host = Host();
+        var tracker = host.CreateClient().SignedInAs(
+            Requester, Client, Permissions.MedicalRequestsView, Permissions.MedicalRequestsCreate,
+            Permissions.MedicalRequestsTrackExamination, Permissions.MedicalRequestsUploadDocuments);
+
+        var frame = await Body(await tracker.GetAsync($"{Base}/{CheckedInId}"));
+        var body = await Body(await tracker.GetAsync($"{Base}/{CheckedInId}/overview"));
+
+        Assert.Equal(["update-progress", "upload-document", "escalate"], Strings(frame.GetProperty("allowedActions")));
+        Assert.Equal(OverviewLayouts.InProgress, body.GetProperty("layout").GetString());
+        Assert.Equal(
+            OverviewLayouts.Sections[OverviewLayouts.InProgress],
+            body.GetProperty("sections").EnumerateArray().Select(s => s.GetProperty("type").GetString()!).ToList());
+
+        Assert.Equal("Ana Reyes", Section(body, OverviewSectionTypes.ClinicScheduleDetails).GetProperty("checkedInBy").GetString());
+        var progress = Section(body, OverviewSectionTypes.ExaminationProgress);
+        Assert.Equal((1, 2), (progress.GetProperty("done").GetInt32(), progress.GetProperty("total").GetInt32()));
+        Assert.Equal(["Completed", "InProgress", "Pending"],
+            progress.GetProperty("procedures").EnumerateArray().Select(p => p.GetProperty("status").GetString()));
+        var next = Section(body, OverviewSectionTypes.NextAction);
+        Assert.Equal(("examination-in-progress", 1, 2, true),
+            (next.GetProperty("key").GetString(), next.GetProperty("params").GetProperty("done").GetInt32(),
+                next.GetProperty("params").GetProperty("total").GetInt32(), next.GetProperty("yourTurn").GetBoolean()));
+
+        // M6: the clinical report is a restricted row; its name, size and id never leave the server.
+        var report = Section(body, OverviewSectionTypes.StageDocuments).GetProperty("documents").EnumerateArray()
+            .Single(d => d.GetProperty("stage").GetString() == DocumentStage.MedicalExamination);
+        Assert.True(report.GetProperty("restricted").GetBoolean());
+        Assert.False(report.TryGetProperty("id", out _));
+        Assert.DoesNotContain("cxr-santos", body.GetRawText(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AClinicalDocument_Is404AndLoggedAsRefused_WithoutViewClinicalDocuments_AndServedWithIt()
+    {
+        await using var host = Host();
+        var plain = AsRequester(host);
+        var clinician = host.CreateClient().SignedInAs(
+            Requester, Client, Permissions.MedicalRequestsView, Permissions.MedicalRequestsCreate, Permissions.MedicalRequestsViewClinicalDocuments);
+
+        var refused = await plain.GetAsync($"{Base}/{CheckedInId}/documents/{ClinicalDocumentId}/content");
+        var served = await clinician.GetAsync($"{Base}/{CheckedInId}/documents/{ClinicalDocumentId}/content");
+
+        Assert.Equal(HttpStatusCode.NotFound, refused.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, served.StatusCode);
+        var refusal = Assert.Single(Log(host).Entries, e => e.Event == AccessEvents.ClinicalDocumentRefused);
+        Assert.Equal($"request {CheckedInId}, attachment {ClinicalDocumentId}", refusal.Detail);
+        Assert.Equal([CrewMemberId], refusal.SubjectIds!);
+        Assert.Single(Log(host).Entries, e => e.Event == AccessEvents.AttachmentViewed);
+        Assert.DoesNotContain(Log(host).Entries, e => e.Detail?.Contains("cxr", StringComparison.OrdinalIgnoreCase) == true);
+    }
+
+    [Fact]
     public async Task AnOlderScheduledRequest_WithoutAConfirmation_KeepsThePendingApprovalLayout()
     {
         await using var host = Host();
@@ -423,6 +480,16 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
 
             // S10: a Scheduled request from before Confirm Schedule existed, with no confirmation record.
             [LegacyScheduledId] = Data(LegacyScheduledId, MedicalRequestStage.Scheduled),
+
+            // M3: checked in, one of its two tests finished.
+            [CheckedInId] = Data(CheckedInId, MedicalRequestStage.InProgress) with
+            {
+                Schedule = new RequestedScheduleData(
+                    "2206 Taft Ave.", "Pasay City", new TimeOnly(10, 15), "Asia/Manila", "PEME Standard", 3, "+63 2 8812 5566", "bookings@healthfirst.example"),
+                Confirmation = new ScheduleConfirmationData("WC-PEME-2026-10402", Submitted.AddDays(1), Requester, 0),
+                Examination = new ExaminationData(Submitted.AddDays(8), Requester, 2, 1),
+                Version = 818,
+            },
         };
 
         private static RequestDetailData Data(int id, MedicalRequestStage stage) => new(
@@ -452,22 +519,41 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
                     : null);
 
         public Task<IReadOnlyList<RequestDocumentData>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<RequestDocumentData>>(
-                [new RequestDocumentData(DocumentId, "passport.pdf", "Valid ID / Passport", "application/pdf", 8, Submitted.AddMinutes(-30))]);
+            Task.FromResult<IReadOnlyList<RequestDocumentData>>(requestId == CheckedInId
+                ?
+                [
+                    new RequestDocumentData(DocumentId, "passport.pdf", "Valid ID / Passport", "application/pdf", 8, Submitted.AddMinutes(-30)),
+                    new RequestDocumentData(
+                        ClinicalDocumentId, "cxr-santos.pdf", "Radiology Report", "application/pdf", 8, Submitted.AddDays(8).AddHours(1),
+                        DocumentStage.MedicalExamination, DocumentSensitivity.Clinical),
+                ]
+                : [new RequestDocumentData(DocumentId, "passport.pdf", "Valid ID / Passport", "application/pdf", 8, Submitted.AddMinutes(-30))]);
 
         public Task<IReadOnlyList<ScheduledProcedureView>> ProceduresAsync(int requestId, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<ScheduledProcedureView>>(requestId == ScheduledId
-                ?
+            Task.FromResult<IReadOnlyList<ScheduledProcedureView>>(requestId switch
+            {
+                ScheduledId =>
                 [
                     new ScheduledProcedureView(1, "Medical History & Physical Exam", ProcedureKind.Examination, false, ProcedureStatus.Scheduled),
                     new ScheduledProcedureView(7, "Fit-to-Work Evaluation", ProcedureKind.Evaluation, false, ProcedureStatus.Pending),
-                ]
-                : Procedures);
+                ],
+                CheckedInId =>
+                [
+                    new ScheduledProcedureView(1, "Medical History & Physical Exam", ProcedureKind.Examination, false, ProcedureStatus.Completed, Submitted.AddDays(8).AddHours(1)),
+                    new ScheduledProcedureView(3, "Chest X-ray", ProcedureKind.Imaging, false, ProcedureStatus.InProgress),
+                    new ScheduledProcedureView(7, "Fit-to-Work Evaluation", ProcedureKind.Evaluation, false, ProcedureStatus.Pending),
+                ],
+                _ => Procedures,
+            });
 
         public Task<IncludedDocumentFile?> IncludedAttachmentAsync(int requestId, int attachmentId, CancellationToken cancellationToken) =>
-            Task.FromResult(attachmentId == DocumentId
-                ? new IncludedDocumentFile(DocumentId, "passport.pdf", "application/pdf", 8, "key-31")
-                : null);
+            Task.FromResult(attachmentId switch
+            {
+                DocumentId => new IncludedDocumentFile(DocumentId, "passport.pdf", "application/pdf", 8, "key-31"),
+                ClinicalDocumentId when requestId == CheckedInId =>
+                    new IncludedDocumentFile(ClinicalDocumentId, "cxr-santos.pdf", "application/pdf", 8, "key-31", DocumentSensitivity.Clinical),
+                _ => null,
+            });
 
         public Task<IReadOnlyDictionary<int, string>> UserNamesAsync(IReadOnlyCollection<int> userIds, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyDictionary<int, string>>(new Dictionary<int, string> { [Requester] = "Ana Reyes" });

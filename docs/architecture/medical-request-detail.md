@@ -1282,6 +1282,7 @@ The migration adds a reviewed idempotent script. No existing request, grant or s
 | `POST /api/medical-requests/{id}/check-in` | `{ "version", "checkedInAt" }` + `Idempotency-Key` | `{ "id", "status": "InProgress", "version" }` |
 | `POST /api/medical-requests/{id}/progress` | `{ "version", "procedures": [{ "id", "status", "completedAt", "reasonCode" }] }` + `Idempotency-Key` | `{ "id", "status": "InProgress", "version" }` |
 | `GET /api/medical-requests/{id}/waive-reasons` | — | `[{ "code", "name" }]`, for the dialog |
+| `GET /api/medical-requests/{id}/document-types` (existing) | — | gains `"clinical": true` on a clinical type (left out otherwise); clinical types are listed only once checked in (see 11.7) |
 
 New 409 codes: `not-scheduled` (check-in), `before-appointment`, `not-in-examination` (progress), `procedure-not-on-request`. A status that doesn't fit the procedure (Waived or Not Required on the wrong kind, or the evaluation) is a 400 field error on `procedures[i].status`, not a 409 (see 11.5).
 
@@ -1364,3 +1365,27 @@ New 409 codes: `not-scheduled` (check-in), `before-appointment`, `not-in-examina
 
 **Not done**
 - The dev database doesn't have either MedicalExamination migration yet. It will be migrated only when asked.
+
+### 11.7 Module 3: API, authorization and audit (2026-12-09)
+
+**Built**
+- **`ExaminationController`:** the endpoints of 11.3. All need `medical-requests.view` and `medical-requests.track-examination`. A missing permission is refused (403) and logged by the filter, as elsewhere. 404 when the viewer can't open the request (decision 8).
+  - `POST {id}/check-in` with `{ "version", "checkedInAt"? }` and `POST {id}/progress` with `{ "version", "procedures": [{ "id", "status", "completedAt"?, "reasonCode"? }] }`, both with `Idempotency-Key`. Both answer `{ "id", "status": "InProgress", "version" }`.
+  - `GET {id}/waive-reasons`: `[{ "code": "clinic-unable", "name": "Clinic unable to perform" }, ...]`, the client's active reasons in display order, whatever the request's status (like `document-types`).
+- **Answers:** a replay is 200 with `Idempotent-Replayed: true`. Field errors are 400, keyed `checkedInAt` or `procedures[i].<field>`. The 409 codes: `not-scheduled` and `not-in-examination` (with the current `status`), `before-appointment`, `stale-version`, `idempotency-key-reused`, `procedure-not-on-request`.
+- **Audit:**
+  - Check-ins and progress updates: the status history or procedure changes, the outbox and the change history, in their transaction (Module 2).
+  - **`medical-request.examination-refused`:** a check-in before the appointment day, written after the transaction, e.g. `request 1951: check-in refused, before-appointment`. If the write fails, the error is logged without the detail and the refusal still stands.
+  - **`medical-request.clinical-document-refused`** (Module 1): reading a clinical document without `view-clinical-documents`, answered 404, logged against the crew member with the request and attachment ids only.
+- **Document types and clinical reports (decision taken in this module):**
+  - `DocumentTypeView` gains `clinical` (sent only when true), so the upload dialog can warn that a clinical document can't be read back without the permission (M6).
+  - **Clinical types are offered and accepted only at the Medical Examination stage.** The Module 2 seed made them active for every client, and Step 4 and Clinic Scheduling list every active type, so they would have offered the clinic's reports too. Now Step 4's `lookups/document-types` never lists them and its upload refuses them ("This document type is not available"), and the stage upload lists and accepts them only once checked in. Step 4 and Clinic Scheduling offer exactly what they did before.
+
+**Tests**
+- Unit: the waive reasons (2) and the clinical types at each stage (3).
+- Integration: `ExaminationEndpointTests` (11), with the real service over an in-memory store. Covers the check-in and its replay, the key, a future check-in time, before the appointment day with its access event, permissions, 404, a second check-in, a stale version, progress with exact status names, per-procedure field errors, an unknown procedure, progress before check-in, key reuse across the two commands, and the waive reasons.
+- Integration, `RequestDetailEndpointTests` (2): a checked-in request's Overview over HTTP (the InProgress layout, its sections, the progress counts, the Next Action, the header actions and a restricted clinical row with no file name), and a clinical document refused (404, logged) without the permission and served with it.
+- Database: Step 4's store neither lists nor finds a clinical type.
+- Results: 817 unit, 107 database and 303 integration tests passed. No model changes are pending.
+
+**Left for Module 4 onwards:** the frontend. The dev database still doesn't have the MedicalExamination migrations.

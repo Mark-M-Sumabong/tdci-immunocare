@@ -53,6 +53,25 @@ internal sealed class RequestExaminationStore(ImmunoCareDbContext db, ICurrentCl
             throw;
         }
     }
+
+    public async Task<IReadOnlyList<WaiveReasonView>?> WaiveReasonsAsync(
+        int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken)
+    {
+        var visible = await db.MedicalRequests.AsNoTracking()
+            .AnyAsync(
+                r => r.Id == requestId && r.Stage != MedicalRequestStage.Draft && (r.CreatedBy == viewerUserId || viewerCanApprove),
+                cancellationToken);
+        if (!visible)
+        {
+            return null;
+        }
+
+        return await db.WaiveReasons.AsNoTracking()
+            .Where(r => r.IsActive)
+            .OrderBy(r => r.SortOrder).ThenBy(r => r.Name)
+            .Select(r => new WaiveReasonView(r.Code, r.Name))
+            .ToListAsync(cancellationToken);
+    }
 }
 
 /// <summary>One examination transaction; disposing it without committing rolls everything back.</summary>

@@ -434,7 +434,38 @@ public sealed class RequestExaminationServiceTests
             return Task.FromResult(state!.Version + 1);
         }
 
+        public Task<IReadOnlyList<WaiveReasonView>?> WaiveReasonsAsync(
+            int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken)
+        {
+            AskedAs = (viewerUserId, viewerCanApprove);
+            return Task.FromResult<IReadOnlyList<WaiveReasonView>?>(
+                state?.Id == requestId ? [new WaiveReasonView("clinic-unable", "Clinic unable to perform")] : null);
+        }
+
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    // ---- Waive reasons ----
+
+    [Fact]
+    public async Task TheWaiveReasons_AreListed_ForSomeoneWhoTracksTheExamination_WithTheirApproval()
+    {
+        var (service, store) = Service(InExamination(), canApprove: true);
+
+        var reasons = await service.WaiveReasonsAsync(InExamination().Id, CancellationToken.None);
+
+        Assert.Equal(["clinic-unable"], reasons!.Select(r => r.Code));
+        Assert.Equal((Tracker, true), store.AskedAs);
+    }
+
+    [Fact]
+    public async Task TheWaiveReasons_AreNotListed_WithoutThePermission_OrForARequestTheViewerCantOpen()
+    {
+        var (withoutPermission, store) = Service(InExamination(), canTrack: false);
+        Assert.Null(await withoutPermission.WaiveReasonsAsync(InExamination().Id, CancellationToken.None));
+        Assert.Null(store.AskedAs);
+
+        Assert.Null(await Service(InExamination()).Service.WaiveReasonsAsync(InExamination().Id + 1, CancellationToken.None));
     }
 
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider

@@ -1,10 +1,17 @@
 using System.Globalization;
 using ImmunoCare.Application.Storage;
+using ImmunoCare.Domain.Medical;
 
 namespace ImmunoCare.Application.MedicalRequests;
 
 /// <summary>A document type as the screen shows it (GET .../lookups/document-types).</summary>
-public sealed record DocumentTypeView(int Id, string Code, string Name);
+/// <param name="Clinical">A clinical type (M6): sent only when true, so the upload dialog can say it can't be read
+/// back without <c>view-clinical-documents</c>.</param>
+public sealed record DocumentTypeView(
+    int Id,
+    string Code,
+    string Name,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool Clinical = false);
 
 /// <summary>An attachment as the API returns it: never its storage key or a URL (section 13.10).</summary>
 public sealed record AttachmentView(
@@ -42,9 +49,15 @@ public sealed record RequiredDocumentsView(IReadOnlyList<RequiredDocumentView> R
 /// <param name="AttachmentCount">Attachments that aren't deleted.</param>
 public sealed record AttachmentDraftFacts(int DraftId, int ClientId, int CrewMemberId, bool IsDraft, int? PackageId, int AttachmentCount);
 
-public sealed record DocumentTypeFacts(int Id, string Code, string Name, bool IsActive)
+public sealed record DocumentTypeFacts(int Id, string Code, string Name, bool IsActive, DocumentSensitivity Sensitivity = DocumentSensitivity.Standard)
 {
-    public DocumentTypeView View => new(Id, Code, Name);
+    public DocumentTypeView View => new(Id, Code, Name, Sensitivity == DocumentSensitivity.Clinical);
+
+    /// <summary>
+    /// Whether an upload to this stage may use the type: a clinical type (the clinic's reports, M5) only at the
+    /// Medical Examination. Step 4 and Clinic Scheduling neither offer nor accept one.
+    /// </summary>
+    public bool OfferedAt(string? stage) => Sensitivity != DocumentSensitivity.Clinical || stage == DocumentStage.MedicalExamination;
 }
 
 /// <summary>A stored attachment that isn't deleted, with its storage key (never returned by the API).</summary>

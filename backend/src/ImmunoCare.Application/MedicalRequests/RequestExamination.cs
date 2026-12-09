@@ -156,7 +156,13 @@ public interface IRequestExaminationStore
     /// isn't visible or is a draft. Disposing the session without committing rolls back.
     /// </summary>
     Task<IRequestExaminationSession?> BeginAsync(int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken);
+
+    /// <summary>The client's active waive reasons in display order; null when the request isn't visible or is a draft.</summary>
+    Task<IReadOnlyList<WaiveReasonView>?> WaiveReasonsAsync(int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken);
 }
+
+/// <summary>A reason the Update Progress dialog offers for Waived (M4): its code and its name in the client.</summary>
+public sealed record WaiveReasonView(string Code, string Name);
 
 /// <summary>One examination transaction.</summary>
 public interface IRequestExaminationSession : IAsyncDisposable
@@ -189,6 +195,12 @@ public interface IRequestExamination
     Task<ExaminationResult> CheckInAsync(int requestId, CheckInInput input, string? idempotencyKey, CancellationToken cancellationToken);
 
     Task<ExaminationResult> UpdateProgressAsync(int requestId, ProgressInput input, string? idempotencyKey, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The Update Progress dialog's waive reasons; null when the viewer can't open the request or can't track the
+    /// examination (404). Offered whatever the request's status, like the upload dialog's types.
+    /// </summary>
+    Task<IReadOnlyList<WaiveReasonView>?> WaiveReasonsAsync(int requestId, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -464,6 +476,11 @@ public sealed class RequestExaminationService(
     }
 
     /// <summary>The checks before any field: the key, a signed-in user, the permission. Null when they pass.</summary>
+    public async Task<IReadOnlyList<WaiveReasonView>?> WaiveReasonsAsync(int requestId, CancellationToken cancellationToken) =>
+        currentUser.UserId is { } userId && permissions.Has(Permissions.MedicalRequestsTrackExamination)
+            ? await store.WaiveReasonsAsync(requestId, userId, permissions.Has(Permissions.MedicalRequestsApprove), cancellationToken)
+            : null;
+
     private ExaminationResult? Start(string? idempotencyKey)
     {
         if (!Guid.TryParseExact(idempotencyKey?.Trim(), "D", out var key) || key == Guid.Empty)

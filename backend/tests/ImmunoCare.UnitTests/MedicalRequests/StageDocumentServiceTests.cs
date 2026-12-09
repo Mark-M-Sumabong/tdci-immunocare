@@ -13,9 +13,14 @@ public sealed class StageDocumentServiceTests
     private const int RequestId = 1949;
     private const int Uploader = 23;
     private const int AppointmentConfirmation = 6;
+    private const int RadiologyReport = 8;
 
-    private static StageRequestFacts Request(MedicalRequestStage stage = MedicalRequestStage.Approved, bool confirmed = false, int count = 2) =>
-        new(RequestId, ClientId: 3, CrewMemberId: 458, stage, confirmed, count);
+    private static StageRequestFacts Request(
+        MedicalRequestStage stage = MedicalRequestStage.Approved, bool confirmed = false, int count = 2, bool checkedIn = false) =>
+        new(RequestId, ClientId: 3, CrewMemberId: 458, stage, confirmed, count, checkedIn);
+
+    private static readonly DocumentTypeFacts Radiology =
+        new(RadiologyReport, StandardDocumentTypes.RadiologyReportCode, "Radiology Report", true, DocumentSensitivity.Clinical);
 
     private static (StageDocumentService Service, FakeStore Store, AttachmentServiceTests.FakeStorage Storage) Service(
         StageRequestFacts? request, bool canUpload = true, bool canApprove = false)
@@ -169,6 +174,47 @@ public sealed class StageDocumentServiceTests
         Assert.Null(await Service(null).Service.DocumentTypesAsync(RequestId, CancellationToken.None));
     }
 
+    // ---- Clinical types (M5, M6) ----
+
+    [Theory]
+    [InlineData(MedicalRequestStage.Approved, false)]
+    [InlineData(MedicalRequestStage.Scheduled, true)]
+    public async Task AClinicalType_IsNeitherOfferedNorAccepted_AtClinicScheduling(MedicalRequestStage stage, bool confirmed)
+    {
+        var (service, store, storage) = Service(Request(stage, confirmed));
+
+        var types = await service.DocumentTypesAsync(RequestId, CancellationToken.None);
+        var result = await service.UploadAsync(RequestId, Upload(Pdf(), typeId: "8"), CancellationToken.None);
+
+        Assert.DoesNotContain(types!, t => t.Clinical);
+        Assert.Equal((StageUploadOutcome.Invalid, AttachmentErrorCodes.DocumentType), (result.Outcome, result.Code));
+        Assert.Null(store.Added);
+        Assert.Empty(storage.Files);
+    }
+
+    [Fact]
+    public async Task OnceCheckedIn_AClinicalType_IsOfferedWithItsFlag_AndUploadedToTheExamination()
+    {
+        var (service, store, _) = Service(Request(MedicalRequestStage.InProgress, checkedIn: true));
+
+        var types = await service.DocumentTypesAsync(RequestId, CancellationToken.None);
+        var result = await service.UploadAsync(RequestId, Upload(Pdf(), typeId: "8"), CancellationToken.None);
+
+        Assert.Equal([false, true], types!.Select(t => t.Clinical));
+        Assert.Equal(StageUploadOutcome.Uploaded, result.Outcome);
+        Assert.Equal((RadiologyReport, DocumentStage.MedicalExamination), (store.Added!.Value.Attachment.DocumentTypeId, store.Added.Value.Stage));
+    }
+
+    [Fact]
+    public void TheClinicalFlag_IsOnlySent_ForAClinicalType()
+    {
+        var web = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+
+        Assert.Equal("""{"id":6,"code":"APPOINTMENT_CONFIRMATION","name":"Appointment Confirmation"}""",
+            System.Text.Json.JsonSerializer.Serialize(new DocumentTypeView(6, "APPOINTMENT_CONFIRMATION", "Appointment Confirmation"), web));
+        Assert.Contains("\"clinical\":true", System.Text.Json.JsonSerializer.Serialize(Radiology.View, web));
+    }
+
     private sealed class FakeStore(StageRequestFacts? request) : IStageDocumentStore
     {
         public (int UserId, bool CanApprove)? AskedAs { get; private set; }
@@ -188,12 +234,13 @@ public sealed class StageDocumentServiceTests
             {
                 AppointmentConfirmation => new DocumentTypeFacts(AppointmentConfirmation, StandardDocumentTypes.AppointmentConfirmationCode, "Appointment Confirmation", true),
                 7 => new DocumentTypeFacts(7, "OLD", "Retired", false),
+                RadiologyReport => Radiology,
                 _ => null,
             });
 
         public Task<IReadOnlyList<DocumentTypeFacts>> ListDocumentTypesAsync(CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<DocumentTypeFacts>>(
-                [new DocumentTypeFacts(AppointmentConfirmation, StandardDocumentTypes.AppointmentConfirmationCode, "Appointment Confirmation", true)]);
+                [new DocumentTypeFacts(AppointmentConfirmation, StandardDocumentTypes.AppointmentConfirmationCode, "Appointment Confirmation", true), Radiology]);
 
         public Task<StageStoreResult> AddAsync(int requestId, NewAttachment attachment, string stage, int maxFiles, CancellationToken cancellationToken)
         {

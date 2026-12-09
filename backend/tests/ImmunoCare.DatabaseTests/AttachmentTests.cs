@@ -115,6 +115,21 @@ public sealed class AttachmentTests(TestDatabase database) : IAsyncLifetime
     }
 
     [DatabaseFact]
+    public async Task Step4_NeitherListsNorFinds_AClinicalType()
+    {
+        var radiology = await TypeIdAsync(StandardDocumentTypes.RadiologyReportCode);
+        await using var scope = Demo();
+        var store = scope.ServiceProvider.GetRequiredService<IAttachmentStore>();
+
+        var types = await store.ListDocumentTypesAsync(CancellationToken.None);
+
+        Assert.Equal(
+            ["CREW_INFO_SHEET", "PREVIOUS_MEDICAL_RECORD", "VALID_ID_PASSPORT", "VACCINATION_RECORD", "APPOINTMENT_CONFIRMATION", "OTHER"],
+            types.Select(t => t.Code));
+        Assert.Null(await store.GetDocumentTypeAsync(radiology, CancellationToken.None));
+    }
+
+    [DatabaseFact]
     public async Task TheSync_AddsOnlyWhatIsMissing_AndNeverChangesAClientsEdits()
     {
         var newCo = database.NewClientId;
