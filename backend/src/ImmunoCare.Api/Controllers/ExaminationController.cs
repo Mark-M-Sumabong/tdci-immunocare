@@ -42,6 +42,8 @@ public sealed class ExaminationController(
         [FromHeader(Name = SubmissionController.IdempotencyKeyHeader)] string? idempotencyKey,
         CancellationToken cancellationToken) =>
         await AnswerAsync(
+            id,
+            "check-in",
             await examination.CheckInAsync(id, request ?? new CheckInInput(null, null), idempotencyKey, cancellationToken),
             cancellationToken);
 
@@ -62,6 +64,8 @@ public sealed class ExaminationController(
         [FromHeader(Name = SubmissionController.IdempotencyKeyHeader)] string? idempotencyKey,
         CancellationToken cancellationToken) =>
         await AnswerAsync(
+            id,
+            "progress",
             await examination.UpdateProgressAsync(id, request ?? new ProgressInput(null, null), idempotencyKey, cancellationToken),
             cancellationToken);
 
@@ -74,9 +78,13 @@ public sealed class ExaminationController(
     public async Task<ActionResult<IReadOnlyList<WaiveReasonView>>> WaiveReasons(int id, CancellationToken cancellationToken) =>
         await examination.WaiveReasonsAsync(id, cancellationToken) is { } reasons ? Ok(reasons) : RequestNotFound();
 
-    private async Task<ActionResult<DecisionResult>> AnswerAsync(ExaminationResult result, CancellationToken cancellationToken)
+    private async Task<ActionResult<DecisionResult>> AnswerAsync(int id, string command, ExaminationResult result, CancellationToken cancellationToken)
     {
-        if (result.Refusal is { } refusal)
+        if (ClosedRequestRefusals.EntryFor(id, command, result.Code) is { } closed)
+        {
+            await RecordAsync(closed, cancellationToken);
+        }
+        else if (result.Refusal is { } refusal)
         {
             await RecordAsync(new AccessEntry(AccessEvents.ExaminationRefused, Detail: refusal), cancellationToken);
         }

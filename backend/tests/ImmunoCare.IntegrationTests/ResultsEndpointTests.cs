@@ -223,6 +223,24 @@ public sealed class ResultsEndpointTests(ApiFactory factory) : IClassFixture<Api
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
     }
 
+
+    [Fact]
+    public async Task OnAClosedRequest_ResultsAndCorrections_Are409RequestClosed_AndEachIsLogged_NotAsResultsRefused()
+    {
+        await using var host = Host();
+        var client = AsClinician(host);
+        world.Stage = MedicalRequestStage.Completed;
+
+        var answers = new List<JsonElement>();
+        answers.Add(await Body(await client.SendAsync(Post("results", Restricted(), NewKey())), HttpStatusCode.Conflict));
+        answers.Add(await Body(await client.SendAsync(Post("results/corrections", new { version = Version, reasonCode = "entry-error", medicalResult = "Unfit", clearance = "NotCleared", documentIds = new[] { Report } }, NewKey())), HttpStatusCode.Conflict));
+
+        Assert.All(answers, body => Assert.Equal((ClosedRequests.Code, "Completed"), (body.GetProperty("code").GetString(), body.GetProperty("status").GetString())));
+        Assert.Equal(
+            [(AccessEvents.ClosedChangeRefused, $"request {RequestId}: results refused, request-closed"), (AccessEvents.ClosedChangeRefused, $"request {RequestId}: correction refused, request-closed")],
+            Log(host).Entries.Select(e => (e.Event, e.Detail)));
+    }
+
     // ---- The in-memory world ----
 
     /// <summary>One checked-in request: the physical done, the evaluation pending, the report and certificate uploaded.</summary>
@@ -242,12 +260,15 @@ public sealed class ResultsEndpointTests(ApiFactory factory) : IClassFixture<Api
 
         public bool Unfinished { get; set; }
 
+        /// <summary>Overrides the status the results give (e.g. Completed after finalizing).</summary>
+        public MedicalRequestStage? Stage { get; set; }
+
         public List<ResultsRecord> Recorded { get; } = [];
 
         public List<(ResultsRecord Record, string Reason)> Corrected { get; } = [];
 
         public ResultsState State => new(
-            RequestId, recorded is null ? MedicalRequestStage.InProgress : MedicalRequestStage.ForReview, version, Client, 2, "Asia/Manila",
+            RequestId, Stage ?? (recorded is null ? MedicalRequestStage.InProgress : MedicalRequestStage.ForReview), version, Client, 2, "Asia/Manila",
             DateTimeOffset.UtcNow.AddHours(-6), recorded, Procedures(), [new(Report, StandardDocumentTypes.MedicalExamReportCode), new(Certificate, StandardDocumentTypes.ClearanceCertificateCode)]);
 
         private IReadOnlyList<ProcedureResultState> Procedures() =>

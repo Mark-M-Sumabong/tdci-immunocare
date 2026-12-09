@@ -47,6 +47,8 @@ public sealed class ClinicSchedulingController(
         [FromHeader(Name = SubmissionController.IdempotencyKeyHeader)] string? idempotencyKey,
         CancellationToken cancellationToken) =>
         await AnswerAsync(
+            id,
+            "confirm-schedule",
             await scheduling.ConfirmAsync(id, request ?? new ConfirmScheduleInput(null, null, null, null, null), idempotencyKey, cancellationToken),
             cancellationToken);
 
@@ -64,6 +66,8 @@ public sealed class ClinicSchedulingController(
         [FromHeader(Name = SubmissionController.IdempotencyKeyHeader)] string? idempotencyKey,
         CancellationToken cancellationToken) =>
         await AnswerAsync(
+            id,
+            "reschedule",
             await scheduling.RescheduleAsync(id, request ?? new RescheduleInput(null, null, null, null, null, null, null), idempotencyKey, cancellationToken),
             cancellationToken);
 
@@ -161,6 +165,11 @@ public sealed class ClinicSchedulingController(
             case StageUploadOutcome.Forbidden:
                 return Forbidden("You can't upload documents to submitted requests.");
             case StageUploadOutcome.DocumentsClosed:
+                if (ClosedRequestRefusals.EntryFor(id, "documents", result.Code) is { } closed)
+                {
+                    await RecordAsync(closed, "a refused change to a closed request", cancellationToken);
+                }
+
                 return WithStatus(
                     Coded(StatusCodes.Status409Conflict, "Documents closed", "This request doesn't take documents at its current stage.", result.Code),
                     result.Status);
@@ -169,9 +178,13 @@ public sealed class ClinicSchedulingController(
         }
     }
 
-    private async Task<ActionResult<DecisionResult>> AnswerAsync(ScheduleResult result, CancellationToken cancellationToken)
+    private async Task<ActionResult<DecisionResult>> AnswerAsync(int id, string command, ScheduleResult result, CancellationToken cancellationToken)
     {
-        if (result.Refusal is { } refusal)
+        if (ClosedRequestRefusals.EntryFor(id, command, result.Code) is { } closed)
+        {
+            await RecordAsync(closed, "a refused change to a closed request", cancellationToken);
+        }
+        else if (result.Refusal is { } refusal)
         {
             await RecordAsync(new AccessEntry(AccessEvents.ScheduleRefused, Detail: refusal), "a refused schedule change", cancellationToken);
         }

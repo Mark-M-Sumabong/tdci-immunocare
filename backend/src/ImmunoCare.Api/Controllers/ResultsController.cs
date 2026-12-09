@@ -84,7 +84,11 @@ public sealed class ResultsController(
 
     private async Task<ActionResult<DecisionResult>> AnswerAsync(int id, string command, ResultsCommandResult result, CancellationToken cancellationToken)
     {
-        if (result.Outcome is ResultsOutcome.WrongStatus or ResultsOutcome.TestsUnfinished)
+        if (ClosedRequestRefusals.EntryFor(id, command, result.Code) is { } closed)
+        {
+            await RecordAsync(closed, cancellationToken);
+        }
+        else if (result.Outcome is ResultsOutcome.WrongStatus or ResultsOutcome.TestsUnfinished)
         {
             await RecordAsync(
                 new AccessEntry(

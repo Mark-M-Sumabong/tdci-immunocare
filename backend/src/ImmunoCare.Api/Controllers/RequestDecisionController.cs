@@ -37,7 +37,7 @@ public sealed class RequestDecisionController(
         ApproveInput? request,
         [FromHeader(Name = SubmissionController.IdempotencyKeyHeader)] string? idempotencyKey,
         CancellationToken cancellationToken) =>
-        await AnswerAsync(await decisions.ApproveAsync(id, request ?? new ApproveInput(null, null), idempotencyKey, cancellationToken), cancellationToken);
+        await AnswerAsync(id, "approve", await decisions.ApproveAsync(id, request ?? new ApproveInput(null, null), idempotencyKey, cancellationToken), cancellationToken);
 
     /// <summary>Rejects the request with a reason (no medical details: it is kept in the append-only history).</summary>
     [HttpPost("{id:int}/reject")]
@@ -51,13 +51,17 @@ public sealed class RequestDecisionController(
         RejectInput? request,
         [FromHeader(Name = SubmissionController.IdempotencyKeyHeader)] string? idempotencyKey,
         CancellationToken cancellationToken) =>
-        await AnswerAsync(await decisions.RejectAsync(id, request ?? new RejectInput(null, null), idempotencyKey, cancellationToken), cancellationToken);
+        await AnswerAsync(id, "reject", await decisions.RejectAsync(id, request ?? new RejectInput(null, null), idempotencyKey, cancellationToken), cancellationToken);
 
-    private async Task<ActionResult<DecisionResult>> AnswerAsync(DecideResult result, CancellationToken cancellationToken)
+    private async Task<ActionResult<DecisionResult>> AnswerAsync(int id, string command, DecideResult result, CancellationToken cancellationToken)
     {
-        if (result.Refusal is { } refusal)
+        if (ClosedRequestRefusals.EntryFor(id, command, result.Code) is { } closed)
         {
-            await RecordRefusalAsync(refusal, cancellationToken);
+            await RecordRefusalAsync(closed, cancellationToken);
+        }
+        else if (result.Refusal is { } refusal)
+        {
+            await RecordRefusalAsync(new AccessEntry(AccessEvents.AccessDenied, Detail: refusal), cancellationToken);
         }
 
         switch (result.Outcome)
@@ -89,11 +93,11 @@ public sealed class RequestDecisionController(
     }
 
     /// <summary>The refusal is already the answer; failing to log it must not turn it into a 500. Logged without the detail's ids.</summary>
-    private async Task RecordRefusalAsync(string detail, CancellationToken cancellationToken)
+    private async Task RecordRefusalAsync(AccessEntry entry, CancellationToken cancellationToken)
     {
         try
         {
-            await accessLog.RecordAsync(new AccessEntry(AccessEvents.AccessDenied, Detail: detail), cancellationToken);
+            await accessLog.RecordAsync(entry, cancellationToken);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

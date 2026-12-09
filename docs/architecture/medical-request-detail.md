@@ -2114,3 +2114,48 @@ Totals: 1017 unit, 313 integration and 123 database tests pass; `has-pending-mod
   - the PEME requirements per client: the certificate cleared only, the assessment for every outcome;
   - `CK_MedicalRequests_Finalization` exists.
 - Unchanged: 0 crew clearances, 0 finalized requests, 982 Completed requests (they keep their page), and 0 grants of `medical-requests.finalize`.
+
+### 13.7 Module 3: API, authorization and audit (2026-12-09)
+
+**Built**
+- **`FinalizationController`:**
+  - `POST /api/medical-requests/{id}/finalize`
+  - `GET /api/medical-requests/{id}/finalize-options`
+
+  Both need `medical-requests.view` plus `medical-requests.finalize`; a missing permission is 403, logged by the filter. The service also needs view-clearance or clinical access (F8): without it the POST is 403 and the options are 404. The POST takes `Idempotency-Key` and answers a replay with `Idempotent-Replayed: true`.
+- **Answers:**
+  - 400 for field errors (`dispositionCode` missing for Not Cleared, sent otherwise or unknown; `closingNote` over 500), with the field names in `errors`.
+  - 404 for a request the caller may not see, including another company's.
+  - 409 with `code` for `request-closed` and `not-for-review` (both with `status`), `results-pending`, `final-documents-missing` (with `missing`, the type codes), `stale-version` and `idempotency-key-reused`.
+- **Closed guard over HTTP (F2).** Every endpoint that changes a submitted request answers a closed request with 409 `request-closed` and `status`: approve, reject, confirm-schedule, reschedule, documents, check-in, progress, results, corrections and finalize. The shared `ClosedRequestRefusals` helper writes each refusal to the access log as `medical-request.closed-change-refused`, with the detail `request {id}: {command} refused, request-closed`. It replaces the stage's own refusal event (for example `results-refused`), so each refusal is logged once. It is written after the transaction.
+- **Access log for finalizing:**
+  - `medical-request.finalize-refused` for a refusal by a rule: `request {id}: finalize refused, not-for-review`, `results-pending` or `final-documents-missing`.
+  - `access.denied` with `request {id}: finalize refused, no outcome access` when the finalizer can't see the outcome.
+  - Field errors, a stale version and a reused key aren't logged, as for the other commands.
+  - Finalizing itself is audited in its transaction (status history, crew clearance row, outbox, change history; Module 2).
+  - Request bodies are never logged.
+- **Clinical reads.** The `examinationSummary` section carries the same data as `examinationResults`, so an Overview answer holding per-test results is logged as `clinical-results-read` exactly as before, every time.
+- **Catalog.** `medical-requests.finalize` was published in Module 1 and reaches the Administrator through the system role sync. No grants were added to other roles.
+
+**Checks:**
+- The Release build passes. 1017 unit, 331 integration (18 new) and 123 database tests pass. The integration tests need neither PostgreSQL nor User Secrets.
+- `FinalizationEndpointTests` (11):
+  - each outcome finalized, with replay and an outbox of codes only;
+  - Pending refused and logged;
+  - a missing final document, with `missing` and its log entry;
+  - the disposition and closing-note field errors;
+  - a missing key, a stale version, an unknown request, and a request not for review;
+  - `request-closed` after finalizing, logged as a closed change;
+  - 403 without the permission, logged by the filter;
+  - 403 without outcome access, logged as a denial;
+  - the options.
+- Each stage's endpoint tests gained one test: on a Completed request every change is 409 `request-closed` and logged once as `closed-change-refused`.
+- `RequestDetailEndpointTests` (3):
+  - the final layout, `closed` and no actions;
+  - Expired readiness for a past Valid Until, with the `clearance-expired` Next Action;
+  - the SLA variance values;
+  - a view-clearance-only viewer gets no per-test results and no clinical read;
+  - without outcome access only the finalization, and a clinician's read of the summary logged;
+  - an older Completed request keeps its layout.
+- **Cross-company:** the database test now also checks that another company's finalize answers not-found and its options are null. The in-memory detail store doesn't model companies, so this is tested against the real query filter.
+- The database is unchanged in this module.

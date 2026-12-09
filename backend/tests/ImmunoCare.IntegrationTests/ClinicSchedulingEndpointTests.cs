@@ -211,6 +211,34 @@ public sealed class ClinicSchedulingEndpointTests(ApiFactory factory) : IClassFi
         Assert.Equal(SchedulingCodes.IdempotencyKeyReused, Code(reused));
     }
 
+    [Fact]
+    public async Task OnAClosedRequest_ConfirmRescheduleAndUpload_Are409RequestClosed_AndEachIsLogged()
+    {
+        await using var host = Host();
+        var client = AsScheduler(host);
+        world.SetStage(MedicalRequestStage.Completed);
+
+        var confirm = await Body(await client.SendAsync(Post("confirm-schedule", Confirmation(), NewKey())), HttpStatusCode.Conflict);
+        var reschedule = await Body(
+            await client.SendAsync(Post(
+                "reschedule",
+                new { version = Version, clinicId = ClinicId, appointmentDate = Iso(HeldDate.AddDays(2)), appointmentStartTime = "09:30", reasonCode = "other" },
+                NewKey())),
+            HttpStatusCode.Conflict);
+        var upload = await Body(await client.PostAsync($"{Base}/{RequestId}/documents", Form(Pdf())), HttpStatusCode.Conflict);
+
+        Assert.All([confirm, reschedule, upload], body => Assert.Equal((ClosedRequests.Code, "Completed"), (Code(body), body.GetProperty("status").GetString())));
+        Assert.Equal(
+            ["confirm-schedule", "reschedule", "documents"],
+            Log(host).Entries.Select(e =>
+            {
+                Assert.Equal(AccessEvents.ClosedChangeRefused, e.Event);
+                return e.Detail!.Replace($"request {RequestId}: ", "", StringComparison.Ordinal).Replace(" refused, request-closed", "", StringComparison.Ordinal);
+            }));
+        Assert.Empty(world.Confirmed);
+        Assert.Null(world.Uploaded);
+    }
+
     // ---- Schedule options ----
 
     [Fact]

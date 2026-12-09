@@ -248,6 +248,23 @@ public sealed class ExaminationEndpointTests(ApiFactory factory) : IClassFixture
         Assert.Equal(HttpStatusCode.Forbidden, (await AsViewer(host).GetAsync($"{Base}/{RequestId}/waive-reasons")).StatusCode);
     }
 
+    [Fact]
+    public async Task OnAClosedRequest_CheckInAndProgress_Are409RequestClosed_AndEachIsLogged()
+    {
+        await using var host = Host();
+        var client = AsNurse(host);
+        world.SetStage(MedicalRequestStage.Completed);
+
+        var answers = new List<JsonElement>();
+        answers.Add(await Body(await client.SendAsync(Post("check-in", new { version = Version }, NewKey())), HttpStatusCode.Conflict));
+        answers.Add(await Body(await client.SendAsync(Post("progress", Progress(Version, new { id = 101, status = "InProgress" }), NewKey())), HttpStatusCode.Conflict));
+
+        Assert.All(answers, body => Assert.Equal((ClosedRequests.Code, "Completed"), (body.GetProperty("code").GetString(), body.GetProperty("status").GetString())));
+        Assert.Equal(
+            [(AccessEvents.ClosedChangeRefused, $"request {RequestId}: check-in refused, request-closed"), (AccessEvents.ClosedChangeRefused, $"request {RequestId}: progress refused, request-closed")],
+            Log(host).Entries.Select(e => (e.Event, e.Detail)));
+    }
+
     private sealed class ExaminationWorld : IRequestExaminationStore, IRequestExaminationSession
     {
         private readonly Dictionary<Guid, KeyUse> keys = [];
@@ -270,6 +287,8 @@ public sealed class ExaminationEndpointTests(ApiFactory factory) : IClassFixture
         public List<ProgressUpdate> Updates { get; } = [];
 
         public void SetAppointmentDate(DateOnly date) => State = State with { AppointmentDate = date };
+
+        public void SetStage(MedicalRequestStage stage) => State = State with { Stage = stage };
 
         public Task<IRequestExaminationSession?> BeginAsync(int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken)
         {

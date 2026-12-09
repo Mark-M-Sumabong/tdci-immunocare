@@ -356,18 +356,29 @@ public sealed class FitToWorkFinalTests(TestDatabase database) : IAsyncLifetime
     }
 
     [DatabaseFact]
-    public async Task AMissingAssessment_IsRefused_AndNotCleared_IsFinalizedWithItsDisposition()
+    public async Task AMissingAssessment_IsRefused_AnotherCompanyGetsNotFound_AndNotCleared_IsFinalizedWithItsDisposition()
     {
         var day = Thursday(3);
         var missing = await RecordedAsync(day, MedicalClearance.ConditionallyCleared, withAssessment: false);
         var notCleared = await RecordedAsync(day, MedicalClearance.NotCleared);
 
         var refused = await FinalizeAsync(missing, new FinalizeInput((await FindAsync(missing)).Version, null, null), NewKey(), At(day.AddDays(1), 9));
+        FinalizeCommandResult otherClient;
+        FinalizeOptionsView? otherOptions;
+        await using (var scope = TestDatabase.Request(services, database.NewClientId, medicalOfficerId))
+        {
+            var foreign = Finalization(scope.ServiceProvider, At(day.AddDays(1), 9));
+            otherClient = await foreign.FinalizeAsync(
+                notCleared, new FinalizeInput((await FindAsync(notCleared)).Version, null, "replacement-requested"), NewKey(), CancellationToken.None);
+            otherOptions = await foreign.OptionsAsync(notCleared, CancellationToken.None);
+        }
+
         var finalized = await FinalizeAsync(notCleared, new FinalizeInput((await FindAsync(notCleared)).Version, null, "replacement-requested"), NewKey(), At(day.AddDays(1), 9));
 
         Assert.Equal((FinalizeOutcome.DocumentsMissing, FinalizeCodes.FinalDocumentsMissing), (refused.Outcome, refused.Code));
         Assert.Equal([StandardDocumentTypes.FitToWorkAssessmentCode], refused.Missing);
         Assert.Equal(MedicalRequestStage.ForReview, (await FindAsync(missing)).Stage);
+        Assert.Equal((FinalizeOutcome.NotFound, (FinalizeOptionsView?)null), (otherClient.Outcome, otherOptions));
         Assert.Equal(FinalizeOutcome.Done, finalized.Outcome);
         Assert.Equal("Replacement requested", (await FindAsync(notCleared)).Finalization!.DispositionName);
         Assert.Equal("NotReady", await database.ScalarAsync<string>(

@@ -176,6 +176,23 @@ public sealed class RequestDecisionEndpointTests(ApiFactory factory) : IClassFix
             (decided.GetProperty("code").GetString(), decided.GetProperty("status").GetString()));
     }
 
+    [Fact]
+    public async Task OnAClosedRequest_ApproveAndReject_Are409RequestClosed_AndEachIsLogged()
+    {
+        await using var host = Host();
+        var client = AsMedicalOfficer(host);
+        world.SetStage(MedicalRequestStage.Completed);
+
+        var answers = new List<JsonElement>();
+        answers.Add(await Body(await client.SendAsync(Post("approve", new { version = Version }, NewKey())), HttpStatusCode.Conflict));
+        answers.Add(await Body(await client.SendAsync(Post("reject", new { version = Version, reason = "Wrong purpose." }, NewKey())), HttpStatusCode.Conflict));
+
+        Assert.All(answers, body => Assert.Equal((ClosedRequests.Code, "Completed"), (body.GetProperty("code").GetString(), body.GetProperty("status").GetString())));
+        Assert.Equal(
+            [(AccessEvents.ClosedChangeRefused, $"request {RequestId}: approve refused, request-closed"), (AccessEvents.ClosedChangeRefused, $"request {RequestId}: reject refused, request-closed")],
+            Log(host).Entries.Select(e => (e.Event, e.Detail)));
+    }
+
     /// <summary>One request pending approval, submitted by <see cref="Requester"/>; decisions change it as the real store would.</summary>
     private sealed class DecisionWorld : IRequestDecisionStore, IRequestDecisionSession
     {
@@ -187,6 +204,8 @@ public sealed class RequestDecisionEndpointTests(ApiFactory factory) : IClassFix
         public List<DecisionDetails> Committed { get; } = [];
 
         public DecisionState State => request;
+
+        public void SetStage(MedicalRequestStage stage) => request = request with { Stage = stage };
 
         public Task<IRequestDecisionSession?> BeginAsync(int requestId, int viewerUserId, CancellationToken cancellationToken)
         {

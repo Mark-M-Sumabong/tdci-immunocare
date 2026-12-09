@@ -32,6 +32,8 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
     private const int LegacyScheduledId = 1928;
     private const int CheckedInId = 1929;
     private const int ResultsId = 1930;
+    private const int FinalId = 1931;
+    private const int LegacyCompletedId = 1932;
     private const int ReportId = 34;
     private const int CertificateId = 35;
     private const int ClinicalDocumentId = 33;
@@ -39,6 +41,9 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
     private const int DocumentId = 31;
 
     private static readonly DateTimeOffset Submitted = new(2026, 12, 7, 9, 30, 0, TimeSpan.FromHours(8));
+
+    /// <summary>Two days ago on today's clock: the finalized request's clearance has expired (F5).</summary>
+    private static readonly DateOnly ExpiredOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-2);
 
     private readonly DetailWorld world = new();
 
@@ -512,6 +517,73 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
         Assert.Empty(Log(host).Entries);
     }
 
+    // ---- Fit-to-Work / Final (section 13) ----
+
+    [Fact]
+    public async Task AFinalizedRequest_HasTheFinalLayout_ExpiredReadiness_AndTheSlaVariance_ForTheOutcomeViewer()
+    {
+        await using var host = Host();
+        var clearance = host.CreateClient().SignedInAs(
+            Requester, Client, Permissions.MedicalRequestsView, Permissions.MedicalRequestsCreate, Permissions.MedicalRequestsViewClearance);
+
+        var frame = await Body(await clearance.GetAsync($"{Base}/{FinalId}"));
+        var body = await Body(await clearance.GetAsync($"{Base}/{FinalId}/overview"));
+
+        Assert.True(frame.GetProperty("closed").GetBoolean());
+        Assert.Empty(frame.GetProperty("allowedActions").EnumerateArray());
+        Assert.Equal(OverviewLayouts.FitToWorkFinal, body.GetProperty("layout").GetString());
+        var details = Section(body, OverviewSectionTypes.FinalDetails);
+        Assert.Equal(("cleared", "expired", "Planning & Deployment"),
+            (details.GetProperty("finalStatus").GetString(), details.GetProperty("readiness").GetString(), details.GetProperty("receivingTeam").GetString()));
+        Assert.Equal(ExpiredOn, DateOnly.Parse(details.GetProperty("validUntil").GetString()!, System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal("clearance-expired", Section(body, OverviewSectionTypes.NextAction).GetProperty("key").GetString());
+
+        // F7: actual - target in working days, and the percentage of the target, rounded half away from zero.
+        var sla = Section(body, OverviewSectionTypes.SlaTurnaround);
+        var (target, actual, variance, percent) = (
+            sla.GetProperty("targetWorkingDays").GetInt32(), sla.GetProperty("actualDays").GetDecimal(),
+            sla.GetProperty("varianceDays").GetDecimal(), sla.GetProperty("variancePercent").GetInt32());
+        Assert.Equal(actual - target, variance);
+        Assert.Equal((int)Math.Round(Math.Abs(variance) / target * 100m, MidpointRounding.AwayFromZero), percent);
+
+        // View-clearance only: the outcome, but no per-test results, and no clinical read logged.
+        Assert.Equal("""{"restricted":true}""", Section(body, OverviewSectionTypes.ExaminationSummary).GetRawText());
+        Assert.DoesNotContain("resultCode", body.GetRawText(), StringComparison.Ordinal);
+        Assert.DoesNotContain(Log(host).Entries, e => e.Event == AccessEvents.ClinicalResultsRead);
+    }
+
+    [Fact]
+    public async Task AFinalizedRequest_WithoutOutcomeAccess_ShowsTheFinalizationOnly_AndTheClinicalSummaryReadIsLogged()
+    {
+        await using var host = Host();
+        var clinician = host.CreateClient().SignedInAs(
+            Requester, Client, Permissions.MedicalRequestsView, Permissions.MedicalRequestsCreate, Permissions.MedicalRequestsViewClinicalDocuments);
+
+        var plain = await Body(await AsRequester(host).GetAsync($"{Base}/{FinalId}/overview"));
+        var plainDetails = Section(plain, OverviewSectionTypes.FinalDetails);
+        Assert.True(plainDetails.GetProperty("outcomeRestricted").GetBoolean());
+        Assert.False(plainDetails.TryGetProperty("readiness", out _));
+        Assert.False(plainDetails.TryGetProperty("validUntil", out _));
+        Assert.Equal("request-completed", Section(plain, OverviewSectionTypes.NextAction).GetProperty("key").GetString());
+        Assert.DoesNotContain(Log(host).Entries, e => e.Event == AccessEvents.ClinicalResultsRead);
+
+        var clinical = await Body(await clinician.GetAsync($"{Base}/{FinalId}/overview"));
+        Assert.Equal("normal", Section(clinical, OverviewSectionTypes.ExaminationSummary).GetProperty("procedures")[0].GetProperty("resultCode").GetString());
+        var read = Assert.Single(Log(host).Entries, e => e.Event == AccessEvents.ClinicalResultsRead);
+        Assert.Equal(($"request {FinalId}: results", CrewMemberId), (read.Detail, read.SubjectIds!.Single()));
+    }
+
+    [Fact]
+    public async Task AnOlderCompletedRequest_WithoutAFinalization_KeepsItsLayout()
+    {
+        await using var host = Host();
+
+        var body = await Body(await AsMedicalOfficer(host).GetAsync($"{Base}/{LegacyCompletedId}/overview"));
+
+        Assert.Equal(OverviewLayouts.PendingApproval, body.GetProperty("layout").GetString());
+        Assert.DoesNotContain(body.GetProperty("sections").EnumerateArray(), s => s.GetProperty("type").GetString() == OverviewSectionTypes.FinalDetails);
+    }
+
     // ---- The in-memory world ----
 
     private sealed class DetailWorld
@@ -562,6 +634,33 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
                     new DateOnly(2027, 12, 15), Submitted.AddDays(8).AddHours(6), Requester, [ReportId, CertificateId], CertificateId),
                 Version = 820,
             },
+
+            // F10: finalized as Cleared; Valid Until has passed, so it reads as Expired.
+            [FinalId] = Data(FinalId, MedicalRequestStage.Completed) with
+            {
+                Schedule = new RequestedScheduleData(
+                    "2206 Taft Ave.", "Pasay City", new TimeOnly(10, 15), "Asia/Manila", "PEME Standard", 3, "+63 2 8812 5566", "bookings@healthfirst.example"),
+                Confirmation = new ScheduleConfirmationData("WC-PEME-2026-10402", Submitted.AddDays(1), Requester, 0),
+                Examination = new ExaminationData(Submitted.AddDays(2), Requester, 2, 2),
+                Results = new ResultsData(
+                    MedicalResult.FitToWork, MedicalClearance.Cleared, null, Submitted.AddDays(2).AddHours(5),
+                    ExpiredOn, Submitted.AddDays(2).AddHours(6), Requester, [ReportId, CertificateId], CertificateId),
+                History =
+                [
+                    new(MedicalRequestStage.Draft, MedicalRequestStage.PendingApproval, Submitted, Requester),
+                    new(MedicalRequestStage.PendingApproval, MedicalRequestStage.Approved, Submitted.AddHours(2), MedicalOfficer),
+                    new(MedicalRequestStage.Approved, MedicalRequestStage.Scheduled, Submitted.AddDays(1), Requester),
+                    new(MedicalRequestStage.Scheduled, MedicalRequestStage.InProgress, Submitted.AddDays(2), Requester),
+                    new(MedicalRequestStage.InProgress, MedicalRequestStage.ForReview, Submitted.AddDays(2).AddHours(6), Requester),
+                    new(MedicalRequestStage.ForReview, MedicalRequestStage.Completed, Submitted.AddDays(3), MedicalOfficer),
+                ],
+                CompletedAt = Submitted.AddDays(3),
+                Finalization = new FinalizationData(Submitted.AddDays(3), MedicalOfficer, "Released to the crewing team.", null, "Planning & Deployment"),
+                Version = 824,
+            },
+
+            // F10: a Completed request from before finalizing existed keeps today's page.
+            [LegacyCompletedId] = Data(LegacyCompletedId, MedicalRequestStage.Completed),
         };
 
         private static RequestDetailData Data(int id, MedicalRequestStage stage) => new(
@@ -591,7 +690,7 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
                     : null);
 
         public Task<IReadOnlyList<RequestDocumentData>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<RequestDocumentData>>(requestId == ResultsId
+            Task.FromResult<IReadOnlyList<RequestDocumentData>>(requestId is ResultsId or FinalId
                 ?
                 [
                     new RequestDocumentData(
@@ -624,6 +723,13 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
                     new ScheduledProcedureView(1, "Medical History & Physical Exam", ProcedureKind.Examination, false, ProcedureStatus.Completed, Submitted.AddDays(8).AddHours(1)),
                     new ScheduledProcedureView(3, "Chest X-ray", ProcedureKind.Imaging, false, ProcedureStatus.InProgress),
                     new ScheduledProcedureView(7, "Fit-to-Work Evaluation", ProcedureKind.Evaluation, false, ProcedureStatus.Pending),
+                ],
+                FinalId =>
+                [
+                    new ScheduledProcedureView(1, "Medical History & Physical Exam", ProcedureKind.Examination, false, ProcedureStatus.Completed,
+                        Submitted.AddDays(2).AddHours(1), Result: new ProcedureResultData("normal", "Normal", ResultStatus.Cleared)),
+                    new ScheduledProcedureView(7, "Fit-to-Work Evaluation", ProcedureKind.Evaluation, false, ProcedureStatus.Completed,
+                        Submitted.AddDays(2).AddHours(5), Result: new ProcedureResultData("fit-to-work", null, ResultStatus.Cleared)),
                 ],
                 ResultsId =>
                 [
