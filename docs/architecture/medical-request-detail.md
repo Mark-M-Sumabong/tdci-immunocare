@@ -1787,7 +1787,11 @@ Status: pending, waiting for the test data to be set up.
 - Valid Until's default checked by hand against .NET's `AddMonths`: 2026-01-31 + 1 month = 2026-02-28, 2024-02-29 + 12 = 2025-02-28, 2026-08-31 + 6 = 2027-02-28, 2026-12-09 + 12 = 2027-12-09.
 - "Breached – N days over" checked by hand: 2.3 against a target of 2 reads 0.3, not 0.2999.
 
-**Developer database: not migrated yet.** `20261209110916_ResultsClearance` and `20261209110926_ResultsClearanceData` wait for the user's approval (stop the API, then `dotnet run --project backend/src/ImmunoCare.Api -- --migrate`). Until then the API can't serve this stage on the dev database. The 112 seeded `ForReview` requests have no results record and keep their earlier layout (R11).
+**Developer database** (migrated with the user's approval on 2026-12-09, `--migrate`, the API stopped):
+- Applied `20261209110916_ResultsClearance` and `20261209110926_ResultsClearanceData`.
+- Per client (2): 10 result codes, 3 correction reasons, a 12/24-month default validity rule, and `MEDICAL_CLEARANCE_CERTIFICATE` with Clearance sensitivity. The 12 standard and 10 clinical types are unchanged. The append-only trigger is in place.
+- No request was changed: none has results, and there are no result changes or links. The 112 seeded `ForReview` requests keep their earlier layout (R11).
+- The new permissions are granted to no role (R2, R3).
 
 **Browser checks.** They need the migrated database, an InProgress request with every test finished, and three users: one with `record-results` and `view-clinical-documents`, one with `view-clearance` only, and one with neither.
 1. Awaiting Clinician Evaluation: the Next Action card and the header offer Record Results & Clearance, and the header places it after Update Progress.
@@ -1815,4 +1819,167 @@ Status: pending, waiting for the test data to be set up.
    - With neither: "The outcome is shown to authorized users only", "Results released", no chip, and the certificate row restricted.
 6. Print shows only what the server sent.
 
-Status: pending, waiting for the dev database migration and the test data.
+Status: pending, waiting for the test data (the database is migrated).
+
+## 13. The Fit-to-Work / Final stage and Finalize & Release
+
+**Task:** close a Results & Clearance request with Finalize & Release to Deployment, write the crew member's clearance, and show the final Overview. Out of scope: the Planning & Deployment screens, expiry reminders and notifications, building Reopen, the other tabs, real AI, and Crew Medical Records or Workforce Readiness screens.
+
+**Status: decisions F1–F12 approved on 2026-12-09, with the recommended options, including both changes to existing behaviour (F2's `request-closed` for Rejected and Cancelled; F4's Final for documents uploaded during Results & Clearance). Flagged test results stay amber.** The mockup of a completed request hasn't been received (the image attached to the brief was the Create Medical Request Step 5 screen); the cards follow the brief's text, and the mockup is needed only by Module 5.
+
+**Prerequisite:** the stages of sections 9–12 are merged, and the dev database has their migrations. Their browser checks are still open (IM-112, IM-120, IM-128).
+
+### 13.1 Audit of the repository (2026-12-09)
+
+| Area | What exists | What this task needs |
+|---|---|---|
+| Status | `Completed` ("Fit-to-Work / Final" in the browser) and `ForReview → Completed`. Nothing sets `Completed` yet. `MedicalRequest.CompletedAt` exists; the dashboard counts PEME requests by it. No `ClosedNotCleared`. | F1 |
+| Outcome | Stored on the request since section 12: `MedicalResult`, `Clearance`, `ClearanceValidUntil`, `ResultsReleasedAt`. | Read at finalizing |
+| Write endpoints | Drafts (create, details, service and coverage, schedule, attachments, review, submit), approve, reject, confirm-schedule, reschedule, documents, check-in, progress, results, corrections. Each already refuses a Completed request, but each with its own code (`not-pending-approval`, `not-approved`, `not-scheduled`, `documents-closed`, `not-in-examination`, `not-for-review`); draft endpoints answer only drafts. | F2: one guard and one answer |
+| Escalate | Offered only while `IsOpen` (not Completed); no flow behind it. | F11 |
+| Crew records | **No Crew Medical Records or Workforce Readiness module** (no services or screens). The dashboard reads demo data: `CrewMember.Readiness` (Ready, InProcess, ForAction), `AvailableForDeployment`, `MedicalCertificates` (Peme, MedicalCertificate, Vaccination, TrainingMedicalFit) and `ReadinessSnapshots`, written only by the demo seeder. | F3 |
+| Required documents | `PackageRequiredDocumentTypes`: Step 4's required documents per package. R12 requires a Medical Examination Report and, when cleared, the certificate at recording. No Fit-to-Work Assessment type. | F4 |
+| Time zone | `Clients.TimeZoneId` (Asia/Manila for both seeded clients); SLA due dates and validity dates already use it. | F5 |
+| Receiving team | `RequestingUnits` (Step 1 "Requested By", e.g. "HR – Manning & Deployment"). No client settings table. | F6 |
+| SLA | Final turnaround frozen at the results recording (R6), rounded down to 0.1 working day. | F7 |
+| Audit | `ChangeHistoryInterceptor` writes `AuditLog` rows in the same save as the change (atomic success audit); refusals go to the access log after the transaction (as `results-refused`). | F2, F9 |
+| Frontend | No `StatMetricList` (R14): the SLA display lives in `EntitySummaryStrip` and the SLA card. No `ChecklistGate`. `PageHeader` has no closed indicator. | Module 4 |
+| **Developer data** | 982 seeded `Completed` requests with no results or finalization record. | As R11: they keep today's layout |
+
+### 13.2 Decisions (approved)
+
+**F1. One `Completed` status; the outcome stays where it is.** Finalizing moves `ForReview → Completed` for Cleared, Conditionally Cleared and Not Cleared; no `ClosedNotCleared` status. The outcome is already stored (section 12), so a second status would only duplicate it, and every status list, the tracker, the dashboard and the filters would need it.
+
+| Clearance | Final status badge | Readiness (stored) | Readiness on read |
+|---|---|---|---|
+| Cleared | Completed – Cleared (green) | Ready for Onboarding | Expired once Valid Until has passed |
+| Conditionally Cleared | Completed – Cleared with Restrictions (amber) | Ready with Restrictions | Expired once Valid Until has passed |
+| Not Cleared | Closed – Not Cleared (red) | Not Ready | Not Ready (no validity) |
+| Pending | — finalizing refused (`results-pending`) | — | — |
+
+- The header's status badge stays "Fit-to-Work / Final" for every viewer. Its colour follows the outcome, but only for viewers who may see it (R3). Others get the neutral green.
+- *Alternative:* `ClosedNotCleared` as its own status, as the brief offers. Not recommended, for the reasons above.
+
+**F2. Closed requests are read-only, through one guard.**
+- **Closed** means `Completed`, `Rejected` or `Cancelled`.
+- Every command that changes a submitted request checks the guard first, after the request is found: approve, reject, confirm-schedule, reschedule, documents, check-in, progress, results, corrections and finalize.
+- A closed request is answered **409 `request-closed`** with `status`.
+- Each refusal is logged to the access log after the transaction as `medical-request.closed-change-refused`, with detail `request {id}: {command} refused, request-closed`, ids only.
+- Draft endpoints are unchanged: a submitted request is not a draft (404, as today).
+- **Change to existing behaviour:** a Rejected request currently answers `not-pending-approval` and so on; it will answer `request-closed`. The browser already reloads on an unknown conflict.
+- **What stays on a closed request:** View, Download, Print, and reading the Overview. No actions are offered.
+- **Reopen (designed, not built, `TODO(reopen)`):**
+  - `POST /{id}/reopen` with `version`, a required reason code (a lookup) and `Idempotency-Key`, under a new `medical-requests.reopen` permission (Administrator only).
+  - It moves `Completed → ForReview` and keeps the finalization in a history row.
+  - It marks the crew clearance record superseded.
+  - It writes `MedicalRequestReopened`. The SLA stays frozen.
+
+**F3. A minimal `CrewMedicalClearances` table; the dashboard's demo data isn't touched.** There is no module to call. Finalizing writes one row per request in the same transaction:
+- **Columns:** client, crew member, request (unique), purpose (the clearance type), medical result, clearance, cleared on (the results' release time), Valid Until, readiness code, recorded at and by, and a `Superseded` flag for Reopen.
+- Finalizing marks the crew member's earlier current row of the same purpose superseded, so each crew member and purpose has one current row.
+- **Outbox `MedicalRequestCompleted`:** requestId, clientId, crewMemberId, clearance code, Valid Until, readiness code and the finalization time. No restriction text and no test results.
+- *Not done:* updating `CrewMember.Readiness` or adding a `MedicalCertificates` row. Those are the dashboard's demo data; a Workforce Readiness module should own them (`TODO(readiness-sync)`). Until then, the dashboard doesn't reflect finalized requests.
+- *Alternative:* also set `CrewMember.Readiness = Ready` and add a Peme certificate. That's quicker for the dashboard, but it writes into data no module owns.
+
+**F4. Required final documents.**
+- **New table `FinalDocumentRequirements`:** client, an optional purpose, an optional package, the document type, and `ClearedOnly` (required only for Cleared and Conditionally Cleared).
+- A request needs the union of its purpose's rows and its package's rows.
+- **New standard type `FIT_TO_WORK_ASSESSMENT`** ("Fit-to-Work Assessment"), sensitivity **Clearance**, like the certificate. It states fitness, not test values.
+- **Seed, for every client's PEME purpose, marked for review:**
+  - the Medical Clearance Certificate, cleared only;
+  - the Fit-to-Work Assessment, for every outcome.
+- **What counts as "Final":** a document linked to the results (R12), **or any document uploaded at the `results-clearance` stage**, since everything uploaded after the results is final-stage material.
+  - **Change to existing behaviour:** Module 4's Final badge then also shows on documents uploaded during Results & Clearance.
+  - *Alternative:* finalizing links the documents (a source column on `MedicalRequestResultDocuments`). Not recommended: the links would no longer match the last result snapshot.
+- Missing requirements refuse finalizing: **409 `final-documents-missing`**, with the missing type codes.
+
+**F5. Expired on read, in the client's time zone.**
+- Readiness is Expired when today (`Clients.TimeZoneId`, Asia/Manila for the seeded clients) is after Valid Until. Valid Until is the last valid day.
+- It is worked out by a pure resolver with the injected clock, wherever readiness is shown: the final details card, the Next Action and the outbox event's stored code (never Expired at finalizing). No jobs.
+- The brief says Asia/Manila; the client's own zone is that today, and stays right for a client elsewhere.
+
+**F6. Receiving team: a client setting.**
+- New column `Clients.ReceivingTeamName` (100 characters), seeded "Planning & Deployment" and marked for review.
+- *Alternative:* the Step 1 Requested By unit. Not recommended: the requester (often HR – Manning) isn't always the team that receives the crew. Per purpose later: `TODO(receiving-team-by-purpose)`.
+
+**F7. SLA variance.**
+- **Actual** = the final turnaround (R6, frozen at the results recording, rounded down to 0.1).
+- **Variance** = actual − target, in working days. Both are on one decimal, so it is exact.
+- **Percentage** = |variance| / target × 100, rounded half away from zero to a whole percent: "-0.4 day (13% faster)", "+0.6 day (20% slower)", "0.0 day (on target)".
+- Met when actual ≤ target, otherwise Breached, as today.
+- The server calculates all of it, and the fields are sent only in the final layout.
+
+**F8. Finalize permission and who sees what.**
+- New `medical-requests.finalize` ("Finalize and release requests to deployment"), granted to no role; Administrator has it. Recommendation for administrators: HR.
+- The endpoint also needs `view-clearance` or clinical access: nobody finalizes an outcome they can't see.
+- The final details card follows R3:
+  - with `view-clearance`: the outcome, readiness and certificate;
+  - without it: only "Fit-to-Work / Final" with the finalization time and team, and "The outcome is shown to authorized users only".
+- The Medical Examination Summary is the Results & Clearance table: shown only with clinical access, otherwise `{ "restricted": true }`. Each read is logged as `clinical-results-read`.
+
+**F9. Finalize command and audit.**
+- `POST /{id}/finalize`, in one transaction:
+  1. checks: key, user, permission, fields; then lock (FOR UPDATE); then replay, closed guard, status (`not-for-review`), version, outcome (`results-pending`), documents (`final-documents-missing`), disposition;
+  2. sets `Completed`, `CompletedAt`, `FinalizedBy`, the closing note and the disposition;
+  3. writes the status history, the crew clearance row, the outbox event and the `AuditLog` rows (interceptor).
+- **Disposition:** required for Not Cleared, refused otherwise. It is a lookup `DispositionReasons` (`replacement-requested`, `reassigned`, `contract-withdrawn`, `other`; seeded and marked for review), so no medical details are typed.
+- **Closing note:** optional, at most 500 characters, with the usual "no medical details" warning. Everyone who can open the request sees it.
+
+**F10. Layout `FitToWorkFinal`** (Completed with a finalization record; older Completed requests keep today's layout, as R11). One layout for the three outcomes:
+- `finalDetails`, `examinationSummary`, `requestTimeline`, `slaTurnaround` (with the final fields), `finalDocuments` and `nextAction`.
+- `finalDocuments` reuses `stageDocuments`' data under its own type, so the browser titles it "Documents (Final Stage)" without changing the earlier card.
+- **Frame for Completed with finalization:**
+  - breadcrumb "My Requests / Fit-to-Work / Final";
+  - a "Closed" indicator in the header;
+  - the tracker: Fit-to-Work / Final reached with the finalization time, "Completed";
+  - the summary strip: SLA Met or Breached, Remaining "Completed".
+
+**F11. Allowed actions and Next Action.**
+
+| | Finalize & Release | Upload Document | Escalate | Everything else |
+|---|---|---|---|---|
+| ForReview, Cleared / Conditionally / Not Cleared | `finalize` + outcome access | as today | as today | as today |
+| ForReview, Pending Further Evaluation | — | as today | as today | as today |
+| Completed (and Rejected, Cancelled) | — | — | — (closed; Reopen is the way back) | — |
+
+- **Header order:** …, Record Results, **Finalize & Release**, Upload Document, Escalate, Cancel. The Results & Clearance Next Action card repeats it.
+- **Final Next Action** (with outcome access):
+  - `onboarding-deployment` (Cleared): "Ready for Onboarding" badge;
+  - `onboarding-with-restrictions` (no restriction text without clinical access);
+  - `replacement-required` (Not Cleared): "Crew not cleared — {team} to arrange a replacement". The brief's "notified" isn't claimed, since nothing sends notifications yet (`TODO(notifications)`);
+  - `clearance-expired`: "Medical clearance expired on {date} — a new request is required", with Create new request for whoever can create. The wizard can't be prefilled yet (`TODO(follow-up-prefill)`).
+- Without outcome access: `request-completed`, neutral.
+
+**F12. Frontend structure** (as R14): flat files in `detail/`; `ChecklistGate` in `components/feedback`; the variance row in the SLA card and summary strip (there is no `StatMetricList`); the new badge values come from `statusConfig.ts`, keeping `StatusBadge` generic. Test results in the final summary show Cleared as **Passed** (the brief's final values); Flagged, Waived and Not Required are unchanged.
+
+### 13.3 Contract sketch (detailed after approval)
+
+| Endpoint | Body | 200 |
+|---|---|---|
+| `POST /api/medical-requests/{id}/finalize` | `{ "version", "closingNote"?, "dispositionCode"? }` + `Idempotency-Key` | `{ "id", "status": "Completed", "version" }` |
+| `GET /api/medical-requests/{id}/finalize-options` | — | `{ "requirements": [{ "documentType": { "code", "name" }, "met", "documentId"? }], "dispositionReasons": [{ "code", "name" }], "receivingTeam", "dispositionRequired", "closingNoteMaxLength" }` |
+
+**409 codes:** `request-closed` (every write endpoint, F2), `not-for-review`, `results-pending`, `final-documents-missing` (with `missing`), `stale-version`, `idempotency-key-reused`. **400:** disposition missing for Not Cleared or sent otherwise, an unknown disposition, a closing note over 500 characters.
+
+**Section data:**
+- `finalDetails`:
+  - every viewer: `finalizedAt`, `finalizedBy`, `receivingTeam`;
+  - with outcome access: `finalStatus` (`cleared` | `cleared-with-restrictions` | `not-cleared`), `clearanceType`, `clearedOn`, `validUntil`, `validityMonths`, `readiness` (`ready-for-onboarding` | `ready-with-restrictions` | `not-ready` | `expired`), `certificateDocumentId`;
+  - without it: `outcomeRestricted: true`.
+- `examinationSummary`: the `examinationResults` shape, or `{ "restricted": true }`.
+- `slaTurnaround` in the final layout gains `actualDays`, `varianceDays`, `variancePercent` (with the existing `status` Met or Breached and `stoppedAt`).
+- `finalDocuments`: `stageDocuments`' shape.
+- **Frame:** `closed: true` for Completed, Rejected and Cancelled; `outcome` as in section 12.
+
+**Data:**
+- `MedicalRequests` + `FinalizedBy`, `ClosingNote` (500), `DispositionCode` (`CompletedAt` exists).
+- `CrewMedicalClearances`.
+- `FinalDocumentRequirements` (seeded).
+- `DispositionReasons` (seeded).
+- `Clients.ReceivingTeamName` (seeded).
+- The `FIT_TO_WORK_ASSESSMENT` type.
+- A reviewed idempotent script; no existing request, grant or status changed.
+
+### 13.4 Modules (after approval)
+
+0. These decisions and the contract. 1. Domain and application. 2. Infrastructure. 3. API, authorization and audit. 4. Frontend shared building blocks. 5. Frontend final sections and the Finalize dialog. 6. Full lifecycle verification, docs consolidation and the final feature report.
