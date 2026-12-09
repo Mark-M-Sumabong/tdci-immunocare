@@ -1,0 +1,26 @@
+.delta-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.delta-indicator__icon {
+  flex: none;
+}
+
+.delta-indicator__label {
+  font-weight: 400;
+}
+
+.delta-indicator--better {
+  color: #0f766e;
+}
+
+.delta-indicator--worse {
+  color: #991b1b;
+}
+
+.delta-indicator--even {
+  color: var(--muted);
+}

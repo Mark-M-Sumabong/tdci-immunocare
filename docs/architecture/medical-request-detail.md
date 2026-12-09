@@ -2159,3 +2159,37 @@ Totals: 1017 unit, 313 integration and 123 database tests pass; `has-pending-mod
   - an older Completed request keeps its layout.
 - **Cross-company:** the database test now also checks that another company's finalize answers not-found and its options are null. The in-memory detail store doesn't model companies, so this is tested against the real query filter.
 - The database is unchanged in this module.
+
+### 13.8 Module 4: frontend shared building blocks (2026-12-10)
+
+**Built**
+- **`ChecklistGate`** (`components/feedback`): a list of requirements, each met or missing, with optional fix actions (shown only while missing). It passes `ready` and a `describedBy` id to the gated control, so a blocked submit button says why.
+  - It reuses `StatusChecklist`: icon, colour and spoken text, never colour alone.
+  - The summary line is a polite live region.
+  - Every text comes from the caller. It imports nothing from features. The Finalize dialog will use it (Module 5).
+- **`DeltaIndicator`** (`components/feedback`): a signed difference with its meaning, e.g. "−0.4 day (13% faster)": green with a down arrow when better, red with an up arrow when worse, grey when even. The label always says which.
+- **SLA card variance (F7).** In the final layout, Actual Turnaround and Variance replace Elapsed Time (the same number). The values are the server's. The summary strip keeps its "Met – 2.5 days" / "Breached – 1.5 days over", since the frame doesn't carry the variance and the browser doesn't recalculate it.
+- **`PageHeader`** has a `readOnly` indicator: a lock chip after the meta, printed, with a description read by screen readers. The detail page shows "Closed" when the frame sends `closed` (Completed, Rejected, Cancelled).
+- **Badges** (`statusConfig.ts`, keeping `StatusBadge` generic, F12):
+  - the final status: Completed – Cleared (green), Completed – Cleared with Restrictions (amber), Closed – Not Cleared (red);
+  - readiness: Ready for Onboarding (green), Ready with Restrictions (amber), Not Ready (red), Expired (amber);
+  - Passed for a cleared test in the final summary.
+  - The header's status badge keeps "Fit-to-Work / Final"; for a viewer with outcome access its colour follows the final status (F1).
+- **Types and service:**
+  - the `finalize` action (after Record Results);
+  - the frame's `closed`;
+  - the five final Next Action keys with `receivingTeam` and `validUntil`;
+  - the `FitToWorkFinal` layout with `finalDetails`, `examinationSummary` and `finalDocuments`;
+  - the SLA variance fields;
+  - `FinalizeInput`, `FinalizeOptions` and the finalize problem codes;
+  - `request-closed` in each stage's problem codes;
+  - `finalize()` and `finalizeOptions()`, sending `Idempotency-Key`.
+- **Next Action card:**
+  - texts and tones for the final keys, with the readiness badge;
+  - "Create new request" for Clearance expired, to whoever can create (`TODO(follow-up-prefill)`);
+  - Finalize & Release repeated after the Results & Clearance outcome keys.
+  - Finalize & Release opens "coming soon" until Module 5 (`TODO(finalize-dialog)`).
+- The three final sections render nothing until Module 5 (`TODO(final-sections)`).
+- **Texts:** all of the above, plus the success banner for Module 5.
+
+**Checks:** `npm run lint`, `npx tsc -b` and `npm run build` pass. Existing pages are unchanged: the new fields and sections are optional or new.

@@ -1,5 +1,5 @@
 import type { MouseEvent, ReactNode } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Lock } from 'lucide-react'
 import './PageHeader.css'
 
 /** One breadcrumb. The last one is the current page; earlier ones with an href are links. */
@@ -23,6 +23,11 @@ type PageHeaderProps = {
   onNavigate?: (href: string) => void
   /** Shown after the title on the same line, e.g. the record's number and status badge. */
   meta?: ReactNode
+  /**
+   * Marks the record as closed or read-only, e.g. "Closed": a lock chip after the meta, printed too. `description`
+   * is read with it by screen readers and shown as its tooltip, e.g. "No further changes can be made".
+   */
+  readOnly?: { label: string; description?: string }
   /** Buttons at the end of the row. Hidden when printing. */
   actions?: ReactNode
   className?: string
@@ -32,7 +37,7 @@ type PageHeaderProps = {
  * The top of a page: breadcrumbs, the page's only h1 with an optional icon, details next to it and the page's
  * actions. Knows nothing about what the page shows; every text comes from the caller (translated).
  */
-export function PageHeader({ title, icon, breadcrumbs, breadcrumbLabel, onNavigate, meta, actions, className }: PageHeaderProps) {
+export function PageHeader({ title, icon, breadcrumbs, breadcrumbLabel, onNavigate, meta, readOnly, actions, className }: PageHeaderProps) {
   const follow = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
     if (!onNavigate || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
       return
@@ -76,6 +81,13 @@ export function PageHeader({ title, icon, breadcrumbs, breadcrumbLabel, onNaviga
             {title}
           </h1>
           {meta ? <div className="detail-header__meta">{meta}</div> : null}
+          {readOnly ? (
+            <span className="detail-header__read-only" title={readOnly.description}>
+              <Lock size={14} aria-hidden="true" />
+              {readOnly.label}
+              {readOnly.description ? <span className="visually-hidden">: {readOnly.description}</span> : null}
+            </span>
+          ) : null}
         </div>
         {actions ? <div className="detail-header__actions print-hidden">{actions}</div> : null}
       </div>

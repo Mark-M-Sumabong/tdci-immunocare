@@ -12,6 +12,8 @@ export const requestDetailEn = {
   copyFailed: 'Couldn’t copy. Select the ID and copy it.',
   statusPrefix: 'Status:',
   clearancePrefix: 'Medical clearance:',
+  /** Completed, Rejected or Cancelled (F2): the header's read-only indicator. */
+  closed: { label: 'Closed', description: 'This request is closed. No further changes can be made.' },
   loading: 'Loading the request…',
   openingDraft: 'This request is still a draft. Opening it in Create Medical Request…',
   problems: {
@@ -30,6 +32,7 @@ export const requestDetailEn = {
     reschedule: 'Reschedule',
     'update-progress': 'Update Progress',
     'record-results': 'Record Results & Clearance',
+    finalize: 'Finalize & Release',
     'upload-document': 'Upload Document',
     escalate: 'Escalate',
     cancel: 'Cancel Request',
@@ -219,6 +222,29 @@ export const requestDetailEn = {
           heading: 'Results released',
           description: 'The examination results are recorded. The outcome is shown to authorized users only.',
         },
+        'onboarding-deployment': {
+          heading: 'Proceed to Onboarding / Deployment',
+          description: 'The crew member is ready for onboarding. {{team}} takes it from here.',
+        },
+        'onboarding-with-restrictions': {
+          heading: 'Proceed to Onboarding with Restrictions',
+          description: 'The crew member is ready for onboarding with restrictions. {{team}} plans the assignment accordingly.',
+        },
+        'replacement-required': {
+          heading: 'Replacement required',
+          // TODO(notifications): "notified" isn't claimed until notifications are sent.
+          description: 'Crew not cleared — {{team}} to arrange a replacement.',
+        },
+        'clearance-expired': {
+          heading: 'Medical clearance expired',
+          description: 'Medical clearance expired on {{date}} — a new request is required.',
+          // TODO(follow-up-prefill): the wizard can't be prefilled yet, so the link opens an empty request.
+          link: 'Create new request',
+        },
+        'request-completed': {
+          heading: 'Request completed',
+          description: 'The request is finalized and released to {{team}}. The outcome is shown to authorized users only.',
+        },
         none: { heading: 'No further action', description: 'The request is completed.' },
         'request-rejected': { heading: 'Request rejected', description: 'No further action is needed on this request.' },
         'request-cancelled': { heading: 'Request cancelled', description: 'No further action is needed on this request.' },
@@ -254,6 +280,13 @@ export const requestDetailEn = {
       days: '{{days}} working days',
       stoppedAt: 'Results Recorded On',
       over: '{{days}} working days over',
+      /** The final layout only (F7). */
+      actual: 'Actual Turnaround',
+      variance: 'Variance',
+      varianceDays: '{{sign}}{{days}} day',
+      faster: '{{percent}}% faster',
+      slower: '{{percent}}% slower',
+      onTarget: 'on target',
     },
     stageDocuments: {
       title: 'Documents at this Stage',
@@ -379,6 +412,21 @@ export const requestDetailEn = {
   },
   /** A test's result status (R4). */
   resultStatus: { Cleared: 'Cleared', Flagged: 'Flagged' },
+  /** A test's result status in the final summary (F12). */
+  finalResultStatus: { Cleared: 'Passed', Flagged: 'Flagged' },
+  /** The final status (F1). */
+  finalStatus: {
+    cleared: 'Completed – Cleared',
+    'cleared-with-restrictions': 'Completed – Cleared with Restrictions',
+    'not-cleared': 'Closed – Not Cleared',
+  },
+  /** Readiness as shown (F5). */
+  readiness: {
+    'ready-for-onboarding': 'Ready for Onboarding',
+    'ready-with-restrictions': 'Ready with Restrictions',
+    'not-ready': 'Not Ready',
+    expired: 'Expired',
+  },
   /** A procedure's status (S4, M4). */
   procedureStatus: {
     Pending: 'Pending',
@@ -534,6 +582,7 @@ export const requestDetailEn = {
       checkedIn: { title: 'Crew member checked in', message: 'The medical examination has started. Record each test’s progress as the clinic reports it.' },
       progressUpdated: { title: 'Progress updated', message: 'The examination progress below shows the changes.' },
       resultsRecorded: { title: 'Results recorded', message: 'The results and clearance are released. The SLA stopped with this recording.' },
+      finalized: { title: 'Request finalized', message: 'The request is completed and released to {{team}}. It is now read-only.' },
     },
   },
   /** Check In and Update Progress (M3, M4). No free text anywhere: medical details stay in the clinic’s reports. */

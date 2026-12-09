@@ -1,7 +1,7 @@
 import type { StatusTone } from '../../components/feedback/StatusBadge.tsx'
 import { t } from '../../i18n/i18n.ts'
 import type { MedicalRequestStatus } from './types/medicalRequest.ts'
-import type { MedicalClearance, MedicalResult, ProcedureStatus, ResultStatus } from './types/requestDetail.ts'
+import type { ClearanceReadiness, FinalStatus, MedicalClearance, MedicalResult, ProcedureStatus, ResultStatus } from './types/requestDetail.ts'
 
 /** How each status of the API is shown (section 14.3): the label's text key and the badge's tone. */
 const TONES: Record<MedicalRequestStatus, StatusTone> = {
@@ -95,4 +95,62 @@ export function resultStatusLabel(status: ResultStatus): string {
 
 export function resultStatusTone(status: ResultStatus): StatusTone {
   return RESULT_STATUS_TONES[status]
+}
+
+/**
+ * How the final status is shown (F1): Completed – Cleared in green, Completed – Cleared with Restrictions in amber,
+ * Closed – Not Cleared in red. The label always says which.
+ */
+const FINAL_STATUS_TONES: Record<FinalStatus, StatusTone> = {
+  cleared: 'success',
+  'cleared-with-restrictions': 'warning',
+  'not-cleared': 'danger',
+}
+
+/** The final status for a recorded clearance; Pending is never finalized. */
+export function finalStatusOf(clearance: MedicalClearance): FinalStatus | null {
+  switch (clearance) {
+    case 'Cleared':
+      return 'cleared'
+    case 'ConditionallyCleared':
+      return 'cleared-with-restrictions'
+    case 'NotCleared':
+      return 'not-cleared'
+    default:
+      return null
+  }
+}
+
+/** The final status's label, e.g. not-cleared → "Closed – Not Cleared". */
+export function finalStatusLabel(status: FinalStatus): string {
+  return t(`medicalRequests.detail.finalStatus.${status}`)
+}
+
+export function finalStatusTone(status: FinalStatus): StatusTone {
+  return FINAL_STATUS_TONES[status]
+}
+
+/**
+ * How readiness is shown (F5): ready in green, ready with restrictions in amber, not ready in red, expired in amber
+ * (a new request is needed). The label always says which.
+ */
+const READINESS_TONES: Record<ClearanceReadiness, StatusTone> = {
+  'ready-for-onboarding': 'success',
+  'ready-with-restrictions': 'warning',
+  'not-ready': 'danger',
+  expired: 'warning',
+}
+
+/** The readiness's label, e.g. ready-for-onboarding → "Ready for Onboarding". */
+export function readinessLabel(readiness: ClearanceReadiness): string {
+  return t(`medicalRequests.detail.readiness.${readiness}`)
+}
+
+export function readinessTone(readiness: ClearanceReadiness): StatusTone {
+  return READINESS_TONES[readiness]
+}
+
+/** A test's result status in the final summary (F12): Cleared reads "Passed"; Flagged stays "Flagged". */
+export function finalResultStatusLabel(status: ResultStatus): string {
+  return t(`medicalRequests.detail.finalResultStatus.${status}`)
 }

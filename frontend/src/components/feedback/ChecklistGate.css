@@ -1,0 +1,19 @@
+.checklist-gate {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.checklist-gate__summary {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.checklist-gate__summary--ready {
+  color: #0f766e;
+}
+
+.checklist-gate__summary--blocked {
+  color: #991b1b;
+}

@@ -16,6 +16,7 @@ import {
   Hourglass,
   Pencil,
   Printer,
+  Send,
   Ship,
   Stethoscope,
   TriangleAlert,
@@ -37,7 +38,7 @@ import { features } from '../../../config/features.ts'
 import { appPaths, navigate } from '../../../routes/appRoute.ts'
 import { formatDate, formatMoment } from '../create/format.ts'
 import { apiRequestDetailService, type RequestDetailService } from '../services/requestDetailService.ts'
-import { clearanceLabel, clearanceTone, statusLabel, statusTone } from '../statusConfig.ts'
+import { clearanceLabel, clearanceTone, finalStatusOf, finalStatusTone, statusLabel, statusTone } from '../statusConfig.ts'
 import {
   REQUEST_ACTION_ORDER,
   isDraftReference,
@@ -195,6 +196,7 @@ export function RequestDetailPage({ id, tab, onOpenDraft, onCreateRequest, servi
         breadcrumbLabel={dt('breadcrumbLabel')}
         onNavigate={(href) => navigate(href)}
         meta={detail ? <HeaderMeta detail={detail} /> : null}
+        readOnly={detail?.closed ? { label: dt('closed.label'), description: dt('closed.description') } : undefined}
         actions={detail && detail.allowedActions.length > 0 ? <HeaderActions actions={detail.allowedActions} onSelect={selectAction} /> : null}
       />
 
@@ -432,7 +434,7 @@ function HeaderMeta({ detail }: { detail: RequestDetail }) {
         copiedLabel={dt('copied')}
         failedLabel={dt('copyFailed')}
       />
-      <StatusBadge label={statusLabel(detail.status)} tone={statusTone(detail.status)} prefix={dt('statusPrefix')} />
+      <StatusBadge label={statusLabel(detail.status)} tone={headerStatusTone(detail)} prefix={dt('statusPrefix')} />
       {/* Only sent to viewers who may see the outcome (R3). */}
       {detail.outcome ? (
         <StatusBadge
@@ -445,6 +447,15 @@ function HeaderMeta({ detail }: { detail: RequestDetail }) {
   )
 }
 
+/**
+ * The status badge's colour. A finalized request keeps the label "Fit-to-Work / Final" for every viewer; its colour
+ * follows the outcome only for viewers who may see it (F1), others get the status's own green.
+ */
+function headerStatusTone(detail: RequestDetail) {
+  const final = detail.status === 'Completed' && detail.outcome ? finalStatusOf(detail.outcome.clearance) : null
+  return final ? finalStatusTone(final) : statusTone(detail.status)
+}
+
 const ACTION_ICONS: Record<RequestAction, typeof Pencil> = {
   edit: Pencil,
   approve: Check,
@@ -454,6 +465,7 @@ const ACTION_ICONS: Record<RequestAction, typeof Pencil> = {
   reschedule: CalendarClock,
   'update-progress': ListChecks,
   'record-results': FileCheck,
+  finalize: Send,
   'upload-document': Upload,
   escalate: TriangleAlert,
   cancel: XCircle,
@@ -463,6 +475,7 @@ const ACTION_ICONS: Record<RequestAction, typeof Pencil> = {
  * The viewer's allowed actions, in a fixed order (section 9.2, A4). Approve, Reject, Confirm Schedule, Check In,
  * Reschedule, Update Progress and Upload Document open their dialogs.
  * Record Results & Clearance opens its dialog too.
+ * TODO(finalize-dialog): Finalize & Release opens "coming soon" until its dialog is built (Module 5).
  * TODO(actions): Edit, Escalate and Cancel open "coming soon" until their flows are built.
  */
 function HeaderActions({ actions, onSelect }: { actions: RequestAction[]; onSelect: (action: RequestAction) => void }) {

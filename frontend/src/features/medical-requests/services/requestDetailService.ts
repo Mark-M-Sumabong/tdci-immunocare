@@ -3,6 +3,8 @@ import type {
   ConfirmScheduleInput,
   ContentDisposition,
   DecisionResult,
+  FinalizeInput,
+  FinalizeOptions,
   ProgressInput,
   RequestDocumentType,
   RequestFrame,
@@ -91,6 +93,15 @@ export interface RequestDetailService {
   correctResults(id: number, input: ResultsCorrectionInput, idempotencyKey: string): Promise<DecisionResult>
   /** What the Record Results dialog offers; 'forbidden' without record-results, 'not-found' as above. */
   resultOptions(id: number, signal?: AbortSignal): Promise<ResultOptions>
+  /**
+   * ForReview → Completed (section 13.3): Finalize & Release to Deployment. Same key rules as `approve`. Rejects with
+   * 'validation' (field errors keyed `dispositionCode` or `closingNote`, or code 'idempotency-key'), 'forbidden'
+   * (without finalize or outcome access), 'not-found', or 'conflict' (code 'request-closed', 'not-for-review',
+   * 'results-pending', 'final-documents-missing' with `missing`, 'stale-version' or 'idempotency-key-reused').
+   */
+  finalize(id: number, input: FinalizeInput, idempotencyKey: string): Promise<DecisionResult>
+  /** What the Finalize dialog offers; 'forbidden' without finalize, 'not-found' without outcome access or as above. */
+  finalizeOptions(id: number, signal?: AbortSignal): Promise<FinalizeOptions>
 }
 
 export const apiRequestDetailService: RequestDetailService = {
@@ -124,4 +135,7 @@ export const apiRequestDetailService: RequestDetailService = {
   correctResults: (id, input, idempotencyKey) =>
     requestJson<DecisionResult>(`/${id}/results/corrections`, { method: 'POST', body: input, headers: { 'Idempotency-Key': idempotencyKey } }),
   resultOptions: (id, signal) => requestJson<ResultOptions>(`/${id}/result-options`, { signal }),
+  finalize: (id, input, idempotencyKey) =>
+    requestJson<DecisionResult>(`/${id}/finalize`, { method: 'POST', body: input, headers: { 'Idempotency-Key': idempotencyKey } }),
+  finalizeOptions: (id, signal) => requestJson<FinalizeOptions>(`/${id}/finalize-options`, { signal }),
 }

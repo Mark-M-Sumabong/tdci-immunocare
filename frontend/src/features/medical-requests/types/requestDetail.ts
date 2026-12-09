@@ -37,11 +37,12 @@ export type RequestAction =
   | 'reschedule'
   | 'update-progress'
   | 'record-results'
+  | 'finalize'
   | 'upload-document'
   | 'escalate'
   | 'cancel'
 
-/** The header's order (section 9.2, A4; S12; M13; R10). */
+/** The header's order (section 9.2, A4; S12; M13; R10; F11). */
 export const REQUEST_ACTION_ORDER: readonly RequestAction[] = [
   'edit',
   'approve',
@@ -51,6 +52,7 @@ export const REQUEST_ACTION_ORDER: readonly RequestAction[] = [
   'reschedule',
   'update-progress',
   'record-results',
+  'finalize',
   'upload-document',
   'escalate',
   'cancel',
@@ -124,6 +126,8 @@ export type RequestDetail = {
   version: number
   /** Only once results are recorded, and only with view-clearance or clinical access (R3). */
   outcome?: ResultsOutcome
+  /** Completed, Rejected or Cancelled: read-only, no actions (F2). Absent otherwise. */
+  closed?: true
 }
 
 // ---- Results & Clearance (section 12) ----
@@ -186,6 +190,11 @@ export type NextActionKey =
   | 'not-cleared'
   | 'further-evaluation-required'
   | 'results-released'
+  | 'onboarding-deployment'
+  | 'onboarding-with-restrictions'
+  | 'replacement-required'
+  | 'clearance-expired'
+  | 'request-completed'
   | 'none'
   | 'request-rejected'
   | 'request-cancelled'
@@ -247,6 +256,10 @@ export type NextAction = {
     done?: number
     /** examination-in-progress only: procedures to do, the evaluation not counted. */
     total?: number
+    /** The final keys (F11): who receives the crew member, e.g. "Planning & Deployment". */
+    receivingTeam?: string
+    /** clearance-expired (and the onboarding keys): the clearance's last valid day. */
+    validUntil?: IsoDate
   }
   yourTurn: boolean
 }
@@ -281,12 +294,18 @@ export type SlaTurnaround = {
   dueDate: IsoDate | null
   /** Only once the recorded results stopped the clock (R6); `elapsedDays` is then the final turnaround. */
   stoppedAt?: string
+  /** Only in the final layout (F7): the final turnaround, one decimal. */
+  actualDays?: number
+  /** Only in the final layout: actual − target in working days; negative is faster. */
+  varianceDays?: number
+  /** Only in the final layout: |variance| / target × 100, a whole percent. */
+  variancePercent?: number
 }
 
 /** The workflow stage a document belongs to (A3, S6, M5, R12). */
 export type DocumentStage = 'request-creation' | 'clinic-scheduling' | 'medical-examination' | 'results-clearance'
 
-/** A document the viewer can open. `final` only when it is linked to the recorded results (R12). */
+/** A document the viewer can open. `final` when it is linked to the recorded results (R12) or uploaded at results-clearance (F4). */
 export type ReadableStageDocument = InitialDocument & { stage: DocumentStage; uploadedAt: string; restricted?: false; final?: true }
 
 /**
@@ -399,6 +418,37 @@ export function isRestrictedResults(results: ExaminationResults): results is { r
   return results.restricted === true
 }
 
+// ---- Fit-to-Work / Final (section 13) ----
+
+/** The final status (F1): Completed – Cleared, Completed – Cleared with Restrictions, Closed – Not Cleared. */
+export type FinalStatus = 'cleared' | 'cleared-with-restrictions' | 'not-cleared'
+
+/** Readiness as shown (F5): Expired once Valid Until has passed, on the client's clock. */
+export type ClearanceReadiness = 'ready-for-onboarding' | 'ready-with-restrictions' | 'not-ready' | 'expired'
+
+/**
+ * The Final Details card (section 13.3). When, by whom and to which team for every viewer; the outcome, readiness,
+ * Valid Until and the certificate only with view-clearance or clinical access (else `outcomeRestricted`). Never the
+ * restriction summary.
+ */
+export type FinalDetails = {
+  finalizedAt: string
+  /** Null when that user no longer exists. */
+  finalizedBy: string | null
+  receivingTeam: string
+  closingNote?: string
+  finalStatus?: FinalStatus
+  clearanceType?: string
+  clearedOn?: string
+  validUntil?: IsoDate
+  validityMonths?: number
+  readiness?: ClearanceReadiness
+  certificateDocumentId?: number
+  /** Not Cleared only, and only with outcome access: the disposition reason's name. */
+  disposition?: string
+  outcomeRestricted?: true
+}
+
 /** Each section type with its data. The server's OverviewSectionTypes has the same names. */
 export type OverviewSection =
   | { type: 'creationDetails'; data: CreationDetails }
@@ -417,10 +467,13 @@ export type OverviewSection =
   | { type: 'examinationProgress'; data: ExaminationProgress }
   | { type: 'resultsClearanceDetails'; data: ResultsClearanceDetails }
   | { type: 'examinationResults'; data: ExaminationResults }
+  | { type: 'finalDetails'; data: FinalDetails }
+  | { type: 'examinationSummary'; data: ExaminationResults }
+  | { type: 'finalDocuments'; data: { documents: StageDocument[] } }
 
 export type OverviewSectionType = OverviewSection['type']
 
-export type OverviewLayout = 'PendingApproval' | 'Approved' | 'Rejected' | 'Scheduled' | 'InProgress' | 'ResultsClearance'
+export type OverviewLayout = 'PendingApproval' | 'Approved' | 'Rejected' | 'Scheduled' | 'InProgress' | 'ResultsClearance' | 'FitToWorkFinal'
 
 /** GET /{id}/overview (section 9.2, A2): the status's layout and its sections, in order. */
 export type RequestOverview = { layout: OverviewLayout; sections: OverviewSection[] }
@@ -435,6 +488,7 @@ export type DecisionProblemCode =
   | 'not-pending-approval'
   | 'stale-version'
   | 'idempotency-key-reused'
+  | 'request-closed'
 
 
 // ---- The Clinic Scheduled stage (section 10.3) ----
@@ -522,6 +576,7 @@ export type ExaminationProblemCode =
   | 'stale-version'
   | 'idempotency-key-reused'
   | 'procedure-not-on-request'
+  | 'request-closed'
 
 
 // ---- The Results & Clearance stage (section 12.3) ----
@@ -571,5 +626,38 @@ export type ResultsProblemCode =
   | 'idempotency-key-reused'
   | 'procedure-not-on-request'
   | 'document-not-on-request'
+  | 'request-closed'
+
+
+// ---- Fit-to-Work / Final (section 13.3) ----
+
+/** Every endpoint that changes a request answers a closed one with 409 and this code, with `status` (F2). */
+export const REQUEST_CLOSED = 'request-closed'
+
+/** POST /{id}/finalize. `dispositionCode` is required for Not Cleared and refused otherwise. */
+export type FinalizeInput = { version: number; closingNote: string | null; dispositionCode: string | null }
+
+/** A required final document (F4): met by the latest final document of the type. */
+export type FinalRequirement = { documentType: { code: string; name: string }; met: boolean; documentId?: number }
+
+/** GET /{id}/finalize-options: what the Finalize & Release dialog shows. */
+export type FinalizeOptions = {
+  requirements: FinalRequirement[]
+  dispositionReasons: { code: string; name: string }[]
+  receivingTeam: string
+  /** The outcome is Not Cleared. */
+  dispositionRequired: boolean
+  closingNoteMaxLength: number
+}
+
+/** The problem codes of the finalize endpoint (section 13.7). `final-documents-missing` comes with `missing`. */
+export type FinalizeProblemCode =
+  | 'idempotency-key'
+  | 'request-closed'
+  | 'not-for-review'
+  | 'results-pending'
+  | 'final-documents-missing'
+  | 'stale-version'
+  | 'idempotency-key-reused'
 
 export type { ContentDisposition }

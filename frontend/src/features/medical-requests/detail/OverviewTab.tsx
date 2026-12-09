@@ -13,6 +13,7 @@ import {
   Info,
   ListChecks,
   Route,
+  Send,
   Sparkles,
   Timer,
   UserCheck,
@@ -21,6 +22,7 @@ import {
 } from 'lucide-react'
 import { Panel } from '../../../components/Panel.tsx'
 import { InfoCallout } from '../../../components/feedback/InfoCallout.tsx'
+import { DeltaIndicator } from '../../../components/feedback/DeltaIndicator.tsx'
 import { StatusBadge } from '../../../components/feedback/StatusBadge.tsx'
 import { VerticalTimeline, type TimelineState, type VerticalTimelineItem } from '../../../components/feedback/VerticalTimeline.tsx'
 import { FileList, FileRow } from '../../../components/files/FileList.tsx'
@@ -32,6 +34,7 @@ import type { RequestDetailService } from '../services/requestDetailService.ts'
 import { isRestrictedDocument } from '../types/requestDetail.ts'
 import type {
   ApprovalDetails,
+  ClearanceReadiness,
   CreationDetails,
   InformationAtCreation,
   InitialDocument,
@@ -47,6 +50,7 @@ import type {
   RequestOverview,
   SlaTurnaround,
 } from '../types/requestDetail.ts'
+import { readinessLabel, readinessTone } from '../statusConfig.ts'
 import {
   approverText,
   coverageLabel,
@@ -191,6 +195,11 @@ function SectionCard({ section, documents, requestId, service, actions, onAction
       return <ResultsClearanceDetailsCard requestId={requestId} details={section.data} documents={documents} service={service} />
     case 'examinationResults':
       return <ExaminationResultsCard results={section.data} />
+    // TODO(final-sections): the Fit-to-Work / Final cards come with the completed-request design (Module 5).
+    case 'finalDetails':
+    case 'examinationSummary':
+    case 'finalDocuments':
+      return null
   }
 }
 
@@ -387,8 +396,13 @@ function NextActionCard({ nextAction, actions, onAction, onCreateRequest }: Next
   const { key, params } = nextAction
   const item = (part: 'heading' | 'description' | 'link', options?: Record<string, unknown>) => dt(`overview.nextAction.items.${key}.${part}`, options)
   const scheduled = params.appointmentDate && params.clinicName ? { date: formatDate(params.appointmentDate), clinic: params.clinicName } : null
+  const team = params.receivingTeam ?? ''
   const description =
-    key === 'examination-in-progress'
+    key === 'onboarding-deployment' || key === 'onboarding-with-restrictions' || key === 'replacement-required' || key === 'request-completed'
+      ? item('description', { team })
+      : key === 'clearance-expired'
+        ? item('description', { date: params.validUntil ? formatDate(params.validUntil) : '' })
+        : key === 'examination-in-progress'
       ? item('description', { done: params.done ?? 0, total: params.total ?? 0, clinic: params.clinicName ?? '' })
       : key === 'awaiting-clinician-evaluation'
         ? item('description')
@@ -400,11 +414,15 @@ function NextActionCard({ nextAction, actions, onAction, onCreateRequest }: Next
           : dt('overview.nextAction.scheduleUnknown')
         : item('description', { approvers: approverText(params.approverRoles) })
   const tone =
-    key === 'request-rejected' || key === 'not-cleared'
+    key === 'request-rejected' || key === 'not-cleared' || key === 'replacement-required'
       ? 'danger'
-      : key === 'request-cancelled' || key === 'none' || key === 'results-released'
-        ? 'info'
-        : 'accent'
+      : key === 'clearance-expired' || key === 'onboarding-with-restrictions'
+        ? 'warning'
+        : key === 'request-cancelled' || key === 'none' || key === 'results-released' || key === 'request-completed'
+          ? 'info'
+          : 'accent'
+  // The final Next Action shows the readiness it stands for (F11), never more than the key already says.
+  const readiness = FINAL_READINESS[key]
   // Confirm Schedule only while waiting on the clinic; Update Progress only while tests are open (M8); Record Results
   // once they are all finished (R10). The header keeps offering Update Progress afterwards, for corrections.
   const shown = NEXT_ACTION_BUTTONS.filter(
@@ -412,12 +430,14 @@ function NextActionCard({ nextAction, actions, onAction, onCreateRequest }: Next
       actions.includes(action) &&
       (action !== 'confirm-schedule' || key === 'awaiting-clinic-scheduling') &&
       (action !== 'update-progress' || key === 'examination-in-progress') &&
-      (action !== 'record-results' || key === 'awaiting-clinician-evaluation'),
+      (action !== 'record-results' || key === 'awaiting-clinician-evaluation') &&
+      (action !== 'finalize' || FINALIZE_KEYS.includes(key)),
   )
   // Pending Further Evaluation: a follow-up request is made in the wizard, by whoever can create one (R12).
   // TODO(follow-up-prefill): the wizard only opens drafts, so it starts empty rather than as a Follow-up.
+  // Clearance expired: a new request, also through the wizard (F11).
   const followUp =
-    key === 'further-evaluation-required' && nextAction.yourTurn && onCreateRequest ? (
+    (key === 'further-evaluation-required' || key === 'clearance-expired') && nextAction.yourTurn && onCreateRequest ? (
       <button type="button" className="button button--primary print-hidden" onClick={onCreateRequest}>
         <FilePlus size={16} aria-hidden="true" />
         {item('link')}
@@ -429,7 +449,12 @@ function NextActionCard({ nextAction, actions, onAction, onCreateRequest }: Next
       title={dt('overview.nextAction.title')}
       titleIcon={<Sparkles size={18} aria-hidden="true" />}
       heading={item('heading')}
-      description={<p>{description}</p>}
+      description={
+        <>
+          {readiness ? <StatusBadge label={readinessLabel(readiness)} tone={readinessTone(readiness)} /> : null}
+          <p>{description}</p>
+        </>
+      }
       tone={tone}
       actions={
         shown.length > 0 || followUp ? (
@@ -457,7 +482,18 @@ function NextActionCard({ nextAction, actions, onAction, onCreateRequest }: Next
 }
 
 /** The actions the Next Action card repeats from the header, in this order. */
-const NEXT_ACTION_BUTTONS: readonly RequestAction[] = ['approve', 'reject', 'confirm-schedule', 'check-in', 'update-progress', 'record-results']
+const NEXT_ACTION_BUTTONS: readonly RequestAction[] = ['approve', 'reject', 'confirm-schedule', 'check-in', 'update-progress', 'record-results', 'finalize']
+
+/** The Results & Clearance keys after which the finalizer acts (F11). */
+const FINALIZE_KEYS: readonly NextAction['key'][] = ['proceed-to-fit-to-work', 'review-restrictions', 'not-cleared']
+
+/** The readiness badge of each final key (F11). */
+const FINAL_READINESS: Partial<Record<NextAction['key'], ClearanceReadiness>> = {
+  'onboarding-deployment': 'ready-for-onboarding',
+  'onboarding-with-restrictions': 'ready-with-restrictions',
+  'replacement-required': 'not-ready',
+  'clearance-expired': 'expired',
+}
 
 const NEXT_ACTION_ICONS: Partial<Record<RequestAction, typeof Check>> = {
   approve: Check,
@@ -466,6 +502,7 @@ const NEXT_ACTION_ICONS: Partial<Record<RequestAction, typeof Check>> = {
   'check-in': UserCheck,
   'update-progress': ListChecks,
   'record-results': FileCheck,
+  finalize: Send,
 }
 
 function ApprovalDetailsCard({ approval }: { approval: ApprovalDetails }) {
@@ -520,17 +557,49 @@ function SlaTurnaroundCard({ sla }: { sla: SlaTurnaround }) {
   const text = (key: string, options?: Record<string, unknown>) => dt(`overview.slaTurnaround.${key}`, options)
   // Once the recorded results stopped the clock (R6): the final turnaround, the stop time, and Met or Breached.
   const finalSla = slaFinalText(sla)
+  // The final layout only (F7): the actual turnaround and its variance against the target, worked out by the server.
+  const variance =
+    sla.actualDays !== undefined && sla.varianceDays !== undefined && sla.variancePercent !== undefined
+      ? { actual: sla.actualDays, days: sla.varianceDays, percent: sla.variancePercent }
+      : null
   return (
     <KeyValueCard
       title={text('title')}
       titleIcon={<Timer size={18} aria-hidden="true" />}
       rows={[
         { id: 'target', label: text('target'), value: text('days', { days: sla.targetWorkingDays }) },
-        {
-          id: 'elapsed',
-          label: text('elapsed'),
-          value: sla.elapsedDays !== null ? text('days', { days: formatDays(sla.elapsedDays) }) : remainingText(sla),
-        },
+        // Final layout: the actual turnaround and its variance replace Elapsed Time (the same number).
+        ...(variance
+          ? [
+              { id: 'actual', label: text('actual'), value: text('days', { days: formatDays(variance.actual) }) },
+              {
+                id: 'variance',
+                label: text('variance'),
+                value: (
+                  <DeltaIndicator
+                    value={text('varianceDays', {
+                      sign: variance.days > 0 ? '+' : variance.days < 0 ? '−' : '',
+                      days: formatDays(Math.abs(variance.days)),
+                    })}
+                    label={
+                      variance.days < 0
+                        ? text('faster', { percent: variance.percent })
+                        : variance.days > 0
+                          ? text('slower', { percent: variance.percent })
+                          : text('onTarget')
+                    }
+                    direction={variance.days < 0 ? 'better' : variance.days > 0 ? 'worse' : 'even'}
+                  />
+                ),
+              },
+            ]
+          : [
+              {
+                id: 'elapsed',
+                label: text('elapsed'),
+                value: sla.elapsedDays !== null ? text('days', { days: formatDays(sla.elapsedDays) }) : remainingText(sla),
+              },
+            ]),
         finalSla && sla.stoppedAt
           ? { id: 'stopped', label: text('stoppedAt'), value: <Moment at={sla.stoppedAt} /> }
           : { id: 'remaining', label: text('remaining'), value: remainingText(sla) },
