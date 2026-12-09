@@ -11,6 +11,7 @@ import {
   Download,
   FileText,
   Gauge,
+  ListChecks,
   Hourglass,
   Pencil,
   Printer,
@@ -18,6 +19,7 @@ import {
   Stethoscope,
   TriangleAlert,
   Upload,
+  UserCheck,
   X,
   XCircle,
 } from 'lucide-react'
@@ -39,12 +41,13 @@ import {
   REQUEST_ACTION_ORDER,
   isDraftReference,
   isRequestTab,
+  isRestrictedDocument,
   type DecisionResult,
   type RequestAction,
   type RequestDecision,
   type RequestDetail,
   type RequestTabId,
-  type StageDocument,
+  type ReadableStageDocument,
   type StageDocumentUploaded,
 } from '../types/requestDetail.ts'
 import { ConfirmScheduleDialog } from './ConfirmScheduleDialog.tsx'
@@ -100,6 +103,7 @@ export function RequestDetailPage({ id, tab, onOpenDraft, service = apiRequestDe
   const [done, setDone] = useState<Done | null>(null)
 
   // Approve, Reject and the scheduling actions open their dialogs; Edit, Escalate and Cancel are still "coming soon".
+  // TODO(examination): Check In and Update Progress open their dialogs in Module 5; until then "coming soon".
   const selectAction = (action: RequestAction) => {
     switch (action) {
       case 'approve':
@@ -128,10 +132,14 @@ export function RequestDetailPage({ id, tab, onOpenDraft, service = apiRequestDe
   }
   const onDecided = (result: DecisionResult) => finish({ kind: result.status === 'Rejected' ? 'rejected' : 'approved' })
   // The uploads a confirmation can be linked to: this request's clinic-scheduling documents, as the Overview shows them.
-  const confirmations: StageDocument[] =
+  const confirmations: ReadableStageDocument[] =
     overview.state.kind === 'loaded'
       ? overview.state.value.sections.flatMap((section) =>
-          section.type === 'stageDocuments' ? section.data.documents.filter((document) => document.stage === 'clinic-scheduling') : [],
+          section.type === 'stageDocuments'
+            ? section.data.documents.filter(
+                (document): document is ReadableStageDocument => !isRestrictedDocument(document) && document.stage === 'clinic-scheduling',
+              )
+            : [],
         )
       : []
   const printedAt = usePrintTime()
@@ -349,7 +357,9 @@ const ACTION_ICONS: Record<RequestAction, typeof Pencil> = {
   approve: Check,
   reject: X,
   'confirm-schedule': CalendarCheck,
+  'check-in': UserCheck,
   reschedule: CalendarClock,
+  'update-progress': ListChecks,
   'upload-document': Upload,
   escalate: TriangleAlert,
   cancel: XCircle,

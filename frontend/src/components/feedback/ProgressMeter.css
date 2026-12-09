@@ -1,0 +1,34 @@
+.progress-meter {
+  display: grid;
+  gap: 6px;
+}
+
+.progress-meter__track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--blue-100);
+  overflow: hidden;
+}
+
+.progress-meter__fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--blue-600);
+  transition: width 200ms ease;
+}
+
+.progress-meter__fill--complete {
+  background: var(--green-600);
+}
+
+.progress-meter__text {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-meter__fill {
+    transition: none;
+  }
+}

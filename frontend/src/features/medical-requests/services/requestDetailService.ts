@@ -1,13 +1,16 @@
 import type {
+  CheckInInput,
   ConfirmScheduleInput,
   ContentDisposition,
   DecisionResult,
+  ProgressInput,
   RequestDocumentType,
   RequestFrame,
   RequestOverview,
   RescheduleInput,
   ScheduleOptions,
   StageDocumentUploaded,
+  WaiveReason,
 } from '../types/requestDetail.ts'
 import { UPLOAD_TIMEOUT_MS, requestBlob, requestJson } from './http.ts'
 
@@ -53,6 +56,22 @@ export interface RequestDetailService {
    * upload's code), 'forbidden', 'not-found', or 'conflict' (code 'documents-closed').
    */
   uploadDocument(id: number, file: File, documentTypeId: number): Promise<StageDocumentUploaded>
+  /**
+   * Scheduled → InProgress (section 11.3): records the crew member's arrival at the clinic, on or after the
+   * appointment day. Same key rules as `approve`. Rejects with 'validation' (field errors on `checkedInAt`, or code
+   * 'idempotency-key'), 'forbidden', 'not-found', or 'conflict' (code 'not-scheduled', 'before-appointment',
+   * 'stale-version' or 'idempotency-key-reused').
+   */
+  checkIn(id: number, input: CheckInInput, idempotencyKey: string): Promise<DecisionResult>
+  /**
+   * Records the procedures' progress (stays InProgress). Nothing changed answers the same version. Rejects with
+   * 'validation' (field errors keyed `procedures[i].status`, `procedures[i].completedAt` or `procedures[i].reasonCode`,
+   * or code 'idempotency-key'), 'forbidden', 'not-found', or 'conflict' (code 'not-in-examination', 'stale-version',
+   * 'idempotency-key-reused' or 'procedure-not-on-request').
+   */
+  updateProgress(id: number, input: ProgressInput, idempotencyKey: string): Promise<DecisionResult>
+  /** The progress dialog's reasons for Waived; 'not-found' when the viewer can't open the request. */
+  waiveReasons(id: number, signal?: AbortSignal): Promise<WaiveReason[]>
 }
 
 export const apiRequestDetailService: RequestDetailService = {
@@ -76,4 +95,9 @@ export const apiRequestDetailService: RequestDetailService = {
     form.append('documentTypeId', String(documentTypeId))
     return requestJson<StageDocumentUploaded>(`/${id}/documents`, { method: 'POST', body: form, timeoutMs: UPLOAD_TIMEOUT_MS })
   },
+  checkIn: (id, input, idempotencyKey) =>
+    requestJson<DecisionResult>(`/${id}/check-in`, { method: 'POST', body: input, headers: { 'Idempotency-Key': idempotencyKey } }),
+  updateProgress: (id, input, idempotencyKey) =>
+    requestJson<DecisionResult>(`/${id}/progress`, { method: 'POST', body: input, headers: { 'Idempotency-Key': idempotencyKey } }),
+  waiveReasons: (id, signal) => requestJson<WaiveReason[]>(`/${id}/waive-reasons`, { signal }),
 }

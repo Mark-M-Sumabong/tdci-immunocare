@@ -25,7 +25,9 @@ export const requestDetailEn = {
     approve: 'Approve',
     reject: 'Reject',
     'confirm-schedule': 'Confirm Schedule',
+    'check-in': 'Check In',
     reschedule: 'Reschedule',
+    'update-progress': 'Update Progress',
     'upload-document': 'Upload Document',
     escalate: 'Escalate',
     cancel: 'Cancel Request',
@@ -173,6 +175,14 @@ export const requestDetailEn = {
           heading: 'Proceed to Medical Examination',
           description: 'Crew to attend the scheduled {{purpose}} at {{clinic}} on {{date}}, {{time}}.',
         },
+        'examination-in-progress': {
+          heading: 'Examination in progress',
+          description: '{{done}} of {{total}} tests complete at {{clinic}}.',
+        },
+        'awaiting-clinician-evaluation': {
+          heading: 'Awaiting Clinician Evaluation',
+          description: 'The medical officer reviews the reports and records the results.',
+        },
         'awaiting-results': {
           heading: 'Awaiting results',
           description: 'The clinic will upload the results after the examination.',
@@ -217,9 +227,17 @@ export const requestDetailEn = {
       listLabel: 'Documents of this request up to its current stage',
       none: 'No documents yet.',
       detail: '{{type}} · {{size}} · {{stage}}',
-      stage: { 'request-creation': 'Request creation', 'clinic-scheduling': 'Clinic scheduling' },
+      stage: {
+        'request-creation': 'Request creation',
+        'clinic-scheduling': 'Clinic scheduling',
+        'medical-examination': 'Medical examination',
+      },
       columns: { document: 'Document', status: 'Status', uploadedOn: 'Uploaded On', action: 'Action' },
       uploaded: 'Uploaded',
+      /** A clinical document the viewer may not open: only its type, stage and time are shown. */
+      restricted: 'Restricted',
+      restrictedDetail: 'Clinical document · {{stage}}',
+      restrictedNote: 'Only medical staff can open clinical documents.',
     },
     clinicSchedule: {
       title: 'Clinic Schedule Details',
@@ -232,6 +250,8 @@ export const requestDetailEn = {
       reference: 'Clinic Reference No.',
       confirmedOn: 'Confirmed On',
       confirmedBy: 'Confirmed By',
+      checkedInAt: 'Checked In On',
+      checkedInBy: 'Checked In By',
       status: 'Schedule Status',
       confirmed: 'Confirmed',
       rescheduled_one: 'Rescheduled once',
@@ -264,8 +284,15 @@ export const requestDetailEn = {
     },
     anApprover: 'an authorized approver',
   },
-  /** A procedure's status (S4); the Medical Examination task adds In Progress, Completed, Waived and Not Required. */
-  procedureStatus: { Scheduled: 'Scheduled', Pending: 'Pending' },
+  /** A procedure's status (S4, M4). */
+  procedureStatus: {
+    Pending: 'Pending',
+    Scheduled: 'Scheduled',
+    InProgress: 'In Progress',
+    Completed: 'Completed',
+    Waived: 'Waived',
+    NotRequired: 'Not Required',
+  },
   decision: {
     cancel: 'Cancel',
     required: 'required',

@@ -25,10 +25,17 @@ export function statusTone(status: MedicalRequestStatus): StatusTone {
   return TONES[status]
 }
 
-/** How a procedure's status is shown (S4): booked procedures in blue, the evaluation still to come in grey. */
+/**
+ * How a procedure's status is shown (S4, M4): booked in blue, under way in amber, done in green; waived, not required
+ * and the evaluation still to come in grey. The label always says which, so colour is never the only cue.
+ */
 const PROCEDURE_TONES: Record<ProcedureStatus, StatusTone> = {
-  Scheduled: 'info',
   Pending: 'neutral',
+  Scheduled: 'info',
+  InProgress: 'warning',
+  Completed: 'success',
+  Waived: 'neutral',
+  NotRequired: 'neutral',
 }
 
 /** The procedure status's label, e.g. Pending → "Pending". */

@@ -1389,3 +1389,26 @@ New 409 codes: `not-scheduled` (check-in), `before-appointment`, `not-in-examina
 - Results: 817 unit, 107 database and 303 integration tests passed. No model changes are pending.
 
 **Left for Module 4 onwards:** the frontend. The dev database still doesn't have the MedicalExamination migrations.
+
+### 11.8 Module 4: frontend shared building blocks (2026-12-09)
+
+**Built**
+- **Types** (`types/requestDetail.ts`), matching 11.3 and Module 3:
+  - The actions `check-in` and `update-progress`, ordered: Edit, Approve, Reject, Confirm Schedule, Check In, Reschedule, Update Progress, Upload Document, Escalate, Cancel.
+  - The Next Action keys `examination-in-progress` (with `done`, `total`, `clinic`) and `awaiting-clinician-evaluation`.
+  - The `InProgress` layout and the `examinationProgress` section (`{ procedures, done, total }`).
+  - Every procedure status (`Pending`, `Scheduled`, `InProgress`, `Completed`, `Waived`, `NotRequired`), the ones a person may set, `isFinishedProcedure()`, and a procedure's `completedAt` and `waiveReason`. The schedule gains `checkedInAt` and `checkedInBy`.
+  - `StageDocument` is now readable or restricted. A restricted one has only `documentType`, `stage`, `uploadedAt` and `restricted: true`; `isRestrictedDocument()` tells them apart. `DocumentStage` gains `medical-examination`, and a document type may be `clinical`.
+  - The inputs and problem codes of Check In, Update Progress and the waive reasons.
+- **Service:** `checkIn`, `updateProgress` (both with `Idempotency-Key`) and `waiveReasons`.
+- **Shared pieces:**
+  - `utils/zonedDateTime.ts`: a time on the clinic's clock, whatever the browser's zone. `toZonedInputValue` gives a `datetime-local` value, `fromZonedInputValue` gives the UTC instant the API takes, and `zonedDate` gives the clinic's date. Intl only. A time skipped by daylight saving moves forward; a repeated time takes the earlier one. Checked by hand for Asia/Manila and New York's spring gap and autumn overlap.
+  - `ProgressMeter`: "2 of 6 tests complete" with a bar, as a `progressbar` whose value text is the summary.
+  - `DocumentTable` rows may carry their own `icon`.
+- **Restricted rows** in Documents at this Stage: a lock, the type name, "Clinical document · Medical examination", a Restricted badge and "Only medical staff can open clinical documents." No View or Download, as the API sends no id. A confirmation can only be linked to a readable document.
+- **Texts:** the two actions, the two Next Actions, the stage, the restricted texts, every procedure status, and Checked In On and By.
+- **Procedure tones:** Pending, Waived and Not Required neutral, Scheduled info, In Progress warning, Completed success.
+
+**Not yet:** Check In and Update Progress still open "coming soon", and the Overview shows nothing for `examinationProgress`. Both come in Module 5.
+
+**Checks:** `npm run lint`, `npx tsc -b` and `npm run build` pass. The frontend has no test framework.

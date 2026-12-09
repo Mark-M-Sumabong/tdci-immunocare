@@ -8,6 +8,8 @@ export type DocumentTableRow = {
   fileName: string
   /** The file's type, for its icon: e.g. "application/pdf". */
   contentType: string
+  /** Replaces the file-type icon, e.g. a lock on a document the viewer may not open. */
+  icon?: ReactNode
   /** A second line under the name, e.g. the document type. */
   detail?: string
   /** The Status cell, e.g. a StatusBadge. */
@@ -52,7 +54,7 @@ export function DocumentTable({ caption, columns, rows, className }: DocumentTab
             <tr key={row.id}>
               <th scope="row" className="document-table__document">
                 <span className="document-table__file">
-                  <FileTypeIcon contentType={row.contentType} />
+                  {row.icon ?? <FileTypeIcon contentType={row.contentType} />}
                   <span className="document-table__text">
                     <span className="document-table__name">{row.fileName}</span>
                     {row.detail ? <span className="document-table__detail">{row.detail}</span> : null}

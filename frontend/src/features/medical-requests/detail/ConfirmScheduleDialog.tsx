@@ -6,7 +6,7 @@ import { InfoCallout } from '../../../components/feedback/InfoCallout.tsx'
 import { SelectField } from '../../../components/form/SelectField.tsx'
 import { TextField } from '../../../components/form/TextField.tsx'
 import type { RequestDetailService } from '../services/requestDetailService.ts'
-import type { DecisionResult, StageDocument } from '../types/requestDetail.ts'
+import type { DecisionResult, ReadableStageDocument } from '../types/requestDetail.ts'
 import {
   REFERENCE_MAX,
   REFERENCE_PATTERN,
@@ -27,7 +27,7 @@ type ConfirmScheduleDialogProps = {
   /** The frame's version; updated when the page reloads after a conflict. */
   version: number
   /** The request's clinic-scheduling uploads: one can be linked as the clinic's confirmation. */
-  confirmations: StageDocument[]
+  confirmations: ReadableStageDocument[]
   service: RequestDetailService
   onClose: () => void
   onConfirmed: (result: DecisionResult) => void

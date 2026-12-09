@@ -28,15 +28,27 @@ export function isRequestTab(value: string): value is RequestTabId {
   return (REQUEST_TABS as readonly string[]).includes(value)
 }
 
-export type RequestAction = 'edit' | 'approve' | 'reject' | 'confirm-schedule' | 'reschedule' | 'upload-document' | 'escalate' | 'cancel'
+export type RequestAction =
+  | 'edit'
+  | 'approve'
+  | 'reject'
+  | 'confirm-schedule'
+  | 'check-in'
+  | 'reschedule'
+  | 'update-progress'
+  | 'upload-document'
+  | 'escalate'
+  | 'cancel'
 
-/** The header's order (section 9.2, A4; S12). */
+/** The header's order (section 9.2, A4; S12; M13). */
 export const REQUEST_ACTION_ORDER: readonly RequestAction[] = [
   'edit',
   'approve',
   'reject',
   'confirm-schedule',
+  'check-in',
   'reschedule',
+  'update-progress',
   'upload-document',
   'escalate',
   'cancel',
@@ -44,6 +56,9 @@ export const REQUEST_ACTION_ORDER: readonly RequestAction[] = [
 
 /** The Clinic Scheduled stage's actions, each with its dialog (section 10). */
 export type ScheduleAction = 'confirm-schedule' | 'reschedule' | 'upload-document'
+
+/** The Medical Examination stage's actions, each with its dialog (section 11). */
+export type ExaminationAction = 'check-in' | 'update-progress'
 
 /** Approve or Reject: the decisions on a request waiting for approval (section 9.3). */
 export type RequestDecision = 'approve' | 'reject'
@@ -132,6 +147,8 @@ export type NextActionKey =
   | 'examination-scheduled'
   | 'proceed-to-examination'
   | 'awaiting-results'
+  | 'examination-in-progress'
+  | 'awaiting-clinician-evaluation'
   | 'clearance-review'
   | 'none'
   | 'request-rejected'
@@ -190,6 +207,10 @@ export type NextAction = {
     purpose?: string
     /** proceed-to-examination only: HH:mm on the clinic's clock. */
     startTime?: string
+    /** examination-in-progress only: procedures finished (M8). */
+    done?: number
+    /** examination-in-progress only: procedures to do, the evaluation not counted. */
+    total?: number
   }
   yourTurn: boolean
 }
@@ -224,10 +245,23 @@ export type SlaTurnaround = {
   dueDate: IsoDate | null
 }
 
-/** The workflow stage a document belongs to (A3, S6). */
-export type DocumentStage = 'request-creation' | 'clinic-scheduling'
+/** The workflow stage a document belongs to (A3, S6, M5). */
+export type DocumentStage = 'request-creation' | 'clinic-scheduling' | 'medical-examination'
 
-export type StageDocument = InitialDocument & { stage: DocumentStage; uploadedAt: string }
+/** A document the viewer can open. */
+export type ReadableStageDocument = InitialDocument & { stage: DocumentStage; uploadedAt: string; restricted?: false }
+
+/**
+ * A clinical document the viewer can't read (M6): only its type, stage and upload time. The server leaves out the
+ * id, file name, type of content and size, so there is nothing to open.
+ */
+export type RestrictedStageDocument = { documentType: string; stage: DocumentStage; uploadedAt: string; restricted: true }
+
+export type StageDocument = ReadableStageDocument | RestrictedStageDocument
+
+export function isRestrictedDocument(document: StageDocument): document is RestrictedStageDocument {
+  return document.restricted === true
+}
 
 /** The clinic's confirmed appointment (section 10.4). */
 export type ClinicScheduleDetails = {
@@ -243,15 +277,42 @@ export type ClinicScheduleDetails = {
   /** Null when that user no longer exists. */
   confirmedBy: string | null
   rescheduleCount: number
+  /** Only once checked in (M3). */
+  checkedInAt?: string
+  /** Who recorded the check-in; only once checked in. */
+  checkedInBy?: string
 }
 
 export type ProcedureKind = 'Examination' | 'Laboratory' | 'Imaging' | 'Diagnostic' | 'DrugTest' | 'Evaluation'
 
-/** A procedure of the request (S4): never a result. */
-export type ScheduledProcedure = { id: number; name: string; kind: ProcedureKind; conditional: boolean; status: ProcedureStatus }
+/** A procedure of the request (S4, M4): never a result. */
+export type ScheduledProcedure = {
+  id: number
+  name: string
+  kind: ProcedureKind
+  conditional: boolean
+  status: ProcedureStatus
+  /** Only for Completed. */
+  completedAt?: string
+  /** Only for Waived: the reason's name. */
+  waiveReason?: string
+}
 
-/** A procedure's status (S4). The Medical Examination task adds more. */
-export type ProcedureStatus = 'Scheduled' | 'Pending'
+/** A procedure's status (S4, M4). */
+export type ProcedureStatus = 'Pending' | 'Scheduled' | 'InProgress' | 'Completed' | 'Waived' | 'NotRequired'
+
+/** The statuses Update Progress can set (M4); Pending is the evaluation's until results are recorded. */
+export const SETTABLE_PROCEDURE_STATUSES = ['Scheduled', 'InProgress', 'Completed', 'Waived', 'NotRequired'] as const
+
+export type SettableProcedureStatus = (typeof SETTABLE_PROCEDURE_STATUSES)[number]
+
+/** Completed, Waived or Not Required: nothing left to do for it at the clinic (M8). */
+export function isFinishedProcedure(status: ProcedureStatus): boolean {
+  return status === 'Completed' || status === 'Waived' || status === 'NotRequired'
+}
+
+/** The examination's progress (M4, section 11.3): every procedure, and how many of the tests are finished. */
+export type ExaminationProgress = { procedures: ScheduledProcedure[]; done: number; total: number }
 
 export type RejectionDetails = {
   rejectedAt: string | null
@@ -275,10 +336,11 @@ export type OverviewSection =
   | { type: 'rejectionDetails'; data: RejectionDetails }
   | { type: 'clinicScheduleDetails'; data: ClinicScheduleDetails }
   | { type: 'scheduledProcedures'; data: { procedures: ScheduledProcedure[] } }
+  | { type: 'examinationProgress'; data: ExaminationProgress }
 
 export type OverviewSectionType = OverviewSection['type']
 
-export type OverviewLayout = 'PendingApproval' | 'Approved' | 'Rejected' | 'Scheduled'
+export type OverviewLayout = 'PendingApproval' | 'Approved' | 'Rejected' | 'Scheduled' | 'InProgress'
 
 /** GET /{id}/overview (section 9.2, A2): the status's layout and its sections, in order. */
 export type RequestOverview = { layout: OverviewLayout; sections: OverviewSection[] }
@@ -337,7 +399,8 @@ export type ScheduleOptions = {
   maxReschedules: number
 }
 
-export type RequestDocumentType = { id: number; code: string; name: string }
+/** `clinical` only when true (M6): such a document can't be read back without view-clinical-documents. */
+export type RequestDocumentType = { id: number; code: string; name: string; clinical?: true }
 
 /** POST /{id}/documents: 200. Never a storage key or a URL. */
 export type StageDocumentUploaded = {
@@ -349,5 +412,35 @@ export type StageDocumentUploaded = {
   stage: DocumentStage
   uploadedAt: string
 }
+
+
+// ---- The Medical Examination stage (section 11.3) ----
+
+/** POST /{id}/check-in. Leave `checkedInAt` out for now; otherwise not in the future nor before the appointment day. */
+export type CheckInInput = { version: number; checkedInAt: string | null }
+
+/** One procedure's new status. `completedAt` only for Completed (now when left out); `reasonCode` only for Waived. */
+export type ProcedureProgressInput = {
+  id: number
+  status: SettableProcedureStatus
+  completedAt: string | null
+  reasonCode: string | null
+}
+
+/** POST /{id}/progress. Only the procedures sent change, and only if something changed. */
+export type ProgressInput = { version: number; procedures: ProcedureProgressInput[] }
+
+/** GET /{id}/waive-reasons: the client's active reasons, in display order. */
+export type WaiveReason = { code: string; name: string }
+
+/** The problem codes of check-in and progress (section 11.7). */
+export type ExaminationProblemCode =
+  | 'idempotency-key'
+  | 'not-scheduled'
+  | 'before-appointment'
+  | 'not-in-examination'
+  | 'stale-version'
+  | 'idempotency-key-reused'
+  | 'procedure-not-on-request'
 
 export type { ContentDisposition }

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CalendarClock, Download, Eye, FileText, MapPin, Stethoscope, Upload } from 'lucide-react'
+import { CalendarClock, Download, Eye, FileText, Lock, MapPin, Stethoscope, Upload } from 'lucide-react'
 import { DetailPanel } from '../../../components/DetailPanel.tsx'
 import { Panel } from '../../../components/Panel.tsx'
 import { ContactLinks } from '../../../components/feedback/ContactLinks.tsx'
@@ -10,7 +10,7 @@ import { KeyValueCard, KeyValueList } from '../../../components/layout/KeyValueC
 import { formatDate, formatMoment, formatTime } from '../create/format.ts'
 import type { RequestDetailService } from '../services/requestDetailService.ts'
 import { procedureStatusLabel, procedureStatusTone } from '../statusConfig.ts'
-import type { ClinicScheduleDetails, ScheduledProcedure, StageDocument } from '../types/requestDetail.ts'
+import { isRestrictedDocument, type ClinicScheduleDetails, type ScheduledProcedure, type StageDocument } from '../types/requestDetail.ts'
 import { coverageLabel, dt } from './detailText.ts'
 import { useDocumentViewer } from './useDocumentViewer.tsx'
 
@@ -25,7 +25,11 @@ type StageDocumentsCardProps = {
   onUpload: () => void
 }
 
-/** Documents at this Stage as a table (S7): View and Download through the audited content endpoint. */
+/**
+ * Documents at this Stage as a table (S7): View and Download through the audited content endpoint. A clinical document
+ * the viewer may not open (M6) shows only its type, stage and time, with a lock and no buttons: the API sends no id or
+ * file name for it.
+ */
 export function StageDocumentsCard({ requestId, documents, service, canUpload, onUpload }: StageDocumentsCardProps) {
   const text = (key: string, options?: Record<string, unknown>) => dt(`overview.stageDocuments.${key}`, options)
   const fileText = (key: string, options?: Record<string, unknown>) => dt(`overview.documents.${key}`, options)
@@ -55,40 +59,53 @@ export function StageDocumentsCard({ requestId, documents, service, canUpload, o
             uploadedOn: text('columns.uploadedOn'),
             action: text('columns.action'),
           }}
-          rows={documents.map((document) => ({
-            id: document.id,
-            fileName: document.fileName,
-            contentType: document.contentType,
-            detail: text('detail', {
-              type: document.documentType,
-              size: formatFileSize(document.sizeBytes),
-              stage: text(`stage.${document.stage}`),
-            }),
-            status: <StatusBadge label={text('uploaded')} tone="success" />,
-            uploadedOn: <time dateTime={document.uploadedAt}>{formatMoment(document.uploadedAt)}</time>,
-            actions: (
-              <>
-                <button
-                  type="button"
-                  className="button button--small"
-                  onClick={() => viewer.view(document)}
-                  aria-label={fileText('view', { name: document.fileName })}
-                >
-                  <Eye size={14} aria-hidden="true" />
-                  {fileText('viewShort')}
-                </button>
-                <button
-                  type="button"
-                  className="button button--small"
-                  onClick={() => void viewer.download(document)}
-                  aria-label={fileText('download', { name: document.fileName })}
-                >
-                  <Download size={14} aria-hidden="true" />
-                  {fileText('downloadShort')}
-                </button>
-              </>
-            ),
-          }))}
+          rows={documents.map((document, index) =>
+            isRestrictedDocument(document)
+              ? {
+                  id: `restricted-${index}`,
+                  fileName: document.documentType,
+                  contentType: '',
+                  icon: <Lock size={18} className="document-table__restricted-icon" aria-hidden="true" />,
+                  detail: text('restrictedDetail', { stage: text(`stage.${document.stage}`) }),
+                  status: <StatusBadge label={text('restricted')} tone="neutral" />,
+                  uploadedOn: <time dateTime={document.uploadedAt}>{formatMoment(document.uploadedAt)}</time>,
+                  actions: <span className="document-table__note">{text('restrictedNote')}</span>,
+                }
+              : {
+                  id: document.id,
+                  fileName: document.fileName,
+                  contentType: document.contentType,
+                  detail: text('detail', {
+                    type: document.documentType,
+                    size: formatFileSize(document.sizeBytes),
+                    stage: text(`stage.${document.stage}`),
+                  }),
+                  status: <StatusBadge label={text('uploaded')} tone="success" />,
+                  uploadedOn: <time dateTime={document.uploadedAt}>{formatMoment(document.uploadedAt)}</time>,
+                  actions: (
+                    <>
+                      <button
+                        type="button"
+                        className="button button--small"
+                        onClick={() => viewer.view(document)}
+                        aria-label={fileText('view', { name: document.fileName })}
+                      >
+                        <Eye size={14} aria-hidden="true" />
+                        {fileText('viewShort')}
+                      </button>
+                      <button
+                        type="button"
+                        className="button button--small"
+                        onClick={() => void viewer.download(document)}
+                        aria-label={fileText('download', { name: document.fileName })}
+                      >
+                        <Download size={14} aria-hidden="true" />
+                        {fileText('downloadShort')}
+                      </button>
+                    </>
+                  ),
+                }
+          )}
         />
       )}
       {viewer.downloadError ? (

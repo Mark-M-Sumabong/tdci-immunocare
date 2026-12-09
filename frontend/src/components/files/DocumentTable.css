@@ -122,3 +122,13 @@
     display: none;
   }
 }
+
+.document-table__restricted-icon {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.document-table__note {
+  color: var(--muted);
+  font-size: 13px;
+}

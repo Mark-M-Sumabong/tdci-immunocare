@@ -156,6 +156,9 @@ function SectionCard({ section, requestId, service, actions, onAction }: Section
       return <ClinicScheduleDetailsCard schedule={section.data} />
     case 'scheduledProcedures':
       return <ScheduledProceduresCard procedures={section.data.procedures} />
+    case 'examinationProgress':
+      // TODO(examination): the Examination Progress card arrives in Module 5.
+      return null
   }
 }
 
