@@ -23,6 +23,10 @@ type FormDialogProps = {
   /** `danger` for a destructive or final decision, e.g. Reject. */
   tone?: 'primary' | 'danger'
   size?: 'default' | 'wide'
+  /** Blocks the submit button, e.g. until a ChecklistGate is met. Use `submitDescribedBy` to say why. */
+  submitDisabled?: boolean
+  /** The id of the text that explains a blocked submit button (e.g. a ChecklistGate's summary). */
+  submitDescribedBy?: string
 }
 
 /**
@@ -43,12 +47,14 @@ export function FormDialog({
   error,
   tone = 'primary',
   size,
+  submitDisabled = false,
+  submitDescribedBy,
 }: FormDialogProps) {
   const formId = useId()
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!busy) {
+    if (!busy && !submitDisabled) {
       onSubmit()
     }
   }
@@ -71,8 +77,9 @@ export function FormDialog({
             type="submit"
             form={formId}
             className={`button ${tone === 'danger' ? 'button--danger' : 'button--primary'}`}
-            disabled={busy}
+            disabled={busy || submitDisabled}
             aria-busy={busy || undefined}
+            aria-describedby={submitDescribedBy}
           >
             {busy ? <LoaderCircle className="form-dialog__spinner" size={16} aria-hidden="true" /> : null}
             {busy ? <span aria-hidden="true">{submitLabel}</span> : submitLabel}

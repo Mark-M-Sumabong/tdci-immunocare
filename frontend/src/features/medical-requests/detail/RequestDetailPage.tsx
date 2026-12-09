@@ -58,6 +58,7 @@ import {
 import { CheckInDialog } from './CheckInDialog.tsx'
 import { ConfirmScheduleDialog } from './ConfirmScheduleDialog.tsx'
 import { DecisionDialog } from './DecisionDialog.tsx'
+import { FinalizeDialog } from './FinalizeDialog.tsx'
 import { dt, milestoneLabel, remainingText, slaFinalText, slaLabel, slaTone } from './detailText.ts'
 import { OverviewTab } from './OverviewTab.tsx'
 import { RecordResultsDialog } from './RecordResultsDialog.tsx'
@@ -112,6 +113,9 @@ export function RequestDetailPage({ id, tab, onOpenDraft, onCreateRequest, servi
   const [scheduling, setScheduling] = useState<SchedulingDialog | null>(null)
   const [examining, setExamining] = useState<ExaminationAction | null>(null)
   const [recording, setRecording] = useState(false)
+  const [finalizing, setFinalizing] = useState(false)
+  // Upload Document opened from the Finalize dialog's checklist: the type to choose, and Finalize opens again after.
+  const [uploadFor, setUploadFor] = useState<string | null>(null)
   const [done, setDone] = useState<Done | null>(null)
 
   // Approve, Reject, the scheduling, the examination and the results actions open their dialogs; Edit, Escalate and
@@ -142,6 +146,13 @@ export function RequestDetailPage({ id, tab, onOpenDraft, onCreateRequest, servi
         }
         setRecording(true)
         break
+      case 'finalize':
+        // Needs the Overview's Valid Until for the summary, as Record Results needs its documents.
+        if (activeTab !== 'overview') {
+          navigate(appPaths.request(id))
+        }
+        setFinalizing(true)
+        break
       default:
         setComingSoon(action)
     }
@@ -156,8 +167,22 @@ export function RequestDetailPage({ id, tab, onOpenDraft, onCreateRequest, servi
     setScheduling(null)
     setExamining(null)
     setRecording(false)
+    setFinalizing(false)
+    setUploadFor(null)
     setDone(next)
     reload()
+  }
+  // From the Finalize checklist: upload the missing type, then back to Finalize, which reads the checklist again.
+  const uploadMissing = (documentTypeCode: string) => {
+    setFinalizing(false)
+    setUploadFor(documentTypeCode)
+    setScheduling('upload-document')
+  }
+  const backToFinalize = () => {
+    setScheduling(null)
+    setUploadFor(null)
+    reload()
+    setFinalizing(true)
   }
   const onDecided = (result: DecisionResult) => finish({ kind: result.status === 'Rejected' ? 'rejected' : 'approved' })
   // The uploads a confirmation can be linked to: this request's clinic-scheduling documents, as the Overview shows them.
@@ -180,11 +205,16 @@ export function RequestDetailPage({ id, tab, onOpenDraft, onCreateRequest, servi
   // What Record Results chooses the final documents from: every document the viewer can open, at any stage.
   const stageDocuments = loadedSections.flatMap((section) => (section.type === 'stageDocuments' ? section.data.documents : []))
   const readableDocuments = stageDocuments.filter((document): document is ReadableStageDocument => !isRestrictedDocument(document))
+  // What Finalize shows as Valid Until: the Results & Clearance card's, when the viewer may see it.
+  const validUntil =
+    loadedSections.flatMap((section) => (section.type === 'resultsClearanceDetails' && section.data.validUntil ? [section.data.validUntil] : []))[0] ??
+    null
   const printedAt = usePrintTime()
 
+  // A finalized request: "My Requests / Fit-to-Work / Final" (F10).
   const breadcrumbs = [
     { id: 'my-requests', label: dt('breadcrumbs.myRequests'), href: appPaths.myRequests },
-    { id: 'current', label: dt('breadcrumbs.current') },
+    { id: 'current', label: detail && isFinalized(detail) ? dt('breadcrumbs.final') : dt('breadcrumbs.current') },
   ]
 
   return (
@@ -322,10 +352,10 @@ export function RequestDetailPage({ id, tab, onOpenDraft, onCreateRequest, servi
           requestId={id}
           requestNumber={detail.requestNumber}
           // At the Medical Examination stage it is mostly the clinic's report that is uploaded (M5).
-          preferredTypeCode={detail.status === 'InProgress' ? 'MEDICAL_EXAM_REPORT' : undefined}
+          preferredTypeCode={uploadFor ?? (detail.status === 'InProgress' ? 'MEDICAL_EXAM_REPORT' : undefined)}
           service={service}
-          onClose={() => setScheduling(null)}
-          onUploaded={(document) => finish({ kind: 'uploaded', document })}
+          onClose={uploadFor ? backToFinalize : () => setScheduling(null)}
+          onUploaded={(document) => (uploadFor ? backToFinalize() : finish({ kind: 'uploaded', document }))}
           onChanged={reload}
         />
       ) : null}
@@ -375,6 +405,22 @@ export function RequestDetailPage({ id, tab, onOpenDraft, onCreateRequest, servi
         />
       ) : null}
 
+      {finalizing && detail ? (
+        <FinalizeDialog
+          requestId={id}
+          requestNumber={detail.requestNumber}
+          version={detail.version}
+          crewName={detail.crew.displayName}
+          outcome={detail.outcome}
+          validUntil={validUntil}
+          service={service}
+          onUpload={detail.allowedActions.includes('upload-document') ? uploadMissing : undefined}
+          onClose={() => setFinalizing(false)}
+          onFinalized={(_, team) => finish({ kind: 'finalized', team })}
+          onChanged={reload}
+        />
+      ) : null}
+
       {comingSoon ? (
         <Dialog
           title={dt('actions.comingSoonTitle', { action: dt(`actions.${comingSoon}`) })}
@@ -398,6 +444,7 @@ type SchedulingDialog = Extract<RequestAction, 'confirm-schedule' | 'reschedule'
 type Done =
   | { kind: 'approved' | 'rejected' | 'confirmed' | 'rescheduled' | 'checkedIn' | 'progressUpdated' | 'resultsRecorded' }
   | { kind: 'uploaded'; document: StageDocumentUploaded }
+  | { kind: 'finalized'; team: string }
 
 function doneText(done: Done, part: 'title' | 'message'): string {
   switch (done.kind) {
@@ -406,6 +453,8 @@ function doneText(done: Done, part: 'title' | 'message'): string {
       return dt(`decision.done.${done.kind}.${part}`)
     case 'uploaded':
       return dt(`scheduling.done.uploaded.${part}`, { name: done.document.fileName })
+    case 'finalized':
+      return dt(`scheduling.done.finalized.${part}`, { team: done.team })
     default:
       return dt(`scheduling.done.${done.kind}.${part}`)
   }
@@ -451,6 +500,11 @@ function HeaderMeta({ detail }: { detail: RequestDetail }) {
  * The status badge's colour. A finalized request keeps the label "Fit-to-Work / Final" for every viewer; its colour
  * follows the outcome only for viewers who may see it (F1), others get the status's own green.
  */
+/** Completed through Finalize & Release (F10): older Completed requests keep today's frame. */
+function isFinalized(detail: RequestDetail): boolean {
+  return detail.finalized === true
+}
+
 function headerStatusTone(detail: RequestDetail) {
   const final = detail.status === 'Completed' && detail.outcome ? finalStatusOf(detail.outcome.clearance) : null
   return final ? finalStatusTone(final) : statusTone(detail.status)
@@ -474,8 +528,7 @@ const ACTION_ICONS: Record<RequestAction, typeof Pencil> = {
 /**
  * The viewer's allowed actions, in a fixed order (section 9.2, A4). Approve, Reject, Confirm Schedule, Check In,
  * Reschedule, Update Progress and Upload Document open their dialogs.
- * Record Results & Clearance opens its dialog too.
- * TODO(finalize-dialog): Finalize & Release opens "coming soon" until its dialog is built (Module 5).
+ * Record Results & Clearance and Finalize & Release open their dialogs too.
  * TODO(actions): Edit, Escalate and Cancel open "coming soon" until their flows are built.
  */
 function HeaderActions({ actions, onSelect }: { actions: RequestAction[]; onSelect: (action: RequestAction) => void }) {
@@ -537,8 +590,17 @@ function RequestSummary({ detail }: { detail: RequestDetail }) {
       value: <StatusBadge label={slaLabel(sla.status)} tone={slaTone(sla.status)} />,
       icon: <Gauge size={18} />,
     },
-    // Once the recorded results stopped the clock (R6), the final result instead of the countdown.
-    finalSla
+    // A finalized request: Remaining reads Completed, with the final turnaround under it (F10). Otherwise, once the
+    // recorded results stopped the clock (R6), the final result instead of the countdown.
+    isFinalized(detail)
+      ? {
+          id: 'remaining',
+          label: dt('summary.remaining'),
+          value: dt('summary.completed'),
+          secondary: finalSla ?? undefined,
+          icon: <Hourglass size={18} />,
+        }
+      : finalSla
       ? {
           id: 'remaining',
           label: dt('summary.turnaround'),
@@ -562,6 +624,9 @@ function RequestSummary({ detail }: { detail: RequestDetail }) {
     state: milestone.state,
     detail: milestone.actualAt ? (
       <>
+        {milestone.key === 'fit-to-work' && isFinalized(detail) ? (
+          <span className="request-detail__tracker-outcome">{dt('tracker.finalized')}</span>
+        ) : null}
         {milestone.key === 'results-clearance' && detail.outcome ? (
           <span className="request-detail__tracker-outcome">
             {dt('tracker.outcome', { clearance: clearanceLabel(detail.outcome.clearance) })}

@@ -166,6 +166,9 @@ const CONFLICT_MESSAGES: Record<string, string> = {
   'documents-closed': 'problems.documentsClosed',
   'before-appointment': 'problems.beforeAppointment',
   'tests-unfinished': 'problems.testsUnfinished',
+  'request-closed': 'problems.requestClosed',
+  'results-pending': 'problems.resultsPending',
+  'final-documents-missing': 'problems.finalDocumentsMissing',
 }
 
 /** A failed confirm, reschedule, upload, check-in, progress update or results recording, as its dialog shows it. Only `fields` are shown at their field. */
@@ -208,7 +211,12 @@ export function classifyCommandProblem(error: unknown, fields: readonly string[]
       if (known) {
         return outcome(st(known), {
           slotTaken: error.code === 'slot-taken',
-          changed: error.code === 'documents-closed' || error.code === 'tests-unfinished',
+          changed:
+            error.code === 'documents-closed' ||
+            error.code === 'tests-unfinished' ||
+            error.code === 'request-closed' ||
+            error.code === 'results-pending' ||
+            error.code === 'final-documents-missing',
         })
       }
       // not-approved, not-scheduled, not-in-examination, procedure-not-on-request, stale-version, idempotency-key-reused.

@@ -507,3 +507,11 @@
 .results-form__problem p {
   margin: 0;
 }
+
+/* Finalize & Release (section 13): the dialog's section headings. */
+.finalize-dialog__heading {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--navy-800);
+}

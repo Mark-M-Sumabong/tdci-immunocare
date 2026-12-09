@@ -24,9 +24,12 @@ type ChecklistGateProps = {
   label: string
   /**
    * The gated control, e.g. the dialog's submit button: give it `disabled={!ready}` and
-   * `aria-describedby={describedBy}`, so a blocked button says why.
+   * `aria-describedby={describedBy}`, so a blocked button says why. Leave it out when the control lives elsewhere
+   * (e.g. a FormDialog's own submit button): then pass `summaryId` and point the control at it.
    */
-  children: (ready: boolean, describedBy: string) => ReactNode
+  children?: (ready: boolean, describedBy: string) => ReactNode
+  /** The summary's id, for a gated control rendered elsewhere; generated when left out. */
+  summaryId?: string
   className?: string
 }
 
@@ -36,8 +39,9 @@ type ChecklistGateProps = {
  * read out as text; the summary is a polite live region, so a requirement met in place is announced. Knows nothing
  * about what is required.
  */
-export function ChecklistGate({ requirements, statusText, summary, label, children, className }: ChecklistGateProps) {
-  const summaryId = useId()
+export function ChecklistGate({ requirements, statusText, summary, label, children, summaryId: givenId, className }: ChecklistGateProps) {
+  const generatedId = useId()
+  const summaryId = givenId ?? generatedId
   const missing = requirements.filter((requirement) => !requirement.met).length
   const items: StatusChecklistItem[] = requirements.map((requirement) => ({
     id: requirement.id,
@@ -53,7 +57,7 @@ export function ChecklistGate({ requirements, statusText, summary, label, childr
       <p id={summaryId} className={`checklist-gate__summary checklist-gate__summary--${missing === 0 ? 'ready' : 'blocked'}`} aria-live="polite">
         {summary(missing)}
       </p>
-      {children(missing === 0, summaryId)}
+      {children?.(missing === 0, summaryId)}
     </div>
   )
 }

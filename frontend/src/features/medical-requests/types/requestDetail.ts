@@ -128,6 +128,8 @@ export type RequestDetail = {
   outcome?: ResultsOutcome
   /** Completed, Rejected or Cancelled: read-only, no actions (F2). Absent otherwise. */
   closed?: true
+  /** Completed through Finalize & Release (F10); older Completed requests don't have it. Absent otherwise. */
+  finalized?: true
 }
 
 // ---- Results & Clearance (section 12) ----

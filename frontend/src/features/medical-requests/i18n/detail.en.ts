@@ -6,7 +6,7 @@
 export const requestDetailEn = {
   title: 'Request Full Details',
   breadcrumbLabel: 'Breadcrumb',
-  breadcrumbs: { myRequests: 'My Requests', current: 'Request Details' },
+  breadcrumbs: { myRequests: 'My Requests', current: 'Request Details', final: 'Fit-to-Work / Final' },
   copy: 'Copy request ID {{number}}',
   copied: 'Copied',
   copyFailed: 'Couldn’t copy. Select the ID and copy it.',
@@ -65,6 +65,8 @@ export const requestDetailEn = {
     metDays: 'Met – {{days}} days',
     breachedDays: 'Breached – {{days}} days over',
     stoppedOn: 'Stopped {{date}}',
+    /** A finalized request (F10): Remaining reads Completed. */
+    completed: 'Completed',
   },
   tracker: {
     label: 'Request progress',
@@ -72,6 +74,8 @@ export const requestDetailEn = {
     expected: 'Expected {{date}}',
     /** Results & Clearance once recorded, for a viewer who may see the outcome (R9). */
     outcome: 'Completed – {{clearance}}',
+    /** Fit-to-Work / Final once finalized (F10). */
+    finalized: 'Completed',
   },
   sla: {
     NotStarted: 'Not Started',
@@ -378,9 +382,28 @@ export const requestDetailEn = {
       downloadClearance: 'Download Clearance',
       noCertificate: 'No clearance certificate is linked.',
     },
+    /** The Fit-to-Work / Final Details card (section 13.3). */
+    finalDetails: {
+      title: 'Fit-to-Work / Final Details',
+      finalStatus: 'Final Status',
+      clearanceType: 'Clearance Type',
+      clearedOn: 'Cleared On',
+      validUntil: 'Valid Until',
+      readiness: 'Deployment Readiness',
+      disposition: 'Disposition',
+      nextStep: 'Next Step',
+      finalizedOn: 'Finalized On',
+      finalizedBy: 'Finalized By',
+      closingNote: 'Closing Note',
+      viewCertificate: 'View Certificate',
+      outcomeRestricted: 'The outcome is shown to authorized users only.',
+    },
+    /** The final layout's documents card: the stage documents' data under its own title (F10). */
+    finalDocuments: { title: 'Documents (Final Stage)' },
     /** The Medical Examination Results card (section 12.3): coded results only, never values. */
     examinationResults: {
       title: 'Medical Examination Results',
+      summaryTitle: 'Medical Examination Summary',
       listLabel: 'Tests and their results',
       columns: { test: 'Test', result: 'Result', status: 'Status' },
       overall: 'Overall result',
@@ -574,6 +597,9 @@ export const requestDetailEn = {
       documentsClosed: 'This request doesn’t take documents at its current stage.',
       beforeAppointment: 'The crew member can be checked in from the appointment day on, on the clinic’s clock.',
       testsUnfinished: 'Every test must be completed, waived or not required first. The page now shows the latest progress.',
+      requestClosed: 'This request is closed, so it can’t be changed. The page now shows its latest state.',
+      resultsPending: 'A request pending further evaluation can’t be finalized. The page now shows its latest state.',
+      finalDocumentsMissing: 'A required final document is missing. Upload it, then finalize.',
     },
     done: {
       confirmed: { title: 'Schedule confirmed', message: 'The crew member can now attend the appointment.' },
@@ -676,6 +702,42 @@ export const requestDetailEn = {
     fixErrors: 'Check the highlighted fields.',
     submit: 'Record Results',
     busy: 'Recording…',
+  },
+  /** Finalize & Release to Deployment (section 13). */
+  finalize: {
+    title: 'Finalize & release {{number}}',
+    description:
+      'Close the request and release the crew member to deployment. Check the summary and the required final documents first: a finalized request can’t be changed.',
+    loading: 'Loading the final checklist…',
+    loadFailed: 'The final checklist could not be loaded: {{message}}',
+    retry: 'Try again',
+    summary: 'Summary',
+    crew: 'Crew member',
+    outcome: 'Outcome',
+    finalStatus: 'Final status',
+    validUntil: 'Valid until',
+    receivingTeam: 'Released to',
+    documents: 'Required final documents',
+    noRequirements: 'No final documents are required for this request.',
+    requirementMet: 'Uploaded as a final document',
+    requirementMissing: 'Not uploaded as a final document yet',
+    met: 'present',
+    missing: 'missing',
+    ready: 'All required final documents are present.',
+    blocked_one: '{{count}} required document is missing. Upload it to finalize.',
+    blocked_other: '{{count}} required documents are missing. Upload them to finalize.',
+    upload: 'Upload',
+    uploadFor: 'Upload {{type}}',
+    disposition: 'Reason / disposition',
+    dispositionPlaceholder: 'Choose a reason',
+    dispositionHint: 'Why the crew member leaves the process. No medical details.',
+    dispositionRequired: 'Choose a reason for a Not Cleared outcome.',
+    closingNote: 'Closing note (optional)',
+    closingNoteHint: 'Visible to everyone who can open the request. Don’t enter diagnoses or other medical details.',
+    readOnly: 'Finalizing completes the request and releases it to {{team}}. Afterwards it is read-only.',
+    fixErrors: 'Check the highlighted fields.',
+    submit: 'Finalize & Release',
+    busy: 'Finalizing…',
   },
   printed: 'Printed {{time}} from ImmunoCare. Contains personal medical information: keep it confidential.',
   footer: {

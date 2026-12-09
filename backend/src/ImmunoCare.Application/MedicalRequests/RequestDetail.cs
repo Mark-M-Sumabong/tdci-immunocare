@@ -234,7 +234,8 @@ public sealed record RequestDetailView(
     IReadOnlyList<string> VisibleTabs,
     uint Version,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] OutcomeView? Outcome = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Closed = false);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Closed = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Finalized = false);
 
 /// <summary>A draft's answer: only enough for the client to open it in the wizard.</summary>
 public sealed record DraftReferenceView(
@@ -446,7 +447,8 @@ public static class RequestDetailBuilder
             RequestDetailTabs.Visible(viewer),
             data.Version,
             data.Results is { } results && ClearanceAccess.CanSeeOutcome(viewer) ? new OutcomeView(results.MedicalResult, results.Clearance) : null,
-            Closed: MedicalRequest.IsClosed(data.Stage));
+            Closed: MedicalRequest.IsClosed(data.Stage),
+            Finalized: data.Finalization is not null);
     }
 
     /// <summary>What the scheduling and examination actions depend on (S12, M13).</summary>

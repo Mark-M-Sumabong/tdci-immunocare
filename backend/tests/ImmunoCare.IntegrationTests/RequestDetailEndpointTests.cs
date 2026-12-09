@@ -530,6 +530,7 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
         var body = await Body(await clearance.GetAsync($"{Base}/{FinalId}/overview"));
 
         Assert.True(frame.GetProperty("closed").GetBoolean());
+        Assert.True(frame.GetProperty("finalized").GetBoolean());
         Assert.Empty(frame.GetProperty("allowedActions").EnumerateArray());
         Assert.Equal(OverviewLayouts.FitToWorkFinal, body.GetProperty("layout").GetString());
         var details = Section(body, OverviewSectionTypes.FinalDetails);

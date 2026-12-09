@@ -320,6 +320,7 @@ public sealed class FitToWorkFinalOverviewTests
 
         Assert.Empty(detail.AllowedActions);
         Assert.True(detail.Closed);
+        Assert.True(detail.Finalized);
         Assert.Equal(new OutcomeView(MedicalResult.FitToWork, MedicalClearance.Cleared), detail.Outcome);
     }
 
@@ -333,5 +334,16 @@ public sealed class FitToWorkFinalOverviewTests
 
         Assert.Equal(closed, detail.Closed);
         Assert.Equal(closed, JsonNode.Parse(JsonSerializer.Serialize(detail, Web))!.AsObject().ContainsKey("closed"));
+        Assert.False(JsonNode.Parse(JsonSerializer.Serialize(detail, Web))!.AsObject().ContainsKey("finalized"));
+    }
+
+    [Fact]
+    public void AnOlderCompletedRequest_IsClosed_ButNotFinalized()
+    {
+        var older = Finalized() with { Finalization = null };
+
+        var detail = RequestDetailBuilder.Detail(older, NoAccess, Calendar, FinalizedAt.AddHours(1));
+
+        Assert.Equal((true, false), (detail.Closed, detail.Finalized));
     }
 }

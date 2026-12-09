@@ -8,6 +8,7 @@ import type { RequestDetailService } from '../services/requestDetailService.ts'
 import {
   clearanceLabel,
   clearanceTone,
+  finalResultStatusLabel,
   medicalResultLabel,
   medicalResultTone,
   procedureStatusLabel,
@@ -170,12 +171,12 @@ function resultText(result: ExaminationResult): string {
 /**
  * Medical Examination Results: each test's coded result and Cleared or Flagged, never a value (R4). Waived and Not
  * Required tests show that status instead. Without clinical access the server sends only `restricted`, and the card
- * says so (R3).
+ * says so (R3). `final`: the Medical Examination Summary of a finalized request, where Cleared reads Passed (F12).
  */
-export function ExaminationResultsCard({ results }: { results: ExaminationResults }) {
+export function ExaminationResultsCard({ results, final = false }: { results: ExaminationResults; final?: boolean }) {
   const text = (key: string) => dt(`overview.examinationResults.${key}`)
   return (
-    <Panel title={text('title')} icon={<ClipboardCheck size={18} aria-hidden="true" />}>
+    <Panel title={final ? text('summaryTitle') : text('title')} icon={<ClipboardCheck size={18} aria-hidden="true" />}>
       {isRestrictedResults(results) ? (
         <p className="results-card__restricted">
           <Lock size={16} aria-hidden="true" />
@@ -194,7 +195,10 @@ export function ExaminationResultsCard({ results }: { results: ExaminationResult
                 </span>
               </span>
               {result.status === 'Completed' && result.resultStatus ? (
-                <StatusBadge label={resultStatusLabel(result.resultStatus)} tone={resultStatusTone(result.resultStatus)} />
+                <StatusBadge
+                  label={final ? finalResultStatusLabel(result.resultStatus) : resultStatusLabel(result.resultStatus)}
+                  tone={resultStatusTone(result.resultStatus)}
+                />
               ) : (
                 <StatusBadge label={procedureStatusLabel(result.status)} tone={procedureStatusTone(result.status)} />
               )}

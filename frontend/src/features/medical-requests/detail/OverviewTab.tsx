@@ -65,6 +65,7 @@ import {
   slaTone,
 } from './detailText.ts'
 import { ExaminationProgressCard } from './examinationCards.tsx'
+import { FinalDetailsCard } from './finalCards.tsx'
 import { ExaminationResultsCard, ResultsClearanceDetailsCard } from './resultsCards.tsx'
 import { ClinicScheduleDetailsCard, ScheduledProceduresCard, StageDocumentsCard } from './scheduledCards.tsx'
 import { useDocumentViewer } from './useDocumentViewer.tsx'
@@ -116,7 +117,7 @@ export function OverviewTab({ requestId, state, onRetry, service, actions, onAct
 
   // The readable stage documents, for the cards that open one (the clearance certificate).
   const documents = state.value.sections.flatMap((section) =>
-    section.type === 'stageDocuments'
+    section.type === 'stageDocuments' || section.type === 'finalDocuments'
       ? section.data.documents.filter((document): document is ReadableStageDocument => !isRestrictedDocument(document))
       : [],
   )
@@ -195,11 +196,22 @@ function SectionCard({ section, documents, requestId, service, actions, onAction
       return <ResultsClearanceDetailsCard requestId={requestId} details={section.data} documents={documents} service={service} />
     case 'examinationResults':
       return <ExaminationResultsCard results={section.data} />
-    // TODO(final-sections): the Fit-to-Work / Final cards come with the completed-request design (Module 5).
     case 'finalDetails':
+      return <FinalDetailsCard requestId={requestId} details={section.data} documents={documents} service={service} />
     case 'examinationSummary':
+      return <ExaminationResultsCard results={section.data} final />
     case 'finalDocuments':
-      return null
+      // A closed request takes no uploads (F2); the frame then offers no upload-document anyway.
+      return (
+        <StageDocumentsCard
+          requestId={requestId}
+          documents={section.data.documents}
+          service={service}
+          canUpload={actions.includes('upload-document')}
+          onUpload={() => onAction('upload-document')}
+          title={dt('overview.finalDocuments.title')}
+        />
+      )
   }
 }
 

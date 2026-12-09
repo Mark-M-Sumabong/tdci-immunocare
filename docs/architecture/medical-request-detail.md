@@ -2193,3 +2193,40 @@ Totals: 1017 unit, 313 integration and 123 database tests pass; `has-pending-mod
 - **Texts:** all of the above, plus the success banner for Module 5.
 
 **Checks:** `npm run lint`, `npx tsc -b` and `npm run build` pass. Existing pages are unchanged: the new fields and sections are optional or new.
+
+### 13.9 Module 5: frontend final sections and the Finalize dialog (2026-12-10)
+
+Built from the brief's written description of the completed-request mockup (the image itself wasn't available in the repository).
+
+**Built**
+- **Fit-to-Work / Final Details** (`detail/finalCards.tsx`):
+  - with outcome access: Final Status and Deployment Readiness badges (Expired as the server reads it), Clearance Type, Cleared On, Valid Until with its period, and the disposition for Not Cleared;
+  - for every viewer: Next Step (the receiving team), Finalized On and By, and the closing note;
+  - Download Clearance and View Certificate (the audited preview) when the certificate is readable;
+  - without outcome access: "The outcome is shown to authorized users only".
+- **Medical Examination Summary:** `ExaminationResultsCard` with `final`: its own title, and Cleared tests read **Passed** (F12). Without clinical access it shows the restricted placeholder, as before.
+- **Documents (Final Stage):** `StageDocumentsCard` with a `title`. Its upload button follows the frame's actions, so a closed request has none.
+- **Finalize & Release** (`detail/FinalizeDialog.tsx`):
+  - a read-only summary: crew member, outcome, final status, Valid Until, released to;
+  - the required final documents as a `ChecklistGate`. A missing one blocks the submit button, which is described by the gate's summary;
+  - each missing document offers **Upload**: the page closes the dialog, opens Upload Document with that type chosen, and opens Finalize again afterwards (also on cancel), which reads the checklist again. This avoids stacking two dialogs;
+  - the disposition reason (required) for Not Cleared only;
+  - the optional closing note with the "no medical details" hint;
+  - a warning that the request becomes read-only;
+  - same key rules as the other dialogs. `final-documents-missing`, `results-pending` and `request-closed` reload the checklist and the page.
+  - On success the banner says "Request finalized … released to {team}" and the page reloads in the final layout.
+- **Frame of a finalized request (F10):**
+  - breadcrumb "My Requests / Fit-to-Work / Final";
+  - the Closed indicator (Module 4);
+  - the tracker's Fit-to-Work / Final step says "Completed";
+  - the summary strip's Remaining reads "Completed", with Met / Breached under it.
+- **Server:** the frame gains `finalized` (sent only when true), because a seeded Completed request also reaches the Fit-to-Work / Final milestone in its history. Older Completed requests keep today's frame.
+- **Shared pieces:**
+  - `FormDialog` has `submitDisabled` and `submitDescribedBy`;
+  - `ChecklistGate` can take a `summaryId` and no children, for a control rendered elsewhere;
+  - the conflict messages cover the new codes.
+
+**Checks:**
+- `npm run lint`, `npx tsc -b` and `npm run build` pass.
+- 1018 unit tests (one new: an older Completed request is closed but not finalized) and 331 integration tests pass. The detail endpoint test also checks `finalized`.
+- **Not yet checked in a browser.** It needs a user with `medical-requests.finalize`, which no role has except Administrator, and a request in Results & Clearance. This is part of Module 6's walkthrough.

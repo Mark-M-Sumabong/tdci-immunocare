@@ -23,6 +23,8 @@ type StageDocumentsCardProps = {
   /** The viewer may upload a document now (the frame's `upload-document`). */
   canUpload: boolean
   onUpload: () => void
+  /** Replaces "Documents at this Stage", e.g. "Documents (Final Stage)" (F10). */
+  title?: string
 }
 
 /**
@@ -30,14 +32,14 @@ type StageDocumentsCardProps = {
  * clearance document the viewer may not open (M6, R3) shows only its type, stage and time, with a lock and no buttons:
  * the API sends no id or file name for it. The results' final documents are marked Final (R12).
  */
-export function StageDocumentsCard({ requestId, documents, service, canUpload, onUpload }: StageDocumentsCardProps) {
+export function StageDocumentsCard({ requestId, documents, service, canUpload, onUpload, title }: StageDocumentsCardProps) {
   const text = (key: string, options?: Record<string, unknown>) => dt(`overview.stageDocuments.${key}`, options)
   const fileText = (key: string, options?: Record<string, unknown>) => dt(`overview.documents.${key}`, options)
   const viewer = useDocumentViewer(requestId, service)
 
   return (
     <Panel
-      title={text('title')}
+      title={title ?? text('title')}
       icon={<FileText size={18} aria-hidden="true" />}
       action={
         canUpload ? (
