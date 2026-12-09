@@ -58,6 +58,19 @@ internal sealed class MedicalRequestConfiguration : IEntityTypeConfiguration<Med
             .HasPrincipalKey(r => new { r.ClientId, r.Id })
             .OnDelete(DeleteBehavior.Restrict);
 
+        // The Results & Clearance stage (section 12): the history and the final documents. The restriction summary is
+        // health data: TODO(field-encryption) (R13).
+        builder.HasMany(r => r.ResultChanges).WithOne()
+            .HasForeignKey(c => new { c.ClientId, c.MedicalRequestId })
+            .HasPrincipalKey(r => new { r.ClientId, r.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        // Cascade: a link removed by a correction is deleted with it (the attachment itself stays).
+        builder.HasMany(r => r.ResultDocuments).WithOne()
+            .HasForeignKey(d => new { d.ClientId, d.MedicalRequestId })
+            .HasPrincipalKey(r => new { r.ClientId, r.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Property(r => r.RestrictionSummary).HasMaxLength(ClearanceRules.RestrictionSummaryMaxLength);
+
         // PostgreSQL's xmin system column: changes on every update, so a stale save is detected.
         builder.Property(r => r.Version).IsRowVersion();
 
@@ -130,6 +143,18 @@ internal sealed class MedicalRequestConfiguration : IEntityTypeConfiguration<Med
                 + "AND (\"ScheduleConfirmationDocumentId\" IS NULL OR \"ScheduleConfirmedAt\" IS NOT NULL) "
                 + "AND (\"RescheduleCount\" = 0 OR \"ScheduleConfirmedAt\" IS NOT NULL) "
                 + "AND \"RescheduleCount\" >= 0");
+            // The results (R4, R5, R11): recorded all together, only after a check-in; a request without them
+            // (older data) has none of them.
+            t.HasCheckConstraint(
+                "CK_MedicalRequests_Results",
+                "(\"ResultsRecordedAt\" IS NULL) = (\"ResultsRecordedBy\" IS NULL) "
+                + "AND (\"ResultsRecordedAt\" IS NULL) = (\"MedicalResult\" IS NULL) "
+                + "AND (\"ResultsRecordedAt\" IS NULL) = (\"Clearance\" IS NULL) "
+                + "AND (\"ResultsRecordedAt\" IS NULL) = (\"ResultsReleasedAt\" IS NULL) "
+                + "AND (\"ResultsRecordedAt\" IS NULL OR \"CheckedInAt\" IS NOT NULL) "
+                + "AND (\"ResultsRecordedAt\" IS NULL OR \"Stage\" IN ('ForReview', 'Completed')) "
+                + "AND (\"ResultsReleasedAt\" IS NULL OR \"ResultsReleasedAt\" <= \"ResultsRecordedAt\")");
+            t.HasCheckConstraint("CK_MedicalRequests_Clearance", ClearanceSql.Consistent);
             // The check-in (M3): time and person together, only on a confirmed schedule.
             t.HasCheckConstraint(
                 "CK_MedicalRequests_CheckIn",

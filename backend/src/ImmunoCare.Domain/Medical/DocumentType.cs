@@ -38,4 +38,10 @@ public enum DocumentSensitivity
 
     /// <summary>Only viewers with <c>medical-requests.view-clinical-documents</c>; others see the type and date only.</summary>
     Clinical,
+
+    /// <summary>
+    /// The clearance certificate (R3): viewers with <c>medical-requests.view-clearance</c> or
+    /// <c>medical-requests.view-clinical-documents</c>; others see the type and date only.
+    /// </summary>
+    Clearance,
 }

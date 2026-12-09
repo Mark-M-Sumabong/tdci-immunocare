@@ -7,7 +7,7 @@ namespace ImmunoCare.Infrastructure.MedicalRequests;
 
 /// <summary>
 /// What an <c>Idempotency-Key</c> already did on a request, wherever it was stored: a status transition, a
-/// reschedule or a progress update. Shared by the request commands' stores, so a key is never used twice for
+/// reschedule, a progress update, a recording of results or a correction. Shared by the request commands' stores, so a key is never used twice for
 /// different changes.
 /// </summary>
 internal static class RequestKeyUses
@@ -24,6 +24,7 @@ internal static class RequestKeyUses
             {
                 MedicalRequestStage.Scheduled => KeyUse.ConfirmSchedule,
                 MedicalRequestStage.InProgress => KeyUse.CheckIn,
+                MedicalRequestStage.ForReview => KeyUse.RecordResults,
                 _ => KeyUse.Other,
             };
         }
@@ -34,8 +35,15 @@ internal static class RequestKeyUses
             return KeyUse.Reschedule;
         }
 
-        var progressed = await db.MedicalRequestProcedureChanges.AsNoTracking()
+        if (await db.MedicalRequestProcedureChanges.AsNoTracking()
+                .AnyAsync(c => c.MedicalRequestId == requestId && c.IdempotencyKey == idempotencyKey, cancellationToken))
+        {
+            return KeyUse.UpdateProgress;
+        }
+
+        // A recording's snapshot shares its key with the ForReview transition, found above; only corrections reach here.
+        var corrected = await db.MedicalRequestResultChanges.AsNoTracking()
             .AnyAsync(c => c.MedicalRequestId == requestId && c.IdempotencyKey == idempotencyKey, cancellationToken);
-        return progressed ? KeyUse.UpdateProgress : null;
+        return corrected ? KeyUse.CorrectResults : null;
     }
 }

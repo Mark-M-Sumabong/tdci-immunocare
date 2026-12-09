@@ -36,6 +36,20 @@ public sealed class MedicalRequestProcedure : AuditableEntity, IClientOwned
 
     /// <summary>A <see cref="WaiveReason.Code"/> of the client; set only while <see cref="Status"/> is Waived (M4).</summary>
     public string? WaiveReasonCode { get; set; }
+
+    /// <summary>
+    /// The test's coded result (R4): a <see cref="Medical.ResultCode"/> of the client for its kind, or the overall
+    /// result's code for the Fit-to-Work evaluation. Only for Completed tests, once results are recorded. Health data:
+    /// sent only with clinical access.
+    /// </summary>
+    public string? ResultCode { get; set; }
+
+    /// <summary>Cleared or Flagged, with <see cref="ResultCode"/>.</summary>
+    public ResultStatus? ResultStatus { get; set; }
+
+    public DateTimeOffset? ResultRecordedAt { get; set; }
+
+    public int? ResultRecordedBy { get; set; }
 }
 
 /// <summary>A package inclusion as it is copied onto a request.</summary>

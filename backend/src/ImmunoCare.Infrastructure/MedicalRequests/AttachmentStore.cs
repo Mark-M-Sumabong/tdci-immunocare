@@ -30,17 +30,17 @@ internal sealed class AttachmentStore(ImmunoCareDbContext db, ICurrentClient cur
                 db.MedicalRequestAttachments.Count(a => a.MedicalRequestId == r.Id && a.DeletedAt == null)))
             .SingleOrDefaultAsync(cancellationToken)!;
 
-    // Step 4 never offers or accepts a clinical type (the clinic's reports, M5): those are for the Medical Examination.
+    // Step 4 offers and accepts Standard types only: the clinic's reports (M5) and the clearance certificate (R12) come later.
     public async Task<IReadOnlyList<DocumentTypeFacts>> ListDocumentTypesAsync(CancellationToken cancellationToken) =>
         await db.DocumentTypes.AsNoTracking()
-            .Where(t => t.IsActive && t.Sensitivity != DocumentSensitivity.Clinical)
+            .Where(t => t.IsActive && t.Sensitivity == DocumentSensitivity.Standard)
             .OrderBy(t => t.SortOrder).ThenBy(t => t.Name)
             .Select(t => new DocumentTypeFacts(t.Id, t.Code, t.Name, t.IsActive, t.Sensitivity))
             .ToListAsync(cancellationToken);
 
     public Task<DocumentTypeFacts?> GetDocumentTypeAsync(int documentTypeId, CancellationToken cancellationToken) =>
         db.DocumentTypes.AsNoTracking()
-            .Where(t => t.Id == documentTypeId && t.Sensitivity != DocumentSensitivity.Clinical)
+            .Where(t => t.Id == documentTypeId && t.Sensitivity == DocumentSensitivity.Standard)
             .Select(t => new DocumentTypeFacts(t.Id, t.Code, t.Name, t.IsActive, t.Sensitivity))
             .SingleOrDefaultAsync(cancellationToken)!;
 

@@ -16,6 +16,7 @@ internal sealed class MedicalRequestProcedureConfiguration : IEntityTypeConfigur
         builder.Property(p => p.Name).HasMaxLength(MedicalRequestProcedure.NameMaxLength);
         builder.HasIndex(p => new { p.ClientId, p.MedicalRequestId, p.SortOrder });
         builder.Property(p => p.WaiveReasonCode).HasMaxLength(WaiveReason.CodeMaxLength);
+        builder.Property(p => p.ResultCode).HasMaxLength(ResultCode.CodeMaxLength);
 
         // The Medical Examination stage (section 11.3) needs the request's own row for each change, keyed by client.
         builder.HasAlternateKey(p => new { p.ClientId, p.Id });
@@ -27,6 +28,13 @@ internal sealed class MedicalRequestProcedureConfiguration : IEntityTypeConfigur
                 "CK_MedicalRequestProcedures_Progress",
                 "(\"Status\" = 'Completed') = (\"CompletedAt\" IS NOT NULL) "
                 + "AND (\"Status\" = 'Waived') = (\"WaiveReasonCode\" IS NOT NULL)");
+            // A result (R4): code, status, time and person together, only on a Completed procedure.
+            t.HasCheckConstraint(
+                "CK_MedicalRequestProcedures_Result",
+                "(\"ResultCode\" IS NULL) = (\"ResultStatus\" IS NULL) "
+                + "AND (\"ResultCode\" IS NULL) = (\"ResultRecordedAt\" IS NULL) "
+                + "AND (\"ResultCode\" IS NULL) = (\"ResultRecordedBy\" IS NULL) "
+                + "AND (\"ResultCode\" IS NULL OR \"Status\" = 'Completed')");
         });
     }
 }

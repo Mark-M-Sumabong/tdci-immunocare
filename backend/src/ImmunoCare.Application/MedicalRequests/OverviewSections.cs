@@ -31,11 +31,16 @@ public static class OverviewSectionTypes
     // Added with the Medical Examination stage (section 11.3).
     public const string ExaminationProgress = "examinationProgress";
 
+    // Added with the Results & Clearance stage (section 12.3).
+    public const string ResultsClearanceDetails = "resultsClearanceDetails";
+    public const string ExaminationResults = "examinationResults";
+
     public static readonly IReadOnlyList<string> All =
     [
         CreationDetails, InitiationSummary, RequestTimeline, InformationAtCreation, InitialDocuments, NextAction,
         ApprovalDetails, RequestedSchedule, SlaTurnaround, StageDocuments, RejectionDetails,
         ClinicScheduleDetails, ScheduledProcedures, ExaminationProgress,
+        ResultsClearanceDetails, ExaminationResults,
     ];
 }
 
@@ -47,6 +52,7 @@ public static class OverviewLayouts
     public const string Rejected = "Rejected";
     public const string Scheduled = "Scheduled";
     public const string InProgress = "InProgress";
+    public const string ResultsClearance = "ResultsClearance";
 
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> Sections = new Dictionary<string, IReadOnlyList<string>>
     {
@@ -75,23 +81,32 @@ public static class OverviewLayouts
             OverviewSectionTypes.ClinicScheduleDetails, OverviewSectionTypes.ExaminationProgress, OverviewSectionTypes.RequestTimeline,
             OverviewSectionTypes.SlaTurnaround, OverviewSectionTypes.StageDocuments, OverviewSectionTypes.NextAction,
         ],
+        // One layout for the four outcomes: the cards and the Next Action differ by outcome and by what the viewer may see.
+        [ResultsClearance] =
+        [
+            OverviewSectionTypes.ResultsClearanceDetails, OverviewSectionTypes.ExaminationResults, OverviewSectionTypes.RequestTimeline,
+            OverviewSectionTypes.SlaTurnaround, OverviewSectionTypes.StageDocuments, OverviewSectionTypes.NextAction,
+        ],
     };
 
     /// <summary>
     /// A status's layout. Statuses without their own use the PendingApproval layout, which they show today; so does a
-    /// Scheduled request without a confirmation record (S10), and an InProgress one without a check-in record (M11).
+    /// Scheduled request without a confirmation record (S10), an InProgress one without a check-in record (M11), and a
+    /// ForReview one without a results record (R11).
     /// </summary>
-    public static string For(MedicalRequestStage stage, bool scheduleConfirmed = false, bool checkedIn = false) => stage switch
+    public static string For(MedicalRequestStage stage, bool scheduleConfirmed = false, bool checkedIn = false, bool hasResults = false) => stage switch
     {
         MedicalRequestStage.Approved => Approved,
         MedicalRequestStage.Rejected => Rejected,
         MedicalRequestStage.Scheduled when scheduleConfirmed => Scheduled,
         MedicalRequestStage.InProgress when checkedIn => InProgress,
+        MedicalRequestStage.ForReview when hasResults => ResultsClearance,
         _ => PendingApproval,
     };
 
     /// <summary>The request's layout.</summary>
-    public static string For(RequestDetailData data) => For(data.Stage, data.Confirmation is not null, data.Examination is not null);
+    public static string For(RequestDetailData data) =>
+        For(data.Stage, data.Confirmation is not null, data.Examination is not null, data.Results is not null);
 }
 
 /// <param name="Type">One of <see cref="OverviewSectionTypes"/>.</param>
@@ -100,10 +115,12 @@ public sealed record OverviewSection(string Type, object Data);
 
 /// <param name="Layout">One of <see cref="OverviewLayouts"/>.</param>
 /// <param name="CrewMemberId">The crew member, as the access log's subject; not sent.</param>
+/// <param name="ClinicalResultsRead">The answer holds per-test results or a restriction summary: the API logs it as a clinical read (section 12.3). Not sent.</param>
 public sealed record RequestOverviewView(
     string Layout,
     IReadOnlyList<OverviewSection> Sections,
-    [property: System.Text.Json.Serialization.JsonIgnore] int CrewMemberId);
+    [property: System.Text.Json.Serialization.JsonIgnore] int CrewMemberId,
+    [property: System.Text.Json.Serialization.JsonIgnore] bool ClinicalResultsRead = false);
 
 // ---- Section data ----
 
@@ -127,14 +144,16 @@ public sealed record RequestedScheduleView(
     string? PackageName,
     string Status);
 
-/// <param name="ElapsedDays">A5; null before approval.</param>
+/// <param name="ElapsedDays">A5; null before approval. Once stopped (R6), the final turnaround.</param>
+/// <param name="StoppedAt">Only once the results stopped the clock (R6).</param>
 public sealed record SlaTurnaroundView(
     SlaStatus Status,
     int TargetWorkingDays,
     decimal? ElapsedDays,
     SlaRemaining? Remaining,
     DateTimeOffset? StartedAt,
-    DateOnly? DueDate);
+    DateOnly? DueDate,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? StoppedAt = null);
 
 /// <summary>
 /// A document at the stage (S6). A clinical one the viewer can't read (M6) is left out of the details: no id, file
@@ -149,7 +168,8 @@ public sealed record StageDocumentView(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] long? SizeBytes,
     string Stage,
     DateTimeOffset UploadedAt,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool Restricted = false);
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool Restricted = false,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool Final = false);
 
 public sealed record StageDocumentsSection(IReadOnlyList<StageDocumentView> Documents);
 
@@ -189,7 +209,58 @@ public sealed record ScheduledProcedureView(
     bool Conditional,
     [property: System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ProcedureStatus>))] ProcedureStatus Status,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? CompletedAt = null,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? WaiveReason = null);
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? WaiveReason = null,
+    [property: System.Text.Json.Serialization.JsonIgnore] ProcedureResultData? Result = null);
+
+/// <summary>
+/// A test's recorded result (R4), read with the procedures. Never serialized with them: only the examinationResults
+/// section sends it, and only with clinical access (R3).
+/// </summary>
+/// <param name="Name">The result code's name in the client; null for the evaluation (its code is the medical result).</param>
+public sealed record ProcedureResultData(string Code, string? Name, ResultStatus Status);
+
+/// <summary>
+/// The Results &amp; Clearance Details card (section 12.3). Clinic and dates for every viewer; the outcome only with
+/// view-clearance or clinical access; the restriction summary only with clinical access (R3). What the viewer may
+/// not see is left out of the answer.
+/// </summary>
+/// <param name="ExamDate">The appointment date.</param>
+/// <param name="ValidityMonths">Whole months from the release date to Valid Until, for "(1 year)"; null when not whole.</param>
+/// <param name="CertificateDocumentId">The linked clearance certificate, for Download Clearance.</param>
+/// <param name="RestrictionsApply">Fit with Restrictions, for a viewer who may see the outcome but not the restrictions.</param>
+/// <param name="OutcomeRestricted">The viewer may not see the outcome.</param>
+public sealed record ResultsClearanceDetailsView(
+    ClinicContactView? Clinic,
+    DateOnly? ExamDate,
+    DateTimeOffset ReleasedAt,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] [property: System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<MedicalResult>))] MedicalResult? MedicalResult = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] [property: System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<MedicalClearance>))] MedicalClearance? Clearance = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] DateOnly? ValidUntil = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? ValidityMonths = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? CertificateDocumentId = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? RestrictionSummary = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool RestrictionsApply = false,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool OutcomeRestricted = false);
+
+/// <summary>One test's result as the examinationResults section sends it (R4): never a value, only a code.</summary>
+/// <param name="Status">The procedure's status: Completed, Waived or Not Required.</param>
+/// <param name="ResultCode">Only for Completed tests.</param>
+public sealed record ExaminationResultView(
+    int Id,
+    string Name,
+    [property: System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ProcedureKind>))] ProcedureKind Kind,
+    [property: System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ProcedureStatus>))] ProcedureStatus Status,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? ResultCode = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? ResultName = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] [property: System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ResultStatus>))] ResultStatus? ResultStatus = null);
+
+/// <summary>
+/// The Medical Examination Results card (section 12.3): every test with its result, only with clinical access.
+/// Without it, <c>{ "restricted": true }</c> and nothing else: the results never reach the browser (R3).
+/// </summary>
+public sealed record ExaminationResultsSection(
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ExaminationResultView>? Procedures,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool Restricted = false);
 
 /// <summary>Empty without a package: the card says the clinic confirms the procedures at the visit.</summary>
 public sealed record ScheduledProceduresSection(IReadOnlyList<ScheduledProcedureView> Procedures);
@@ -238,7 +309,9 @@ public static class OverviewBuilder
         var sections = OverviewLayouts.Sections[layout]
             .Select(type => new OverviewSection(type, Section(type, facts, sla)))
             .ToList();
-        return new RequestOverviewView(layout, sections, facts.Data.Crew.Id);
+        var clinicalRead = sections.Any(s => s.Data is ExaminationResultsSection { Restricted: false }
+                                             or ResultsClearanceDetailsView { RestrictionSummary: not null });
+        return new RequestOverviewView(layout, sections, facts.Data.Crew.Id, clinicalRead);
     }
 
     /// <summary>The section types whose data needs the request's documents.</summary>
@@ -247,7 +320,7 @@ public static class OverviewBuilder
 
     /// <summary>Whether the layout shows the request's procedures.</summary>
     public static bool NeedsProcedures(string layout) => OverviewLayouts.Sections[layout]
-        .Any(t => t is OverviewSectionTypes.ScheduledProcedures or OverviewSectionTypes.ExaminationProgress);
+        .Any(t => t is OverviewSectionTypes.ScheduledProcedures or OverviewSectionTypes.ExaminationProgress or OverviewSectionTypes.ExaminationResults);
 
     /// <summary>Whether the layout names who approved and with which roles.</summary>
     public static bool NeedsDeciderRoles(string layout) => OverviewLayouts.Sections[layout].Contains(OverviewSectionTypes.ApprovalDetails);
@@ -289,20 +362,25 @@ public static class OverviewBuilder
                 data.Stage, facts.Viewer, facts.ApproverRoles, data.AppointmentDate, data.ClinicName,
                 data.Confirmation is null ? null : new ConfirmedScheduleFacts(data.Purpose.Name, StartTime(data)),
                 data.Examination is { } examination ? new ExaminationProgressFacts(examination.ProceduresFinished, examination.ProceduresToUpdate) : null,
-                RequestDetailBuilder.Scheduling(data, facts.Now, facts.MaxReschedules)),
+                RequestDetailBuilder.Scheduling(data, facts.Now, facts.MaxReschedules),
+                data.Results?.Clearance),
             OverviewSectionTypes.ApprovalDetails => ApprovalDetails(facts),
             OverviewSectionTypes.RequestedSchedule => RequestedSchedule(data),
             OverviewSectionTypes.SlaTurnaround => new SlaTurnaroundView(
-                sla.Status, sla.TargetWorkingDays, sla.ElapsedDays, sla.Remaining, sla.StartedAt, sla.DueDate),
+                sla.Status, sla.TargetWorkingDays, sla.ElapsedDays, sla.Remaining, sla.StartedAt, sla.DueDate, sla.StoppedAt),
+            // A document linked to the results is Final (R12); a restricted one doesn't say so, as it says nothing else.
             OverviewSectionTypes.StageDocuments => new StageDocumentsSection(facts.Documents
                 .Select(d => ClinicalAccess.CanRead(d.Sensitivity, facts.Viewer)
-                    ? new StageDocumentView(d.Id, d.FileName, d.DocumentType, d.ContentType, d.SizeBytes, d.Stage, d.UploadedAt)
+                    ? new StageDocumentView(d.Id, d.FileName, d.DocumentType, d.ContentType, d.SizeBytes, d.Stage, d.UploadedAt,
+                        Final: data.Results?.FinalDocumentIds.Contains(d.Id) == true)
                     : new StageDocumentView(null, null, d.DocumentType, null, null, d.Stage, d.UploadedAt, Restricted: true))
                 .ToList()),
             OverviewSectionTypes.RejectionDetails => RejectionDetails(facts),
             OverviewSectionTypes.ClinicScheduleDetails => ClinicScheduleDetails(facts),
             OverviewSectionTypes.ScheduledProcedures => new ScheduledProceduresSection(facts.Procedures ?? []),
             OverviewSectionTypes.ExaminationProgress => ExaminationProgressSection.From(facts.Procedures ?? []),
+            OverviewSectionTypes.ResultsClearanceDetails => ResultsClearanceDetails(facts),
+            OverviewSectionTypes.ExaminationResults => ExaminationResults(facts),
             _ => throw new InvalidOperationException($"No builder for the Overview section '{type}'."),
         };
     }
@@ -342,6 +420,60 @@ public static class OverviewBuilder
             confirmation?.RescheduleCount ?? 0,
             examination?.CheckedInAt,
             checkedInBy);
+    }
+
+    /// <summary>The field-level access policy of R3: what the viewer may not see is left out, not hidden.</summary>
+    private static ResultsClearanceDetailsView ResultsClearanceDetails(OverviewFacts facts)
+    {
+        var data = facts.Data;
+        var results = data.Results ?? throw new InvalidOperationException("The Results & Clearance layout needs recorded results.");
+        var schedule = data.Schedule;
+        var clinic = data.ClinicName is { } name
+            ? new ClinicContactView(schedule?.ClinicId, name, schedule?.ClinicAddress, schedule?.ClinicCity, schedule?.ClinicPhone, schedule?.ClinicEmail)
+            : null;
+        if (!ClearanceAccess.CanSeeOutcome(facts.Viewer))
+        {
+            return new ResultsClearanceDetailsView(clinic, data.AppointmentDate, results.ReleasedAt, OutcomeRestricted: true);
+        }
+
+        var clinical = ClearanceAccess.CanSeeClinicalResults(facts.Viewer);
+        var restricted = ClearanceRules.NeedsRestrictionSummary(results.MedicalResult);
+        return new ResultsClearanceDetailsView(
+            clinic,
+            data.AppointmentDate,
+            results.ReleasedAt,
+            results.MedicalResult,
+            results.Clearance,
+            results.ValidUntil,
+            ValidityMonths(results.ReleasedAt, results.ValidUntil, schedule?.TimeZoneId),
+            results.CertificateDocumentId,
+            clinical && restricted ? results.RestrictionSummary : null,
+            RestrictionsApply: restricted && !clinical);
+    }
+
+    private static ExaminationResultsSection ExaminationResults(OverviewFacts facts)
+    {
+        if (!ClearanceAccess.CanSeeClinicalResults(facts.Viewer))
+        {
+            return new ExaminationResultsSection(null, Restricted: true);
+        }
+
+        return new ExaminationResultsSection((facts.Procedures ?? [])
+            .Select(p => new ExaminationResultView(p.Id, p.Name, p.Kind, p.Status, p.Result?.Code, p.Result?.Name, p.Result?.Status))
+            .ToList());
+    }
+
+    /// <summary>Whole months from the release date (on the clinic's clock) to Valid Until; null when not whole.</summary>
+    public static int? ValidityMonths(DateTimeOffset releasedAt, DateOnly? validUntil, string? timeZoneId)
+    {
+        if (validUntil is not { } until)
+        {
+            return null;
+        }
+
+        var released = timeZoneId is not null ? LocalNow.In(timeZoneId, releasedAt).Today : DateOnly.FromDateTime(releasedAt.UtcDateTime);
+        var months = ((until.Year - released.Year) * 12) + until.Month - released.Month;
+        return months > 0 && released.AddMonths(months) == until ? months : null;
     }
 
     private static string? StartTime(RequestDetailData data) => data.Schedule?.StartTime?.ToString("HH:mm", CultureInfo.InvariantCulture);

@@ -62,6 +62,9 @@ internal sealed class MedicalRequestAttachmentConfiguration : IEntityTypeConfigu
         builder.Property(a => a.Stage).HasMaxLength(DocumentStage.MaxLength).HasDefaultValue(DocumentStage.RequestCreation);
         builder.HasIndex(a => a.StorageKey).IsUnique();
 
+        // The final documents' links (R12) point at (client, request, attachment): the request's own attachment only.
+        builder.HasAlternateKey(a => new { a.ClientId, a.MedicalRequestId, a.Id });
+
         // The request's attachments that aren't deleted (listing and counting), and the duplicate check's final
         // guarantee: the same content once per request.
         builder.HasIndex(a => new { a.ClientId, a.MedicalRequestId, a.Sha256 }).IsUnique()

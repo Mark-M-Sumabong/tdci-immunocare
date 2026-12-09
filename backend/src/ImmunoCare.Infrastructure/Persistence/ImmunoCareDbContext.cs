@@ -88,6 +88,20 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
 
     public DbSet<WaiveReason> WaiveReasons => Set<WaiveReason>();
 
+    /// <summary>The result codes per procedure kind (R4).</summary>
+    public DbSet<ResultCode> ResultCodes => Set<ResultCode>();
+
+    /// <summary>How long a clearance may be valid, by purpose (R5).</summary>
+    public DbSet<ClearanceValidityRule> ClearanceValidityRules => Set<ClearanceValidityRule>();
+
+    public DbSet<ResultCorrectionReason> ResultCorrectionReasons => Set<ResultCorrectionReason>();
+
+    /// <summary>Every recording and correction of a request's results (R7), append-only.</summary>
+    public DbSet<MedicalRequestResultChange> MedicalRequestResultChanges => Set<MedicalRequestResultChange>();
+
+    /// <summary>The final documents linked to a request's results (R12).</summary>
+    public DbSet<MedicalRequestResultDocument> MedicalRequestResultDocuments => Set<MedicalRequestResultDocument>();
+
     public DbSet<Vessel> Vessels => Set<Vessel>();
 
     public DbSet<CrewDeployment> CrewDeployments => Set<CrewDeployment>();

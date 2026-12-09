@@ -100,7 +100,7 @@ public sealed class AttachmentTests(TestDatabase database) : IAsyncLifetime
         {
             Assert.Equal(
                 "CREW_INFO_SHEET,PREVIOUS_MEDICAL_RECORD,VALID_ID_PASSPORT,VACCINATION_RECORD,APPOINTMENT_CONFIRMATION,"
-                + "MEDICAL_EXAM_REPORT,LABORATORY_RESULTS,RADIOLOGY_REPORT,ECG_REPORT,DRUG_TEST_RESULT,OTHER",
+                + "MEDICAL_EXAM_REPORT,LABORATORY_RESULTS,RADIOLOGY_REPORT,ECG_REPORT,DRUG_TEST_RESULT,MEDICAL_CLEARANCE_CERTIFICATE,OTHER",
                 await database.ScalarAsync<string>(
                     $"""SELECT string_agg("Code", ',' ORDER BY "SortOrder") FROM "DocumentTypes" WHERE "ClientId" = {client} AND "IsActive" """));
             Assert.Equal(
@@ -115,9 +115,10 @@ public sealed class AttachmentTests(TestDatabase database) : IAsyncLifetime
     }
 
     [DatabaseFact]
-    public async Task Step4_NeitherListsNorFinds_AClinicalType()
+    public async Task Step4_NeitherListsNorFinds_AClinicalOrClearanceType()
     {
         var radiology = await TypeIdAsync(StandardDocumentTypes.RadiologyReportCode);
+        var certificate = await TypeIdAsync(StandardDocumentTypes.ClearanceCertificateCode);
         await using var scope = Demo();
         var store = scope.ServiceProvider.GetRequiredService<IAttachmentStore>();
 
@@ -127,6 +128,7 @@ public sealed class AttachmentTests(TestDatabase database) : IAsyncLifetime
             ["CREW_INFO_SHEET", "PREVIOUS_MEDICAL_RECORD", "VALID_ID_PASSPORT", "VACCINATION_RECORD", "APPOINTMENT_CONFIRMATION", "OTHER"],
             types.Select(t => t.Code));
         Assert.Null(await store.GetDocumentTypeAsync(radiology, CancellationToken.None));
+        Assert.Null(await store.GetDocumentTypeAsync(certificate, CancellationToken.None));
     }
 
     [DatabaseFact]
@@ -147,7 +149,7 @@ public sealed class AttachmentTests(TestDatabase database) : IAsyncLifetime
             await scope.ServiceProvider.GetRequiredService<IStandardServiceCoverageSync>().SyncClientAsync(newCo, CancellationToken.None);
         }
 
-        Assert.Equal(11L, await database.ScalarAsync<long>($"""SELECT count(*) FROM "DocumentTypes" WHERE "ClientId" = {newCo}"""));
+        Assert.Equal(12L, await database.ScalarAsync<long>($"""SELECT count(*) FROM "DocumentTypes" WHERE "ClientId" = {newCo}"""));
         Assert.Equal("Passport (original)", await database.ScalarAsync<string>(
             $"""SELECT "Name" FROM "DocumentTypes" WHERE "ClientId" = {newCo} AND "Code" = 'VALID_ID_PASSPORT'"""));
         Assert.Equal(1L, await database.ScalarAsync<long>($"""SELECT count(*) FROM "PackageRequiredDocumentTypes" WHERE "PackageId" = {package}"""));
@@ -431,9 +433,9 @@ public sealed class AttachmentTests(TestDatabase database) : IAsyncLifetime
             Assert.Null(await TestDatabase.TryExecuteAsync(fresh, all));
             Assert.Null(await TestDatabase.TryExecuteAsync(fresh, all));
 
-            // Five from Step 4, Appointment Confirmation from ClinicSchedulingData and five clinical reports from
-            // MedicalExaminationData.
-            Assert.Equal(11L, await database.ScalarAsync<long>("""SELECT count(*) FROM "DocumentTypes" """, fresh));
+            // Five from Step 4, Appointment Confirmation from ClinicSchedulingData, five clinical reports from
+            // MedicalExaminationData and the clearance certificate from ResultsClearanceData.
+            Assert.Equal(12L, await database.ScalarAsync<long>("""SELECT count(*) FROM "DocumentTypes" """, fresh));
             Assert.Equal(4L, await database.ScalarAsync<long>("""SELECT count(*) FROM "PackageRequiredDocumentTypes" """, fresh));
         }
         finally

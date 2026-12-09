@@ -79,6 +79,23 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
             examination = new ExaminationData(checkedInAt, request.CheckedInBy, statuses.Count, statuses.Count(ProcedureStatuses.IsFinished));
         }
 
+        // R11: only a request whose results were recorded with Record Results has a results record.
+        ResultsData? results = null;
+        if (request is { ResultsRecordedAt: { } recordedAt, MedicalResult: { } medicalResult, Clearance: { } clearance, ResultsReleasedAt: { } releasedAt })
+        {
+            var linked = await (
+                    from d in db.MedicalRequestResultDocuments.AsNoTracking()
+                    where d.MedicalRequestId == requestId
+                    join a in db.MedicalRequestAttachments on d.MedicalRequestAttachmentId equals a.Id
+                    orderby a.CreatedAt, a.Id
+                    select new { a.Id, TypeCode = a.DocumentType.Code })
+                .ToListAsync(cancellationToken);
+            results = new ResultsData(
+                medicalResult, clearance, request.RestrictionSummary, releasedAt, request.ClearanceValidUntil, recordedAt, request.ResultsRecordedBy,
+                linked.Select(d => d.Id).ToList(),
+                linked.FirstOrDefault(d => d.TypeCode == StandardDocumentTypes.ClearanceCertificateCode)?.Id);
+        }
+
         return new RequestDetailData(
             request.Id,
             request.Stage,
@@ -113,7 +130,8 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
             request.ScheduleConfirmedAt is { } confirmedAt
                 ? new ScheduleConfirmationData(request.ScheduleReference, confirmedAt, request.ScheduleConfirmedBy, request.RescheduleCount)
                 : null,
-            examination);
+            examination,
+            results);
     }
 
     public async Task<IReadOnlyList<RequestDocumentData>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken) =>
@@ -139,7 +157,15 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
                     // The reason's name; its code when the client's lookup no longer has it.
                     p.WaiveReasonCode == null
                         ? null
-                        : db.WaiveReasons.Where(w => w.Code == p.WaiveReasonCode).Select(w => w.Name).FirstOrDefault() ?? p.WaiveReasonCode))
+                        : db.WaiveReasons.Where(w => w.Code == p.WaiveReasonCode).Select(w => w.Name).FirstOrDefault() ?? p.WaiveReasonCode,
+                    // R4: the result with its code's name (the evaluation's code is the medical result: no name). Only
+                    // the examinationResults section sends it, and only with clinical access.
+                    p.ResultCode == null || p.ResultStatus == null
+                        ? null
+                        : new ProcedureResultData(
+                            p.ResultCode,
+                            db.ResultCodes.Where(c => c.Kind == p.Kind && c.Code == p.ResultCode).Select(c => c.Name).FirstOrDefault(),
+                            p.ResultStatus.Value)))
             .ToListAsync(cancellationToken);
 
     public Task<IncludedDocumentFile?> IncludedAttachmentAsync(int requestId, int attachmentId, CancellationToken cancellationToken) =>

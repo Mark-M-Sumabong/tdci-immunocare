@@ -156,6 +156,12 @@ public enum KeyUse
     /// <summary>An Update Progress (M4).</summary>
     UpdateProgress,
 
+    /// <summary>Record Results &amp; Clearance (section 12).</summary>
+    RecordResults,
+
+    /// <summary>A correction of recorded results (R7).</summary>
+    CorrectResults,
+
     /// <summary>Another transition (an approval, say).</summary>
     Other,
 }

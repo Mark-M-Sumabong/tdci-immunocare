@@ -61,7 +61,9 @@ public sealed record StageUploadResult(
 /// <summary>A submitted request as a stage upload needs it.</summary>
 /// <param name="AttachmentCount">Its attachments that aren't deleted, every stage.</param>
 /// <param name="CheckedIn">An InProgress request whose check-in was recorded (M11).</param>
-public sealed record StageRequestFacts(int Id, int ClientId, int CrewMemberId, MedicalRequestStage Stage, bool ScheduleConfirmed, int AttachmentCount, bool CheckedIn = false);
+/// <param name="HasResults">A ForReview request whose results were recorded (R11).</param>
+public sealed record StageRequestFacts(
+    int Id, int ClientId, int CrewMemberId, MedicalRequestStage Stage, bool ScheduleConfirmed, int AttachmentCount, bool CheckedIn = false, bool HasResults = false);
 
 /// <summary>What the store reports for a stage upload.</summary>
 public enum StageStoreOutcome
@@ -126,11 +128,12 @@ public sealed class StageDocumentService(
     /// The stage a request at this status uploads to; null when it takes no documents. Older Scheduled and InProgress
     /// requests (no confirmation or check-in record) take none (S10, M11).
     /// </summary>
-    public static string? StageOf(MedicalRequestStage stage, bool scheduleConfirmed, bool checkedIn = false) => stage switch
+    public static string? StageOf(MedicalRequestStage stage, bool scheduleConfirmed, bool checkedIn = false, bool hasResults = false) => stage switch
     {
         MedicalRequestStage.Approved => DocumentStage.ClinicScheduling,
         MedicalRequestStage.Scheduled when scheduleConfirmed => DocumentStage.ClinicScheduling,
         MedicalRequestStage.InProgress when checkedIn => DocumentStage.MedicalExamination,
+        MedicalRequestStage.ForReview when hasResults => DocumentStage.ResultsClearance,
         _ => null,
     };
 
@@ -152,7 +155,7 @@ public sealed class StageDocumentService(
             return new StageUploadResult(StageUploadOutcome.NotFound);
         }
 
-        if (StageOf(request.Stage, request.ScheduleConfirmed, request.CheckedIn) is not { } stage)
+        if (StageOf(request.Stage, request.ScheduleConfirmed, request.CheckedIn, request.HasResults) is not { } stage)
         {
             return Closed(request.Stage, request.CrewMemberId);
         }
@@ -232,7 +235,7 @@ public sealed class StageDocumentService(
         }
 
         // Clinical types only where they can be uploaded (M5); a closed request lists the standard ones.
-        var stage = StageOf(request.Stage, request.ScheduleConfirmed, request.CheckedIn);
+        var stage = StageOf(request.Stage, request.ScheduleConfirmed, request.CheckedIn, request.HasResults);
         return (await store.ListDocumentTypesAsync(cancellationToken)).Where(t => t.OfferedAt(stage)).Select(t => t.View).ToList();
     }
 

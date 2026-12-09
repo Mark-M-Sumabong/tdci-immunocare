@@ -45,7 +45,8 @@ public sealed record RequestDetailData(
     RequestedScheduleData? Schedule = null,
     uint Version = 0,
     ScheduleConfirmationData? Confirmation = null,
-    ExaminationData? Examination = null);
+    ExaminationData? Examination = null,
+    ResultsData? Results = null);
 
 /// <summary>The requested appointment beyond its clinic name and date (section 9.4, <c>requestedSchedule</c>).</summary>
 /// <param name="ClinicId">The clinic, for View Clinic Location (S8).</param>
@@ -67,6 +68,24 @@ public sealed record ScheduleConfirmationData(string? ReferenceNumber, DateTimeO
 /// <param name="ProceduresToUpdate">Its procedures but the evaluation: the ones Update Progress changes.</param>
 /// <param name="ProceduresFinished">Of those, the ones Completed, Waived or Not Required.</param>
 public sealed record ExaminationData(DateTimeOffset CheckedInAt, int? CheckedInBy, int ProceduresToUpdate, int ProceduresFinished);
+
+/// <summary>
+/// The recorded results and clearance (section 12); only for a ForReview request with a results record (R11). The
+/// restriction summary is health data: the builders send it only with clinical access (R3).
+/// </summary>
+/// <param name="RecordedAt">When the results were recorded: the SLA stops here (R6).</param>
+/// <param name="FinalDocumentIds">The documents linked as final (R12).</param>
+/// <param name="CertificateDocumentId">The linked clearance certificate, if any.</param>
+public sealed record ResultsData(
+    MedicalResult MedicalResult,
+    MedicalClearance Clearance,
+    string? RestrictionSummary,
+    DateTimeOffset ReleasedAt,
+    DateOnly? ValidUntil,
+    DateTimeOffset RecordedAt,
+    int? RecordedBy,
+    IReadOnlyList<int> FinalDocumentIds,
+    int? CertificateDocumentId);
 
 public sealed record CrewSummaryData(int Id, string FamilyName, string GivenName, string EmployeeNumber, string Position, bool IsActive);
 
@@ -163,17 +182,26 @@ public sealed record DeploymentSummaryView(string VesselName, DateOnly JoiningDa
 public sealed record TargetCompletionView(DateOnly Date, int WorkingDays);
 
 /// <param name="StartsAt">When the clock starts: always <c>approval</c> (decision 2).</param>
+/// <param name="StoppedAt">Only once the results stopped the clock (R6): then <paramref name="ElapsedDays"/> is the final turnaround.</param>
 public sealed record SlaView(
     SlaStatus Status,
     int TargetWorkingDays,
     string StartsAt,
     DateTimeOffset? StartedAt,
     DateOnly? DueDate,
-    SlaRemaining? Remaining)
+    SlaRemaining? Remaining,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? StoppedAt = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? ElapsedDays = null)
 {
     public static SlaView From(SlaResult sla) =>
-        new(sla.Status, sla.TargetWorkingDays, "approval", sla.StartedAt, sla.DueDate, sla.Remaining);
+        new(sla.Status, sla.TargetWorkingDays, "approval", sla.StartedAt, sla.DueDate, sla.Remaining,
+            sla.StoppedAt, sla.StoppedAt is null ? null : sla.ElapsedDays);
 }
+
+/// <summary>The outcome for the frame's chip and tracker label (R3): only with view-clearance or clinical access.</summary>
+public sealed record OutcomeView(
+    [property: JsonConverter(typeof(JsonStringEnumConverter<MedicalResult>))] MedicalResult MedicalResult,
+    [property: JsonConverter(typeof(JsonStringEnumConverter<MedicalClearance>))] MedicalClearance Clearance);
 
 /// <param name="ActualAt">When it was reached; null until then.</param>
 /// <param name="ExpectedOn">An expected date for a milestone not reached yet; never shown as done.</param>
@@ -193,7 +221,8 @@ public sealed record RequestDetailView(
     IReadOnlyList<MilestoneView> Milestones,
     IReadOnlyList<RequestAction> AllowedActions,
     IReadOnlyList<string> VisibleTabs,
-    uint Version);
+    uint Version,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] OutcomeView? Outcome = null);
 
 /// <summary>A draft's answer: only enough for the client to open it in the wizard.</summary>
 public sealed record DraftReferenceView(
@@ -298,6 +327,7 @@ public sealed class RequestDetailService(
         var actorIds = data.History.Where(h => h.ChangedBy is not null).Select(h => h.ChangedBy!.Value)
             .Concat(data.Confirmation?.ConfirmedBy is { } confirmedBy ? [confirmedBy] : [])
             .Concat(data.Examination?.CheckedInBy is { } checkedInBy ? [checkedInBy] : [])
+            .Concat(data.Results?.RecordedBy is { } recordedBy ? [recordedBy] : [])
             .Distinct()
             .ToList();
         var names = actorIds.Count == 0 ? new Dictionary<int, string>() : await store.UserNamesAsync(actorIds, cancellationToken);
@@ -356,7 +386,9 @@ public sealed class RequestDetailService(
             CanSchedule: permissions.Has(Permissions.MedicalRequestsSchedule),
             CanUploadDocuments: permissions.Has(Permissions.MedicalRequestsUploadDocuments),
             CanTrackExamination: permissions.Has(Permissions.MedicalRequestsTrackExamination),
-            CanViewClinicalDocuments: permissions.Has(Permissions.MedicalRequestsViewClinicalDocuments));
+            CanViewClinicalDocuments: permissions.Has(Permissions.MedicalRequestsViewClinicalDocuments),
+            CanRecordResults: permissions.Has(Permissions.MedicalRequestsRecordResults),
+            CanViewClearance: permissions.Has(Permissions.MedicalRequestsViewClearance));
         return (data, viewer);
     }
 
@@ -398,7 +430,8 @@ public static class RequestDetailBuilder
             milestones,
             RequestActionPolicy.Allowed(data.Stage, viewer, Scheduling(data, now, maxReschedules)),
             RequestDetailTabs.Visible(viewer),
-            data.Version);
+            data.Version,
+            data.Results is { } results && ClearanceAccess.CanSeeOutcome(viewer) ? new OutcomeView(results.MedicalResult, results.Clearance) : null);
     }
 
     /// <summary>What the scheduling and examination actions depend on (S12, M13).</summary>
@@ -413,7 +446,9 @@ public static class RequestDetailBuilder
             maxReschedules,
             dayReached,
             CheckedIn: examination is not null,
-            HasProceduresToUpdate: examination?.ProceduresToUpdate > 0);
+            HasProceduresToUpdate: examination?.ProceduresToUpdate > 0,
+            TestsFinished: examination is not null && examination.ProceduresFinished >= examination.ProceduresToUpdate,
+            HasResults: data.Stage == MedicalRequestStage.ForReview && data.Results is not null);
     }
 
     /// <summary>The timeline card: the workflow milestones with who did each and the card's wording of their state.</summary>
@@ -446,7 +481,8 @@ public static class RequestDetailBuilder
             approvedAt,
             data.RequestedAt,
             data.CompletedAt,
-            data.PurposeSlaTargetWorkingDays ?? SlaCalculator.DefaultTargetWorkingDays);
+            data.PurposeSlaTargetWorkingDays ?? SlaCalculator.DefaultTargetWorkingDays,
+            data.Results?.RecordedAt);
         return SlaCalculator.Calculate(facts, calendar, now);
     }
 
@@ -502,9 +538,23 @@ public static class RequestDetailBuilder
     }
 }
 
-/// <summary>Who may read a clinical document (M6): the one place this is decided.</summary>
+/// <summary>Who may read a document by its sensitivity (M6, R3): the one place this is decided.</summary>
 public static class ClinicalAccess
 {
-    public static bool CanRead(DocumentSensitivity sensitivity, RequestViewerContext viewer) =>
-        sensitivity != DocumentSensitivity.Clinical || viewer.CanViewClinicalDocuments;
+    public static bool CanRead(DocumentSensitivity sensitivity, RequestViewerContext viewer) => sensitivity switch
+    {
+        DocumentSensitivity.Clinical => viewer.CanViewClinicalDocuments,
+        DocumentSensitivity.Clearance => ClearanceAccess.CanSeeOutcome(viewer),
+        _ => true,
+    };
+}
+
+/// <summary>Who sees the outcome of the results (R3): the one place this is decided.</summary>
+public static class ClearanceAccess
+{
+    /// <summary>The medical result, the clearance, its validity and the certificate: view-clearance, or clinical access, which includes it.</summary>
+    public static bool CanSeeOutcome(RequestViewerContext viewer) => viewer.CanViewClearance || viewer.CanViewClinicalDocuments;
+
+    /// <summary>The per-test results and the restriction summary.</summary>
+    public static bool CanSeeClinicalResults(RequestViewerContext viewer) => viewer.CanViewClinicalDocuments;
 }

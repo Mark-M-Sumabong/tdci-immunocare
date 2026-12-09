@@ -6,7 +6,8 @@ using Microsoft.EntityFrameworkCore;
 namespace ImmunoCare.Infrastructure.MedicalRequests;
 
 /// <summary>
-/// Adds the standard purposes, requesting units, reschedule reasons and waive reasons (<see cref="StandardLookups"/>) a client is missing, by code.
+/// Adds the standard purposes, requesting units, reschedule, waive and correction reasons, result codes and the default
+/// validity rule (<see cref="StandardLookups"/>) a client is missing, by code.
 /// Existing rows are never changed. Runs without a current client, so it selects each client's rows explicitly.
 /// </summary>
 internal sealed class StandardLookupSync(ImmunoCareDbContext db) : IStandardLookupSync
@@ -30,6 +31,12 @@ internal sealed class StandardLookupSync(ImmunoCareDbContext db) : IStandardLook
             .Where(r => r.ClientId == clientId).Select(r => r.Code).ToListAsync(cancellationToken);
         var waiveCodes = await db.WaiveReasons.IgnoreQueryFilters()
             .Where(r => r.ClientId == clientId).Select(r => r.Code).ToListAsync(cancellationToken);
+        var resultCodes = await db.ResultCodes.IgnoreQueryFilters()
+            .Where(c => c.ClientId == clientId).Select(c => new { c.Kind, c.Code }).ToListAsync(cancellationToken);
+        var correctionCodes = await db.ResultCorrectionReasons.IgnoreQueryFilters()
+            .Where(r => r.ClientId == clientId).Select(r => r.Code).ToListAsync(cancellationToken);
+        var hasDefaultRule = await db.ClearanceValidityRules.IgnoreQueryFilters()
+            .AnyAsync(r => r.ClientId == clientId && r.PurposeId == null, cancellationToken);
 
         db.MedicalRequestPurposes.AddRange(StandardLookups.Purposes
             .Where(p => !purposeCodes.Contains(p.Code))
@@ -46,6 +53,24 @@ internal sealed class StandardLookupSync(ImmunoCareDbContext db) : IStandardLook
         db.WaiveReasons.AddRange(StandardLookups.WaiveReasons
             .Where(r => !waiveCodes.Contains(r.Code))
             .Select(r => new WaiveReason { ClientId = clientId, Code = r.Code, Name = r.Name, SortOrder = r.SortOrder }));
+        db.ResultCodes.AddRange(StandardLookups.ResultCodes
+            .Where(c => !resultCodes.Any(e => e.Kind == c.Kind && e.Code == c.Code))
+            .Select(c => new ResultCode
+            {
+                ClientId = clientId, Kind = c.Kind, Code = c.Code, Name = c.Name, SuggestedStatus = c.SuggestedStatus, SortOrder = c.SortOrder,
+            }));
+        db.ResultCorrectionReasons.AddRange(StandardLookups.ResultCorrectionReasons
+            .Where(r => !correctionCodes.Contains(r.Code))
+            .Select(r => new ResultCorrectionReason { ClientId = clientId, Code = r.Code, Name = r.Name, SortOrder = r.SortOrder }));
+        if (!hasDefaultRule)
+        {
+            db.ClearanceValidityRules.Add(new ClearanceValidityRule
+            {
+                ClientId = clientId,
+                DefaultMonths = StandardLookups.DefaultValidityRule.DefaultMonths,
+                MaxMonths = StandardLookups.DefaultValidityRule.MaxMonths,
+            });
+        }
 
         await db.SaveChangesAsync(cancellationToken);
     }

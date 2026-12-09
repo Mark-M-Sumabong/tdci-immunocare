@@ -36,10 +36,23 @@ public static class Permissions
     public const string MedicalRequestsTrackExamination = "medical-requests.track-examination";
 
     /// <summary>
-    /// Read clinical documents, such as the clinic's reports (M6). Without it they are listed by type and date only.
-    /// Granted to no role, as above.
+    /// Read clinical documents, such as the clinic's reports (M6), and the per-test results and restriction details
+    /// (Results &amp; Clearance, R3). Without it the documents are listed by type and date only and the results are
+    /// left out of the responses. Granted to no role, as above.
     /// </summary>
     public const string MedicalRequestsViewClinicalDocuments = "medical-requests.view-clinical-documents";
+
+    /// <summary>
+    /// Record the examination's results and the clearance, and correct them (medical-request-detail.md, R2, R7).
+    /// Granted to no role: administrators assign it; Administrator has it by definition.
+    /// </summary>
+    public const string MedicalRequestsRecordResults = "medical-requests.record-results";
+
+    /// <summary>
+    /// See the overall medical result, the clearance, its validity and the clearance certificate (R3). Without it the
+    /// outcome is left out of the responses. Granted to no role, as above.
+    /// </summary>
+    public const string MedicalRequestsViewClearance = "medical-requests.view-clearance";
 
     public const string CrewRecordsView = "crew-records.view";
     public const string CrewRecordsEdit = "crew-records.edit";
@@ -71,7 +84,9 @@ public static class Permissions
         new(MedicalRequestsSchedule, "Medical Requests", "Confirm and reschedule clinic appointments"),
         new(MedicalRequestsUploadDocuments, "Medical Requests", "Upload documents to a submitted request"),
         new(MedicalRequestsTrackExamination, "Medical Requests", "Record check-in and examination progress"),
-        new(MedicalRequestsViewClinicalDocuments, "Medical Requests", "View clinical documents"),
+        new(MedicalRequestsViewClinicalDocuments, "Medical Requests", "View clinical documents and results"),
+        new(MedicalRequestsRecordResults, "Medical Requests", "Record examination results and clearance"),
+        new(MedicalRequestsViewClearance, "Medical Requests", "View medical clearance"),
         new(CrewRecordsView, "Crew Medical Records", "View crew medical records"),
         new(CrewRecordsEdit, "Crew Medical Records", "Edit crew medical records"),
         new(ClinicsView, "Clinic Management", "View clinics and contracts"),

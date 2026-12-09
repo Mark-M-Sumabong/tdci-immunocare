@@ -1456,3 +1456,245 @@ New 409 codes: `not-scheduled` (check-in), `before-appointment`, `not-in-examina
 6. Cancel is not offered after check-in.
 
 Status: pending, waiting for the test data to be set up.
+
+## 12. The Results & Clearance stage
+
+**Task:** record each test's coded result, the overall medical result and the clearance, release them, and show the Results & Clearance Overview. **Summary-level results only:** detailed values (lab numbers, findings, diagnoses) stay in the uploaded reports. As before, the clinic doesn't use ImmunoCare; authorized medical staff record what it reports.
+
+**Status: decisions R1–R14 approved on 2026-12-09, with the recommended options.**
+
+**Prerequisite:** the Approved, Clinic Scheduled and Medical Examination stages are built and merged (sections 9–11). The Medical Examination browser checks are still open (11.10, IM-120), as are Clinic Scheduled's (IM-112).
+
+### 12.1 Audit of the repository (2026-12-09)
+
+| Area | What exists | What this task needs |
+|---|---|---|
+| Status | `ForReview` exists, already labelled "Results & Clearance" in the browser. Transitions `InProgress → ForReview` and `ForReview → Completed` exist. Nothing sets `ForReview` yet. | No new status (R1) |
+| Procedures | `Kind` (Examination, Laboratory, Imaging, Diagnostic, DrugTest, Evaluation) and `Status` with history (section 11). The Evaluation stays `Pending`. No result fields. | Per-test result code and result status |
+| Permissions | `view`, `create`, `submit`, `approve`, `schedule`, `upload-documents`, `track-examination`, `view-clinical-documents`. Also `peme.view` ("View PEME results and certificates") and `peme.manage`, held by the Medical Officer and Crewing Officer roles. The PEME module isn't built. | Record and clearance-read permissions (R2, R3) |
+| Document sensitivity | `Standard` or `Clinical` (M6). | A level for the clearance certificate (R3) |
+| SLA | Starts at approval; **stops at `Completed`** (decision 2). Met or Breached shown only once completed. | Stops when results are released (R6) |
+| Tracker | A milestone is completed once its status is reached; at `ForReview`, Results & Clearance is complete and Fit-to-Work / Final is current. | R9 |
+| Overview today | `ForReview` uses the PendingApproval layout, Next Action `clearance-review` for approvers, tracker label `results-review`. | A Results & Clearance layout |
+| Purposes | PEME, FIT-TO-WORK, PERIODIC, VACCINATION, DIAGNOSTIC, OTHER per client, with an optional SLA target. No validity setting. | Validity rules (R5) |
+| Crew data | **No date of birth and no flag state** in the data. | Validity by age or flag can't be built yet (R5) |
+| Request kinds | `MedicalService`, `FollowUp`, `AdditionalTest`, `Other`. The wizard opens only an existing draft from the address (`?draft=`); there is no prefill. | `TODO(follow-up-prefill)` (R12) |
+| Field encryption | None in the repository. | `TODO(field-encryption)` (R13) |
+| PDF | No PDF library (decision 6); Print is the browser's. | Print shows only what the server sent |
+| Frontend | `StatusBadge`, `ActionCard`, `KeyValueCard`, `DocumentTable`, `FormDialog`, `ProgressMeter`, `EntitySummaryStrip`. **There is no `StatMetricList`**; the summary strip is `EntitySummaryStrip`. The detail components live flat in `detail/`, not in `tabs/overview/sections/`. | R14 |
+| **Developer data** | 112 seeded `ForReview` and 982 `Completed` requests, none with a package, results or release record. | R11 |
+
+### 12.2 Decisions (approved)
+
+**R1. Status: one status with an outcome.** `ForReview` *is* "Results & Clearance"; nothing is renamed (as M1). Recording results moves `InProgress → ForReview` and stores the outcome on the request. The request leaves this stage only through the Fit-to-Work / Final task (`ForReview → Completed`, out of scope), whatever the outcome. **Cancel stays unavailable.**
+- *Alternative:* two steps (`ResultsReleased → Cleared/NotCleared`). Not recommended: the mockup shows both together, and the clinic reports them together.
+
+**R2. Who records results.**
+- New permission `medical-requests.record-results` ("Record examination results and clearance"), granted to no role; Administrator has it by definition. Recommendation for administrators (not applied): the Medical Officer.
+- **The approver may also record results.** Approval decides whether the examination happens; recording reports what the clinic found. A separation rule would block small clients with one medical officer. *Alternative:* forbid it for the same request, as approving one's own request is forbidden.
+- `TODO(clinic-integration)`: a clinic portal or integration calls the same command.
+
+**R3. Who sees what: three levels, left out of the API response, never only hidden.**
+
+| Data | Any viewer (`view`) | + `view-clearance` (new) | + `view-clinical-documents` |
+|---|---|---|---|
+| Clinic, exam date, results released time | ✓ | ✓ | ✓ |
+| Medical Result, Medical Clearance, Valid Until, the outcome chip, the outcome's Next Action and tracker label | — | ✓ | ✓ |
+| Clearance certificate (View / Download) | — | ✓ | ✓ |
+| Per-test results, restriction summary, clinical reports | — | — | ✓ |
+
+- **`view-clearance`** ("View medical clearance"): new, granted to no role. Recommendation for administrators: Crewing Officer and HR.
+- **Clinical results reuse `view-clinical-documents`** (its description becomes "View clinical documents and results"; the code stays). Per-test results and clinical reports are the same level of data, and one permission is simpler to administer. It includes everything `view-clearance` shows.
+- **Without `view-clearance`** the Results & Clearance Details card shows the clinic and dates with "The outcome is shown to authorized users only". The frame sends no outcome, and the Next Action is a neutral "Results released".
+- **Fit with Restrictions:** the restriction summary only with clinical access; with `view-clearance` only, "Restrictions apply — contact the medical officer."
+- **The clearance certificate:** a new standard document type `MEDICAL_CLEARANCE_CERTIFICATE` with a new sensitivity **`Clearance`**: listed as restricted (M6) and refused (404, logged) without `view-clearance` or `view-clinical-documents`.
+- *Alternative:* show the outcome to every viewer and use `view-clearance` only for the certificate. Simpler, and the brief's card is "visible to anyone who can view the request". But a verdict such as Unfit is health information, and the brief's own access levels put it behind `ViewClearance`.
+
+**R4. Result coding.**
+- **Per-test result codes** are a lookup per client and procedure kind (`ResultCodes`), seeded and **marked for review by the medical officer**. Each code suggests a result status.
+
+| Kind | Codes (suggested status) |
+|---|---|
+| Examination, Imaging, Diagnostic | `normal` Normal (Cleared), `abnormal` Abnormal (Flagged) |
+| Laboratory | `within-normal` Within Normal Limits (Cleared), `abnormal` Abnormal (Flagged) |
+| DrugTest | `negative` Negative (Cleared), `positive` Positive (Flagged) |
+
+- **Per-test result status:** `Cleared` or `Flagged`, chosen by the recorder (defaulting to the code's suggestion). Waived and Not Required tests keep their status and get no result.
+- **The overall Medical Result** and **Medical Clearance** are fixed in code, because the rules depend on them:
+
+| Medical Result | Allowed clearance |
+|---|---|
+| Fit to Work | Cleared |
+| Fit with Restrictions | Conditionally Cleared, Not Cleared |
+| Unfit | Not Cleared |
+| Pending Further Evaluation | Pending |
+
+- **The Fit-to-Work Evaluation's result is the overall Medical Result**: recording sets the evaluation procedure to Completed with that result, so it is never entered twice or inconsistently.
+- **No free text** except the restriction summary (required for Fit with Restrictions, at most 500 characters, refused otherwise).
+
+**R5. Validity rules.**
+- `ClearanceValidityRules` per client: an optional purpose (none = the client's default), `DefaultMonths`, `MaxMonths`. Seeded per client as a default rule of **12 months, maximum 24**, **marked for review by the medical officer**. No limit is hard-coded beyond 1–60 months as a sanity range.
+- **Valid Until** defaults to the released date plus the default months; editable, not before the released date, not after the released date plus the maximum. Required for Cleared and Conditionally Cleared; refused for Not Cleared and Pending.
+- **Age and flag state can't be used yet**: the crew data has neither. The rule table leaves room for them (`TODO(validity-by-age-flag)`).
+
+**R6. When the SLA stops.**
+- The clock stops **when the results are recorded** (`ForReview`), not at `Completed`: decision 2 changes. The SLA card and the summary strip then show the final result ("Met – 2.5 days" or "Breached – 1.5 days over") instead of a countdown.
+- **The stop time is when the results were recorded in ImmunoCare**, not the Results Released time typed in the dialog, so a late or wrong entry can't move the SLA. The released time is shown separately. *Alternative:* stop at the typed released time (closer to the clinic's event, but editable).
+- Requests without a results record (the seeded `ForReview` and `Completed` ones) keep today's behaviour: running at `ForReview`, stopped at `Completed`.
+
+**R7. Correcting results (backend only now).**
+- While the request is `ForReview`, a user with `record-results` can correct any part with a **required reason** (a lookup: `entry-error`, `clinic-amended-report`, `other`; seeded, marked for review). No free-text reason, so no medical details are typed in.
+- The previous values are kept in `MedicalRequestResultChanges` (append-only, as the procedure changes). Each correction writes the history, an outbox event and the change history.
+- A correction doesn't move the SLA stop time.
+- `TODO(results-correction-ui)`. Not possible after `Completed`.
+
+**R8. Outbox.** `MedicalClearanceRecorded`: requestId, clientId, medical result code, clearance code, valid until, recorded at, and whether it is a correction. **No per-test results and no restriction text.** Consumers find the crew member through the request.
+
+**R9. Tracker and timeline.** Keep the milestone rule (as S9 and M9). Results & Clearance is reached when the results are recorded; it shows that time and, with `view-clearance`, "Completed – Cleared". Fit-to-Work / Final is the current step.
+- *Alternative:* keep Results & Clearance highlighted as current, as the mockup shows. That changes the shared milestone rule and the Step 5 tracker, which M9 decided against.
+
+**R10. Allowed actions and Next Action in Results & Clearance.**
+
+| | Record Results | Correct Results | Upload Document | Escalate | Reschedule, Update Progress, Cancel |
+|---|---|---|---|---|---|
+| InProgress, every test finished | `record-results` | — | as today | as today | as today (Cancel —) |
+| ForReview, any outcome | — | `record-results` (API only, R7) | `upload-documents`, stage `results-clearance` | as today | — |
+
+- **Header order:** Edit, Approve, Reject, Confirm Schedule, Check In, Reschedule, Update Progress, Record Results, Upload Document, Escalate, Cancel.
+- **Next Action** (with `view-clearance`):
+  - Cleared: `proceed-to-fit-to-work`, "Proceed to Fit-to-Work / Final".
+  - Conditionally Cleared: `review-restrictions`.
+  - Not Cleared: `not-cleared`.
+  - Pending Further Evaluation: `further-evaluation-required`, with a link to the wizard.
+  - Without `view-clearance`: `results-released`.
+- **On the Medical Examination page:** "Awaiting Clinician Evaluation" gains the Record Results & Clearance button.
+- A request with no procedures (M7) records only the overall result.
+
+**R11. Older ForReview requests (the 112 seeded ones).** As S10 and M11: a `ForReview` request with **no results record** keeps today's layout, Next Action and SLA. No backfill.
+
+**R12. Final documents and follow-ups.**
+- **Required:** at least one Medical Examination Report, plus the clearance certificate when Cleared or Conditionally Cleared. They are chosen from the request's documents, or uploaded from the dialog through the existing upload endpoint.
+- The chosen documents are linked to the results (`MedicalRequestResultDocuments`) and show **Final** in Documents at this Stage.
+- **Pending Further Evaluation** links to the wizard with Request Kind Follow-up. The wizard can't be prefilled yet (it only opens drafts): `TODO(follow-up-prefill)`.
+
+**R13. Restriction summary storage.** The repository has no field encryption. The column is stored plain, with `TODO(field-encryption)`, and is left out of every response, log, outbox payload and change-history summary without clinical access.
+
+**R14. Frontend structure.** Follow the repository's layout (flat files in `detail/`, as sections 9–11) rather than the brief's `tabs/overview/sections/` folders. "Extend `StatMetricList`" becomes the SLA display in `EntitySummaryStrip` and the SLA card. The frontend has no test framework or mock services, so "(+ mocks)" is left out.
+
+### 12.3 Contract sketch (detailed after approval)
+
+| Endpoint | Body | 200 |
+|---|---|---|
+| `POST /api/medical-requests/{id}/results` | `{ "version", "procedures": [{ "id", "resultCode", "resultStatus" }], "medicalResult", "clearance", "restrictionSummary"?, "releasedAt", "validUntil"?, "documentIds": [] }` + `Idempotency-Key` | `{ "id", "status": "ForReview", "version" }` |
+| `POST /api/medical-requests/{id}/results/corrections` | the same fields, changed ones only, + `"reasonCode"` + `Idempotency-Key` | as above |
+| `GET /api/medical-requests/{id}/result-options` | — | the result codes per procedure, the validity rule for the request's purpose (`defaultMonths`, `maxMonths`), the allowed clearance per result |
+
+**New 409 codes:** `not-in-examination`, `tests-unfinished`, `not-for-review` (corrections), `stale-version`, `idempotency-key-reused`, `procedure-not-on-request`, `document-not-on-request`. Field errors (400): a code not valid for the procedure's kind, an inconsistent clearance, the restriction summary rule, a released time in the future or before check-in, Valid Until outside the rule, missing final documents.
+
+**Layout `ResultsClearance`** (`ForReview` with a results record, R11), one layout for all four outcomes:
+- `resultsClearanceDetails`, then `examinationResults`, `requestTimeline`, `slaTurnaround`, `stageDocuments` and `nextAction`.
+
+**Section data:**
+- `resultsClearanceDetails`: clinic (name, address, phone), examDate, releasedAt; and, with `view-clearance`, `medicalResult`, `clearance`, `validUntil`, `validityMonths`, the certificate's document id. `restrictionSummary` only with clinical access, otherwise `restrictionsApply: true` for Fit with Restrictions.
+- `examinationResults`: with clinical access, `{ "procedures": [{ "id", "name", "kind", "resultCode", "resultName", "resultStatus" | "Waived" | "NotRequired" }] }`. Without it, `{ "restricted": true }` and nothing else. **Every response that includes it, or the restriction summary, is logged as a clinical read** (`medical-request.clinical-results-read`).
+- `slaTurnaround`: gains `stoppedAt` and the final `elapsedDays` with Met or Breached once stopped.
+- **Frame:** gains `outcome` (`{ medicalResult, clearance }`) with `view-clearance` only.
+
+**Data:**
+- `ResultCodes` (per client and kind, seeded).
+- `MedicalRequestProcedures` + `ResultCode`, `ResultStatus`, `ResultRecordedAt`, `ResultRecordedBy`.
+- `MedicalRequests` + `MedicalResult`, `Clearance`, `RestrictionSummary`, `ResultsReleasedAt`, `ClearanceValidUntil`, `ResultsRecordedAt`, `ResultsRecordedBy`.
+- `ClearanceValidityRules` (seeded).
+- `MedicalRequestResultChanges` (append-only).
+- `MedicalRequestResultDocuments`.
+- `CorrectionReasons` (seeded).
+- `DocumentTypes`: the `Clearance` sensitivity and `MEDICAL_CLEARANCE_CERTIFICATE`.
+- A reviewed idempotent script; no existing request, grant or status changed.
+
+### 12.4 Modules (after approval)
+
+0. These decisions and the contract. 1. Domain and application. 2. Infrastructure. 3. API, authorization and audit. 4. Frontend shared building blocks. 5. Frontend sections and the Record Results dialog. 6. Verification and docs.
+
+### 12.5 Module 1: domain and application (2026-12-09)
+
+**Built**
+- **Domain** (`Medical/MedicalResults.cs`, `MedicalRequest`):
+  - The enums `MedicalResult`, `MedicalClearance` and `ResultStatus`.
+  - `ClearanceRules`, the one place the R4 matrix, the restriction summary (500 characters), the validity, the certificate and the evaluation's code are decided.
+  - The client lookups `ResultCode` (per procedure kind), `ClearanceValidityRule` (by purpose, or the client default) and `ResultCorrectionReason`.
+  - The history `MedicalRequestResultChange`: one snapshot per recording or correction, with the reason code, the values, the tests' results and the document ids as JSON. The links `MedicalRequestResultDocument` hold the final documents.
+  - `RecordResults` needs a checked-in request whose tests are all finished. It sets each Completed test's result and completes the Fit-to-Work evaluation with the overall result as its code. It then sets the request's fields, links the final documents, adds the snapshot and moves InProgress → ForReview at the recording time.
+  - `CorrectResults` works only on ForReview with results. It applies the full new values and adds a snapshot with the reason; the status and the SLA stop don't move. A test whose result didn't change keeps its recording time.
+  - Each procedure gains `ResultCode`, `ResultStatus`, `ResultRecordedAt` and `ResultRecordedBy`. `DocumentSensitivity` gains `Clearance`, and `DocumentStage` gains `results-clearance`.
+- **Permissions:** `medical-requests.record-results` and `medical-requests.view-clearance`. They are given to Administrator only, through `Permissions.All`, and to no other role.
+- **Application** (`RequestResults.cs`):
+  - `RequestResultsService.RecordAsync` checks in the usual order: key, user, permission, fields, store (FOR UPDATE), replay, status, version, unfinished tests, then the rules. The rules cover procedure and document ownership, the matrix, the summary, the release time, the validity, the result codes, and the report and certificate types.
+  - `CorrectAsync` takes only what changed. The recorded values fill in the rest, and details the new outcome doesn't have are dropped. It needs an active reason and at least one change. A result carried over unchanged keeps its code even if that code has been deactivated since.
+  - `OptionsAsync` gives the result codes for each Completed test (none for the evaluation or a waived or not-required test), the validity rule (purpose, then client, then 12/24 months) and the matrix.
+  - The `MedicalClearanceRecorded` outbox event carries ids, codes, Valid Until and the time only. It never carries the restriction summary or a test's result.
+  - The validity dates are on the clinic's clock.
+- **The Overview:**
+  - A new `ResultsClearance` layout, used only for ForReview with results (R11).
+  - `resultsClearanceDetails` always sends the clinic, the exam date and the release time. The outcome, Valid Until, the validity months and the certificate id are sent only with view-clearance or clinical access. The restriction summary is sent only with clinical access; otherwise the section sends `restrictionsApply: true`. Without either access it sends `outcomeRestricted: true`.
+  - `examinationResults` lists each test with its result code and status. Without clinical access it sends `{ "restricted": true }`.
+  - A procedure's result is never serialized with the procedures.
+  - `RequestOverviewView.ClinicalResultsRead`, which is never sent, marks an answer that holds clinical results, so Module 3 can log it as a clinical read.
+  - Documents linked to the results are `final`. A restricted document doesn't say so. The certificate (Clearance sensitivity) is readable with either access.
+- **The SLA** stops at `ResultsRecordedAt` (R6), as Met or Breached, and stays there after Completed. `slaTurnaround` gains `stoppedAt`. Requests without results answer as before.
+- **Next Action and actions** (R10):
+  - `awaiting-clinician-evaluation` is the turn of whoever can record results.
+  - `record-results` appears once every test is finished.
+  - After recording, the key follows the clearance: `proceed-to-fit-to-work`, `review-restrictions`, `not-cleared` or `further-evaluation-required`. The last one is the turn of whoever can create a request. A viewer who can't see the outcome gets `results-released`.
+  - Uploads at ForReview with results go to the `results-clearance` stage.
+
+**Not yet:** the DbContext mappings, the migrations, the seeds and the stores. All of them came in Module 2 (12.6).
+
+**Checks:**
+- The Release build passes.
+- All 917 unit tests pass, 100 of them new: domain rules and every refused case, the service checks and their order, corrections, options, validity defaults, field removal for each access combination, the SLA Met, Breached and frozen, each outcome's Next Action, and validity months on the clinic's clock.
+- The layout baseline is unchanged.
+- The API integration tests pass, except `DatabaseStandardsTests.ReferencesBetweenClientOwnedTables_IncludeClientId`, which waited for Module 2's mappings.
+
+### 12.6 Module 2: infrastructure (2026-12-09)
+
+**Built**
+- **EF mappings** (`ResultsClearanceConfiguration.cs`, and the request's, procedures' and attachments' configurations):
+  - Every new table references its request through `(ClientId, MedicalRequestId)`.
+  - A final-document link references `(ClientId, MedicalRequestId, MedicalRequestAttachmentId)`, through a new alternate key on attachments, so it can only point at the request's own attachment.
+  - Links cascade from the request, so a link a correction removes is deleted. The attachment itself stays.
+  - The history has a unique key per request and is append-only (a trigger in the data migration). `ProcedureResults` and `DocumentIds` are `jsonb`.
+  - Validity rules allow one per purpose and one client default (partial unique indexes), with months between 1 and 60 and the default no higher than the maximum.
+  - Result codes are unique per client, kind and code, and none exist for the evaluation or deliverables.
+- **Database checks** (the same rules as `ClearanceRules`):
+  - `CK_MedicalRequests_Results`: the results are recorded all together, only after a check-in, only at ForReview or Completed, and released no later than recorded.
+  - `CK_MedicalRequests_Clearance` and `CK_MedicalRequestResultChanges_Clearance`: the matrix, the restriction summary and Valid Until.
+  - `CK_MedicalRequestProcedures_Result`: a result only on a Completed procedure, with all four columns together.
+  - The attachment stage check now includes `results-clearance`.
+- **Migrations:**
+  - `ResultsClearance` (schema).
+  - `ResultsClearanceData` (idempotent; existing clients only). It adds the R4 result codes, the R7 correction reasons (`entry-error`, `clinic-amended-report`, `other`), a 12/24-month default rule per client, the `MEDICAL_CLEARANCE_CERTIFICATE` type with Clearance sensitivity, and the append-only trigger.
+  - Everything seeded is marked for review. A client's own type with the same code is kept. No request, status, grant or attachment is changed, and no results are backfilled (R11).
+  - The table is named `ResultCorrectionReasons`, not `CorrectionReasons` as in 12.3.
+- **Start-up syncs:** clients created later get the same rows, and the certificate type through `StandardDocumentTypes`.
+- **Stores:**
+  - `RequestResultsStore` locks the row (FOR UPDATE) and reads the request with its procedures and links under the lock. The candidate documents are the request's included, undeleted attachments. The request, procedures, history, links and outbox go in one save, and the request's row is touched so its version moves on.
+  - `RequestKeyUses` answers RecordResults for a ForReview transition and CorrectResults for a correction's snapshot.
+  - `RequestDetailStore` fills `ResultsData`: the final documents and the linked certificate. Each procedure gets its result, with its code's name (none for the evaluation).
+  - Both are registered in DI.
+- **Fix:** Step 4 offered and accepted every type except Clinical, so it would have offered the clearance certificate. It now offers and accepts Standard types only.
+
+**Checks:**
+- The Release build passes, and the pending-model check reports no changes.
+- 917 unit, 303 integration and 115 database tests pass.
+- The 8 new database tests (`ResultsClearanceTests`) cover:
+  - the recording and everything it saves, read back through the store;
+  - a double click as one recording, with the key refused for a correction;
+  - another request's document, unfinished tests and another client;
+  - a correction, and the append-only history;
+  - each database check;
+  - the options;
+  - every client's seeded rows;
+  - the data migration run twice, keeping a client's own type.
+- Three document-type tests were updated for the certificate (12 types).
+
+**Not yet:** the dev database isn't migrated. It needs the user's approval, as for Medical Examination.

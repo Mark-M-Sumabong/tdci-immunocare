@@ -66,6 +66,42 @@ public static class StandardLookups
         new("other", "Other", 90),
     ];
 
+    /// <summary>
+    /// The result codes per procedure kind (medical-request-detail.md, R4), each with the status it suggests.
+    /// TODO(product-review): a proposal, marked for review by the medical officer. Added for existing clients by the
+    /// ResultsClearanceData migration. The evaluation has none: its code is the medical result.
+    /// </summary>
+    public static readonly IReadOnlyList<StandardResultCode> ResultCodes =
+    [
+        new(ProcedureKind.Examination, "normal", "Normal", ResultStatus.Cleared, 10),
+        new(ProcedureKind.Examination, "abnormal", "Abnormal", ResultStatus.Flagged, 20),
+        new(ProcedureKind.Imaging, "normal", "Normal", ResultStatus.Cleared, 10),
+        new(ProcedureKind.Imaging, "abnormal", "Abnormal", ResultStatus.Flagged, 20),
+        new(ProcedureKind.Diagnostic, "normal", "Normal", ResultStatus.Cleared, 10),
+        new(ProcedureKind.Diagnostic, "abnormal", "Abnormal", ResultStatus.Flagged, 20),
+        new(ProcedureKind.Laboratory, "within-normal", "Within Normal Limits", ResultStatus.Cleared, 10),
+        new(ProcedureKind.Laboratory, "abnormal", "Abnormal", ResultStatus.Flagged, 20),
+        new(ProcedureKind.DrugTest, "negative", "Negative", ResultStatus.Cleared, 10),
+        new(ProcedureKind.DrugTest, "positive", "Positive", ResultStatus.Flagged, 20),
+    ];
+
+    /// <summary>
+    /// Why recorded results were corrected (R7): codes only, so no medical detail is typed in. TODO(product-review):
+    /// marked for review. Added for existing clients by the ResultsClearanceData migration.
+    /// </summary>
+    public static readonly IReadOnlyList<StandardUnit> ResultCorrectionReasons =
+    [
+        new("entry-error", "Entry error", 10),
+        new("clinic-amended-report", "Clinic amended the report", 20),
+        new("other", "Other", 90),
+    ];
+
+    /// <summary>
+    /// The client's default validity rule (R5): 12 months, at most 24. TODO(product-review): marked for review.
+    /// The same as <see cref="ClearanceValidity.Fallback"/>, which applies while a client has no active rule.
+    /// </summary>
+    public static readonly ValidityRuleFacts DefaultValidityRule = ClearanceValidity.Fallback;
+
     /// <summary>The standard purpose for requests of a dashboard category (used for requests made before purposes existed).</summary>
     public static string PurposeCodeFor(MedicalRequestType type) => type switch
     {
@@ -81,8 +117,11 @@ public sealed record StandardPurpose(string Code, string Name, MedicalRequestTyp
 
 public sealed record StandardUnit(string Code, string Name, int SortOrder);
 
+public sealed record StandardResultCode(ProcedureKind Kind, string Code, string Name, ResultStatus SuggestedStatus, int SortOrder);
+
 /// <summary>
-/// Adds the standard purposes, requesting units, reschedule reasons and waive reasons a client is missing. Never changes or removes rows, so a
+/// Adds the standard purposes, requesting units, reschedule, waive and correction reasons, result codes and the
+/// default validity rule a client is missing. Never changes or removes rows, so a
 /// client's own edits (names, order, deactivation) are kept. Safe to run any number of times.
 /// </summary>
 public interface IStandardLookupSync

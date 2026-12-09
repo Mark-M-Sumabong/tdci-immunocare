@@ -26,7 +26,8 @@ internal sealed class StageDocumentStore(ImmunoCareDbContext db, ICurrentClient 
                 r.Stage,
                 r.ScheduleConfirmedAt != null,
                 db.MedicalRequestAttachments.Count(a => a.MedicalRequestId == r.Id && a.DeletedAt == null),
-                r.CheckedInAt != null))
+                r.CheckedInAt != null,
+                r.ResultsRecordedAt != null))
             .SingleOrDefaultAsync(cancellationToken);
 
     public Task<DocumentTypeFacts?> GetDocumentTypeAsync(int documentTypeId, CancellationToken cancellationToken) =>
@@ -68,9 +69,9 @@ internal sealed class StageDocumentStore(ImmunoCareDbContext db, ICurrentClient 
 
         var request = await db.MedicalRequests.AsNoTracking()
             .Where(r => r.Id == requestId)
-            .Select(r => new { r.Stage, Confirmed = r.ScheduleConfirmedAt != null, CheckedIn = r.CheckedInAt != null })
+            .Select(r => new { r.Stage, Confirmed = r.ScheduleConfirmedAt != null, CheckedIn = r.CheckedInAt != null, HasResults = r.ResultsRecordedAt != null })
             .SingleAsync(cancellationToken);
-        if (StageDocumentService.StageOf(request.Stage, request.Confirmed, request.CheckedIn) != stage)
+        if (StageDocumentService.StageOf(request.Stage, request.Confirmed, request.CheckedIn, request.HasResults) != stage)
         {
             return new StageStoreResult(StageStoreOutcome.DocumentsClosed, Status: request.Stage);
         }

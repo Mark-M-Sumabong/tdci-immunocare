@@ -29,6 +29,12 @@ public static class StandardDocumentTypes
     public const string EcgReportCode = "ECG_REPORT";
     public const string DrugTestResultCode = "DRUG_TEST_RESULT";
 
+    /// <summary>
+    /// The clearance certificate (R3, R12): sensitivity Clearance, read with view-clearance or clinical access.
+    /// TODO(product-review): marked for review. Added for existing clients by the ResultsClearanceData migration.
+    /// </summary>
+    public const string ClearanceCertificateCode = "MEDICAL_CLEARANCE_CERTIFICATE";
+
     public static readonly IReadOnlyList<StandardDocumentType> All =
     [
         new(CrewInformationSheetCode, "Crew Information Sheet", 10),
@@ -41,6 +47,7 @@ public static class StandardDocumentTypes
         new(RadiologyReportCode, "Radiology Report", 62, DocumentSensitivity.Clinical),
         new(EcgReportCode, "ECG Report", 63, DocumentSensitivity.Clinical),
         new(DrugTestResultCode, "Drug Test Result", 64, DocumentSensitivity.Clinical),
+        new(ClearanceCertificateCode, "Medical Clearance Certificate", 65, DocumentSensitivity.Clearance),
         new(OtherCode, "Other", 90),
     ];
 

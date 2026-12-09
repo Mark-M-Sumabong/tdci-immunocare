@@ -11,7 +11,8 @@ public sealed record DocumentTypeView(
     int Id,
     string Code,
     string Name,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool Clinical = false);
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool Clinical = false,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool Clearance = false);
 
 /// <summary>An attachment as the API returns it: never its storage key or a URL (section 13.10).</summary>
 public sealed record AttachmentView(
@@ -51,13 +52,14 @@ public sealed record AttachmentDraftFacts(int DraftId, int ClientId, int CrewMem
 
 public sealed record DocumentTypeFacts(int Id, string Code, string Name, bool IsActive, DocumentSensitivity Sensitivity = DocumentSensitivity.Standard)
 {
-    public DocumentTypeView View => new(Id, Code, Name, Sensitivity == DocumentSensitivity.Clinical);
+    public DocumentTypeView View => new(Id, Code, Name, Sensitivity == DocumentSensitivity.Clinical, Sensitivity == DocumentSensitivity.Clearance);
 
     /// <summary>
-    /// Whether an upload to this stage may use the type: a clinical type (the clinic's reports, M5) only at the
-    /// Medical Examination. Step 4 and Clinic Scheduling neither offer nor accept one.
+    /// Whether an upload to this stage may use the type: a clinical type (the clinic's reports, M5) or the clearance
+    /// certificate (R3) only from the Medical Examination on. Step 4 and Clinic Scheduling neither offer nor accept one.
     /// </summary>
-    public bool OfferedAt(string? stage) => Sensitivity != DocumentSensitivity.Clinical || stage == DocumentStage.MedicalExamination;
+    public bool OfferedAt(string? stage) =>
+        Sensitivity == DocumentSensitivity.Standard || stage is DocumentStage.MedicalExamination or DocumentStage.ResultsClearance;
 }
 
 /// <summary>A stored attachment that isn't deleted, with its storage key (never returned by the API).</summary>

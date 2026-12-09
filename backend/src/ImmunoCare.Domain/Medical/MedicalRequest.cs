@@ -143,6 +143,38 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
     /// <summary>Every procedure status change at the examination, oldest first; appended by <see cref="UpdateProgress"/>.</summary>
     public List<MedicalRequestProcedureChange> ProcedureChanges { get; set; } = [];
 
+    /// <summary>The overall medical result (R4); null until the results are recorded.</summary>
+    public MedicalResult? MedicalResult { get; set; }
+
+    /// <summary>The clearance that goes with it (R4).</summary>
+    public MedicalClearance? Clearance { get; set; }
+
+    /// <summary>
+    /// Only for Fit with Restrictions, at most 500 characters. Health data: never logged, sent in an outbox message or
+    /// returned without clinical access. TODO(field-encryption): the repository has no field encryption yet (R13).
+    /// </summary>
+    public string? RestrictionSummary { get; set; }
+
+    /// <summary>When the clinic released the results, as entered; shown, but not what stops the SLA (R6).</summary>
+    public DateTimeOffset? ResultsReleasedAt { get; set; }
+
+    /// <summary>Only for Cleared and Conditionally Cleared (R5).</summary>
+    public DateOnly? ClearanceValidUntil { get; set; }
+
+    /// <summary>
+    /// When the results were recorded in ImmunoCare: the SLA stops here (R6). Null for requests that reached Results
+    /// &amp; Clearance before this task, which keep their older Overview (R11). A correction doesn't move it.
+    /// </summary>
+    public DateTimeOffset? ResultsRecordedAt { get; set; }
+
+    public int? ResultsRecordedBy { get; set; }
+
+    /// <summary>The results as recorded and every correction, oldest first (R7).</summary>
+    public List<MedicalRequestResultChange> ResultChanges { get; set; } = [];
+
+    /// <summary>The documents linked to the results as final (R12).</summary>
+    public List<MedicalRequestResultDocument> ResultDocuments { get; set; } = [];
+
     /// <summary>When the crew member was cleared; set only when <see cref="Stage"/> is Completed.</summary>
     public DateTimeOffset? CompletedAt { get; set; }
 
@@ -609,6 +641,204 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
 
         return changed;
     }
+
+    /// <summary>Whether the results were recorded with <see cref="RecordResults"/> (R11).</summary>
+    public bool HasResults => ResultsRecordedAt is not null && Stage is MedicalRequestStage.ForReview or MedicalRequestStage.Completed;
+
+    /// <summary>
+    /// Records the results and the clearance (medical-request-detail.md, section 12): InProgress → ForReview at the
+    /// recording time, which also stops the SLA (R6). Each Completed test gets its result; the Fit-to-Work evaluation
+    /// becomes Completed with the overall result (R4). The application has already checked the permission, the
+    /// version, the result codes, the documents' types and the validity rule.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Not checked in, a test is unfinished, or a procedure or document isn't the request's.</exception>
+    /// <exception cref="ArgumentException">The results break a rule of <see cref="ClearanceRules"/>, or a detail is missing.</exception>
+    public void RecordResults(ResultsRecord record)
+    {
+        if (!IsCheckedIn)
+        {
+            throw new InvalidOperationException($"Request {RequestNumber} isn't checked in; its results can't be recorded.");
+        }
+
+        if (Procedures.Any(p => p.Kind != ProcedureKind.Evaluation && !ProcedureStatuses.IsFinished(p.Status)))
+        {
+            throw new InvalidOperationException($"Request {RequestNumber} has tests that aren't finished.");
+        }
+
+        ApplyResults(record, CheckedInAt!.Value);
+        ResultsRecordedAt = record.RecordedAt;
+        ResultsRecordedBy = record.RecordedBy;
+        ResultChanges.Add(Snapshot(record, reasonCode: null));
+        TransitionTo(MedicalRequestStage.ForReview, record.RecordedAt, record.RecordedBy, note: null, record.IdempotencyKey);
+    }
+
+    /// <summary>
+    /// Corrects recorded results (R7) while the request is in Results &amp; Clearance: the full new values, with a
+    /// reason code. The previous values stay in <see cref="ResultChanges"/>; the status and the SLA stop don't move.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The request has no recorded results or isn't in Results &amp; Clearance.</exception>
+    public void CorrectResults(ResultsRecord record, string reasonCode)
+    {
+        if (Stage != MedicalRequestStage.ForReview || !HasResults)
+        {
+            throw new InvalidOperationException($"Request {RequestNumber} has no results to correct.");
+        }
+
+        if (string.IsNullOrWhiteSpace(reasonCode) || reasonCode.Length > ResultCorrectionReason.CodeMaxLength)
+        {
+            throw new ArgumentException("A correction needs its reason code.", nameof(reasonCode));
+        }
+
+        ApplyResults(record, CheckedInAt ?? DateTimeOffset.MinValue);
+        ResultChanges.Add(Snapshot(record, reasonCode));
+    }
+
+    /// <summary>The rules both commands share, then the values: each test's result, the evaluation, the request's fields and the final documents.</summary>
+    private void ApplyResults(ResultsRecord record, DateTimeOffset checkedInAt)
+    {
+        CheckResults(record, checkedInAt);
+        var results = record.Procedures.ToDictionary(r => r.ProcedureId);
+        foreach (var procedure in Procedures)
+        {
+            if (procedure.Kind == ProcedureKind.Evaluation)
+            {
+                if (procedure.Status != ProcedureStatus.Completed)
+                {
+                    ProcedureChanges.Add(new MedicalRequestProcedureChange
+                    {
+                        ClientId = ClientId,
+                        MedicalRequestId = Id,
+                        MedicalRequestProcedureId = procedure.Id,
+                        FromStatus = procedure.Status,
+                        ToStatus = ProcedureStatus.Completed,
+                        CompletedAt = record.ResultsReleasedAt,
+                        ChangedBy = record.RecordedBy,
+                        ChangedAt = record.RecordedAt,
+                        IdempotencyKey = record.IdempotencyKey,
+                    });
+                    procedure.Status = ProcedureStatus.Completed;
+                    procedure.CompletedAt = record.ResultsReleasedAt;
+                    procedure.StatusChangedAt = record.RecordedAt;
+                    procedure.StatusChangedBy = record.RecordedBy;
+                }
+
+                SetResult(procedure, ClearanceRules.EvaluationCode(record.MedicalResult), ClearanceRules.EvaluationStatus(record.MedicalResult), record);
+                continue;
+            }
+
+            if (results.TryGetValue(procedure.Id, out var result))
+            {
+                SetResult(procedure, result.ResultCode, result.Status, record);
+            }
+        }
+
+        MedicalResult = record.MedicalResult;
+        Clearance = record.Clearance;
+        RestrictionSummary = MedicalRequestText.Normalize(record.RestrictionSummary);
+        ResultsReleasedAt = record.ResultsReleasedAt;
+        ClearanceValidUntil = record.ClearanceValidUntil;
+
+        ResultDocuments.RemoveAll(d => !record.DocumentIds.Contains(d.MedicalRequestAttachmentId));
+        foreach (var documentId in record.DocumentIds.Where(id => ResultDocuments.All(d => d.MedicalRequestAttachmentId != id)))
+        {
+            ResultDocuments.Add(new MedicalRequestResultDocument { ClientId = ClientId, MedicalRequestId = Id, MedicalRequestAttachmentId = documentId });
+        }
+    }
+
+    private static void SetResult(MedicalRequestProcedure procedure, string code, ResultStatus status, ResultsRecord record)
+    {
+        if (procedure.ResultCode == code && procedure.ResultStatus == status)
+        {
+            return;
+        }
+
+        procedure.ResultCode = code;
+        procedure.ResultStatus = status;
+        procedure.ResultRecordedAt = record.RecordedAt;
+        procedure.ResultRecordedBy = record.RecordedBy;
+    }
+
+    /// <summary>What can be checked without lookups (R4, R5, R12).</summary>
+    private void CheckResults(ResultsRecord record, DateTimeOffset checkedInAt)
+    {
+        if (record.RecordedBy <= 0 || record.IdempotencyKey == Guid.Empty)
+        {
+            throw new ArgumentException("The results need who recorded them and an idempotency key.", nameof(record));
+        }
+
+        if (!Enum.IsDefined(record.MedicalResult) || !Enum.IsDefined(record.Clearance)
+            || !ClearanceRules.IsConsistent(record.MedicalResult, record.Clearance))
+        {
+            throw new ArgumentException("The clearance doesn't go with the medical result.", nameof(record));
+        }
+
+        var summary = MedicalRequestText.Normalize(record.RestrictionSummary);
+        if (ClearanceRules.NeedsRestrictionSummary(record.MedicalResult) != (summary is not null)
+            || summary?.Length > ClearanceRules.RestrictionSummaryMaxLength)
+        {
+            throw new ArgumentException("Only Fit with Restrictions has a restriction summary, of at most 500 characters.", nameof(record));
+        }
+
+        if (ClearanceRules.NeedsValidity(record.Clearance) != (record.ClearanceValidUntil is not null))
+        {
+            throw new ArgumentException("Only Cleared and Conditionally Cleared have a Valid Until date.", nameof(record));
+        }
+
+        if (record.ResultsReleasedAt > record.RecordedAt || record.ResultsReleasedAt < checkedInAt)
+        {
+            throw new ArgumentException("The results' release time must be between the check-in and now.", nameof(record));
+        }
+
+        if (record.DocumentIds.Count == 0 || record.DocumentIds.Distinct().Count() != record.DocumentIds.Count)
+        {
+            throw new ArgumentException("The results need their final documents, each once.", nameof(record));
+        }
+
+        if (record.Procedures.Select(p => p.ProcedureId).Distinct().Count() != record.Procedures.Count)
+        {
+            throw new ArgumentException("A test is listed twice.", nameof(record));
+        }
+
+        var expected = Procedures.Where(p => p.Kind != ProcedureKind.Evaluation && p.Status == ProcedureStatus.Completed).Select(p => p.Id).ToHashSet();
+        foreach (var result in record.Procedures)
+        {
+            if (Procedures.All(p => p.Id != result.ProcedureId))
+            {
+                throw new InvalidOperationException($"Procedure {result.ProcedureId} isn't one of request {RequestNumber}'s.");
+            }
+
+            if (!expected.Contains(result.ProcedureId) || string.IsNullOrWhiteSpace(result.ResultCode)
+                || result.ResultCode.Length > Medical.ResultCode.CodeMaxLength || !Enum.IsDefined(result.Status))
+            {
+                throw new ArgumentException($"Procedure {result.ProcedureId} can't have this result.", nameof(record));
+            }
+        }
+
+        if (!expected.SetEquals(record.Procedures.Select(p => p.ProcedureId)))
+        {
+            throw new ArgumentException("Every completed test needs its result.", nameof(record));
+        }
+    }
+
+    private MedicalRequestResultChange Snapshot(ResultsRecord record, string? reasonCode) => new()
+    {
+        ClientId = ClientId,
+        MedicalRequestId = Id,
+        IsCorrection = reasonCode is not null,
+        ReasonCode = reasonCode,
+        MedicalResult = record.MedicalResult,
+        Clearance = record.Clearance,
+        RestrictionSummary = MedicalRequestText.Normalize(record.RestrictionSummary),
+        ResultsReleasedAt = record.ResultsReleasedAt,
+        ClearanceValidUntil = record.ClearanceValidUntil,
+        ProcedureResults = System.Text.Json.JsonSerializer.Serialize(
+            Procedures.Where(p => p.ResultCode is not null)
+                .Select(p => new { procedureId = p.Id, code = p.ResultCode, status = p.ResultStatus.ToString() })),
+        DocumentIds = System.Text.Json.JsonSerializer.Serialize(record.DocumentIds.Order()),
+        ChangedBy = record.RecordedBy,
+        ChangedAt = record.RecordedAt,
+        IdempotencyKey = record.IdempotencyKey,
+    };
 
     /// <summary>The M4 rules for one procedure's new status.</summary>
     private static void CheckProgress(MedicalRequestProcedure procedure, ProcedureProgress item, DateTimeOffset checkedInAt, DateTimeOffset now)

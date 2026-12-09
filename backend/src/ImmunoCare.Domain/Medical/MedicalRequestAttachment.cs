@@ -80,5 +80,8 @@ public static class DocumentStage
     /// <summary>Uploads after check-in, such as the clinic's reports (M5).</summary>
     public const string MedicalExamination = "medical-examination";
 
-    public static readonly IReadOnlyList<string> All = [RequestCreation, ClinicScheduling, MedicalExamination];
+    /// <summary>Uploads once the results are recorded, such as an amended report or the certificate (R10).</summary>
+    public const string ResultsClearance = "results-clearance";
+
+    public static readonly IReadOnlyList<string> All = [RequestCreation, ClinicScheduling, MedicalExamination, ResultsClearance];
 }

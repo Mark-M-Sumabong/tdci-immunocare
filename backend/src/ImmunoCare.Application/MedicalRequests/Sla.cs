@@ -29,12 +29,14 @@ public enum SlaStatus
 /// <param name="ApprovedAt">When it reached Approved (status history); null if not approved, or approved before the history existed.</param>
 /// <param name="RequestedAt">When it was submitted: the start for requests past approval with no approval time (older data).</param>
 /// <param name="TargetWorkingDays">The purpose's target (<see cref="SlaCalculator.DefaultTargetWorkingDays"/> when it has none).</param>
+/// <param name="StoppedAt">When the results were recorded (R6): the clock stops there. Null for requests without a results record, which stop at Completed as before.</param>
 public sealed record SlaFacts(
     MedicalRequestStage Stage,
     DateTimeOffset? ApprovedAt,
     DateTimeOffset? RequestedAt,
     DateTimeOffset? CompletedAt,
-    int TargetWorkingDays);
+    int TargetWorkingDays,
+    DateTimeOffset? StoppedAt = null);
 
 /// <param name="Days">Working days, one decimal, rounded down.</param>
 /// <param name="Overdue">True: <see cref="Days"/> is how long past the due time it is.</param>
@@ -47,18 +49,21 @@ public sealed record SlaRemaining(decimal Days, bool Overdue);
 /// Working days used (section 9, A5), one decimal: open, target − remaining (never below 0); overdue, target +
 /// overdue; completed, from the window start to completion, rounded down. Null before approval, rejected or cancelled.
 /// </param>
+/// <param name="StoppedAt">When the clock stopped because the results were recorded (R6); null otherwise, so older requests answer as before.</param>
 public sealed record SlaResult(
     SlaStatus Status,
     int TargetWorkingDays,
     DateTimeOffset? StartedAt,
     DateOnly? DueDate,
     SlaRemaining? Remaining,
-    decimal? ElapsedDays = null);
+    decimal? ElapsedDays = null,
+    DateTimeOffset? StoppedAt = null);
 
 /// <summary>
 /// The SLA calculation (medical-request-detail.md, decision 2). Pure: the calendar and the current time are passed in.
 /// The clock starts at approval; the due time is the end of the Nth working day after the approval day, on the
-/// client's clock; the clock stops at Completed.
+/// client's clock; the clock stops when the results are recorded (R6), or at Completed for requests without a results
+/// record.
 /// </summary>
 public static class SlaCalculator
 {
@@ -89,16 +94,22 @@ public static class SlaCalculator
         var dueDate = calendar.AddWorkingDays(calendar.DateOf(start), target);
         var dueEnd = calendar.StartOf(dueDate.AddDays(1));
 
-        switch (facts.Stage)
+        if (facts.Stage is MedicalRequestStage.Rejected or MedicalRequestStage.Cancelled)
         {
-            case MedicalRequestStage.Rejected or MedicalRequestStage.Cancelled:
-                return new SlaResult(SlaStatus.NotApplicable, target, startedAt, dueDate, null);
-            case MedicalRequestStage.Completed:
-                var finished = facts.CompletedAt ?? now;
-                // The window starts with the first working day after approval: the approval day doesn't count.
-                var windowStart = calendar.StartOf(calendar.DateOf(start).AddDays(1));
-                var used = RoundDown(calendar.WorkingTimeInDays(windowStart, finished));
-                return new SlaResult(finished < dueEnd ? SlaStatus.Met : SlaStatus.Breached, target, startedAt, dueDate, null, used);
+            return new SlaResult(SlaStatus.NotApplicable, target, startedAt, dueDate, null);
+        }
+
+        // Stopped: at the recording of the results (R6), or at Completed for requests without a results record.
+        var stoppedByResults = facts.StoppedAt is not null && facts.Stage is MedicalRequestStage.ForReview or MedicalRequestStage.Completed;
+        if (stoppedByResults || facts.Stage == MedicalRequestStage.Completed)
+        {
+            var finished = stoppedByResults ? facts.StoppedAt!.Value : facts.CompletedAt ?? now;
+            // The window starts with the first working day after approval: the approval day doesn't count.
+            var windowStart = calendar.StartOf(calendar.DateOf(start).AddDays(1));
+            var used = RoundDown(calendar.WorkingTimeInDays(windowStart, finished));
+            return new SlaResult(
+                finished < dueEnd ? SlaStatus.Met : SlaStatus.Breached, target, startedAt, dueDate, null, used,
+                stoppedByResults ? finished : null);
         }
 
         if (now >= dueEnd)
