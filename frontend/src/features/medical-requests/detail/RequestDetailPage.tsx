@@ -9,6 +9,7 @@ import {
   CircleAlert,
   ClipboardCheck,
   Download,
+  FileCheck,
   FileText,
   Gauge,
   ListChecks,
@@ -36,7 +37,7 @@ import { features } from '../../../config/features.ts'
 import { appPaths, navigate } from '../../../routes/appRoute.ts'
 import { formatDate, formatMoment } from '../create/format.ts'
 import { apiRequestDetailService, type RequestDetailService } from '../services/requestDetailService.ts'
-import { statusLabel, statusTone } from '../statusConfig.ts'
+import { clearanceLabel, clearanceTone, statusLabel, statusTone } from '../statusConfig.ts'
 import {
   REQUEST_ACTION_ORDER,
   isDraftReference,
@@ -56,7 +57,7 @@ import {
 import { CheckInDialog } from './CheckInDialog.tsx'
 import { ConfirmScheduleDialog } from './ConfirmScheduleDialog.tsx'
 import { DecisionDialog } from './DecisionDialog.tsx'
-import { dt, milestoneLabel, remainingText, slaLabel, slaTone } from './detailText.ts'
+import { dt, milestoneLabel, remainingText, slaFinalText, slaLabel, slaTone } from './detailText.ts'
 import { OverviewTab } from './OverviewTab.tsx'
 import { RescheduleDialog } from './RescheduleDialog.tsx'
 import { UpdateProgressDialog } from './UpdateProgressDialog.tsx'
@@ -70,6 +71,8 @@ type RequestDetailPageProps = {
   tab: string | null
   /** The request is still the caller's draft: open it in the wizard instead. */
   onOpenDraft: (draftId: number) => void
+  /** Opens Create Medical Request, for a follow-up after Pending Further Evaluation (R12). */
+  onCreateRequest?: () => void
   /** Defaults to the real API. */
   service?: RequestDetailService
 }
@@ -79,7 +82,7 @@ type RequestDetailPageProps = {
  * The frame (header, summary, tracker, tabs) loads once per page load, since each load is access-logged; switching
  * tabs only changes the address. Only the Overview tab has content so far.
  */
-export function RequestDetailPage({ id, tab, onOpenDraft, service = apiRequestDetailService }: RequestDetailPageProps) {
+export function RequestDetailPage({ id, tab, onOpenDraft, onCreateRequest, service = apiRequestDetailService }: RequestDetailPageProps) {
   const frame = useRequestFrame(id, service)
   const detail = frame.state.kind === 'loaded' && !isDraftReference(frame.state.value) ? frame.state.value : null
   const draftId = frame.state.kind === 'loaded' && isDraftReference(frame.state.value) ? frame.state.value.id : null
@@ -229,6 +232,7 @@ export function RequestDetailPage({ id, tab, onOpenDraft, service = apiRequestDe
               service={service}
               actions={detail.allowedActions}
               onAction={selectAction}
+              onCreateRequest={onCreateRequest}
             />
           ) : (
             <Panel title={dt(`tabs.${activeTab}`)}>
@@ -399,6 +403,14 @@ function HeaderMeta({ detail }: { detail: RequestDetail }) {
         failedLabel={dt('copyFailed')}
       />
       <StatusBadge label={statusLabel(detail.status)} tone={statusTone(detail.status)} prefix={dt('statusPrefix')} />
+      {/* Only sent to viewers who may see the outcome (R3). */}
+      {detail.outcome ? (
+        <StatusBadge
+          label={clearanceLabel(detail.outcome.clearance)}
+          tone={clearanceTone(detail.outcome.clearance)}
+          prefix={dt('clearancePrefix')}
+        />
+      ) : null}
     </>
   )
 }
@@ -411,6 +423,7 @@ const ACTION_ICONS: Record<RequestAction, typeof Pencil> = {
   'check-in': UserCheck,
   reschedule: CalendarClock,
   'update-progress': ListChecks,
+  'record-results': FileCheck,
   'upload-document': Upload,
   escalate: TriangleAlert,
   cancel: XCircle,
@@ -420,6 +433,7 @@ const ACTION_ICONS: Record<RequestAction, typeof Pencil> = {
  * The viewer's allowed actions, in a fixed order (section 9.2, A4). Approve, Reject, Confirm Schedule, Check In,
  * Reschedule, Update Progress and Upload Document open their dialogs.
  * TODO(actions): Edit, Escalate and Cancel open "coming soon" until their flows are built.
+ * TODO(results): Record Results & Clearance opens "coming soon" until its dialog arrives (Module 5).
  */
 function HeaderActions({ actions, onSelect }: { actions: RequestAction[]; onSelect: (action: RequestAction) => void }) {
   const ordered = REQUEST_ACTION_ORDER.filter((action) => actions.includes(action))
@@ -445,6 +459,7 @@ function HeaderActions({ actions, onSelect }: { actions: RequestAction[]; onSele
 
 function RequestSummary({ detail }: { detail: RequestDetail }) {
   const { crew, sla } = detail
+  const finalSla = slaFinalText(sla)
   const items: SummaryItem[] = [
     {
       id: 'service-purpose',
@@ -479,21 +494,38 @@ function RequestSummary({ detail }: { detail: RequestDetail }) {
       value: <StatusBadge label={slaLabel(sla.status)} tone={slaTone(sla.status)} />,
       icon: <Gauge size={18} />,
     },
-    {
-      id: 'remaining',
-      label: dt('summary.remaining'),
-      value: remainingText(sla),
-      secondary: sla.dueDate ? dt('summary.dueOn', { date: formatDate(sla.dueDate) }) : undefined,
-      icon: <Hourglass size={18} />,
-    },
+    // Once the recorded results stopped the clock (R6), the final result instead of the countdown.
+    finalSla
+      ? {
+          id: 'remaining',
+          label: dt('summary.turnaround'),
+          value: finalSla,
+          secondary: sla.stoppedAt ? dt('summary.stoppedOn', { date: formatMoment(sla.stoppedAt) }) : undefined,
+          icon: <Hourglass size={18} />,
+        }
+      : {
+          id: 'remaining',
+          label: dt('summary.remaining'),
+          value: remainingText(sla),
+          secondary: sla.dueDate ? dt('summary.dueOn', { date: formatDate(sla.dueDate) }) : undefined,
+          icon: <Hourglass size={18} />,
+        },
   ]
 
+  // Results & Clearance once recorded: "Completed – Cleared" with its time, for viewers who may see the outcome (R9).
   const steps: WorkflowStep[] = detail.milestones.map((milestone) => ({
     id: milestone.key,
     label: milestoneLabel(milestone.key),
     state: milestone.state,
     detail: milestone.actualAt ? (
-      <time dateTime={milestone.actualAt}>{formatMoment(milestone.actualAt)}</time>
+      <>
+        {milestone.key === 'results-clearance' && detail.outcome ? (
+          <span className="request-detail__tracker-outcome">
+            {dt('tracker.outcome', { clearance: clearanceLabel(detail.outcome.clearance) })}
+          </span>
+        ) : null}
+        <time dateTime={milestone.actualAt}>{formatMoment(milestone.actualAt)}</time>
+      </>
     ) : milestone.expectedOn ? (
       dt('tracker.expected', { date: formatDate(milestone.expectedOn) })
     ) : undefined,

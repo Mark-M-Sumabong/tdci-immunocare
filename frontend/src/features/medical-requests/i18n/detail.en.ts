@@ -11,6 +11,7 @@ export const requestDetailEn = {
   copied: 'Copied',
   copyFailed: 'Couldn’t copy. Select the ID and copy it.',
   statusPrefix: 'Status:',
+  clearancePrefix: 'Medical clearance:',
   loading: 'Loading the request…',
   openingDraft: 'This request is still a draft. Opening it in Create Medical Request…',
   problems: {
@@ -28,6 +29,7 @@ export const requestDetailEn = {
     'check-in': 'Check In',
     reschedule: 'Reschedule',
     'update-progress': 'Update Progress',
+    'record-results': 'Record Results & Clearance',
     'upload-document': 'Upload Document',
     escalate: 'Escalate',
     cancel: 'Cancel Request',
@@ -55,11 +57,18 @@ export const requestDetailEn = {
     startsAtApproval: 'Starts at approval',
     notApplicable: '—',
     dueOn: 'Due {{date}}',
+    /** Once the recorded results stopped the clock (R6): the final result instead of a countdown. */
+    turnaround: 'Turnaround',
+    metDays: 'Met – {{days}} days',
+    breachedDays: 'Breached – {{days}} days over',
+    stoppedOn: 'Stopped {{date}}',
   },
   tracker: {
     label: 'Request progress',
     state: { completed: 'completed', current: 'current step', upcoming: 'not started', stopped: 'stopped here' },
     expected: 'Expected {{date}}',
+    /** Results & Clearance once recorded, for a viewer who may see the outcome (R9). */
+    outcome: 'Completed – {{clearance}}',
   },
   sla: {
     NotStarted: 'Not Started',
@@ -188,6 +197,28 @@ export const requestDetailEn = {
           description: 'The clinic will upload the results after the examination.',
         },
         'clearance-review': { heading: 'Clearance review', description: '{{approvers}} review the results and decide on clearance.' },
+        'proceed-to-fit-to-work': {
+          heading: 'Proceed to Fit-to-Work / Final',
+          description: 'The crew member is medically cleared. The request goes on to the fit-to-work decision.',
+        },
+        'review-restrictions': {
+          heading: 'Review restrictions',
+          description: 'The crew member is conditionally cleared. Check the restrictions before the fit-to-work decision.',
+        },
+        'not-cleared': {
+          heading: 'Not cleared',
+          description: 'The crew member is not medically cleared. The request goes on to the final decision.',
+        },
+        'further-evaluation-required': {
+          heading: 'Further evaluation required',
+          description: 'The clinic needs further evaluation before a clearance can be given. Create a follow-up request for it.',
+          // TODO(follow-up-prefill): the wizard can't be prefilled yet, so the link opens an empty request.
+          link: 'Create follow-up request',
+        },
+        'results-released': {
+          heading: 'Results released',
+          description: 'The examination results are recorded. The outcome is shown to authorized users only.',
+        },
         none: { heading: 'No further action', description: 'The request is completed.' },
         'request-rejected': { heading: 'Request rejected', description: 'No further action is needed on this request.' },
         'request-cancelled': { heading: 'Request cancelled', description: 'No further action is needed on this request.' },
@@ -221,6 +252,8 @@ export const requestDetailEn = {
       due: 'Due Date',
       status: 'SLA Status',
       days: '{{days}} working days',
+      stoppedAt: 'Results Recorded On',
+      over: '{{days}} working days over',
     },
     stageDocuments: {
       title: 'Documents at this Stage',
@@ -231,13 +264,16 @@ export const requestDetailEn = {
         'request-creation': 'Request creation',
         'clinic-scheduling': 'Clinic scheduling',
         'medical-examination': 'Medical examination',
+        'results-clearance': 'Results & clearance',
       },
       columns: { document: 'Document', status: 'Status', uploadedOn: 'Uploaded On', action: 'Action' },
       uploaded: 'Uploaded',
-      /** A clinical document the viewer may not open: only its type, stage and time are shown. */
+      /** Linked to the recorded results (R12). */
+      final: 'Final',
+      /** A clinical or clearance document the viewer may not open: only its type, stage and time are shown. */
       restricted: 'Restricted',
-      restrictedDetail: 'Clinical document · {{stage}}',
-      restrictedNote: 'Only medical staff can open clinical documents.',
+      restrictedDetail: 'Restricted document · {{stage}}',
+      restrictedNote: 'Only authorized users can open this document.',
     },
     clinicSchedule: {
       title: 'Clinic Schedule Details',
@@ -287,6 +323,38 @@ export const requestDetailEn = {
       evaluation: 'Recorded with the results',
       none: 'The clinic confirms the procedures at the visit.',
     },
+    /** The Results & Clearance Details card (section 12.3). */
+    resultsClearance: {
+      title: 'Results & Clearance Details',
+      clinic: 'Clinic',
+      address: 'Address',
+      examDate: 'Exam Date',
+      releasedAt: 'Results Released',
+      medicalResult: 'Medical Result',
+      clearance: 'Medical Clearance',
+      validUntil: 'Valid Until',
+      validUntilValue: '{{date}} ({{period}})',
+      months_one: '{{count}} month',
+      months_other: '{{count}} months',
+      years_one: '{{count}} year',
+      years_other: '{{count}} years',
+      restrictions: 'Restrictions',
+      restrictionsApply: 'Restrictions apply — contact the medical officer.',
+      outcomeRestricted: 'The outcome is shown to authorized users only.',
+      viewClearance: 'View Clearance',
+      downloadClearance: 'Download Clearance',
+      noCertificate: 'No clearance certificate is linked.',
+    },
+    /** The Medical Examination Results card (section 12.3): coded results only, never values. */
+    examinationResults: {
+      title: 'Medical Examination Results',
+      listLabel: 'Tests and their results',
+      columns: { test: 'Test', result: 'Result', status: 'Status' },
+      overall: 'Overall result',
+      restricted: 'Only medical staff can see the test results.',
+      none: 'This request has no tests; only the overall result was recorded.',
+      noResult: '—',
+    },
     rejection: {
       title: 'Rejection Details',
       rejectedOn: 'Rejected On',
@@ -295,6 +363,22 @@ export const requestDetailEn = {
     },
     anApprover: 'an authorized approver',
   },
+  /** The overall medical result (R4). */
+  medicalResult: {
+    FitToWork: 'Fit to Work',
+    FitWithRestrictions: 'Fit with Restrictions',
+    Unfit: 'Unfit',
+    PendingFurtherEvaluation: 'Pending Further Evaluation',
+  },
+  /** The medical clearance (R4). */
+  clearance: {
+    Cleared: 'Cleared',
+    ConditionallyCleared: 'Conditionally Cleared',
+    NotCleared: 'Not Cleared',
+    Pending: 'Pending',
+  },
+  /** A test's result status (R4). */
+  resultStatus: { Cleared: 'Cleared', Flagged: 'Flagged' },
   /** A procedure's status (S4, M4). */
   procedureStatus: {
     Pending: 'Pending',
@@ -448,6 +532,7 @@ export const requestDetailEn = {
       uploaded: { title: 'Document uploaded', message: '{{name}} was added to this request.' },
       checkedIn: { title: 'Crew member checked in', message: 'The medical examination has started. Record each test’s progress as the clinic reports it.' },
       progressUpdated: { title: 'Progress updated', message: 'The examination progress below shows the changes.' },
+      resultsRecorded: { title: 'Results recorded', message: 'The results and clearance are released. The SLA stopped with this recording.' },
     },
   },
   /** Check In and Update Progress (M3, M4). No free text anywhere: medical details stay in the clinic’s reports. */

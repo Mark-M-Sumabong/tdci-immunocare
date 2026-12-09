@@ -382,3 +382,9 @@
 .progress-form__fields > .button {
   justify-self: start;
 }
+
+/* "Completed – Cleared" above the time on the Results & Clearance step (R9). */
+.request-detail__tracker-outcome {
+  display: block;
+  font-weight: 600;
+}

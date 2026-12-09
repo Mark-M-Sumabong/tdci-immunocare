@@ -8,6 +8,9 @@ import type {
   RequestFrame,
   RequestOverview,
   RescheduleInput,
+  ResultOptions,
+  ResultsCorrectionInput,
+  ResultsInput,
   ScheduleOptions,
   StageDocumentUploaded,
   WaiveReason,
@@ -72,6 +75,22 @@ export interface RequestDetailService {
   updateProgress(id: number, input: ProgressInput, idempotencyKey: string): Promise<DecisionResult>
   /** The progress dialog's reasons for Waived; 'not-found' when the viewer can't open the request. */
   waiveReasons(id: number, signal?: AbortSignal): Promise<WaiveReason[]>
+  /**
+   * InProgress → ForReview (section 12.3): records each test's result, the medical result and the clearance, and
+   * links the final documents. Same key rules as `approve`. Rejects with 'validation' (field errors keyed
+   * `procedures[i].resultCode`, `medicalResult`, `clearance`, `restrictionSummary`, `releasedAt`, `validUntil` or
+   * `documentIds`, or code 'idempotency-key'), 'forbidden', 'not-found', or 'conflict' (code 'not-in-examination',
+   * 'tests-unfinished', 'stale-version', 'idempotency-key-reused', 'procedure-not-on-request' or
+   * 'document-not-on-request').
+   */
+  recordResults(id: number, input: ResultsInput, idempotencyKey: string): Promise<DecisionResult>
+  /**
+   * Corrects recorded results while in Results & Clearance (R7). As `recordResults`, plus `reasonCode`, with
+   * 'not-for-review' instead of 'not-in-examination'. TODO(results-correction-ui): no dialog calls it yet.
+   */
+  correctResults(id: number, input: ResultsCorrectionInput, idempotencyKey: string): Promise<DecisionResult>
+  /** What the Record Results dialog offers; 'forbidden' without record-results, 'not-found' as above. */
+  resultOptions(id: number, signal?: AbortSignal): Promise<ResultOptions>
 }
 
 export const apiRequestDetailService: RequestDetailService = {
@@ -100,4 +119,9 @@ export const apiRequestDetailService: RequestDetailService = {
   updateProgress: (id, input, idempotencyKey) =>
     requestJson<DecisionResult>(`/${id}/progress`, { method: 'POST', body: input, headers: { 'Idempotency-Key': idempotencyKey } }),
   waiveReasons: (id, signal) => requestJson<WaiveReason[]>(`/${id}/waive-reasons`, { signal }),
+  recordResults: (id, input, idempotencyKey) =>
+    requestJson<DecisionResult>(`/${id}/results`, { method: 'POST', body: input, headers: { 'Idempotency-Key': idempotencyKey } }),
+  correctResults: (id, input, idempotencyKey) =>
+    requestJson<DecisionResult>(`/${id}/results/corrections`, { method: 'POST', body: input, headers: { 'Idempotency-Key': idempotencyKey } }),
+  resultOptions: (id, signal) => requestJson<ResultOptions>(`/${id}/result-options`, { signal }),
 }

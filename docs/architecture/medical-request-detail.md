@@ -1724,3 +1724,30 @@ Status: pending, waiting for the test data to be set up.
   - `ResultsEndpointTests`: recording and replay; a missing key and field errors; tests unfinished with its log entry; a stale version, another request's document and an unknown request; 403 without the permission; correction before and after results; the options.
   - `RequestDetailEndpointTests`: what each access level gets over HTTP, a clinical read logged every time, and the certificate refused and served.
 - The database is unchanged in this module.
+
+### 12.8 Module 4: frontend shared building blocks (2026-12-09)
+
+**Built**
+- **Types** (`types/requestDetail.ts`):
+  - `MedicalResult`, `MedicalClearance`, `ResultStatus` and the frame's optional `outcome`.
+  - The `ResultsClearance` layout, with `resultsClearanceDetails` and `examinationResults`. `examinationResults` is either the tests or `{ restricted: true }`.
+  - The `record-results` action, placed after Update Progress in the header order (R10).
+  - The five new Next Action keys.
+  - The `results-clearance` document stage, `final` on readable stage documents, and `stoppedAt` on the SLA (frame and card), with the frame's final `elapsedDays`.
+  - The inputs, the result options and the problem codes of section 12.7.
+- **Service:** `recordResults`, `correctResults` (no dialog uses it yet, `TODO(results-correction-ui)`) and `resultOptions`. The POSTs send `Idempotency-Key`.
+- **Labels and tones** (`statusConfig.ts`): medical result, clearance and test result status. Green for fit or cleared, amber for restrictions or flagged, red for unfit or not cleared, blue for pending. The label always says which.
+- **Frame:**
+  - The header shows the clearance chip after the status, only when the frame sends `outcome`.
+  - The tracker's Results & Clearance step shows "Completed – Cleared" above its time (R9).
+  - Once the clock stopped, the summary strip's Remaining becomes Turnaround: "Met – 2.5 days" or "Breached – 1.5 days over", with the stop time (R6). Requests without results are unchanged (R11).
+- **Overview:**
+  - The SLA card shows Results Recorded On instead of Remaining Time once stopped. Elapsed Time is then the final turnaround.
+  - Documents at this Stage marks final documents **Final**. The restricted row now says "Restricted document", since a clearance certificate can be restricted too.
+  - The Next Action card has texts and tones for the new keys: red for Not Cleared, neutral for Results released.
+  - Awaiting Clinician Evaluation offers Record Results & Clearance once every test is finished (R10). Until Module 5 it opens "coming soon".
+  - Further evaluation required offers "Create follow-up request" to whoever can create a request. It opens an empty Create Medical Request through a callback, because the wizard has no address of its own (`TODO(follow-up-prefill)`).
+  - The two new sections render nothing until Module 5.
+- **Texts:** everything above, plus the two cards' texts and the success banner for Module 5.
+
+**Checks:** `npm run lint`, `npx tsc -b` and `npm run build` pass. There is no frontend test framework (R14).

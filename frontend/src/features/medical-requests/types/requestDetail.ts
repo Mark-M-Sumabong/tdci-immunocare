@@ -36,11 +36,12 @@ export type RequestAction =
   | 'check-in'
   | 'reschedule'
   | 'update-progress'
+  | 'record-results'
   | 'upload-document'
   | 'escalate'
   | 'cancel'
 
-/** The header's order (section 9.2, A4; S12; M13). */
+/** The header's order (section 9.2, A4; S12; M13; R10). */
 export const REQUEST_ACTION_ORDER: readonly RequestAction[] = [
   'edit',
   'approve',
@@ -49,6 +50,7 @@ export const REQUEST_ACTION_ORDER: readonly RequestAction[] = [
   'check-in',
   'reschedule',
   'update-progress',
+  'record-results',
   'upload-document',
   'escalate',
   'cancel',
@@ -89,6 +91,10 @@ export type SlaSummary = {
   dueDate: IsoDate | null
   /** While the clock runs on an open request; null otherwise. */
   remaining: { days: number; overdue: boolean } | null
+  /** Only once the recorded results stopped the clock (R6): then the status is Met or Breached. */
+  stoppedAt?: string
+  /** Only once stopped: the final turnaround in working days. */
+  elapsedDays?: number
 }
 
 export type DetailMilestone = {
@@ -116,6 +122,31 @@ export type RequestDetail = {
   visibleTabs: RequestTabId[]
   /** The concurrency token the Approve and Reject dialogs send (frame change F1). */
   version: number
+  /** Only once results are recorded, and only with view-clearance or clinical access (R3). */
+  outcome?: ResultsOutcome
+}
+
+// ---- Results & Clearance (section 12) ----
+
+/** The overall medical result (R4). */
+export const MEDICAL_RESULTS = ['FitToWork', 'FitWithRestrictions', 'Unfit', 'PendingFurtherEvaluation'] as const
+
+export type MedicalResult = (typeof MEDICAL_RESULTS)[number]
+
+/** The medical clearance (R4); which ones go with each result comes from the result options. */
+export const MEDICAL_CLEARANCES = ['Cleared', 'ConditionallyCleared', 'NotCleared', 'Pending'] as const
+
+export type MedicalClearance = (typeof MEDICAL_CLEARANCES)[number]
+
+/** A test's result status (R4): chosen by the recorder, suggested by the result code. */
+export type ResultStatus = 'Cleared' | 'Flagged'
+
+/** The frame's outcome, for the header chip and the tracker (R3, R9). */
+export type ResultsOutcome = { medicalResult: MedicalResult; clearance: MedicalClearance }
+
+/** Valid Until is required for these clearances and refused for the others (R5). */
+export function clearanceHasValidity(clearance: MedicalClearance): boolean {
+  return clearance === 'Cleared' || clearance === 'ConditionallyCleared'
 }
 
 /** GET /{id} for the caller's own draft: open it in the wizard instead. */
@@ -150,6 +181,11 @@ export type NextActionKey =
   | 'examination-in-progress'
   | 'awaiting-clinician-evaluation'
   | 'clearance-review'
+  | 'proceed-to-fit-to-work'
+  | 'review-restrictions'
+  | 'not-cleared'
+  | 'further-evaluation-required'
+  | 'results-released'
   | 'none'
   | 'request-rejected'
   | 'request-cancelled'
@@ -243,17 +279,19 @@ export type SlaTurnaround = {
   remaining: { days: number; overdue: boolean } | null
   startedAt: string | null
   dueDate: IsoDate | null
+  /** Only once the recorded results stopped the clock (R6); `elapsedDays` is then the final turnaround. */
+  stoppedAt?: string
 }
 
-/** The workflow stage a document belongs to (A3, S6, M5). */
-export type DocumentStage = 'request-creation' | 'clinic-scheduling' | 'medical-examination'
+/** The workflow stage a document belongs to (A3, S6, M5, R12). */
+export type DocumentStage = 'request-creation' | 'clinic-scheduling' | 'medical-examination' | 'results-clearance'
 
-/** A document the viewer can open. */
-export type ReadableStageDocument = InitialDocument & { stage: DocumentStage; uploadedAt: string; restricted?: false }
+/** A document the viewer can open. `final` only when it is linked to the recorded results (R12). */
+export type ReadableStageDocument = InitialDocument & { stage: DocumentStage; uploadedAt: string; restricted?: false; final?: true }
 
 /**
- * A clinical document the viewer can't read (M6): only its type, stage and upload time. The server leaves out the
- * id, file name, type of content and size, so there is nothing to open.
+ * A clinical or clearance document the viewer can't read (M6, R3): only its type, stage and upload time. The server
+ * leaves out the id, file name, type of content and size (and whether it is final), so there is nothing to open.
  */
 export type RestrictedStageDocument = { documentType: string; stage: DocumentStage; uploadedAt: string; restricted: true }
 
@@ -321,6 +359,46 @@ export type RejectionDetails = {
   reason: string | null
 }
 
+/**
+ * The Results & Clearance Details card (section 12.3). Clinic, exam date and release time for every viewer. The
+ * outcome, Valid Until and the certificate only with view-clearance or clinical access (else `outcomeRestricted`);
+ * the restriction summary only with clinical access (else `restrictionsApply` for Fit with Restrictions).
+ */
+export type ResultsClearanceDetails = {
+  clinic: { id: number | null; name: string; address: string | null; city: string | null; phone: string | null; email: string | null } | null
+  examDate: IsoDate | null
+  releasedAt: string
+  medicalResult?: MedicalResult
+  clearance?: MedicalClearance
+  validUntil?: IsoDate
+  /** Whole months from the release date to Valid Until, for "(1 year)"; absent when not whole. */
+  validityMonths?: number
+  /** The linked clearance certificate, for Download Clearance. */
+  certificateDocumentId?: number
+  restrictionSummary?: string
+  restrictionsApply?: true
+  outcomeRestricted?: true
+}
+
+/** One test's coded result (R4): never a value. `resultCode` and the rest only for Completed tests. */
+export type ExaminationResult = {
+  id: number
+  name: string
+  kind: ProcedureKind
+  status: ProcedureStatus
+  resultCode?: string
+  /** The code's name; absent for the evaluation, whose code is the medical result. */
+  resultName?: string
+  resultStatus?: ResultStatus
+}
+
+/** The Medical Examination Results card: the tests only with clinical access (R3); otherwise only `restricted`. */
+export type ExaminationResults = { procedures: ExaminationResult[]; restricted?: false } | { restricted: true; procedures?: undefined }
+
+export function isRestrictedResults(results: ExaminationResults): results is { restricted: true } {
+  return results.restricted === true
+}
+
 /** Each section type with its data. The server's OverviewSectionTypes has the same names. */
 export type OverviewSection =
   | { type: 'creationDetails'; data: CreationDetails }
@@ -337,10 +415,12 @@ export type OverviewSection =
   | { type: 'clinicScheduleDetails'; data: ClinicScheduleDetails }
   | { type: 'scheduledProcedures'; data: { procedures: ScheduledProcedure[] } }
   | { type: 'examinationProgress'; data: ExaminationProgress }
+  | { type: 'resultsClearanceDetails'; data: ResultsClearanceDetails }
+  | { type: 'examinationResults'; data: ExaminationResults }
 
 export type OverviewSectionType = OverviewSection['type']
 
-export type OverviewLayout = 'PendingApproval' | 'Approved' | 'Rejected' | 'Scheduled' | 'InProgress'
+export type OverviewLayout = 'PendingApproval' | 'Approved' | 'Rejected' | 'Scheduled' | 'InProgress' | 'ResultsClearance'
 
 /** GET /{id}/overview (section 9.2, A2): the status's layout and its sections, in order. */
 export type RequestOverview = { layout: OverviewLayout; sections: OverviewSection[] }
@@ -442,5 +522,54 @@ export type ExaminationProblemCode =
   | 'stale-version'
   | 'idempotency-key-reused'
   | 'procedure-not-on-request'
+
+
+// ---- The Results & Clearance stage (section 12.3) ----
+
+/** One Completed test's result. The evaluation and Waived or Not Required tests are left out. */
+export type ProcedureResultInput = { id: number; resultCode: string; resultStatus: ResultStatus }
+
+/**
+ * POST /{id}/results. `restrictionSummary` only for Fit with Restrictions; `validUntil` only for Cleared and
+ * Conditionally Cleared. `documentIds`: at least one Medical Examination Report, plus the certificate when cleared (R12).
+ */
+export type ResultsInput = {
+  version: number
+  procedures: ProcedureResultInput[]
+  medicalResult: MedicalResult
+  clearance: MedicalClearance
+  restrictionSummary: string | null
+  releasedAt: string
+  validUntil: IsoDate | null
+  documentIds: number[]
+}
+
+/** POST /{id}/results/corrections (R7): only what changes, with a reason. Not offered in the browser yet. */
+export type ResultsCorrectionInput = { version: number; reasonCode: string } & Partial<Omit<ResultsInput, 'version'>>
+
+/** A result code the dialog offers for a test (R4). */
+export type ResultCodeOption = { code: string; name: string; suggestedStatus: ResultStatus }
+
+/** GET /{id}/result-options: what the Record Results dialog offers. */
+export type ResultOptions = {
+  /** Every procedure; `codes` is empty for those that take no result (the evaluation, Waived, Not Required). */
+  procedures: { id: number; name: string; kind: ProcedureKind; status: ProcedureStatus; codes: ResultCodeOption[] }[]
+  /** The validity rule for the request's purpose (R5). */
+  validity: { defaultMonths: number; maxMonths: number }
+  /** The clearances allowed with each medical result (R4). */
+  clearances: Partial<Record<MedicalResult, MedicalClearance[]>>
+  restrictionSummaryMaxLength: number
+}
+
+/** The problem codes of the results endpoints (section 12.7). */
+export type ResultsProblemCode =
+  | 'idempotency-key'
+  | 'not-in-examination'
+  | 'not-for-review'
+  | 'tests-unfinished'
+  | 'stale-version'
+  | 'idempotency-key-reused'
+  | 'procedure-not-on-request'
+  | 'document-not-on-request'
 
 export type { ContentDisposition }

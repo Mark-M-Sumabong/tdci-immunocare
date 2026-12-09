@@ -26,9 +26,9 @@ type StageDocumentsCardProps = {
 }
 
 /**
- * Documents at this Stage as a table (S7): View and Download through the audited content endpoint. A clinical document
- * the viewer may not open (M6) shows only its type, stage and time, with a lock and no buttons: the API sends no id or
- * file name for it.
+ * Documents at this Stage as a table (S7): View and Download through the audited content endpoint. A clinical or
+ * clearance document the viewer may not open (M6, R3) shows only its type, stage and time, with a lock and no buttons:
+ * the API sends no id or file name for it. The results' final documents are marked Final (R12).
  */
 export function StageDocumentsCard({ requestId, documents, service, canUpload, onUpload }: StageDocumentsCardProps) {
   const text = (key: string, options?: Record<string, unknown>) => dt(`overview.stageDocuments.${key}`, options)
@@ -80,7 +80,12 @@ export function StageDocumentsCard({ requestId, documents, service, canUpload, o
                     size: formatFileSize(document.sizeBytes),
                     stage: text(`stage.${document.stage}`),
                   }),
-                  status: <StatusBadge label={text('uploaded')} tone="success" />,
+                  // Linked to the recorded results (R12).
+                  status: document.final ? (
+                    <StatusBadge label={text('final')} tone="info" />
+                  ) : (
+                    <StatusBadge label={text('uploaded')} tone="success" />
+                  ),
                   uploadedOn: <time dateTime={document.uploadedAt}>{formatMoment(document.uploadedAt)}</time>,
                   actions: (
                     <>

@@ -7,6 +7,8 @@ import {
   ClipboardList,
   Download,
   Eye,
+  FileCheck,
+  FilePlus,
   FileText,
   Info,
   ListChecks,
@@ -52,6 +54,7 @@ import {
   priorityLabel,
   remainingText,
   requestKindLabel,
+  slaFinalText,
   slaLabel,
   slaTone,
 } from './detailText.ts'
@@ -68,13 +71,15 @@ type OverviewTabProps = {
   /** The viewer's allowed actions (from the frame); the cards repeat some of them. */
   actions: RequestAction[]
   onAction: (action: RequestAction) => void
+  /** Opens Create Medical Request, for a follow-up (R12); left out where the wizard can't be opened. */
+  onCreateRequest?: () => void
 }
 
 /**
  * The Overview tab (medical-request-detail.md, sections 3.2 and 9): the status's layout, one card per section, in
  * the API's order, everything as the API worked it out.
  */
-export function OverviewTab({ requestId, state, onRetry, service, actions, onAction }: OverviewTabProps) {
+export function OverviewTab({ requestId, state, onRetry, service, actions, onAction, onCreateRequest }: OverviewTabProps) {
   if (state.kind === 'loading') {
     return (
       <p className="request-detail__status" role="status">
@@ -105,16 +110,24 @@ export function OverviewTab({ requestId, state, onRetry, service, actions, onAct
   return (
     <div className="request-overview">
       {state.value.sections.map((section) => (
-        <SectionCard key={section.type} section={section} requestId={requestId} service={service} actions={actions} onAction={onAction} />
+        <SectionCard
+          key={section.type}
+          section={section}
+          requestId={requestId}
+          service={service}
+          actions={actions}
+          onAction={onAction}
+          onCreateRequest={onCreateRequest}
+        />
       ))}
     </div>
   )
 }
 
-type SectionCardProps = Pick<OverviewTabProps, 'requestId' | 'service' | 'actions' | 'onAction'> & { section: OverviewSection }
+type SectionCardProps = Pick<OverviewTabProps, 'requestId' | 'service' | 'actions' | 'onAction' | 'onCreateRequest'> & { section: OverviewSection }
 
 /** The section registry: each section type and its card. */
-function SectionCard({ section, requestId, service, actions, onAction }: SectionCardProps) {
+function SectionCard({ section, requestId, service, actions, onAction, onCreateRequest }: SectionCardProps) {
   switch (section.type) {
     case 'creationDetails':
       return <CreationDetailsCard creation={section.data} />
@@ -135,7 +148,7 @@ function SectionCard({ section, requestId, service, actions, onAction }: Section
         />
       )
     case 'nextAction':
-      return <NextActionCard nextAction={section.data} actions={actions} onAction={onAction} />
+      return <NextActionCard nextAction={section.data} actions={actions} onAction={onAction} onCreateRequest={onCreateRequest} />
     case 'approvalDetails':
       return <ApprovalDetailsCard approval={section.data} />
     case 'requestedSchedule':
@@ -160,6 +173,10 @@ function SectionCard({ section, requestId, service, actions, onAction }: Section
       return <ScheduledProceduresCard procedures={section.data.procedures} />
     case 'examinationProgress':
       return <ExaminationProgressCard progress={section.data} />
+    case 'resultsClearanceDetails':
+    case 'examinationResults':
+      // TODO(results): the Results & Clearance Details and Medical Examination Results cards arrive in Module 5.
+      return null
   }
 }
 
@@ -346,15 +363,15 @@ function DocumentsCard<T extends InitialDocument>({ requestId, documents, servic
   )
 }
 
-type NextActionCardProps = { nextAction: NextAction; actions: RequestAction[]; onAction: (action: RequestAction) => void }
+type NextActionCardProps = Pick<OverviewTabProps, 'actions' | 'onAction' | 'onCreateRequest'> & { nextAction: NextAction }
 
 /**
  * What happens next. An approver who may decide gets Approve and Reject here (A6), and someone who may schedule gets
  * Confirm Schedule (S12), as in the page header.
  */
-function NextActionCard({ nextAction, actions, onAction }: NextActionCardProps) {
+function NextActionCard({ nextAction, actions, onAction, onCreateRequest }: NextActionCardProps) {
   const { key, params } = nextAction
-  const item = (part: 'heading' | 'description', options?: Record<string, unknown>) => dt(`overview.nextAction.items.${key}.${part}`, options)
+  const item = (part: 'heading' | 'description' | 'link', options?: Record<string, unknown>) => dt(`overview.nextAction.items.${key}.${part}`, options)
   const scheduled = params.appointmentDate && params.clinicName ? { date: formatDate(params.appointmentDate), clinic: params.clinicName } : null
   const description =
     key === 'examination-in-progress'
@@ -368,15 +385,30 @@ function NextActionCard({ nextAction, actions, onAction }: NextActionCardProps) 
           ? item('description', scheduled)
           : dt('overview.nextAction.scheduleUnknown')
         : item('description', { approvers: approverText(params.approverRoles) })
-  const tone = key === 'request-rejected' ? 'danger' : key === 'request-cancelled' || key === 'none' ? 'info' : 'accent'
-  // Confirm Schedule only while waiting on the clinic; Update Progress only while tests are open (M8). The header
-  // keeps offering Update Progress afterwards, for corrections.
+  const tone =
+    key === 'request-rejected' || key === 'not-cleared'
+      ? 'danger'
+      : key === 'request-cancelled' || key === 'none' || key === 'results-released'
+        ? 'info'
+        : 'accent'
+  // Confirm Schedule only while waiting on the clinic; Update Progress only while tests are open (M8); Record Results
+  // once they are all finished (R10). The header keeps offering Update Progress afterwards, for corrections.
   const shown = NEXT_ACTION_BUTTONS.filter(
     (action) =>
       actions.includes(action) &&
       (action !== 'confirm-schedule' || key === 'awaiting-clinic-scheduling') &&
-      (action !== 'update-progress' || key === 'examination-in-progress'),
+      (action !== 'update-progress' || key === 'examination-in-progress') &&
+      (action !== 'record-results' || key === 'awaiting-clinician-evaluation'),
   )
+  // Pending Further Evaluation: a follow-up request is made in the wizard, by whoever can create one (R12).
+  // TODO(follow-up-prefill): the wizard only opens drafts, so it starts empty rather than as a Follow-up.
+  const followUp =
+    key === 'further-evaluation-required' && nextAction.yourTurn && onCreateRequest ? (
+      <button type="button" className="button button--primary print-hidden" onClick={onCreateRequest}>
+        <FilePlus size={16} aria-hidden="true" />
+        {item('link')}
+      </button>
+    ) : null
 
   return (
     <ActionCard
@@ -386,8 +418,9 @@ function NextActionCard({ nextAction, actions, onAction }: NextActionCardProps) 
       description={<p>{description}</p>}
       tone={tone}
       actions={
-        shown.length > 0 ? (
+        shown.length > 0 || followUp ? (
           <>
+            {followUp}
             {shown.map((action) => {
               const Icon = NEXT_ACTION_ICONS[action] ?? CalendarCheck
               return (
@@ -410,7 +443,7 @@ function NextActionCard({ nextAction, actions, onAction }: NextActionCardProps) 
 }
 
 /** The actions the Next Action card repeats from the header, in this order. */
-const NEXT_ACTION_BUTTONS: readonly RequestAction[] = ['approve', 'reject', 'confirm-schedule', 'check-in', 'update-progress']
+const NEXT_ACTION_BUTTONS: readonly RequestAction[] = ['approve', 'reject', 'confirm-schedule', 'check-in', 'update-progress', 'record-results']
 
 const NEXT_ACTION_ICONS: Partial<Record<RequestAction, typeof Check>> = {
   approve: Check,
@@ -418,6 +451,7 @@ const NEXT_ACTION_ICONS: Partial<Record<RequestAction, typeof Check>> = {
   'confirm-schedule': CalendarCheck,
   'check-in': UserCheck,
   'update-progress': ListChecks,
+  'record-results': FileCheck,
 }
 
 function ApprovalDetailsCard({ approval }: { approval: ApprovalDetails }) {
@@ -470,6 +504,8 @@ function RequestedScheduleCard({ schedule }: { schedule: RequestedSchedule }) {
 
 function SlaTurnaroundCard({ sla }: { sla: SlaTurnaround }) {
   const text = (key: string, options?: Record<string, unknown>) => dt(`overview.slaTurnaround.${key}`, options)
+  // Once the recorded results stopped the clock (R6): the final turnaround, the stop time, and Met or Breached.
+  const finalSla = slaFinalText(sla)
   return (
     <KeyValueCard
       title={text('title')}
@@ -481,7 +517,9 @@ function SlaTurnaroundCard({ sla }: { sla: SlaTurnaround }) {
           label: text('elapsed'),
           value: sla.elapsedDays !== null ? text('days', { days: formatDays(sla.elapsedDays) }) : remainingText(sla),
         },
-        { id: 'remaining', label: text('remaining'), value: remainingText(sla) },
+        finalSla && sla.stoppedAt
+          ? { id: 'stopped', label: text('stoppedAt'), value: <Moment at={sla.stoppedAt} /> }
+          : { id: 'remaining', label: text('remaining'), value: remainingText(sla) },
         { id: 'due', label: text('due'), value: sla.dueDate ? formatDate(sla.dueDate) : null },
         { id: 'status', label: text('status'), value: <StatusBadge label={slaLabel(sla.status)} tone={slaTone(sla.status)} /> },
       ]}

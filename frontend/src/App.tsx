@@ -74,7 +74,14 @@ export default function App() {
         <SubmittedPage key={route.id} id={route.id} onCreateAnother={() => navigate(CREATE_REQUEST)} />
       ) : (
         // Keyed by id only: switching tabs keeps the page (and its once-per-load frame) and only changes the address.
-        <RequestDetailPage key={route.id} id={route.id} tab={route.tab} onOpenDraft={openDraft} />
+        <RequestDetailPage
+          key={route.id}
+          id={route.id}
+          tab={route.tab}
+          onOpenDraft={openDraft}
+          // TODO(follow-up-prefill): opens an empty request; the wizard can't start as a Follow-up yet (R12).
+          onCreateRequest={canOpen(user.permissions, CREATE_REQUEST) ? () => navigate(CREATE_REQUEST) : undefined}
+        />
       )
     }
     if (route.kind === 'my-requests') {

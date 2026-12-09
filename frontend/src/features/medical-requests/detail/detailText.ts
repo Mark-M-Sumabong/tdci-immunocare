@@ -69,3 +69,19 @@ export function remainingText(sla: Pick<SlaSummary, 'status' | 'remaining'>): st
   }
   return sla.status === 'NotStarted' ? dt('summary.startsAtApproval') : dt('summary.notApplicable')
 }
+
+/**
+ * The SLA's final result once the recorded results stopped the clock (R6): "Met – 2.5 days" or "Breached – 1.5 days
+ * over". Null while the clock runs or for requests without results (R11).
+ */
+export function slaFinalText(sla: { status: SlaStatus; targetWorkingDays: number; stoppedAt?: string; elapsedDays?: number | null }): string | null {
+  if (!sla.stoppedAt || sla.elapsedDays === undefined || sla.elapsedDays === null) {
+    return null
+  }
+  if (sla.status === 'Breached') {
+    // Both are already on one decimal; round the difference so 2.3 - 2.0 doesn't read 0.2999.
+    const over = Math.max(0, Math.round((sla.elapsedDays - sla.targetWorkingDays) * 10) / 10)
+    return dt('summary.breachedDays', { days: formatDays(over) })
+  }
+  return dt('summary.metDays', { days: formatDays(sla.elapsedDays) })
+}
