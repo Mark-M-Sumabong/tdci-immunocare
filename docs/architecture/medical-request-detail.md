@@ -1433,3 +1433,26 @@ New 409 codes: `not-scheduled` (check-in), `before-appointment`, `not-in-examina
 - `TextField` takes `datetime-local` and `max`.
 
 **Checks:** `npm run lint`, `npx tsc -b` and `npm run build` pass. The frontend has no test framework; the dialogs are tried in the browser in Module 6, which needs the dev database migrated.
+
+### 11.10 Module 6: verification (2026-12-09)
+
+**Automated**
+- Backend, Release: 817 unit, 107 database and 303 integration tests pass. No model changes are pending.
+- Frontend: `npm run lint`, `npx tsc -b` and `npm run build` pass.
+- `zonedDateTime`: checked by hand for Asia/Manila, and for New York's spring gap (02:30 becomes 03:30) and autumn overlap (the earlier time).
+
+**Developer database** (migrated with the user's approval, `--migrate`):
+- Applied `20261209012047_MedicalExamination` and `20261209014751_MedicalExaminationData`.
+- Per client (2): 5 waive reasons, `crew-no-show`, and the 5 clinical document types. The 12 standard types are unchanged. The append-only trigger is in place.
+- No request was changed: none is checked in, and there are no procedure changes.
+- The new permissions are granted to no role (M2). An administrator assigns them.
+
+**Browser checks** (a confirmed request on or after its appointment day; one user with `track-examination`, one with `view-clinical-documents` and one without):
+1. Scheduled: the Next Action card and the header offer Check In; the dialog shows the appointment and now on the clinic's clock.
+2. Check In with the time unchanged, then the InProgress layout: Checked In On/By, Examination Progress "0 of N", Next Action "Examination in progress".
+3. Update Progress: Completed with a time, Waived with a reason, Not Required on a conditional test, the evaluation read-only; a future time refused; nothing changed refused.
+4. Every test finished: Next Action "Awaiting Clinician Evaluation", no Update Progress on the card, still in the header.
+5. Upload a clinical report: the warning shows. Without `view-clinical-documents` the row is restricted (lock, no buttons); with it, View and Download work.
+6. Cancel is not offered after check-in.
+
+Status: pending, waiting for the test data to be set up.
