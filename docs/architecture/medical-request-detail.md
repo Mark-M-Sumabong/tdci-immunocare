@@ -1778,3 +1778,41 @@ Status: pending, waiting for the test data to be set up.
   - Success shows "Results recorded" and reloads the frame and the Overview, which then show the Results & Clearance layout.
 
 **Checks:** `npm run lint`, `npx tsc -b` and `npm run build` pass. Not yet checked in a browser: the dev database isn't migrated.
+
+### 12.10 Module 6: verification (2026-12-09)
+
+**Automated**
+- Backend, Release: 917 unit, 313 integration and 115 database tests pass. No model changes are pending.
+- Frontend: `npm run lint`, `npx tsc -b` and `npm run build` pass.
+- Valid Until's default checked by hand against .NET's `AddMonths`: 2026-01-31 + 1 month = 2026-02-28, 2024-02-29 + 12 = 2025-02-28, 2026-08-31 + 6 = 2027-02-28, 2026-12-09 + 12 = 2027-12-09.
+- "Breached – N days over" checked by hand: 2.3 against a target of 2 reads 0.3, not 0.2999.
+
+**Developer database: not migrated yet.** `20261209110916_ResultsClearance` and `20261209110926_ResultsClearanceData` wait for the user's approval (stop the API, then `dotnet run --project backend/src/ImmunoCare.Api -- --migrate`). Until then the API can't serve this stage on the dev database. The 112 seeded `ForReview` requests have no results record and keep their earlier layout (R11).
+
+**Browser checks.** They need the migrated database, an InProgress request with every test finished, and three users: one with `record-results` and `view-clinical-documents`, one with `view-clearance` only, and one with neither.
+1. Awaiting Clinician Evaluation: the Next Action card and the header offer Record Results & Clearance, and the header places it after Update Progress.
+2. The dialog:
+   - result codes per test, with the suggested status filled in;
+   - the clearance follows the medical result (filled in for Fit to Work);
+   - the restriction summary only for Fit with Restrictions;
+   - a future release time refused;
+   - Valid Until defaulted, and refused past the maximum;
+   - a missing report or certificate refused;
+   - an upload in the dialog is chosen at once.
+3. After recording:
+   - the Results & Clearance layout, with the "Results recorded" banner;
+   - the header's clearance chip and "Completed – Cleared" on the tracker;
+   - Turnaround "Met – N days" in the summary strip, and Results Recorded On on the SLA card;
+   - the linked documents marked Final.
+4. Each outcome's Next Action:
+   - Cleared: Proceed to Fit-to-Work / Final.
+   - Conditionally Cleared: Review restrictions.
+   - Not Cleared: Not cleared, in red.
+   - Pending Further Evaluation: Further evaluation required, with Create follow-up request for a user who can create one.
+5. Access levels:
+   - With clinical access: the test results and the restriction summary (each Overview load is logged as `clinical-results-read`).
+   - With `view-clearance` only: the outcome, "Restrictions apply", the certificate's View and Download, and a lock on the test results.
+   - With neither: "The outcome is shown to authorized users only", "Results released", no chip, and the certificate row restricted.
+6. Print shows only what the server sent.
+
+Status: pending, waiting for the dev database migration and the test data.
