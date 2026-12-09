@@ -31,6 +31,9 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
     private const int ScheduledId = 1927;
     private const int LegacyScheduledId = 1928;
     private const int CheckedInId = 1929;
+    private const int ResultsId = 1930;
+    private const int ReportId = 34;
+    private const int CertificateId = 35;
     private const int ClinicalDocumentId = 33;
     private const int CrewMemberId = 458;
     private const int DocumentId = 31;
@@ -346,6 +349,63 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
     }
 
     [Fact]
+    public async Task RecordedResults_AreSentByAccessLevel_AndEveryClinicalReadIsLogged()
+    {
+        await using var host = Host();
+        var plain = AsRequester(host);
+        var clearance = host.CreateClient().SignedInAs(
+            Requester, Client, Permissions.MedicalRequestsView, Permissions.MedicalRequestsCreate, Permissions.MedicalRequestsViewClearance);
+        var clinician = host.CreateClient().SignedInAs(
+            Requester, Client, Permissions.MedicalRequestsView, Permissions.MedicalRequestsCreate, Permissions.MedicalRequestsViewClinicalDocuments);
+
+        // Without access: no outcome in the frame, the clinic and dates only, the results restricted, nothing clinical logged.
+        var plainFrame = await Body(await plain.GetAsync($"{Base}/{ResultsId}"));
+        var plainBody = await Body(await plain.GetAsync($"{Base}/{ResultsId}/overview"));
+        Assert.False(plainFrame.TryGetProperty("outcome", out _));
+        Assert.Equal(OverviewLayouts.ResultsClearance, plainBody.GetProperty("layout").GetString());
+        Assert.True(Section(plainBody, OverviewSectionTypes.ResultsClearanceDetails).GetProperty("outcomeRestricted").GetBoolean());
+        Assert.Equal("""{"restricted":true}""", Section(plainBody, OverviewSectionTypes.ExaminationResults).GetRawText());
+        Assert.Equal("results-released", Section(plainBody, OverviewSectionTypes.NextAction).GetProperty("key").GetString());
+        foreach (var hidden in new[] { "FitWithRestrictions", "ConditionallyCleared", "heights", "abnormal", "clearance-santos" })
+        {
+            Assert.DoesNotContain(hidden, plainFrame.GetRawText() + plainBody.GetRawText(), StringComparison.Ordinal);
+        }
+
+        // With view-clearance: the outcome, but not the restrictions or the tests.
+        var clearanceFrame = await Body(await clearance.GetAsync($"{Base}/{ResultsId}"));
+        var clearanceBody = await Body(await clearance.GetAsync($"{Base}/{ResultsId}/overview"));
+        Assert.Equal("ConditionallyCleared", clearanceFrame.GetProperty("outcome").GetProperty("clearance").GetString());
+        var details = Section(clearanceBody, OverviewSectionTypes.ResultsClearanceDetails);
+        Assert.Equal(("FitWithRestrictions", true), (details.GetProperty("medicalResult").GetString(), details.GetProperty("restrictionsApply").GetBoolean()));
+        Assert.DoesNotContain("heights", clearanceBody.GetRawText(), StringComparison.Ordinal);
+        Assert.DoesNotContain(Log(host).Entries, e => e.Event == AccessEvents.ClinicalResultsRead);
+
+        // With clinical access: everything, and each answer is logged as a clinical read, within the view window too.
+        var first = await Body(await clinician.GetAsync($"{Base}/{ResultsId}/overview"));
+        await Body(await clinician.GetAsync($"{Base}/{ResultsId}/overview"));
+        Assert.Equal("No work at heights.", Section(first, OverviewSectionTypes.ResultsClearanceDetails).GetProperty("restrictionSummary").GetString());
+        Assert.Equal("abnormal", Section(first, OverviewSectionTypes.ExaminationResults).GetProperty("procedures")[0].GetProperty("resultCode").GetString());
+        var reads = Log(host).Entries.Where(e => e.Event == AccessEvents.ClinicalResultsRead).ToList();
+        Assert.Equal(2, reads.Count);
+        Assert.All(reads, r => Assert.Equal(($"request {ResultsId}: results", CrewMemberId), (r.Detail, r.SubjectIds!.Single())));
+    }
+
+    [Fact]
+    public async Task TheClearanceCertificate_Is404AndLoggedWithoutAccess_AndServedWithViewClearance()
+    {
+        await using var host = Host();
+        var clearance = host.CreateClient().SignedInAs(
+            Requester, Client, Permissions.MedicalRequestsView, Permissions.MedicalRequestsCreate, Permissions.MedicalRequestsViewClearance);
+
+        var refused = await AsRequester(host).GetAsync($"{Base}/{ResultsId}/documents/{CertificateId}/content");
+        var served = await clearance.GetAsync($"{Base}/{ResultsId}/documents/{CertificateId}/content");
+
+        Assert.Equal((HttpStatusCode.NotFound, HttpStatusCode.OK), (refused.StatusCode, served.StatusCode));
+        Assert.Equal($"request {ResultsId}, attachment {CertificateId}",
+            Assert.Single(Log(host).Entries, e => e.Event == AccessEvents.ClinicalDocumentRefused).Detail);
+    }
+
+    [Fact]
     public async Task AnOlderScheduledRequest_WithoutAConfirmation_KeepsThePendingApprovalLayout()
     {
         await using var host = Host();
@@ -490,6 +550,18 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
                 Examination = new ExaminationData(Submitted.AddDays(8), Requester, 2, 1),
                 Version = 818,
             },
+
+            // R4: results recorded, Fit with Restrictions, Conditionally Cleared; the report and certificate are final.
+            [ResultsId] = Data(ResultsId, MedicalRequestStage.ForReview) with
+            {
+                Schedule = new RequestedScheduleData(
+                    "2206 Taft Ave.", "Pasay City", new TimeOnly(10, 15), "Asia/Manila", "PEME Standard", 3, "+63 2 8812 5566", "bookings@healthfirst.example"),
+                Confirmation = new ScheduleConfirmationData("WC-PEME-2026-10402", Submitted.AddDays(1), Requester, 0),
+                Results = new ResultsData(
+                    MedicalResult.FitWithRestrictions, MedicalClearance.ConditionallyCleared, "No work at heights.", Submitted.AddDays(8).AddHours(5),
+                    new DateOnly(2027, 12, 15), Submitted.AddDays(8).AddHours(6), Requester, [ReportId, CertificateId], CertificateId),
+                Version = 820,
+            },
         };
 
         private static RequestDetailData Data(int id, MedicalRequestStage stage) => new(
@@ -519,7 +591,17 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
                     : null);
 
         public Task<IReadOnlyList<RequestDocumentData>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<RequestDocumentData>>(requestId == CheckedInId
+            Task.FromResult<IReadOnlyList<RequestDocumentData>>(requestId == ResultsId
+                ?
+                [
+                    new RequestDocumentData(
+                        ReportId, "mer-santos.pdf", "Medical Examination Report", "application/pdf", 8, Submitted.AddDays(8).AddHours(4),
+                        DocumentStage.MedicalExamination, DocumentSensitivity.Clinical),
+                    new RequestDocumentData(
+                        CertificateId, "clearance-santos.pdf", "Medical Clearance Certificate", "application/pdf", 8, Submitted.AddDays(8).AddHours(4),
+                        DocumentStage.MedicalExamination, DocumentSensitivity.Clearance),
+                ]
+                : requestId == CheckedInId
                 ?
                 [
                     new RequestDocumentData(DocumentId, "passport.pdf", "Valid ID / Passport", "application/pdf", 8, Submitted.AddMinutes(-30)),
@@ -543,6 +625,13 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
                     new ScheduledProcedureView(3, "Chest X-ray", ProcedureKind.Imaging, false, ProcedureStatus.InProgress),
                     new ScheduledProcedureView(7, "Fit-to-Work Evaluation", ProcedureKind.Evaluation, false, ProcedureStatus.Pending),
                 ],
+                ResultsId =>
+                [
+                    new ScheduledProcedureView(1, "Medical History & Physical Exam", ProcedureKind.Examination, false, ProcedureStatus.Completed,
+                        Submitted.AddDays(8).AddHours(1), Result: new ProcedureResultData("abnormal", "Abnormal", ResultStatus.Flagged)),
+                    new ScheduledProcedureView(7, "Fit-to-Work Evaluation", ProcedureKind.Evaluation, false, ProcedureStatus.Completed,
+                        Submitted.AddDays(8).AddHours(5), Result: new ProcedureResultData("fit-with-restrictions", null, ResultStatus.Flagged)),
+                ],
                 _ => Procedures,
             });
 
@@ -550,6 +639,8 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
             Task.FromResult(attachmentId switch
             {
                 DocumentId => new IncludedDocumentFile(DocumentId, "passport.pdf", "application/pdf", 8, "key-31"),
+                CertificateId when requestId == ResultsId =>
+                    new IncludedDocumentFile(CertificateId, "clearance-santos.pdf", "application/pdf", 8, "key-31", DocumentSensitivity.Clearance),
                 ClinicalDocumentId when requestId == CheckedInId =>
                     new IncludedDocumentFile(ClinicalDocumentId, "cxr-santos.pdf", "application/pdf", 8, "key-31", DocumentSensitivity.Clinical),
                 _ => null,

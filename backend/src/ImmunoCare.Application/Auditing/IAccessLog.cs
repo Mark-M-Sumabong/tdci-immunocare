@@ -69,6 +69,18 @@ public static class AccessEvents
     /// the crew member. Detail names the request and the attachment ids; the file name is never logged.
     /// </summary>
     public const string ClinicalDocumentRefused = "medical-request.clinical-document-refused";
+
+    /// <summary>
+    /// An answer held a request's per-test results or its restriction summary (R3); SubjectIds is the crew member.
+    /// Logged on every such answer, whatever the view window. Detail names the request only, never a result.
+    /// </summary>
+    public const string ClinicalResultsRead = "medical-request.clinical-results-read";
+
+    /// <summary>
+    /// Recording or correcting results was refused by a rule (wrong status, unfinished tests). Detail names the
+    /// request and the code, e.g. "request 1949: results refused, tests-unfinished"; never a result or a name.
+    /// </summary>
+    public const string ResultsRefused = "medical-request.results-refused";
 }
 
 /// <param name="Event">One of <see cref="AccessEvents"/>.</param>

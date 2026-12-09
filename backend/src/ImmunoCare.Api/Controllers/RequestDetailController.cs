@@ -48,7 +48,10 @@ public sealed class RequestDetailController(IRequestDetails details, IRequestVie
         return Ok(outcome.Detail);
     }
 
-    /// <summary>The Overview tab (section 3.2). Logged unless the page frame was logged for this user in the last 30 minutes.</summary>
+    /// <summary>
+    /// The Overview tab (section 3.2). Logged unless the page frame was logged for this user in the last 30 minutes;
+    /// an answer with clinical results (per-test results or the restriction summary, R3) is logged every time.
+    /// </summary>
     [HttpGet("{id:int}/overview")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -63,6 +66,18 @@ public sealed class RequestDetailController(IRequestDetails details, IRequestVie
         if (!await viewHistory.ViewedRecentlyAsync(id, ViewAuditWindow, cancellationToken))
         {
             await RecordViewAsync(id, overview.CrewMemberId, "overview", cancellationToken);
+        }
+
+        if (overview.ClinicalResultsRead)
+        {
+            // Fail closed: no clinical results without a record that they were shown. The request only, never a value.
+            await accessLog.RecordAsync(
+                new AccessEntry(
+                    AccessEvents.ClinicalResultsRead,
+                    SubjectType: SubjectTypes.CrewMember,
+                    SubjectIds: [overview.CrewMemberId],
+                    Detail: string.Create(CultureInfo.InvariantCulture, $"request {id}: results")),
+                cancellationToken);
         }
 
         return Ok(overview);

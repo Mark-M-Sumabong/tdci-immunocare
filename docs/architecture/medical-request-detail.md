@@ -1698,3 +1698,29 @@ Status: pending, waiting for the test data to be set up.
 - Three document-type tests were updated for the certificate (12 types).
 
 **Not yet:** the dev database isn't migrated. It needs the user's approval, as for Medical Examination.
+
+### 12.7 Module 3: API, authorization and audit (2026-12-09)
+
+**Built**
+- **`ResultsController`:**
+  - `POST /api/medical-requests/{id}/results`
+  - `POST /api/medical-requests/{id}/results/corrections`
+  - `GET /api/medical-requests/{id}/result-options`
+
+  Each needs `medical-requests.view` plus `record-results`; a missing permission is 403, logged by the filter. The POSTs take `Idempotency-Key` and answer a replay with `Idempotent-Replayed: true`.
+- **Answers:**
+  - 400 for field errors, with the field names in `errors`.
+  - 404 for a request the caller may not see.
+  - 409 with `code` for `not-in-examination`, `not-for-review` (with `status`), `tests-unfinished`, `stale-version`, `idempotency-key-reused`, `procedure-not-on-request` and `document-not-on-request`.
+- **Access log:**
+  - `medical-request.clinical-results-read` is written each time an Overview answer holds per-test results or the restriction summary, whatever the 30-minute view window. It is written before the answer is sent (fail closed). Its detail is `request {id}: results`, with the crew member as subject, and never a value.
+  - `medical-request.results-refused` is written for a refusal by a rule (wrong status, unfinished tests): `request {id}: results refused, tests-unfinished`, or `correction refused, …`. It is written after the transaction, so a rollback can't lose it.
+  - Request bodies are never logged.
+- **Frame:** `outcome` (`{ medicalResult, clearance }`) is sent only with view-clearance or clinical access.
+- **The clearance certificate's file** is served with either access. Without access it answers 404 and logs `clinical-document-refused` with ids only.
+
+**Checks:**
+- The Release build passes. 917 unit and 313 integration tests pass, 10 of them new:
+  - `ResultsEndpointTests`: recording and replay; a missing key and field errors; tests unfinished with its log entry; a stale version, another request's document and an unknown request; 403 without the permission; correction before and after results; the options.
+  - `RequestDetailEndpointTests`: what each access level gets over HTTP, a clinical read logged every time, and the certificate refused and served.
+- The database is unchanged in this module.
