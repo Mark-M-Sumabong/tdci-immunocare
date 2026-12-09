@@ -388,3 +388,122 @@
   display: block;
   font-weight: 600;
 }
+
+/* Results & Clearance Details and Medical Examination Results (section 12.3). */
+.results-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.results-card__restrictions {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.results-card__restricted {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted);
+}
+
+/* Record Results & Clearance. */
+.results-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.results-form__section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.results-form__section > legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--navy-800);
+}
+
+.results-form__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  align-items: start;
+  gap: 10px;
+}
+
+.results-form__documents {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.results-form__document {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.results-form__document input {
+  margin-top: 3px;
+}
+
+.results-form__document-name {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--navy-800);
+  overflow-wrap: anywhere;
+}
+
+.results-form__document-type {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.results-form__upload {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+}
+
+.results-form__upload > .button {
+  align-self: flex-start;
+}
+
+.results-form__upload > .field__label {
+  margin: 0;
+}
+
+.results-form__problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--red-600);
+}
+
+.results-form__problem p {
+  margin: 0;
+}

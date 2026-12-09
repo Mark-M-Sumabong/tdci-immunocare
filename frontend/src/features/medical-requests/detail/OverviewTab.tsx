@@ -29,6 +29,7 @@ import { ActionCard } from '../../../components/layout/ActionCard.tsx'
 import { KeyValueCard } from '../../../components/layout/KeyValueCard.tsx'
 import { formatDate, formatMoment, formatTime } from '../create/format.ts'
 import type { RequestDetailService } from '../services/requestDetailService.ts'
+import { isRestrictedDocument } from '../types/requestDetail.ts'
 import type {
   ApprovalDetails,
   CreationDetails,
@@ -39,6 +40,7 @@ import type {
   OverviewSection,
   OverviewTimelineItem,
   OverviewTimelineState,
+  ReadableStageDocument,
   RejectionDetails,
   RequestAction,
   RequestedSchedule,
@@ -59,6 +61,7 @@ import {
   slaTone,
 } from './detailText.ts'
 import { ExaminationProgressCard } from './examinationCards.tsx'
+import { ExaminationResultsCard, ResultsClearanceDetailsCard } from './resultsCards.tsx'
 import { ClinicScheduleDetailsCard, ScheduledProceduresCard, StageDocumentsCard } from './scheduledCards.tsx'
 import { useDocumentViewer } from './useDocumentViewer.tsx'
 import type { LoadState } from './useRequestDetail.ts'
@@ -107,12 +110,20 @@ export function OverviewTab({ requestId, state, onRetry, service, actions, onAct
     )
   }
 
+  // The readable stage documents, for the cards that open one (the clearance certificate).
+  const documents = state.value.sections.flatMap((section) =>
+    section.type === 'stageDocuments'
+      ? section.data.documents.filter((document): document is ReadableStageDocument => !isRestrictedDocument(document))
+      : [],
+  )
+
   return (
     <div className="request-overview">
       {state.value.sections.map((section) => (
         <SectionCard
           key={section.type}
           section={section}
+          documents={documents}
           requestId={requestId}
           service={service}
           actions={actions}
@@ -124,10 +135,13 @@ export function OverviewTab({ requestId, state, onRetry, service, actions, onAct
   )
 }
 
-type SectionCardProps = Pick<OverviewTabProps, 'requestId' | 'service' | 'actions' | 'onAction' | 'onCreateRequest'> & { section: OverviewSection }
+type SectionCardProps = Pick<OverviewTabProps, 'requestId' | 'service' | 'actions' | 'onAction' | 'onCreateRequest'> & {
+  section: OverviewSection
+  documents: ReadableStageDocument[]
+}
 
 /** The section registry: each section type and its card. */
-function SectionCard({ section, requestId, service, actions, onAction, onCreateRequest }: SectionCardProps) {
+function SectionCard({ section, documents, requestId, service, actions, onAction, onCreateRequest }: SectionCardProps) {
   switch (section.type) {
     case 'creationDetails':
       return <CreationDetailsCard creation={section.data} />
@@ -174,9 +188,9 @@ function SectionCard({ section, requestId, service, actions, onAction, onCreateR
     case 'examinationProgress':
       return <ExaminationProgressCard progress={section.data} />
     case 'resultsClearanceDetails':
+      return <ResultsClearanceDetailsCard requestId={requestId} details={section.data} documents={documents} service={service} />
     case 'examinationResults':
-      // TODO(results): the Results & Clearance Details and Medical Examination Results cards arrive in Module 5.
-      return null
+      return <ExaminationResultsCard results={section.data} />
   }
 }
 

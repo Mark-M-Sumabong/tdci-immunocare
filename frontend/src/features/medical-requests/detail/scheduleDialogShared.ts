@@ -165,9 +165,10 @@ const CONFLICT_MESSAGES: Record<string, string> = {
   'document-not-on-request': 'problems.documentNotOnRequest',
   'documents-closed': 'problems.documentsClosed',
   'before-appointment': 'problems.beforeAppointment',
+  'tests-unfinished': 'problems.testsUnfinished',
 }
 
-/** A failed confirm, reschedule, upload, check-in or progress update, as its dialog shows it. Only `fields` are shown at their field. */
+/** A failed confirm, reschedule, upload, check-in, progress update or results recording, as its dialog shows it. Only `fields` are shown at their field. */
 export function classifyCommandProblem(error: unknown, fields: readonly string[]): CommandOutcome {
   const outcome = (message: string | null, more: Partial<CommandOutcome> = {}): CommandOutcome => ({
     message,
@@ -205,7 +206,10 @@ export function classifyCommandProblem(error: unknown, fields: readonly string[]
     case 'conflict': {
       const known = error.code ? CONFLICT_MESSAGES[error.code] : undefined
       if (known) {
-        return outcome(st(known), { slotTaken: error.code === 'slot-taken', changed: error.code === 'documents-closed' })
+        return outcome(st(known), {
+          slotTaken: error.code === 'slot-taken',
+          changed: error.code === 'documents-closed' || error.code === 'tests-unfinished',
+        })
       }
       // not-approved, not-scheduled, not-in-examination, procedure-not-on-request, stale-version, idempotency-key-reused.
       return outcome(st('problems.changed'), { changed: true })

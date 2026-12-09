@@ -59,6 +59,7 @@ import { ConfirmScheduleDialog } from './ConfirmScheduleDialog.tsx'
 import { DecisionDialog } from './DecisionDialog.tsx'
 import { dt, milestoneLabel, remainingText, slaFinalText, slaLabel, slaTone } from './detailText.ts'
 import { OverviewTab } from './OverviewTab.tsx'
+import { RecordResultsDialog } from './RecordResultsDialog.tsx'
 import { RescheduleDialog } from './RescheduleDialog.tsx'
 import { UpdateProgressDialog } from './UpdateProgressDialog.tsx'
 import { UploadDocumentDialog } from './UploadDocumentDialog.tsx'
@@ -109,11 +110,12 @@ export function RequestDetailPage({ id, tab, onOpenDraft, onCreateRequest, servi
   const [deciding, setDeciding] = useState<RequestDecision | null>(null)
   const [scheduling, setScheduling] = useState<SchedulingDialog | null>(null)
   const [examining, setExamining] = useState<ExaminationAction | null>(null)
+  const [recording, setRecording] = useState(false)
   const [done, setDone] = useState<Done | null>(null)
 
-  // Approve, Reject, the scheduling and the examination actions open their dialogs; Edit, Escalate and Cancel are still
-  // "coming soon". Check In and Update Progress need the Overview's schedule and procedures, so from another tab they
-  // open the Overview first and the dialog once it has loaded.
+  // Approve, Reject, the scheduling, the examination and the results actions open their dialogs; Edit, Escalate and
+  // Cancel are still "coming soon". Check In, Update Progress and Record Results need the Overview's schedule,
+  // procedures or documents, so from another tab they open the Overview first and the dialog once it has loaded.
   const selectAction = (action: RequestAction) => {
     switch (action) {
       case 'approve':
@@ -132,6 +134,13 @@ export function RequestDetailPage({ id, tab, onOpenDraft, onCreateRequest, servi
         }
         setExamining(action)
         break
+      case 'record-results':
+        // Needs the Overview's documents and check-in, as Check In does.
+        if (activeTab !== 'overview') {
+          navigate(appPaths.request(id))
+        }
+        setRecording(true)
+        break
       default:
         setComingSoon(action)
     }
@@ -145,6 +154,7 @@ export function RequestDetailPage({ id, tab, onOpenDraft, onCreateRequest, servi
     setDeciding(null)
     setScheduling(null)
     setExamining(null)
+    setRecording(false)
     setDone(next)
     reload()
   }
@@ -166,6 +176,9 @@ export function RequestDetailPage({ id, tab, onOpenDraft, onCreateRequest, servi
     loadedSections.flatMap((section) => (section.type === 'clinicScheduleDetails' ? [section.data] : []))[0] ?? null
   const progress: ExaminationProgress | null =
     loadedSections.flatMap((section) => (section.type === 'examinationProgress' ? [section.data] : []))[0] ?? null
+  // What Record Results chooses the final documents from: every document the viewer can open, at any stage.
+  const stageDocuments = loadedSections.flatMap((section) => (section.type === 'stageDocuments' ? section.data.documents : []))
+  const readableDocuments = stageDocuments.filter((document): document is ReadableStageDocument => !isRestrictedDocument(document))
   const printedAt = usePrintTime()
 
   const breadcrumbs = [
@@ -343,6 +356,23 @@ export function RequestDetailPage({ id, tab, onOpenDraft, onCreateRequest, servi
         />
       ) : null}
 
+      {recording && detail && schedule ? (
+        <RecordResultsDialog
+          requestId={id}
+          requestNumber={detail.requestNumber}
+          version={detail.version}
+          documents={readableDocuments}
+          restrictedDocuments={stageDocuments.length - readableDocuments.length}
+          canUpload={detail.allowedActions.includes('upload-document')}
+          checkedInAt={schedule.checkedInAt ?? null}
+          timeZoneId={schedule.timeZoneId}
+          service={service}
+          onClose={() => setRecording(false)}
+          onRecorded={() => finish({ kind: 'resultsRecorded' })}
+          onChanged={reload}
+        />
+      ) : null}
+
       {comingSoon ? (
         <Dialog
           title={dt('actions.comingSoonTitle', { action: dt(`actions.${comingSoon}`) })}
@@ -364,7 +394,7 @@ type SchedulingDialog = Extract<RequestAction, 'confirm-schedule' | 'reschedule'
 
 /** What the last dialog did, for the success banner. */
 type Done =
-  | { kind: 'approved' | 'rejected' | 'confirmed' | 'rescheduled' | 'checkedIn' | 'progressUpdated' }
+  | { kind: 'approved' | 'rejected' | 'confirmed' | 'rescheduled' | 'checkedIn' | 'progressUpdated' | 'resultsRecorded' }
   | { kind: 'uploaded'; document: StageDocumentUploaded }
 
 function doneText(done: Done, part: 'title' | 'message'): string {
@@ -432,8 +462,8 @@ const ACTION_ICONS: Record<RequestAction, typeof Pencil> = {
 /**
  * The viewer's allowed actions, in a fixed order (section 9.2, A4). Approve, Reject, Confirm Schedule, Check In,
  * Reschedule, Update Progress and Upload Document open their dialogs.
+ * Record Results & Clearance opens its dialog too.
  * TODO(actions): Edit, Escalate and Cancel open "coming soon" until their flows are built.
- * TODO(results): Record Results & Clearance opens "coming soon" until its dialog arrives (Module 5).
  */
 function HeaderActions({ actions, onSelect }: { actions: RequestAction[]; onSelect: (action: RequestAction) => void }) {
   const ordered = REQUEST_ACTION_ORDER.filter((action) => actions.includes(action))

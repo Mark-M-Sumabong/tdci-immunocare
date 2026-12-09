@@ -1751,3 +1751,30 @@ Status: pending, waiting for the test data to be set up.
 - **Texts:** everything above, plus the two cards' texts and the success banner for Module 5.
 
 **Checks:** `npm run lint`, `npx tsc -b` and `npm run build` pass. There is no frontend test framework (R14).
+
+### 12.9 Module 5: frontend sections and the Record Results dialog (2026-12-09)
+
+**Built**
+- **Results & Clearance Details** (`detail/resultsCards.tsx`):
+  - Every viewer sees the clinic, address, exam date and release time.
+  - The medical result and clearance badges, Valid Until with its period ("12 Mar 2027 (1 year)") and the restrictions row appear only when the server sent them.
+  - The restrictions row shows the summary with clinical access, or "Restrictions apply — contact the medical officer" with view-clearance only.
+  - Without either access, the card says the outcome is shown to authorized users only.
+  - View Clearance and Download Clearance open the linked certificate through the audited content endpoint. They appear only when the certificate is among the documents the viewer can open.
+- **Medical Examination Results:**
+  - Each test shows its result name and a Cleared or Flagged badge. Waived and Not Required tests show that status instead.
+  - The evaluation shows "Overall result: Fit to Work".
+  - Without clinical access the card shows only a lock and "Only medical staff can see the test results". The server sent nothing more.
+- **Record Results & Clearance** (`detail/RecordResultsDialog.tsx`). It opens from the header or the Awaiting Clinician Evaluation card, on the Overview, as Check In does.
+  - **Test results:** each Completed test that takes a result gets a result select and a Cleared/Flagged select. Choosing a code fills in its suggested status, which the recorder can change. The evaluation and Waived or Not Required tests take none.
+  - **Medical result and clearance:** the clearance list follows the R4 matrix from the result options, and is filled in when only one is allowed. The restriction summary (with the counter and limit from the options) appears only for Fit with Restrictions.
+  - **Results released at:** on the clinic's clock, defaulting to now, not in the future nor before the check-in.
+  - **Valid Until:** only for Cleared and Conditionally Cleared. It defaults to the release date plus the rule's default months, computed as .NET's `AddMonths` does, and follows the release date until the user changes it. It is limited to the rule's maximum.
+  - **Final documents:** checkboxes for every document the viewer can open; restricted ones are counted, not listed.
+    - With `upload-document`, a document can be uploaded inside the dialog and is chosen at once. The dialog then also checks for a Medical Examination Report, plus the certificate when cleared, by the type names `document-types` gives.
+    - Without `upload-document` (that lookup needs it), the server alone checks the types.
+    - If documents were uploaded and the dialog is closed without recording, the page reloads so they show.
+  - **Errors:** each field error appears at its field, including `procedures[i].*`, mapped back to the test. `tests-unfinished` reloads the page with its own message. The key is kept after no answer, as in the other dialogs.
+  - Success shows "Results recorded" and reloads the frame and the Overview, which then show the Results & Clearance layout.
+
+**Checks:** `npm run lint`, `npx tsc -b` and `npm run build` pass. Not yet checked in a browser: the dev database isn't migrated.
