@@ -44,6 +44,15 @@ const EVENT_LABELS: Record<string, string> = {
   'medical-request.attachment-viewed': 'Viewed a request attachment',
   'medical-request.attachment-downloaded': 'Downloaded a request attachment',
   'medical-requests.listed': 'Viewed their request list',
+  'medical-request.submit-refused': 'Was refused a request submission',
+  'medical-request.schedule-refused': 'Was refused a schedule change',
+  'medical-request.document-uploaded': 'Uploaded a request document',
+  'medical-request.examination-refused': 'Was refused an examination update',
+  'medical-request.clinical-document-refused': 'Was refused a clinical document',
+  'medical-request.clinical-results-read': 'Viewed clinical results',
+  'medical-request.results-refused': 'Was refused a results change',
+  'medical-request.closed-change-refused': 'Was refused a change to a closed request',
+  'medical-request.finalize-refused': 'Was refused finalizing a request',
 }
 
 /** Tables in the change history (entity types), with a label for the screen. */

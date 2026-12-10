@@ -203,3 +203,35 @@ No design was supplied. The page follows the style of the Request Full Details m
   - The wizard's Cancel returns to My Requests.
 - The dev API was restarted with the new endpoint.
 - Checks: lint, type check and build pass.
+
+### Module 6: verification and docs (2026-12-10)
+
+**Automated checks (the local equivalent of CI):**
+- Release build: 0 errors. The only warning is the existing ASP0000.
+- Tests: 1050 unit, 340 integration and 131 database tests pass.
+- No pending model changes; the idempotent migration script is generated (149 KB). This feature needs no migration.
+- Frontend: lint, type check and build pass.
+- `npm ci` and the container image weren't run. The Vite dev server locks a rolldown file during `npm ci`, and Docker isn't installed here. The lockfile is unchanged.
+
+**What the dev database predicts for the administrator** (requests created by user 21):
+
+| Tab | All | Drafts | In progress | Completed | Closed |
+|---|---|---|---|---|---|
+| Count | 33 | 9 | 18 (17 Pending Approval, 1 Approved) | 4 | 2 |
+
+The ~1,900 demo requests were created by the seed, not by a user, so they don't appear in anyone's My Requests.
+
+**Browser checklist** (http://localhost:5174, signed in as the administrator):
+1. The sidebar's My Requests opens the list, not "not built yet". The tab counts match the table above.
+2. Each tab narrows the rows. In progress shows Pending Approval and Approved badges in the detail page's colours.
+3. Searching a crew ID or part of a request number narrows the rows and the counts. One character shows the "at least 2 characters" hint. The clear button resets the search.
+4. Sort by Requested on puts drafts last; Target completion puts the soonest first.
+5. With more than 20 rows in a tab, Next and Previous page through them.
+6. Clicking a draft row opens the wizard on that draft. Clicking a submitted row opens its detail page, and Back returns to the same tab, search and page.
+7. At 760px or narrower, the rows become cards with labelled fields.
+8. The audit screen shows "Viewed their request list" entries, with the crew members as subjects and no search text. The stage events now have labels too.
+9. Signed in as Test Medical Officer, My Requests is empty ("You haven't created a request yet"). It lists only that user's own requests, even though an approver can open others from the detail page.
+
+**Docs and labels:**
+- README.md has a My Requests row.
+- The audit screen now labels every access event the backend writes. Nine of them, added with the later stages, showed raw names before.
