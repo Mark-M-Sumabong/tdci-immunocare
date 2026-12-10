@@ -1,10 +1,11 @@
-import type { IsoDate, MedicalRequestKind, MedicalRequestStatus } from './medicalRequest.ts'
+import type { IsoDate, MedicalRequestKind, MedicalRequestPriority, MedicalRequestStatus } from './medicalRequest.ts'
 import type { SlaStatus } from './requestDetail.ts'
 
-// The My Requests list (docs/architecture/medical-request-list.md, section 3): GET /api/medical-requests.
+// The request lists, GET /api/medical-requests: My Requests (docs/architecture/medical-request-list.md, section 3)
+// and the approvals queue (docs/architecture/medical-request-approvals.md, section 3).
 
-/** Whose requests (L9). Only `mine` is built; `team` and `approvals` answer 400 until they are. */
-export type RequestListScope = 'mine'
+/** Whose requests (L9, A1). `team` answers 400 until it is built. */
+export type RequestListScope = 'mine' | 'approvals'
 
 /** The status tabs (L5). */
 export type RequestListStatus = 'all' | 'drafts' | 'active' | 'completed' | 'closed'
@@ -16,12 +17,25 @@ export type RequestListSort = 'updated' | 'requested' | 'target'
 
 export const REQUEST_LIST_SORTS: readonly RequestListSort[] = ['updated', 'requested', 'target']
 
+/** The approvals queue's tabs (A2). */
+export type ApprovalsPriority = 'all' | 'critical' | 'urgent' | 'standard'
+
+export const APPROVALS_PRIORITIES: readonly ApprovalsPriority[] = ['all', 'critical', 'urgent', 'standard']
+
+/** The approvals queue's order (A3): Critical first then oldest, longest waiting first, or soonest target first. */
+export type ApprovalsSort = 'priority' | 'waiting' | 'target'
+
+export const APPROVALS_SORTS: readonly ApprovalsSort[] = ['priority', 'waiting', 'target']
+
 /** The query; every field is optional on the wire. The search needs at least 2 characters. */
 export type RequestListQuery = {
   scope?: RequestListScope
+  /** My Requests only. */
   status?: RequestListStatus
+  /** The approvals queue only. */
+  priority?: ApprovalsPriority
   search?: string
-  sort?: RequestListSort
+  sort?: RequestListSort | ApprovalsSort
   page?: number
   pageSize?: number
 }
@@ -47,15 +61,23 @@ export type RequestListItem = {
   requestedAt: string | null
   targetDate: IsoDate
   updatedAt: string
+  priority: MedicalRequestPriority
+  /** Who submitted it and the unit it is raised for; `name` is null for a draft. */
+  requestedBy: { name: string | null; unit: string | null }
+  /** Working days since submission, to one decimal; null unless Pending Approval. */
+  waitingWorkingDays: number | null
 }
 
 export type RequestListCounts = Record<RequestListStatus, number>
 
-export type RequestList = {
+/** The approvals queue's counts per tab (search applied), and the caller's own requests waiting for approval (A8). */
+export type ApprovalsCounts = Record<ApprovalsPriority, number> & { ownPending: number }
+
+export type RequestList<Counts = RequestListCounts> = {
   items: RequestListItem[]
   page: number
   pageSize: number
   hasMore: boolean
   /** Per tab, with the search applied. */
-  counts: RequestListCounts
+  counts: Counts
 }

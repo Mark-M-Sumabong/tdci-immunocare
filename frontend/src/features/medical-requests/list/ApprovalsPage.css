@@ -1,0 +1,19 @@
+/* The queue shares My Requests' layout (MyRequestsPage.css); only its own parts are here. */
+
+/* A8: the note about the user's own waiting requests, under the empty state's text. */
+.approvals__own {
+  max-width: 520px;
+  margin: 14px auto 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--blue-100);
+}
+
+.approvals__own p {
+  margin: 0 0 6px;
+}
+
+.approvals__own a {
+  font-weight: 600;
+}

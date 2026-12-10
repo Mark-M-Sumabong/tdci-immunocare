@@ -57,7 +57,6 @@ import {
   dt,
   formatDays,
   milestoneLabel,
-  priorityLabel,
   remainingText,
   requestKindLabel,
   slaFinalText,
@@ -66,6 +65,7 @@ import {
 } from './detailText.ts'
 import { ExaminationProgressCard } from './examinationCards.tsx'
 import { FinalDetailsCard } from './finalCards.tsx'
+import { PriorityBadge } from '../PriorityBadge.tsx'
 import { ExaminationResultsCard, ResultsClearanceDetailsCard } from './resultsCards.tsx'
 import { ClinicScheduleDetailsCard, ScheduledProceduresCard, StageDocumentsCard } from './scheduledCards.tsx'
 import { useDocumentViewer } from './useDocumentViewer.tsx'
@@ -237,7 +237,7 @@ function CreationDetailsCard({ creation }: { creation: CreationDetails }) {
         { id: 'request-type', label: text('requestType'), value: requestKindLabel(creation.requestType.kind, creation.requestType.otherText) },
         { id: 'purpose', label: text('purpose'), value: creation.purpose },
         { id: 'vessel', label: text('vessel'), value: creation.vesselName },
-        { id: 'priority', label: text('priority'), value: priorityLabel(creation.priority) },
+        { id: 'priority', label: text('priority'), value: <PriorityBadge priority={creation.priority} /> },
         { id: 'coverage', label: text('coverage'), value: creation.coverage ? coverageLabel(creation.coverage) : null },
       ]}
     />

@@ -4,6 +4,7 @@ import { useSession } from './auth/sessionContext.ts'
 import { CreateMedicalRequestPage } from './features/medical-requests/create/CreateMedicalRequestPage.tsx'
 import { readDraftIdFromUrl } from './features/medical-requests/create/draftUrl.ts'
 import { RequestDetailPage } from './features/medical-requests/detail/RequestDetailPage.tsx'
+import { ApprovalsPage } from './features/medical-requests/list/ApprovalsPage.tsx'
 import { MyRequestsPage } from './features/medical-requests/list/MyRequestsPage.tsx'
 import { SubmittedPage } from './features/medical-requests/submitted/SubmittedPage.tsx'
 import { AppShell } from './layouts/AppShell.tsx'
@@ -17,6 +18,7 @@ import { appPaths, navigate as navigateTo, useAppRoute } from './routes/appRoute
 
 const CREATE_REQUEST = 'medical-requests/create'
 const MY_REQUESTS = 'medical-requests/mine'
+const APPROVALS = 'medical-requests/approvals'
 
 export default function App() {
   const { user } = useSession()
@@ -46,6 +48,11 @@ export default function App() {
     // My Requests has its own address (medical-request-list.md), so Back from a request returns to it.
     if (key === MY_REQUESTS) {
       navigateTo(appPaths.myRequests)
+      return
+    }
+    // So does Approvals (medical-request-approvals.md, A6).
+    if (key === APPROVALS) {
+      navigateTo(appPaths.approvals)
       return
     }
     if (route.kind !== 'menu') {
@@ -84,6 +91,7 @@ export default function App() {
           key={route.id}
           id={route.id}
           tab={route.tab}
+          from={route.from}
           onOpenDraft={openDraft}
           // TODO(follow-up-prefill): opens an empty request; the wizard can't start as a Follow-up yet (R12).
           onCreateRequest={canOpen(user.permissions, CREATE_REQUEST) ? () => navigate(CREATE_REQUEST) : undefined}
@@ -96,6 +104,14 @@ export default function App() {
         <MyRequestsPage onCreateRequest={canOpen(user.permissions, CREATE_REQUEST) ? () => navigate(CREATE_REQUEST) : undefined} />
       ) : (
         <NoAccessPage title={findNavLabel(MY_REQUESTS)} hasAnyPage={startPage(user.permissions) !== null} />
+      )
+    }
+    if (route.kind === 'approvals') {
+      // The detail page's breadcrumb and Back to List lead here when a request was opened from the queue (A6).
+      return canOpen(user.permissions, APPROVALS) ? (
+        <ApprovalsPage />
+      ) : (
+        <NoAccessPage title={findNavLabel(APPROVALS)} hasAnyPage={startPage(user.permissions) !== null} />
       )
     }
     // The menu only offers allowed pages; this also covers shortcuts and a user with no access at all.
@@ -123,7 +139,15 @@ export default function App() {
 
   return (
     <AppShell
-      activeKey={route.kind === 'submitted' ? CREATE_REQUEST : route.kind === 'request' || route.kind === 'my-requests' ? MY_REQUESTS : activeKey}
+      activeKey={
+        route.kind === 'submitted'
+          ? CREATE_REQUEST
+          : route.kind === 'approvals' || (route.kind === 'request' && route.from === 'approvals')
+            ? APPROVALS
+            : route.kind === 'request' || route.kind === 'my-requests'
+              ? MY_REQUESTS
+              : activeKey
+      }
       onNavigate={navigate}
       onQuickAccess={openQuickAccess}
     >

@@ -9,6 +9,7 @@ import { FilterTabs } from '../../../components/navigation/FilterTabs.tsx'
 import { Pager } from '../../../components/navigation/Pager.tsx'
 import { t } from '../../../i18n/i18n.ts'
 import { appPaths, navigate } from '../../../routes/appRoute.ts'
+import { rememberListAddress } from '../../../routes/listReturn.ts'
 import { formatDate, formatMoment, formatTime } from '../create/format.ts'
 import { formatDays, requestKindLabel, slaLabel, slaTone } from '../detail/detailText.ts'
 import { describeProblem } from '../services/http.ts'
@@ -64,6 +65,8 @@ function writeState(state: ListState): void {
   const query = params.toString()
   // Replace, not push: filtering isn't a step Back should undo one keystroke at a time.
   window.history.replaceState(null, '', `${appPaths.myRequests}${query ? `?${query}` : ''}`)
+  // Back to List on a request returns to this tab, search and page.
+  rememberListAddress('my-requests', query)
 }
 
 /** A search shorter than the minimum isn't sent; the list then shows everything in the tab. */

@@ -46,7 +46,10 @@ public sealed class RequestListTests
         completedAt,
         resultsRecordedAt,
         new DateOnly(2026, 12, 14),
-        At(12, 8, 11));
+        At(12, 8, 11),
+        MedicalRequestPriority.Urgent,
+        "Mark Sumabong",
+        "HR – Manning & Deployment");
 
     // ---- The query ----
 
@@ -84,16 +87,84 @@ public sealed class RequestListTests
             errors.ToDictionary().Keys.Order());
     }
 
-    [Theory]
-    [InlineData("team")]
-    [InlineData("Approvals")]
-    public void ThePlannedScopes_AreRefused_AsNotAvailableYet(string scope)
+    [Fact]
+    public void TheTeamScope_IsRefused_AsNotAvailableYet()
     {
         var errors = new FieldErrors();
 
-        Assert.Null(RequestListQuery.Create(scope, null, null, null, null, null, errors));
+        Assert.Null(RequestListQuery.Create("Team", null, null, null, null, null, errors));
         Assert.Equal(["This list isn't available yet."], errors.ToDictionary()[RequestListFields.Scope]);
     }
+
+    // ---- The Approvals queue's query (A2, A3) ----
+
+    [Fact]
+    public void TheApprovalsQuery_Defaults_ToEveryPriority_MostUrgentFirst()
+    {
+        var errors = new FieldErrors();
+
+        var query = RequestListQuery.Create("approvals", null, null, null, null, null, errors);
+
+        Assert.Equal(new RequestListQuery(RequestListScope.Approvals, RequestListStatus.All, null, RequestListSort.Priority, 1, 20, RequestListPriority.All), query);
+        Assert.True(errors.IsEmpty);
+    }
+
+    [Fact]
+    public void TheApprovalsQuery_ReadsItsPriorityTab_AndItsSorts()
+    {
+        var query = RequestListQuery.Create("APPROVALS", "all", "santos", "waiting", 2, 10, new FieldErrors(), priority: "Urgent");
+
+        Assert.Equal(new RequestListQuery(RequestListScope.Approvals, RequestListStatus.All, "santos", RequestListSort.Waiting, 2, 10, RequestListPriority.Urgent), query);
+        Assert.Equal(RequestListSort.Target, RequestListQuery.Create("approvals", null, null, "target", null, null, new FieldErrors())?.Sort);
+    }
+
+    [Fact]
+    public void TheApprovalsQuery_RefusesMyRequestsTabsAndSorts()
+    {
+        var errors = new FieldErrors();
+
+        Assert.Null(RequestListQuery.Create("approvals", "drafts", null, "updated", null, null, errors));
+        Assert.Equal(["The approvals list has no status filter; use the priority."], errors.ToDictionary()[RequestListFields.Status]);
+        Assert.Equal(["The sort must be priority, waiting or target."], errors.ToDictionary()[RequestListFields.Sort]);
+    }
+
+    [Fact]
+    public void MyRequests_RefusesTheApprovalsPriorityAndSorts()
+    {
+        var errors = new FieldErrors();
+
+        Assert.Null(RequestListQuery.Create("mine", null, null, "priority", null, null, errors, priority: "critical"));
+        Assert.Equal(["Only the approvals list has a priority filter."], errors.ToDictionary()[RequestListFields.Priority]);
+        Assert.Equal(["The sort must be updated, requested or target."], errors.ToDictionary()[RequestListFields.Sort]);
+        Assert.True(RequestListQuery.Create(null, null, null, null, null, null, new FieldErrors(), priority: "all") is { Priority: RequestListPriority.All });
+    }
+
+    [Fact]
+    public void AnUnknownPriority_IsRefused()
+    {
+        var errors = new FieldErrors();
+
+        Assert.Null(RequestListQuery.Create("approvals", null, null, null, null, null, errors, priority: "high"));
+        Assert.True(errors.Has(RequestListFields.Priority));
+    }
+
+    [Theory]
+    [InlineData(RequestListPriority.All, null)]
+    [InlineData(RequestListPriority.Critical, MedicalRequestPriority.Critical)]
+    [InlineData(RequestListPriority.Urgent, MedicalRequestPriority.Urgent)]
+    [InlineData(RequestListPriority.Standard, MedicalRequestPriority.Standard)]
+    public void EachPriorityTab_FiltersOnePriority(RequestListPriority tab, MedicalRequestPriority? priority) =>
+        Assert.Equal(priority, RequestListStatuses.PriorityOf(tab));
+
+    [Fact]
+    public void ThePriorityCounts_AddUp_AndMissingPrioritiesAreZero() =>
+        Assert.Equal(
+            new RequestListPriorityCounts(All: 8, Critical: 0, Urgent: 3, Standard: 5),
+            RequestListBuilder.PriorityCounts(new Dictionary<MedicalRequestPriority, int>
+            {
+                [MedicalRequestPriority.Urgent] = 3,
+                [MedicalRequestPriority.Standard] = 5,
+            }));
 
     [Theory]
     [InlineData("1")]
@@ -233,6 +304,29 @@ public sealed class RequestListTests
         Assert.Equal(new RequestListSlaView(SlaStatus.Breached, null, Overdue: false), RequestListBuilder.Sla(late, Calendar, At(12, 21, 12)));
     }
 
+    [Fact]
+    public void APendingRequest_ShowsItsPriority_Requester_AndWorkingDaysWaiting()
+    {
+        // Submitted Friday 4 December, 09:00; Tuesday 8 December, noon: 0.625 + 1 (Monday) + 0.5 = 2.1 working days.
+        var item = RequestListBuilder.Item(Row(MedicalRequestStage.PendingApproval), Calendar, At(12, 8, 12));
+
+        Assert.Equal(MedicalRequestPriority.Urgent, item.Priority);
+        Assert.Equal(new RequestListRequesterView("Mark Sumabong", "HR – Manning & Deployment"), item.RequestedBy);
+        Assert.Equal(2.1m, item.WaitingWorkingDays);
+    }
+
+    [Fact]
+    public void TheWait_IsShownOnlyWhilePendingApproval()
+    {
+        Assert.Null(RequestListBuilder.Waiting(Row(MedicalRequestStage.Approved, approvedAt: ApprovedAt), Calendar, At(12, 8, 12)));
+        Assert.Null(RequestListBuilder.Waiting(Row(MedicalRequestStage.Draft), Calendar, At(12, 8, 12)));
+        Assert.Equal(0m, RequestListBuilder.Waiting(Row(MedicalRequestStage.PendingApproval), Calendar, At(12, 4, 8)));
+    }
+
+    [Fact]
+    public void ADraft_HasNoRequesterName_ButKeepsItsUnit() =>
+        Assert.Equal(new RequestListRequesterView(null, "HR – Manning & Deployment"), RequestListBuilder.Item(Row(MedicalRequestStage.Draft), Calendar, At(12, 8, 12)).RequestedBy);
+
     // ---- The service ----
 
     [Fact]
@@ -253,6 +347,24 @@ public sealed class RequestListTests
         Assert.Equal((2, 2, true), (view.Page, view.PageSize, view.HasMore));
         Assert.Equal(new RequestListCounts(2, 1, 1, 0, 0), view.Counts);
         Assert.Equal(SlaStatus.OnTrack, view.Items[1].Sla?.Status);
+    }
+
+    [Fact]
+    public async Task TheService_CountsTheApprovalsQueue_PerPriority()
+    {
+        var store = new FakeStore(new RequestListPage(
+            [Row(MedicalRequestStage.PendingApproval)],
+            HasMore: false,
+            new Dictionary<MedicalRequestStage, int>(),
+            new Dictionary<MedicalRequestPriority, int> { [MedicalRequestPriority.Urgent] = 1, [MedicalRequestPriority.Critical] = 2 },
+            OwnPending: 4));
+        var service = new RequestListService(store, new FakeCalendars(), new FakeUser(Requester), new FixedClock(At(12, 8, 12)));
+        var query = new RequestListQuery(RequestListScope.Approvals, RequestListStatus.All, null, RequestListSort.Priority, 1, 20);
+
+        var view = await service.ListAsync(query, CancellationToken.None);
+
+        Assert.Equal(new RequestListPriorityCounts(3, 2, 1, 0, OwnPending: 4), view?.Counts);
+        Assert.Equal((query, Requester), store.Asked);
     }
 
     [Fact]

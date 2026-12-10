@@ -1,6 +1,6 @@
 import type { StatusTone } from '../../components/feedback/StatusBadge.tsx'
 import { t } from '../../i18n/i18n.ts'
-import type { MedicalRequestStatus } from './types/medicalRequest.ts'
+import type { MedicalRequestPriority, MedicalRequestStatus } from './types/medicalRequest.ts'
 import type { ClearanceReadiness, FinalStatus, MedicalClearance, MedicalResult, ProcedureStatus, ResultStatus } from './types/requestDetail.ts'
 
 /** How each status of the API is shown (section 14.3): the label's text key and the badge's tone. */
@@ -23,6 +23,20 @@ export function statusLabel(status: MedicalRequestStatus): string {
 
 export function statusTone(status: MedicalRequestStatus): StatusTone {
   return TONES[status]
+}
+
+/**
+ * How a request's priority is shown (medical-request-approvals.md, A4): Critical in red, Urgent in amber, Standard in
+ * grey. The label always says which.
+ */
+const PRIORITY_TONES: Record<MedicalRequestPriority, StatusTone> = {
+  Critical: 'danger',
+  Urgent: 'warning',
+  Standard: 'neutral',
+}
+
+export function priorityTone(priority: MedicalRequestPriority): StatusTone {
+  return PRIORITY_TONES[priority]
 }
 
 /**

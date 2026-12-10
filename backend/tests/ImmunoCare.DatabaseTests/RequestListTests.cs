@@ -10,8 +10,10 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ImmunoCare.DatabaseTests;
 
 /// <summary>
-/// My Requests, Module 2 (medical-request-list.md): the list's reads on a real PostgreSQL as the API's runtime account.
-/// Each test signs in a new user, so other tests' requests never show up in "mine".
+/// My Requests, Module 2 (medical-request-list.md), and the approvals queue, Approvals Module 2
+/// (medical-request-approvals.md): the lists' reads on a real PostgreSQL as the API's runtime account. Each test signs
+/// in a new user, so other tests' requests never show up in "mine". The approvals queue is shared by every test in the
+/// company, so its tests look only at their own requests within it.
 /// </summary>
 [Collection(DatabaseCollection.Name)]
 public sealed class RequestListTests(TestDatabase database) : IAsyncLifetime
@@ -96,13 +98,28 @@ public sealed class RequestListTests(TestDatabase database) : IAsyncLifetime
     /// <summary>A request of the user, submitted for 09:00 that day at HealthFirst and approved by the medical officer.</summary>
     private async Task<int> ApprovedRequestAsync(int userId, DateOnly day)
     {
-        int id;
-        uint version;
+        var (id, version) = await SubmittedRequestAsync(userId, day);
+        await using (var scope = Demo(medicalOfficerId))
+        {
+            var provider = scope.ServiceProvider;
+            var decided = await new RequestDecisionService(
+                    provider.GetRequiredService<IRequestDecisionStore>(), provider.GetRequiredService<ICurrentUser>(),
+                    new Granted(Permissions.MedicalRequestsApprove), TimeProvider.System)
+                .ApproveAsync(id, new ApproveInput(version, null), NewKey(), CancellationToken.None);
+            Assert.Equal(DecideOutcome.Decided, decided.Outcome);
+        }
+
+        return id;
+    }
+
+    /// <summary>A request of the user, submitted for 09:00 that day at HealthFirst and left Pending Approval.</summary>
+    private async Task<(int Id, uint Version)> SubmittedRequestAsync(int userId, DateOnly day, string priority = "Urgent", int targetInDays = 1900)
+    {
         await using (var scope = Demo(userId))
         {
             var provider = scope.ServiceProvider;
             var created = await provider.GetRequiredService<IMedicalRequestDrafts>().CreateAsync(
-                new MedicalRequestDraftInput("MedicalService", null, crewIds[0], pemePurposeId, null, "Urgent", unitId, ManilaToday().AddDays(1500), null),
+                new MedicalRequestDraftInput("MedicalService", null, crewIds[0], pemePurposeId, null, priority, unitId, ManilaToday().AddDays(targetInDays), null),
                 CancellationToken.None);
             var coverage = await provider.GetRequiredService<IServiceCoverageDrafts>().UpdateAsync(
                 created.Saved!.Id,
@@ -129,20 +146,30 @@ public sealed class RequestListTests(TestDatabase database) : IAsyncLifetime
             var submitted = await provider.GetRequiredService<ISubmitMedicalRequests>().SubmitAsync(
                 created.Saved.Id, new SubmitInput(schedule.Result.Saved!.Version, true), NewKey(), CancellationToken.None);
             Assert.Equal(SubmitOutcome.Submitted, submitted.Outcome);
-            (id, version) = (created.Saved.Id, submitted.Submitted!.Version);
+            return (created.Saved.Id, submitted.Submitted!.Version);
         }
+    }
 
-        await using (var scope = Demo(medicalOfficerId))
+    private static RequestListQuery Approvals(
+        RequestListPriority priority = RequestListPriority.All, string? search = null, RequestListSort sort = RequestListSort.Priority, int page = 1) =>
+        new(RequestListScope.Approvals, RequestListStatus.All, search, sort, page, RequestListQuery.MaxPageSize, priority);
+
+    /// <summary>Every page of the queue in order, and the first page's counts.</summary>
+    private async Task<(List<RequestListRow> Rows, IReadOnlyDictionary<MedicalRequestPriority, int> Counts)> WholeQueueAsync(
+        int userId, Func<int, RequestListQuery> pageQuery)
+    {
+        var rows = new List<RequestListRow>();
+        IReadOnlyDictionary<MedicalRequestPriority, int>? counts = null;
+        for (var page = 1; ; page++)
         {
-            var provider = scope.ServiceProvider;
-            var decided = await new RequestDecisionService(
-                    provider.GetRequiredService<IRequestDecisionStore>(), provider.GetRequiredService<ICurrentUser>(),
-                    new Granted(Permissions.MedicalRequestsApprove), TimeProvider.System)
-                .ApproveAsync(id, new ApproveInput(version, null), NewKey(), CancellationToken.None);
-            Assert.Equal(DecideOutcome.Decided, decided.Outcome);
+            var result = await ListAsync(userId, pageQuery(page));
+            counts ??= result.PriorityCounts;
+            rows.AddRange(result.Rows);
+            if (!result.HasMore)
+            {
+                return (rows, counts!);
+            }
         }
-
-        return id;
     }
 
     private async Task<RequestListPage> ListAsync(int userId, RequestListQuery query, int? clientId = null)
@@ -296,6 +323,128 @@ public sealed class RequestListTests(TestDatabase database) : IAsyncLifetime
         Assert.Equal((1, 1), (all.StageCounts[MedicalRequestStage.Draft], all.StageCounts[MedicalRequestStage.Approved]));
         // Most recently submitted first; the draft, never submitted, last.
         Assert.Equal([approved, draft], requested.Rows.Select(r => r.Id));
+    }
+
+    // ---- The approvals queue (A1 to A3) ----
+
+    [DatabaseFact]
+    public async Task TheQueue_HoldsRequestsWaitingForApprovalSubmittedByOthers_NotTheApproversOwn_NorDecidedOnes()
+    {
+        var submitter = await UserAsync(SystemRoles.CrewingOfficer);
+        var approver = await UserAsync(SystemRoles.MedicalOfficer);
+        var (pending, _) = await SubmittedRequestAsync(submitter, Thursday(11));
+        var approved = await ApprovedRequestAsync(submitter, Thursday(12));
+        var draft = await DraftAsync(submitter, crewIds[1], 30);
+        var (own, _) = await SubmittedRequestAsync(approver, Thursday(13));
+
+        var queue = (await WholeQueueAsync(approver, page => Approvals(page: page))).Rows.Select(r => r.Id).ToList();
+
+        Assert.Contains(pending, queue);
+        Assert.DoesNotContain(approved, queue);
+        Assert.DoesNotContain(draft, queue);
+        Assert.DoesNotContain(own, queue);
+        Assert.All((await ListAsync(approver, Approvals())).Rows, r => Assert.Equal(MedicalRequestStage.PendingApproval, r.Stage));
+        // The submitter's view of the queue holds the approver's request and not their own.
+        var theirs = (await WholeQueueAsync(submitter, page => Approvals(page: page))).Rows.Select(r => r.Id).ToList();
+        Assert.Contains(own, theirs);
+        Assert.DoesNotContain(pending, theirs);
+        // A8: each counts their own waiting requests, which their queue leaves out; the approved one isn't waiting.
+        Assert.Equal(1, (await ListAsync(approver, Approvals())).OwnPending);
+        Assert.Equal(1, (await ListAsync(submitter, Approvals())).OwnPending);
+    }
+
+    [DatabaseFact]
+    public async Task ARequestWithNoSubmitterOrCreator_IsInTheQueue_AsTheDecisionServiceLetsItBeDecided()
+    {
+        var submitter = await UserAsync(SystemRoles.CrewingOfficer);
+        var approver = await UserAsync(SystemRoles.MedicalOfficer);
+        var (seeded, _) = await SubmittedRequestAsync(submitter, Thursday(22));
+        // As the demo data is seeded: nobody recorded as submitter or creator, so no submission record either.
+        Assert.Null(await TestDatabase.TryExecuteAsync(
+            database.OwnerConnectionString,
+            $"""
+             UPDATE "MedicalRequests"
+             SET "SubmittedBy" = NULL, "CreatedBy" = NULL, "SubmissionIdempotencyKey" = NULL, "ReadinessSnapshot" = NULL, "SubmissionAttested" = FALSE
+             WHERE "Id" = {seeded}
+             """));
+
+        var row = (await WholeQueueAsync(approver, page => Approvals(page: page))).Rows.Single(r => r.Id == seeded);
+
+        Assert.Null(row.SubmitterName);
+        Assert.Contains(seeded, (await WholeQueueAsync(submitter, page => Approvals(page: page))).Rows.Select(r => r.Id));
+        Assert.Equal(0, (await ListAsync(submitter, Approvals())).OwnPending);
+    }
+
+    [DatabaseFact]
+    public async Task TheQueue_IsCriticalFirstThenOldest_OrLongestWaiting_OrSoonestTarget()
+    {
+        var submitter = await UserAsync(SystemRoles.CrewingOfficer);
+        var approver = await UserAsync(SystemRoles.MedicalOfficer);
+        var (standard, _) = await SubmittedRequestAsync(submitter, Thursday(14), "Standard", targetInDays: 1904);
+        var (critical, _) = await SubmittedRequestAsync(submitter, Thursday(15), "Critical", targetInDays: 1903);
+        var (urgent, _) = await SubmittedRequestAsync(submitter, Thursday(16), "Urgent", targetInDays: 1902);
+        var (urgentLater, _) = await SubmittedRequestAsync(submitter, Thursday(17), "Urgent", targetInDays: 1901);
+        int[] ours = [standard, critical, urgent, urgentLater];
+
+        async Task<int[]> OrderAsync(RequestListSort sort) =>
+            (await WholeQueueAsync(approver, page => Approvals(sort: sort, page: page))).Rows.Select(r => r.Id).Where(ours.Contains).ToArray();
+
+        Assert.Equal([critical, urgent, urgentLater, standard], await OrderAsync(RequestListSort.Priority));
+        Assert.Equal([standard, critical, urgent, urgentLater], await OrderAsync(RequestListSort.Waiting));
+        Assert.Equal([urgentLater, urgent, critical, standard], await OrderAsync(RequestListSort.Target));
+    }
+
+    [DatabaseFact]
+    public async Task ThePriorityTab_NarrowsTheRows_NotTheCounts_AndTheCountsMatchTheQueue()
+    {
+        var submitter = await UserAsync(SystemRoles.CrewingOfficer);
+        var approver = await UserAsync(SystemRoles.MedicalOfficer);
+        var (critical, _) = await SubmittedRequestAsync(submitter, Thursday(18), "Critical");
+        var (standard, _) = await SubmittedRequestAsync(submitter, Thursday(19), "Standard");
+
+        var (all, counts) = await WholeQueueAsync(approver, page => Approvals(page: page));
+        var (criticalTab, criticalCounts) = await WholeQueueAsync(approver, page => Approvals(RequestListPriority.Critical, page: page));
+
+        Assert.All(criticalTab, r => Assert.Equal(MedicalRequestPriority.Critical, r.Priority));
+        Assert.Contains(critical, criticalTab.Select(r => r.Id));
+        Assert.DoesNotContain(standard, criticalTab.Select(r => r.Id));
+        Assert.Equal(counts, criticalCounts);
+        foreach (var priority in Enum.GetValues<MedicalRequestPriority>())
+        {
+            Assert.Equal(all.Count(r => r.Priority == priority), counts.GetValueOrDefault(priority));
+        }
+    }
+
+    [DatabaseFact]
+    public async Task AQueuedRow_CarriesItsPriority_Submitter_AndUnit_AndTheSearchNarrowsTheCounts()
+    {
+        var submitter = await UserAsync(SystemRoles.CrewingOfficer);
+        var approver = await UserAsync(SystemRoles.MedicalOfficer);
+        var (pending, _) = await SubmittedRequestAsync(submitter, Thursday(20), "Critical");
+        var number = await database.ScalarAsync<string>($"""SELECT "SubmissionNumber" FROM "MedicalRequests" WHERE "Id" = {pending}""");
+
+        var page = await ListAsync(approver, Approvals(search: number));
+
+        var row = Assert.Single(page.Rows);
+        Assert.Equal(pending, row.Id);
+        Assert.Equal(MedicalRequestPriority.Critical, row.Priority);
+        Assert.Equal($"List {SystemRoles.CrewingOfficer}", row.SubmitterName);
+        Assert.Equal("HR – Manning & Deployment", row.RequestingUnitName);
+        Assert.NotNull(row.RequestedAt);
+        Assert.Equal(new Dictionary<MedicalRequestPriority, int> { [MedicalRequestPriority.Critical] = 1 }, page.PriorityCounts);
+        Assert.Empty(page.StageCounts);
+    }
+
+    [DatabaseFact]
+    public async Task AnotherCompany_SeesNoneOfTheQueue()
+    {
+        var submitter = await UserAsync(SystemRoles.CrewingOfficer);
+        await SubmittedRequestAsync(submitter, Thursday(21));
+
+        var page = await ListAsync(await UserAsync(SystemRoles.MedicalOfficer), Approvals(), database.NewClientId);
+
+        Assert.Empty(page.Rows);
+        Assert.Empty(page.PriorityCounts!);
     }
 
     private sealed class Granted(params string[] permissions) : ICurrentPermissions

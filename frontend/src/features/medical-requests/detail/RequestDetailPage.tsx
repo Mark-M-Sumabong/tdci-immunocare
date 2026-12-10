@@ -35,7 +35,8 @@ import { PageHeader } from '../../../components/layout/PageHeader.tsx'
 import { HorizontalWorkflowTracker, type WorkflowStep } from '../../../components/navigation/HorizontalWorkflowTracker.tsx'
 import { RoutedTabs } from '../../../components/navigation/RoutedTabs.tsx'
 import { features } from '../../../config/features.ts'
-import { appPaths, navigate } from '../../../routes/appRoute.ts'
+import { appPaths, navigate, type RequestOrigin } from '../../../routes/appRoute.ts'
+import { listAddress } from '../../../routes/listReturn.ts'
 import { formatDate, formatMoment } from '../create/format.ts'
 import { apiRequestDetailService, type RequestDetailService } from '../services/requestDetailService.ts'
 import { clearanceLabel, clearanceTone, finalStatusOf, finalStatusTone, statusLabel, statusTone } from '../statusConfig.ts'
@@ -72,6 +73,8 @@ type RequestDetailPageProps = {
   id: number
   /** The address's tab segment as written; null for the Overview address. */
   tab: string | null
+  /** Opened from the approvals queue: the breadcrumb and Back to List lead back to it (A6). Null: My Requests. */
+  from?: RequestOrigin | null
   /** The request is still the caller's draft: open it in the wizard instead. */
   onOpenDraft: (draftId: number) => void
   /** Opens Create Medical Request, for a follow-up after Pending Further Evaluation (R12). */
@@ -85,7 +88,7 @@ type RequestDetailPageProps = {
  * The frame (header, summary, tracker, tabs) loads once per page load, since each load is access-logged; switching
  * tabs only changes the address. Only the Overview tab has content so far.
  */
-export function RequestDetailPage({ id, tab, onOpenDraft, onCreateRequest, service = apiRequestDetailService }: RequestDetailPageProps) {
+export function RequestDetailPage({ id, tab, from = null, onOpenDraft, onCreateRequest, service = apiRequestDetailService }: RequestDetailPageProps) {
   const frame = useRequestFrame(id, service)
   const detail = frame.state.kind === 'loaded' && !isDraftReference(frame.state.value) ? frame.state.value : null
   const draftId = frame.state.kind === 'loaded' && isDraftReference(frame.state.value) ? frame.state.value.id : null
@@ -97,9 +100,9 @@ export function RequestDetailPage({ id, tab, onOpenDraft, onCreateRequest, servi
   const needsCorrection = detail !== null && tab !== null && (activeTab === 'overview' || tab !== activeTab)
   useEffect(() => {
     if (needsCorrection) {
-      navigate(appPaths.request(id), { replace: true })
+      navigate(appPaths.request(id, from), { replace: true })
     }
-  }, [needsCorrection, id])
+  }, [needsCorrection, id, from])
 
   useEffect(() => {
     if (draftId !== null) {
@@ -135,21 +138,21 @@ export function RequestDetailPage({ id, tab, onOpenDraft, onCreateRequest, servi
       case 'check-in':
       case 'update-progress':
         if (activeTab !== 'overview') {
-          navigate(appPaths.request(id))
+          navigate(appPaths.request(id, from))
         }
         setExamining(action)
         break
       case 'record-results':
         // Needs the Overview's documents and check-in, as Check In does.
         if (activeTab !== 'overview') {
-          navigate(appPaths.request(id))
+          navigate(appPaths.request(id, from))
         }
         setRecording(true)
         break
       case 'finalize':
         // Needs the Overview's Valid Until for the summary, as Record Results needs its documents.
         if (activeTab !== 'overview') {
-          navigate(appPaths.request(id))
+          navigate(appPaths.request(id, from))
         }
         setFinalizing(true)
         break
@@ -211,9 +214,12 @@ export function RequestDetailPage({ id, tab, onOpenDraft, onCreateRequest, servi
     null
   const printedAt = usePrintTime()
 
-  // A finalized request: "My Requests / Fit-to-Work / Final" (F10).
+  // A finalized request: "My Requests / Fit-to-Work / Final" (F10). Opened from the queue: "Approvals / …" (A6).
+  const backTo = listAddress(from === 'approvals' ? 'approvals' : 'my-requests')
   const breadcrumbs = [
-    { id: 'my-requests', label: dt('breadcrumbs.myRequests'), href: appPaths.myRequests },
+    from === 'approvals'
+      ? { id: 'approvals', label: dt('breadcrumbs.approvals'), href: backTo }
+      : { id: 'my-requests', label: dt('breadcrumbs.myRequests'), href: backTo },
     { id: 'current', label: detail && isFinalized(detail) ? dt('breadcrumbs.final') : dt('breadcrumbs.current') },
   ]
 
@@ -265,7 +271,7 @@ export function RequestDetailPage({ id, tab, onOpenDraft, onCreateRequest, servi
           <RoutedTabs
             label={dt('tabs.label')}
             activeId={activeTab}
-            tabs={detail.visibleTabs.map((tabId) => ({ id: tabId, label: dt(`tabs.${tabId}`), href: appPaths.requestTab(id, tabId) }))}
+            tabs={detail.visibleTabs.map((tabId) => ({ id: tabId, label: dt(`tabs.${tabId}`), href: appPaths.requestTab(id, tabId, from) }))}
             onNavigate={(href) => navigate(href)}
           />
           <h2 className="print-only request-detail__print-heading">{dt(`tabs.${activeTab}`)}</h2>
@@ -288,7 +294,7 @@ export function RequestDetailPage({ id, tab, onOpenDraft, onCreateRequest, servi
       ) : null}
 
       <footer className="request-detail__footer print-hidden">
-        <button type="button" className="button" onClick={() => navigate(appPaths.myRequests)}>
+        <button type="button" className="button" onClick={() => navigate(backTo)}>
           <ArrowLeft size={16} aria-hidden="true" />
           {dt('footer.back')}
         </button>
