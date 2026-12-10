@@ -1,0 +1,141 @@
+.my-requests__subtitle {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.my-requests__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.my-requests__search {
+  position: relative;
+  flex: 1 1 320px;
+  max-width: 480px;
+}
+
+.my-requests__search-icon {
+  position: absolute;
+  top: 11px;
+  left: 12px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.my-requests__search-input {
+  width: 100%;
+  padding-left: 36px;
+  padding-right: 36px;
+}
+
+/* The browser's own clear button would sit next to ours. */
+.my-requests__search-input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.my-requests__search-clear {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.my-requests__search-clear:hover {
+  background: var(--blue-100);
+  color: var(--navy-800);
+}
+
+.my-requests__search-clear:focus-visible {
+  outline: 3px solid var(--blue-500);
+  outline-offset: 0;
+}
+
+.my-requests__search-hint {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.my-requests__sort {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.my-requests__sort select {
+  width: auto;
+  min-width: 170px;
+}
+
+.my-requests__tabs {
+  margin-bottom: 14px;
+}
+
+.my-requests__loading {
+  padding: 40px 20px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.my-requests__stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.my-requests__strong {
+  font-weight: 600;
+}
+
+.my-requests__muted {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.my-requests__overdue {
+  color: var(--red-600);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.my-requests__empty-title {
+  margin: 0 0 6px;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.my-requests__empty-action {
+  margin-top: 14px;
+}
+
+@media (max-width: 560px) {
+  .my-requests__search {
+    max-width: none;
+  }
+
+  .my-requests__sort {
+    width: 100%;
+  }
+
+  .my-requests__sort select {
+    flex: 1;
+  }
+}

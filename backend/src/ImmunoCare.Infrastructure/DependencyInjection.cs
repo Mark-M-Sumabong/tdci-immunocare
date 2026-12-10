@@ -167,6 +167,10 @@ public static class DependencyInjection
         services.AddScoped<IWorkingCalendars, WorkingCalendars>();
         services.AddScoped<IRequestViewHistory, RequestViewHistory>();
 
+        // The My Requests list (medical-request-list.md). The access log is written by the API (L8).
+        services.AddScoped<IRequestListStore, RequestListStore>();
+        services.AddScoped<IRequestLists, RequestListService>();
+
         // The approval decision (section 9.3). The outbox has no dispatcher yet: TODO(clinic-integration) delivers
         // MedicalRequestApproved; TODO(notifications) tells the requester about either decision.
         services.AddScoped<IRequestDecisionStore, RequestDecisionStore>();

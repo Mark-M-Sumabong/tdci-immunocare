@@ -93,6 +93,12 @@ public static class AccessEvents
     /// and the code, e.g. "request 1949: finalize refused, final-documents-missing"; never a result or a name.
     /// </summary>
     public const string FinalizeRefused = "medical-request.finalize-refused";
+
+    /// <summary>
+    /// A page of the My Requests list was shown (medical-request-list.md, L8). SubjectIds are the crew members on the
+    /// page; Detail names the scope, tab and page, e.g. "mine, all, page 1: 3 requests". The search text is never logged.
+    /// </summary>
+    public const string RequestsListed = "medical-requests.listed";
 }
 
 /// <param name="Event">One of <see cref="AccessEvents"/>.</param>

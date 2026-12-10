@@ -4,6 +4,7 @@ import { useSession } from './auth/sessionContext.ts'
 import { CreateMedicalRequestPage } from './features/medical-requests/create/CreateMedicalRequestPage.tsx'
 import { readDraftIdFromUrl } from './features/medical-requests/create/draftUrl.ts'
 import { RequestDetailPage } from './features/medical-requests/detail/RequestDetailPage.tsx'
+import { MyRequestsPage } from './features/medical-requests/list/MyRequestsPage.tsx'
 import { SubmittedPage } from './features/medical-requests/submitted/SubmittedPage.tsx'
 import { AppShell } from './layouts/AppShell.tsx'
 import { canOpen, findNavLabel, startPage } from './layouts/navigation.ts'
@@ -42,6 +43,11 @@ export default function App() {
   const navigate = (key: string) => {
     setQuickAccessRequest(0)
     setActiveKey(key)
+    // My Requests has its own address (medical-request-list.md), so Back from a request returns to it.
+    if (key === MY_REQUESTS) {
+      navigateTo(appPaths.myRequests)
+      return
+    }
     if (route.kind !== 'menu') {
       menuChosen.current = true
       navigateTo(appPaths.home)
@@ -85,9 +91,9 @@ export default function App() {
       )
     }
     if (route.kind === 'my-requests') {
-      // TODO(my-requests): the list; the detail page's breadcrumb and Back to List lead here.
+      // The detail page's breadcrumb and Back to List lead here.
       return canOpen(user.permissions, MY_REQUESTS) ? (
-        <ComingSoonPage title={findNavLabel(MY_REQUESTS)} />
+        <MyRequestsPage onCreateRequest={canOpen(user.permissions, CREATE_REQUEST) ? () => navigate(CREATE_REQUEST) : undefined} />
       ) : (
         <NoAccessPage title={findNavLabel(MY_REQUESTS)} hasAnyPage={startPage(user.permissions) !== null} />
       )
@@ -100,8 +106,12 @@ export default function App() {
       case 'dashboard':
         return <DashboardPage onNavigate={navigate} quickAccessRequest={quickAccessRequest} />
       case CREATE_REQUEST:
-        // Cancel goes back to where the user can see their requests; until My Requests exists, the start page.
-        return <CreateMedicalRequestPage onCancel={() => navigate(startPage(user.permissions) ?? 'dashboard')} />
+        // Cancel goes back to where the user can see their requests.
+        return (
+          <CreateMedicalRequestPage
+            onCancel={() => navigate(canOpen(user.permissions, MY_REQUESTS) ? MY_REQUESTS : (startPage(user.permissions) ?? 'dashboard'))}
+          />
+        )
       case 'settings/users':
         return <UsersPage />
       case 'settings/audit':

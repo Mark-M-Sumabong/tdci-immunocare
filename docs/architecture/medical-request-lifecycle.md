@@ -70,7 +70,12 @@ Each step's endpoints check one permission. The page shows a button only when th
 
 Administrator holds every permission by definition. The other standard roles are in `SystemRoles.cs`. Eight permissions belong to no other role yet: `submit`, `schedule`, `upload-documents`, `track-examination`, `record-results`, `view-clinical-documents`, `view-clearance` and `finalize`. Until the dev lead and product owner decide which roles get them, an administrator assigns them to users.
 
-Every request is scoped to the user's company. A request from another company answers 404, never 403, so its existence isn't revealed.
+**Who can open a request (decision 8).** Every request is scoped to the user's company. Within it:
+- a user who can **approve** (`medical-requests.approve`: Administrator and Medical Officer) can open **any submitted request**;
+- everyone else, including the Crewing Officer, can open **only the requests they created**;
+- a draft opens only for the user who created it.
+
+Any other request answers 404, never 403, so its existence isn't revealed. This includes a request from another company.
 
 ## 3. Data sensitivity
 
@@ -86,6 +91,7 @@ Document types carry their level (`DocumentSensitivity`: Standard, Clinical or C
 
 What gets audited:
 - every page load: `medical-request.viewed`;
+- every page of the My Requests list: `medical-requests.listed`, with the crew members shown and never the search text;
 - every overview that returned clinical data: `medical-request.clinical-results-read`;
 - every attempt to read a clinical document without access: `medical-request.clinical-document-refused`;
 - every document opened or downloaded: `attachment-viewed` or `attachment-downloaded`.

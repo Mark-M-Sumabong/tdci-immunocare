@@ -43,6 +43,7 @@ const EVENT_LABELS: Record<string, string> = {
   'medical-request.viewed': 'Opened a medical request',
   'medical-request.attachment-viewed': 'Viewed a request attachment',
   'medical-request.attachment-downloaded': 'Downloaded a request attachment',
+  'medical-requests.listed': 'Viewed their request list',
 }
 
 /** Tables in the change history (entity types), with a label for the screen. */

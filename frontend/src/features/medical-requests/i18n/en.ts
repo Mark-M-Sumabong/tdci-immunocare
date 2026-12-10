@@ -1,4 +1,5 @@
 import { requestDetailEn } from './detail.en.ts'
+import { requestListEn } from './list.en.ts'
 
 /**
  * English texts of the Create Medical Request screens, under `medicalRequests.*`. Validation messages match the
@@ -556,4 +557,5 @@ export const medicalRequestsEn = {
     },
   },
   detail: requestDetailEn,
+  list: requestListEn,
 } as const

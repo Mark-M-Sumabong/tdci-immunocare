@@ -1,0 +1,164 @@
+.data-table {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  transition: opacity 0.15s ease;
+}
+
+.data-table--busy {
+  opacity: 0.6;
+}
+
+.data-table__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.data-table__table thead th {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  background: #f5f8fd;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-align: start;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.data-table__table tbody th,
+.data-table__table tbody td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 400;
+  text-align: start;
+  vertical-align: top;
+}
+
+.data-table__table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.data-table__row {
+  position: relative;
+}
+
+.data-table__row:hover {
+  background: #f7faff;
+}
+
+.data-table__row:focus-within {
+  background: var(--blue-100);
+}
+
+/* The primary cell's link covers the row, so a click anywhere opens it; other controls in the row stay on top. */
+.data-table__cell--primary a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.data-table__cell--primary a {
+  color: var(--blue-600);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.data-table__cell--primary a:hover {
+  text-decoration: underline;
+}
+
+.data-table__cell--primary a:focus-visible {
+  outline: none;
+}
+
+.data-table__row:has(.data-table__cell--primary a:focus-visible) {
+  outline: 3px solid var(--blue-500);
+  outline-offset: -3px;
+}
+
+.data-table__table .data-table__cell--end {
+  text-align: end;
+}
+
+.data-table__empty {
+  padding: 40px 20px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--muted);
+  text-align: center;
+}
+
+/* Cards on narrow screens: one card per row, each cell labelled by its header. */
+@media (max-width: 760px) {
+  .data-table {
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .data-table__table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .data-table__table,
+  .data-table__table tbody,
+  .data-table__row,
+  .data-table__table tbody th,
+  .data-table__table tbody td {
+    display: block;
+  }
+
+  .data-table__row {
+    margin-bottom: 10px;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+
+  .data-table__table tbody th,
+  .data-table__table tbody td {
+    display: grid;
+    grid-template-columns: minmax(96px, 35%) 1fr;
+    gap: 10px;
+    padding: 6px 0;
+    border-bottom: 0;
+  }
+
+  .data-table__table tbody td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .data-table__table tbody .data-table__cell--primary {
+    display: block;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+    font-size: 15px;
+  }
+
+  .data-table__table .data-table__cell--end {
+    text-align: start;
+  }
+}
+
+@media (forced-colors: active) {
+  .data-table__row:has(.data-table__cell--primary a:focus-visible) {
+    outline-color: Highlight;
+  }
+}
