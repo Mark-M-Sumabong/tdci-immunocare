@@ -9,8 +9,9 @@ A React frontend calls an ASP.NET Core API, which stores data in PostgreSQL thro
 | --- | --- |
 | Sign-in, roles and permissions, user administration, audit trail | [Module log](docs/modules/README.md) |
 | Medical dashboard | [Module log](docs/modules/README.md) |
+| **Medical request lifecycle: statuses, permissions, data sensitivity, outbox events, adding a stage** | [Lifecycle overview](docs/architecture/medical-request-lifecycle.md) |
 | Create Medical Request (Steps 1–5: drafts, attachments and submission) | [Draft contract, data model and verification](docs/architecture/medical-request-draft.md) |
-| Request Full Details (page shell; status-driven Overview for Pending Approval, Approved, Rejected and Clinic Scheduled; Approve, Reject, Confirm Schedule, Reschedule and Upload Document; the other tabs to follow) | [Decisions, contract and verification](docs/architecture/medical-request-detail.md) |
+| Request Full Details (page shell; status-driven Overview for every stage from Pending Approval to Fit-to-Work / Final; Approve, Reject, Confirm Schedule, Reschedule, Upload Document, Check-in, Update Progress, Record Results and Finalize; the other tabs to follow) | [Decisions, contract and verification](docs/architecture/medical-request-detail.md) |
 
 ## Technology stack
 

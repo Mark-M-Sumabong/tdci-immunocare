@@ -1,5 +1,7 @@
 # Medical Request: Request Full Details page
 
+> For the whole lifecycle at a glance (statuses, permissions, sensitivity, outbox events, how to add a stage layout), start with the [lifecycle overview](medical-request-lifecycle.md). This document holds the detailed decisions, contracts and verification for each stage.
+
 The page at `/medical-requests/{id}`: a header, a crew and request summary strip, a six-step workflow tracker, routed tabs, and the Overview tab. The other seven tabs are placeholders. The design follows `medical-request-draft.md` (the wizard, Steps 1–5) and reuses what it built.
 
 **Status:** Module 0 approved on 2026-12-07: all nine decisions as recommended, including the Step 5 change (decision 1). The summary PDF is postponed (`TODO(pdf)`). Modules 1–7 built and verified on 2026-12-08 (section 7); verification steps in section 8.
