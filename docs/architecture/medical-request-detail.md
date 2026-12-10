@@ -2231,4 +2231,111 @@ Built from the brief's written description of the completed-request mockup (the 
 **Checks:**
 - `npm run lint`, `npx tsc -b` and `npm run build` pass.
 - 1018 unit tests (one new: an older Completed request is closed but not finalized) and 331 integration tests pass. The detail endpoint test also checks `finalized`.
-- **Not yet checked in a browser.** It needs a user with `medical-requests.finalize`, which no role has except Administrator, and a request in Results & Clearance. This is part of Module 6's walkthrough.
+- Checked in the browser in Module 6 (section 13.10).
+
+### 13.10 Module 6: full lifecycle verification and the feature report (2026-12-10)
+
+#### Automated checks (the local equivalent of CI)
+
+| Check | Result |
+|---|---|
+| `dotnet build ImmunoCare.slnx -c Release` | passes (the existing ASP0000 warning) |
+| Unit, integration and database tests | 1018, 331 and 123 pass |
+| `migrations has-pending-model-changes` | none |
+| `migrations script --idempotent` | generated |
+| `npm run lint`, `npx tsc -b`, `npm run build` | pass |
+| `npm ci` | not run: the running Vite dev server locked a rolldown binary; `npm install` was used and the lockfile is unchanged |
+| Container image | not run: Docker isn't installed on this machine |
+
+#### End-to-end walkthrough in the browser (development database)
+
+Three PEME requests were created in the wizard (Steps 1–5, four test PDFs each), submitted by the administrator and approved by Test Medical Officer. The administrator then took each one through the remaining stages:
+
+| Request | Outcome recorded | Final status | Readiness | Crew clearance |
+|---|---|---|---|---|
+| 1951 | Fit to Work / Cleared | Completed – Cleared | Ready for Onboarding, then **Expired** after its Valid Until was set to two days ago | written, valid until set |
+| 1952 | Unfit / Not Cleared (disposition: Replacement requested) | Closed – Not Cleared | Not Ready | written, no validity |
+| 1953 | Fit with Restrictions / Conditionally Cleared | Completed – Cleared with Restrictions | Ready with Restrictions | written, valid until set |
+
+The stages were Confirm Schedule, Check-in, Update Progress (every test finished), Record Results (with the Medical Examination Report and, when cleared, the Medical Clearance Certificate) and Finalize.
+
+What was confirmed:
+- **The submitter can't approve.** The administrator's own requests offered no Approve or Reject; Test Medical Officer's did.
+- **The Finalize gate.** With the Fit-to-Work Assessment missing, Finalize & Release stayed disabled. The checklist's **Upload** button opened Upload Document with that type chosen, and Finalize reopened afterwards with the requirement met (IM-135).
+- **After finalizing.** The page shows:
+  - the Fit-to-Work / Final layout and the "Closed" chip;
+  - no action buttons, and the breadcrumb "Fit-to-Work / Final";
+  - tests as Passed or Flagged, and Actual and Variance in the SLA card;
+  - the final documents marked Final, and the right Next Action for each outcome.
+- **Expired.** Readiness shows Expired, and Next Action shows "Create new request".
+- **Outbox.** Each request wrote all seven events, from Submitted to Completed. The payloads hold ids, codes and dates only.
+- **Audit.**
+  - Uploads and clinical result reads are logged with ids only; no file name appears.
+  - The validation refusal ("release time before check-in") worked as designed.
+
+#### Access check
+
+| Viewer | What they see on a finalized request |
+|---|---|
+| Administrator (every permission) | the outcome, the test results, the restriction and every document; each Overview with clinical data is audited as `clinical-results-read` |
+| Medical Officer (no outcome or clinical access; the same as an HR user) | the stage, dates, timeline, SLA and standard documents, with notices where the outcome and results would be. The API response itself has no outcome, clearance, validity, readiness, restriction or results, and lists clinical documents by type and date only, without an id or a file name. Only `medical-request.viewed` is audited. On an approved request: no scheduling or upload buttons. |
+| Another company | not checked in the browser, so no test user was created in a second client. `FitToWorkFinalTests` shows a 404 and no options. |
+
+Opening a restricted document directly wasn't tried in the browser, because the app keeps its token in memory. The 403 and the `clinical-document-refused` audit entry are covered by the integration tests.
+
+#### Small issues found (not fixed)
+
+1. The SLA variance says "−5.0 day": it should be "days" when the number isn't 1.
+2. The Not Cleared final card labels the decision time "Cleared On". "Decided On" would fit every outcome.
+3. Record Results suggests the release time rounded down to the minute. Right after a check-in in the same minute, the server refuses it as "before the check-in" until the time is changed. A suggested time at or after the check-in would avoid this.
+4. "Create Another Request" on the confirmation page goes to `/?draft=…` instead of `/medical-requests/create?draft=…`.
+5. Opening `/medical-requests/create` directly shows the dashboard. Only the menu reaches the wizard.
+6. A Not Cleared request is "released to Planning & Deployment" in the banner and the dialog. The product owner should confirm that wording for a crew member who isn't cleared.
+
+#### Feature report
+
+**Permissions.** All are created in code, and Administrator has every one. The other standard roles have none of the stage permissions below. Proposal for the dev lead and product owner (not applied):
+
+| Permission | Proposed for |
+|---|---|
+| `medical-requests.submit` | Crewing Officer, Medical Officer |
+| `medical-requests.schedule`, `medical-requests.upload-documents`, `medical-requests.track-examination` | Medical Officer, or a clinic coordinator role |
+| `medical-requests.record-results`, `medical-requests.view-clinical-documents` | Medical Officer |
+| `medical-requests.view-clearance` | Medical Officer, Crewing Officer |
+| `medical-requests.finalize` | Medical Officer |
+
+**Seeds to review** (`TODO(product-review)`, 23 places), with the medical officer where clinical:
+- the clinic report and clearance document types and their sensitivity;
+- the reschedule, waive, correction and disposition reasons;
+- the result codes per procedure kind;
+- the validity rule (12 months, at most 24);
+- the final document requirements (the certificate when cleared, the assessment for every outcome);
+- the receiving team ("Planning & Deployment").
+
+**Open TODOs across the feature:**
+
+| Area | Tags |
+|---|---|
+| Notifications and outbox dispatch | `notifications` (7), `clinic-integration` (7) |
+| Actions not built | `actions` (Edit, Escalate, Cancel and Reschedule logic), `reopen` (2) |
+| Results | `results-correction-ui`, `validity-by-age-flag` |
+| Final stage | `receiving-team-by-purpose`, `readiness-sync`, `stage-document-replace` |
+| Documents and storage | `pdf` (2), `av-scan` (3), `object-storage`, `orphan-sweep` (2), `retention` |
+| Security | `field-encryption` (4) |
+| Wizard | `follow-up-prefill` (6), `recommendations` (13), `coverage-policy` (2), `compliance-rules` (3) |
+| Clinic directory | `clinic-metrics` (3), `clinic-media` (2), `clinic-map` |
+| Pages not built | `my-requests`, the Approvals queue, Team Requests, `photo`; seven detail tabs are placeholders |
+
+**Uncertainties:**
+- The wording for Not Cleared (issue 6).
+- Whether the Fit-to-Work Assessment should really be required for Not Cleared.
+- Whether a Medical Officer should see outcomes by default.
+- The demo dashboard figures don't reflect real requests. `readiness-sync` is open.
+
+**Test data left in the development database.** The walkthrough left:
+- requests 1951–1953, with 20 test attachments;
+- 1951's validity moved into the past;
+- three crew clearance rows;
+- the walkthrough's outbox messages.
+
+They are to be removed together with the earlier drafts 1946, 1947 and 1949 once the cleanup is approved.
