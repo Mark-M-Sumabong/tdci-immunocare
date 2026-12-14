@@ -313,6 +313,6 @@ Run it once at http://localhost:5174, signed in as the administrator (user 21) u
 Run in the desktop app's browser pane. Every step passed, with two notes:
 
 - **Step 3, past date:** only the picker's limit was checked (it starts at today). A past date typed by hand wasn't tried in the browser; the unit and endpoint tests cover it.
-- **SLA "Due" on closed requests:** a cancelled or rejected request shows SLA Status "Not Applicable" with "Remaining: Due Dec 14, 2026". The due date is counted from the submission time because the request was never approved. This was already the case for rejected requests before this feature, so it is recorded here and not fixed.
+- **SLA "Due" on closed requests:** a cancelled or rejected request shows SLA Status "Not Applicable" with "Remaining: Due Dec 14, 2026". The due date is counted from the submission time because the request was never approved. This was already the case for rejected requests before this feature. **Fixed the same day:** the SLA calculation now gives a closed request no due date, so the detail page, the Overview card and the SLA tab show none.
 
 The database matched the screen afterwards: request 1924 is Urgent with one edit row; request 1927 is Cancelled with reason "other" by user 21; there is one MedicalRequestEdited and one MedicalRequestCancelled outbox message; no payload contains the note or remark text; and the "Nothing changed" save wrote no row.

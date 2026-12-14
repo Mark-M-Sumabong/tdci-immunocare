@@ -96,7 +96,8 @@ public static class SlaCalculator
 
         if (facts.Stage is MedicalRequestStage.Rejected or MedicalRequestStage.Cancelled)
         {
-            return new SlaResult(SlaStatus.NotApplicable, target, startedAt, dueDate, null);
+            // No due date: a closed request has nothing left to meet, so the pages show none.
+            return new SlaResult(SlaStatus.NotApplicable, target, startedAt, null, null);
         }
 
         // Stopped: at the recording of the results (R6), or at Completed for requests without a results record.

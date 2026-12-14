@@ -173,7 +173,10 @@ public sealed class SlaCalculatorTests
     [InlineData(MedicalRequestStage.Cancelled)]
     public void ARejectedOrCancelledRequest_HasNoSla(MedicalRequestStage stage)
     {
-        Assert.Equal(SlaStatus.NotApplicable, Calculate(stage, At(12, 20, 9)).Status);
+        var closed = Calculate(stage, At(12, 20, 9));
+        Assert.Equal(SlaStatus.NotApplicable, closed.Status);
+        Assert.Null(closed.DueDate);
+        Assert.Null(closed.Remaining);
         Assert.Equal(
             SlaStatus.NotApplicable,
             SlaCalculator.Calculate(new SlaFacts(stage, null, null, null, 5), Calendar, At(12, 20, 9)).Status);
