@@ -275,13 +275,13 @@ Changing those means cancelling and creating a new request. The Edit dialog says
 
 ### Browser checklist
 
-Run it once at http://localhost:5174, signed in as the administrator (user 21) unless noted. It cancels MR-2026-001927 and edits MR-2026-001924 for real; neither can be undone.
+Run it once at http://localhost:5174, signed in as the administrator (user 21) unless noted. It cancels IMC-REQ-2026-001911 and edits IMC-REQ-2026-001910 for real; neither can be undone.
 
 1. **The header:**
-   - Open MR-2026-001924 (yours, Pending Approval). The header shows Edit and Cancel, and no Escalate.
+   - Open IMC-REQ-2026-001910 (yours, Pending Approval). The header shows Edit and Cancel, and no Escalate.
    - Open a seeded Pending Approval request from Approvals. It shows Approve, Reject and Cancel, but no Edit.
 2. **Edit, prefilled:**
-   - Edit on MR-2026-001924 shows Priority Standard, Target 2026-12-28, the requesting unit, "No assignment" and the remarks.
+   - Edit on IMC-REQ-2026-001910 shows Priority Standard, Target 2026-12-28, the requesting unit, "No assignment" and the remarks.
    - The "Some details can’t be changed" note is there with **Create a new request**.
 3. **Edit, the rules:**
    - Clear the unit and save: "Choose who is requesting."
@@ -291,19 +291,28 @@ Run it once at http://localhost:5174, signed in as the administrator (user 21) u
    - The Overview's Priority shows Urgent.
    - Open Edit again and save with no change: "Nothing changed".
 5. **Cancel, the rules:**
-   - On MR-2026-001927, Cancel with no reason: "Choose why the request is cancelled."
+   - On IMC-REQ-2026-001911, Cancel with no reason: "Choose why the request is cancelled."
    - Choose Other: the note becomes required.
    - The buttons read "Keep request" and "Cancel request".
 6. **Cancel, done:**
-   - Cancel MR-2026-001927 with "Other" and a short note.
+   - Cancel IMC-REQ-2026-001911 with "Other" and a short note.
    - The banner reads "Request cancelled". The page shows the Closed chip and no buttons.
    - The Overview shows Cancellation Details: today, you, Cancelled From Pending Approval, Other, and the note.
    - My Requests shows it in the Closed tab.
 7. **The clinic warning:**
-   - Open MR-2026-001274 (Scheduled) and click Cancel. "The clinic has confirmed this appointment" shows.
+   - Open IMC-REQ-2026-001274 (Scheduled) and click Cancel. "The clinic has confirmed this appointment" shows.
    - Click **Keep request**, so nothing changes.
-8. **The other user:** signed in as Test Medical Officer, open MR-2026-001924. It shows Approve, Reject and Cancel, but no Edit (E2).
+8. **The other user:** signed in as Test Medical Officer, open IMC-REQ-2026-001910. It shows Approve, Reject and Cancel, but no Edit (E2).
 9. **Audit:** in Settings → Audit:
-   - the change history shows "Medical request" changes for MR-2026-001924 (priority and remarks) and MR-2026-001927 (the cancellation);
+   - the change history shows "Medical request" changes for IMC-REQ-2026-001910 (priority and remarks) and IMC-REQ-2026-001911 (the cancellation);
    - "Medical request edit" shows as Added.
 
+
+### Browser check result (2026-12-14)
+
+Run in the desktop app's browser pane. Every step passed, with two notes:
+
+- **Step 3, past date:** only the picker's limit was checked (it starts at today). A past date typed by hand wasn't tried in the browser; the unit and endpoint tests cover it.
+- **SLA "Due" on closed requests:** a cancelled or rejected request shows SLA Status "Not Applicable" with "Remaining: Due Dec 14, 2026". The due date is counted from the submission time because the request was never approved. This was already the case for rejected requests before this feature, so it is recorded here and not fixed.
+
+The database matched the screen afterwards: request 1924 is Urgent with one edit row; request 1927 is Cancelled with reason "other" by user 21; there is one MedicalRequestEdited and one MedicalRequestCancelled outbox message; no payload contains the note or remark text; and the "Nothing changed" save wrote no row.
