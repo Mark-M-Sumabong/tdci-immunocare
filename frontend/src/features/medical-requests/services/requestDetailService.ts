@@ -1,8 +1,12 @@
 import type {
+  CancelReason,
   CheckInInput,
   ConfirmScheduleInput,
   ContentDisposition,
   DecisionResult,
+  EditableDetails,
+  EditDetailsInput,
+  EditDetailsResult,
   FinalizeInput,
   FinalizeOptions,
   ProgressInput,
@@ -77,6 +81,25 @@ export interface RequestDetailService {
   updateProgress(id: number, input: ProgressInput, idempotencyKey: string): Promise<DecisionResult>
   /** The progress dialog's reasons for Waived; 'not-found' when the viewer can't open the request. */
   waiveReasons(id: number, signal?: AbortSignal): Promise<WaiveReason[]>
+  /** The Cancel dialog's reasons (medical-request-actions.md, C3); 'not-found' when the viewer can't open the request. */
+  cancelReasons(id: number, signal?: AbortSignal): Promise<CancelReason[]>
+  /**
+   * Pending Approval, Approved or Scheduled → Cancelled (C1–C4). Same key rules as `approve`. Rejects with
+   * 'validation' (field errors on `reasonCode` or `note`, or code 'idempotency-key'), 'forbidden', 'not-found', or
+   * 'conflict' (code 'wrong-status' or 'request-closed' with the current status, 'stale-version', 'idempotency-key-reused').
+   */
+  cancel(id: number, input: { version: number; reasonCode: string; note: string | null }, idempotencyKey: string): Promise<DecisionResult>
+  /**
+   * What the Edit dialog starts from (E3). Refused as the edit is: 'forbidden' for anyone but the creator, 'not-found',
+   * or 'conflict' (code 'wrong-status' or 'request-closed' with the current status).
+   */
+  editableDetails(id: number, signal?: AbortSignal): Promise<EditableDetails>
+  /**
+   * Edits the five details of a request pending approval (E1–E5). Same key rules as `approve`. Rejects with
+   * 'validation' (field errors with the Step 1 keys, or code 'idempotency-key'), 'forbidden', 'not-found', or
+   * 'conflict' (code 'wrong-status' or 'request-closed', 'stale-version', 'idempotency-key-reused').
+   */
+  editDetails(id: number, input: EditDetailsInput, idempotencyKey: string): Promise<EditDetailsResult>
   /**
    * InProgress → ForReview (section 12.3): records each test's result, the medical result and the clearance, and
    * links the final documents. Same key rules as `approve`. Rejects with 'validation' (field errors keyed
@@ -130,6 +153,12 @@ export const apiRequestDetailService: RequestDetailService = {
   updateProgress: (id, input, idempotencyKey) =>
     requestJson<DecisionResult>(`/${id}/progress`, { method: 'POST', body: input, headers: { 'Idempotency-Key': idempotencyKey } }),
   waiveReasons: (id, signal) => requestJson<WaiveReason[]>(`/${id}/waive-reasons`, { signal }),
+  cancelReasons: (id, signal) => requestJson<CancelReason[]>(`/${id}/cancel-reasons`, { signal }),
+  cancel: (id, input, idempotencyKey) =>
+    requestJson<DecisionResult>(`/${id}/cancel`, { method: 'POST', body: input, headers: { 'Idempotency-Key': idempotencyKey } }),
+  editableDetails: (id, signal) => requestJson<EditableDetails>(`/${id}/details`, { signal }),
+  editDetails: (id, input, idempotencyKey) =>
+    requestJson<EditDetailsResult>(`/${id}/details`, { method: 'PUT', body: input, headers: { 'Idempotency-Key': idempotencyKey } }),
   recordResults: (id, input, idempotencyKey) =>
     requestJson<DecisionResult>(`/${id}/results`, { method: 'POST', body: input, headers: { 'Idempotency-Key': idempotencyKey } }),
   correctResults: (id, input, idempotencyKey) =>

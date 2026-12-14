@@ -23,6 +23,7 @@ public static class OverviewSectionTypes
     public const string SlaTurnaround = "slaTurnaround";
     public const string StageDocuments = "stageDocuments";
     public const string RejectionDetails = "rejectionDetails";
+    public const string CancellationDetails = "cancellationDetails";
 
     // Added with the Clinic Scheduled stage (section 10.4).
     public const string ClinicScheduleDetails = "clinicScheduleDetails";
@@ -44,7 +45,7 @@ public static class OverviewSectionTypes
     public static readonly IReadOnlyList<string> All =
     [
         CreationDetails, InitiationSummary, RequestTimeline, InformationAtCreation, InitialDocuments, NextAction,
-        ApprovalDetails, RequestedSchedule, SlaTurnaround, StageDocuments, RejectionDetails,
+        ApprovalDetails, RequestedSchedule, SlaTurnaround, StageDocuments, RejectionDetails, CancellationDetails,
         ClinicScheduleDetails, ScheduledProcedures, ExaminationProgress,
         ResultsClearanceDetails, ExaminationResults,
         FinalDetails, ExaminationSummary, FinalDocuments,
@@ -57,6 +58,7 @@ public static class OverviewLayouts
     public const string PendingApproval = "PendingApproval";
     public const string Approved = "Approved";
     public const string Rejected = "Rejected";
+    public const string Cancelled = "Cancelled";
     public const string Scheduled = "Scheduled";
     public const string InProgress = "InProgress";
     public const string ResultsClearance = "ResultsClearance";
@@ -78,6 +80,12 @@ public static class OverviewLayouts
         [
             OverviewSectionTypes.CreationDetails, OverviewSectionTypes.InitiationSummary, OverviewSectionTypes.RequestTimeline,
             OverviewSectionTypes.InformationAtCreation, OverviewSectionTypes.InitialDocuments, OverviewSectionTypes.RejectionDetails,
+        ],
+        // As Rejected: the request as it was raised, and who closed it and why (C6).
+        [Cancelled] =
+        [
+            OverviewSectionTypes.CreationDetails, OverviewSectionTypes.InitiationSummary, OverviewSectionTypes.RequestTimeline,
+            OverviewSectionTypes.InformationAtCreation, OverviewSectionTypes.InitialDocuments, OverviewSectionTypes.CancellationDetails,
         ],
         [Scheduled] =
         [
@@ -106,13 +114,16 @@ public static class OverviewLayouts
     /// <summary>
     /// A status's layout. Statuses without their own use the PendingApproval layout, which they show today; so does a
     /// Scheduled request without a confirmation record (S10), an InProgress one without a check-in record (M11), a
-    /// ForReview one without a results record (R11), and a Completed one without a finalization record (F10).
+    /// ForReview one without a results record (R11), a Completed one without a finalization record (F10), and a
+    /// Cancelled one without a cancellation record (C6).
     /// </summary>
     public static string For(
-        MedicalRequestStage stage, bool scheduleConfirmed = false, bool checkedIn = false, bool hasResults = false, bool finalized = false) => stage switch
+        MedicalRequestStage stage, bool scheduleConfirmed = false, bool checkedIn = false, bool hasResults = false, bool finalized = false,
+        bool cancellationRecorded = false) => stage switch
     {
         MedicalRequestStage.Approved => Approved,
         MedicalRequestStage.Rejected => Rejected,
+        MedicalRequestStage.Cancelled when cancellationRecorded => Cancelled,
         MedicalRequestStage.Scheduled when scheduleConfirmed => Scheduled,
         MedicalRequestStage.InProgress when checkedIn => InProgress,
         MedicalRequestStage.ForReview when hasResults => ResultsClearance,
@@ -122,7 +133,8 @@ public static class OverviewLayouts
 
     /// <summary>The request's layout.</summary>
     public static string For(RequestDetailData data) =>
-        For(data.Stage, data.Confirmation is not null, data.Examination is not null, data.Results is not null, data.Finalization is not null);
+        For(data.Stage, data.Confirmation is not null, data.Examination is not null, data.Results is not null, data.Finalization is not null,
+            data.Cancellation is not null);
 }
 
 /// <param name="Type">One of <see cref="OverviewSectionTypes"/>.</param>
@@ -197,6 +209,17 @@ public sealed record StageDocumentsSection(IReadOnlyList<StageDocumentView> Docu
 
 /// <param name="RejectedBy">The display name; null when that user no longer exists.</param>
 public sealed record RejectionDetailsView(DateTimeOffset? RejectedAt, string? RejectedBy, string? Reason);
+
+/// <summary>Who cancelled the request, when, from which status, and why (C6). The note is the canceller's own words, seen by everyone who opens the request.</summary>
+/// <param name="CancelledBy">The display name; null when that user no longer exists.</param>
+/// <param name="FromStatus">The status it was cancelled from.</param>
+public sealed record CancellationDetailsView(
+    DateTimeOffset CancelledAt,
+    string? CancelledBy,
+    [property: System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<MedicalRequestStage>))] MedicalRequestStage? FromStatus,
+    string ReasonCode,
+    string Reason,
+    string? Note);
 
 /// <param name="Clinic">The confirmed clinic with its contact details (S8).</param>
 /// <param name="AppointmentStartTime"><c>HH:mm</c> on the clinic's clock.</param>
@@ -420,6 +443,7 @@ public static class OverviewBuilder
             OverviewSectionTypes.SlaTurnaround => SlaTurnaround(sla, layout),
             OverviewSectionTypes.StageDocuments or OverviewSectionTypes.FinalDocuments => StageDocuments(facts),
             OverviewSectionTypes.RejectionDetails => RejectionDetails(facts),
+            OverviewSectionTypes.CancellationDetails => CancellationDetails(facts),
             OverviewSectionTypes.ClinicScheduleDetails => ClinicScheduleDetails(facts),
             OverviewSectionTypes.ScheduledProcedures => new ScheduledProceduresSection(facts.Procedures ?? []),
             OverviewSectionTypes.ExaminationProgress => ExaminationProgressSection.From(facts.Procedures ?? []),
@@ -497,6 +521,14 @@ public static class OverviewBuilder
     {
         var change = LastChange(facts.Data, MedicalRequestStage.Rejected);
         return new RejectionDetailsView(change?.ChangedAt, Name(facts, change), change?.Note);
+    }
+
+    private static CancellationDetailsView CancellationDetails(OverviewFacts facts)
+    {
+        var cancellation = facts.Data.Cancellation ?? throw new InvalidOperationException("The Cancelled layout needs a cancellation record.");
+        var change = LastChange(facts.Data, MedicalRequestStage.Cancelled);
+        var cancelledBy = facts.UserNames.TryGetValue(cancellation.CancelledBy, out var name) ? name : null;
+        return new CancellationDetailsView(cancellation.CancelledAt, cancelledBy, change?.FromStatus, cancellation.ReasonCode, cancellation.ReasonName, change?.Note);
     }
 
     private static ClinicScheduleDetailsView ClinicScheduleDetails(OverviewFacts facts)

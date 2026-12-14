@@ -28,20 +28,21 @@ When this page and those documents disagree, the code wins. Please fix whichever
                                                                                            ▼
                                                                                        Completed (closed)
 
-  Cancelled (closed): defined, but nothing sets it yet.
+  Cancelled (closed): Cancel, from PendingApproval, Approved or Scheduled (medical-request-actions.md).
+  Edit Request changes five details while PendingApproval and keeps the status.
 ```
 
 | Status | Screen name | Set by | Notes |
 |---|---|---|---|
 | `Draft` | Draft | the wizard | Not counted on the dashboard. |
-| `PendingApproval` | Pending Approval | Submit (Step 5) | Submitters can't approve their own request. |
+| `PendingApproval` | Pending Approval | Submit (Step 5) | Submitters can't approve their own request. The creator can edit five details here (Edit Request); the status stays. |
 | `Approved` | Approved | Approve | The SLA clock starts here. |
 | `Rejected` | Rejected | Reject | Closed. The clinic slot is released. |
 | `Scheduled` | Clinic Scheduled | Confirm Schedule; Reschedule keeps it | The number of reschedules is capped. |
 | `InProgress` | Medical Examination | Check-in | Update Progress records each procedure. |
 | `ForReview` | Results & Clearance | Record Results | Results can be corrected here. A request whose outcome is Pending Further Evaluation can't be finalized. |
 | `Completed` | Fit-to-Work / Final | Finalize | Closed. The SLA clock stops. One status covers all three outcomes; the outcome is stored with the results (decision F1). |
-| `Cancelled` | Cancelled | (nothing yet) | Closed. Cancelling will get its own workflow. |
+| `Cancelled` | Cancelled | Cancel | Closed. Allowed from Pending Approval, Approved or Scheduled, by the creator (with `create`) or an approver, with a reason. The clinic slot is released. Requests cancelled before this feature have no cancellation record. |
 
 **Closed requests are read-only (F2).** A request is closed when its status is Completed, Rejected or Cancelled (`MedicalRequest.IsClosed`).
 - Every write endpoint refuses a closed request with 409 `request-closed`.
@@ -57,9 +58,9 @@ Each step's endpoints check one permission. The page shows a button only when th
 | Permission | What it allows | Administrator | Medical Officer | Crewing Officer | Viewer |
 |---|---|:-:|:-:|:-:|:-:|
 | `medical-requests.view` | open the module and a request's detail page | ✓ | ✓ | ✓ | |
-| `medical-requests.create` | the wizard: drafts, lookups, attachments | ✓ | ✓ | ✓ | |
+| `medical-requests.create` | the wizard: drafts, lookups, attachments; editing and cancelling one's own request | ✓ | ✓ | ✓ | |
 | `medical-requests.submit` | submit a ready draft | ✓ | | | |
-| `medical-requests.approve` | approve or reject | ✓ | ✓ | | |
+| `medical-requests.approve` | approve or reject; cancel any request they can open | ✓ | ✓ | | |
 | `medical-requests.schedule` | confirm the schedule, reschedule | ✓ | | | |
 | `medical-requests.upload-documents` | upload documents after approval | ✓ | | | |
 | `medical-requests.track-examination` | check-in, update progress | ✓ | | | |
@@ -115,6 +116,8 @@ Each command writes its outbox message in the same transaction as the change. No
 | `MedicalRequestProgressUpdated` | Update Progress | request, client, crew, each procedure's kind, status and reason code, who, time (never a test's name) |
 | `MedicalClearanceRecorded` | Record Results, Correct Results | request, client, result code, clearance code, Valid Until, time, whether it is a correction |
 | `MedicalRequestCompleted` | Finalize | request, client, crew, clearance code, Valid Until, readiness as finalized, time |
+| `MedicalRequestCancelled` | Cancel | request, client, crew, the status it left, reason code, who, time (never the note) |
+| `MedicalRequestEdited` | Edit Request | request, client, crew, the changed fields' names, who, time (never the values) |
 
 Finalize also writes the crew member's current clearance to `CrewMedicalClearances` (F3): one current row per crew member and purpose. The previous row is marked superseded in the same transaction.
 
@@ -127,6 +130,7 @@ Finalize also writes the crew member's current clearance to `CrewMedicalClearanc
 | `PendingApproval` | Pending Approval, and any status without its own layout | creation details, initiation summary, timeline, information at creation, initial documents, next action |
 | `Approved` | Approved | approval details, requested schedule, timeline, SLA, stage documents, next action |
 | `Rejected` | Rejected | the first five of PendingApproval, then rejection details |
+| `Cancelled` | Cancelled with a cancellation record | the first five of PendingApproval, then cancellation details |
 | `Scheduled` | Scheduled with a confirmation | clinic schedule, scheduled procedures, timeline, SLA, stage documents, next action |
 | `InProgress` | InProgress with a check-in | clinic schedule, examination progress, timeline, SLA, stage documents, next action |
 | `ResultsClearance` | ForReview with results | results & clearance, examination results, timeline, SLA, stage documents, next action |
@@ -167,7 +171,7 @@ Frontend (`frontend/src/features/medical-requests/`):
 The feature's open TODOs are listed in the final report of Fit-to-Work / Final (IM-136):
 - notifications and the outbox dispatcher;
 - clinic integration;
-- the Reschedule, Edit, Escalate and Cancel logic;
+- Escalate, hidden until notifications exist (medical-request-actions.md, X1);
 - `TODO(reopen)`;
 - a results correction screen;
 - PDF generation;

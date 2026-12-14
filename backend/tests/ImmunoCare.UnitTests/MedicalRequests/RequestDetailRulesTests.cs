@@ -18,11 +18,11 @@ public sealed class RequestDetailRulesTests
     // ---- Actions ----
 
     [Theory]
-    [InlineData(MedicalRequestStage.PendingApproval, "edit,escalate,cancel")]
-    [InlineData(MedicalRequestStage.Approved, "escalate,cancel")]
-    [InlineData(MedicalRequestStage.Scheduled, "escalate,cancel")]
-    [InlineData(MedicalRequestStage.InProgress, "escalate")]
-    [InlineData(MedicalRequestStage.ForReview, "escalate")]
+    [InlineData(MedicalRequestStage.PendingApproval, "edit,cancel")]
+    [InlineData(MedicalRequestStage.Approved, "cancel")]
+    [InlineData(MedicalRequestStage.Scheduled, "cancel")]
+    [InlineData(MedicalRequestStage.InProgress, "")]
+    [InlineData(MedicalRequestStage.ForReview, "")]
     [InlineData(MedicalRequestStage.Completed, "")]
     [InlineData(MedicalRequestStage.Rejected, "")]
     [InlineData(MedicalRequestStage.Cancelled, "")]
@@ -31,19 +31,19 @@ public sealed class RequestDetailRulesTests
         Assert.Equal(expected, Names(RequestActionPolicy.Allowed(stage, Creator)));
 
     [Theory]
-    [InlineData(MedicalRequestStage.PendingApproval, "approve,reject,escalate,cancel")]
-    [InlineData(MedicalRequestStage.Approved, "escalate,cancel")]
-    [InlineData(MedicalRequestStage.Scheduled, "escalate,cancel")]
-    [InlineData(MedicalRequestStage.ForReview, "escalate")]
+    [InlineData(MedicalRequestStage.PendingApproval, "approve,reject,cancel")]
+    [InlineData(MedicalRequestStage.Approved, "cancel")]
+    [InlineData(MedicalRequestStage.Scheduled, "cancel")]
+    [InlineData(MedicalRequestStage.ForReview, "")]
     [InlineData(MedicalRequestStage.Completed, "")]
     [InlineData(MedicalRequestStage.Rejected, "")]
     [InlineData(MedicalRequestStage.Cancelled, "")]
-    public void AnApprover_MayDecideWhilePending_EscalateAndCancel_ButNeverEditsSomeoneElsesRequest(MedicalRequestStage stage, string expected) =>
+    public void AnApprover_MayDecideWhilePending_AndCancel_ButNeverEditsSomeoneElsesRequest(MedicalRequestStage stage, string expected) =>
         Assert.Equal(expected, Names(RequestActionPolicy.Allowed(stage, Approver)));
 
     [Fact]
     public void TheSubmitter_NeverDecidesTheirOwnRequest_EvenAsAnApprover() =>
-        Assert.Equal("edit,escalate,cancel", Names(RequestActionPolicy.Allowed(MedicalRequestStage.PendingApproval, CreatorWhoApproves)));
+        Assert.Equal("edit,cancel", Names(RequestActionPolicy.Allowed(MedicalRequestStage.PendingApproval, CreatorWhoApproves)));
 
     [Fact]
     public void ACreatorWhoLostTheCreatePermission_MayDoNothing() =>
@@ -53,6 +53,24 @@ public sealed class RequestDetailRulesTests
     public void AViewerWhoIsNeitherCreatorNorApprover_MayDoNothing() =>
         Assert.Empty(RequestActionPolicy.Allowed(
             MedicalRequestStage.PendingApproval, new RequestViewerContext(false, false, true, false, true)));
+
+    [Fact]
+    public void Escalate_IsNeverOffered_UntilNotificationsExist()
+    {
+        foreach (var stage in Enum.GetValues<MedicalRequestStage>())
+        {
+            Assert.DoesNotContain(RequestAction.Escalate, RequestActionPolicy.Allowed(stage, CreatorWhoApproves));
+        }
+    }
+
+    [Fact]
+    public void Cancel_IsOfferedExactlyWhereTheCommandAllowsIt()
+    {
+        foreach (var stage in Enum.GetValues<MedicalRequestStage>())
+        {
+            Assert.Equal(MedicalRequest.CanCancel(stage), RequestActionPolicy.Allowed(stage, Approver).Contains(RequestAction.Cancel));
+        }
+    }
 
     private static string Names(IEnumerable<RequestAction> actions) => string.Join(',', actions.Select(a => a.ToString().ToLowerInvariant()));
 

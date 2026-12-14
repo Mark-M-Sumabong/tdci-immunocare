@@ -37,6 +37,8 @@ internal sealed class StandardLookupSync(ImmunoCareDbContext db) : IStandardLook
             .Where(r => r.ClientId == clientId).Select(r => r.Code).ToListAsync(cancellationToken);
         var dispositionCodes = await db.DispositionReasons.IgnoreQueryFilters()
             .Where(r => r.ClientId == clientId).Select(r => r.Code).ToListAsync(cancellationToken);
+        var cancelCodes = await db.CancelReasons.IgnoreQueryFilters()
+            .Where(r => r.ClientId == clientId).Select(r => r.Code).ToListAsync(cancellationToken);
         var hasDefaultRule = await db.ClearanceValidityRules.IgnoreQueryFilters()
             .AnyAsync(r => r.ClientId == clientId && r.PurposeId == null, cancellationToken);
 
@@ -67,6 +69,9 @@ internal sealed class StandardLookupSync(ImmunoCareDbContext db) : IStandardLook
         db.DispositionReasons.AddRange(StandardLookups.DispositionReasons
             .Where(r => !dispositionCodes.Contains(r.Code))
             .Select(r => new DispositionReason { ClientId = clientId, Code = r.Code, Name = r.Name, SortOrder = r.SortOrder }));
+        db.CancelReasons.AddRange(StandardLookups.CancelReasons
+            .Where(r => !cancelCodes.Contains(r.Code))
+            .Select(r => new CancelReason { ClientId = clientId, Code = r.Code, Name = r.Name, SortOrder = r.SortOrder }));
         if (!hasDefaultRule)
         {
             db.ClearanceValidityRules.Add(new ClearanceValidityRule

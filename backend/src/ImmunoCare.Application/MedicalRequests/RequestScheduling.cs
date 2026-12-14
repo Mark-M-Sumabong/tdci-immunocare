@@ -165,6 +165,12 @@ public enum KeyUse
     /// <summary>Finalize &amp; Release to Deployment (section 13).</summary>
     Finalize,
 
+    /// <summary>A cancellation (medical-request-actions.md, C4).</summary>
+    Cancel,
+
+    /// <summary>An edit of the details that changed something (E5); an edit that changed nothing leaves no trace.</summary>
+    EditDetails,
+
     /// <summary>Another transition (an approval, say).</summary>
     Other,
 }

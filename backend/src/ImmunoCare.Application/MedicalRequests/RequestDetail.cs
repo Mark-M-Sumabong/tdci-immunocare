@@ -47,7 +47,12 @@ public sealed record RequestDetailData(
     ScheduleConfirmationData? Confirmation = null,
     ExaminationData? Examination = null,
     ResultsData? Results = null,
-    FinalizationData? Finalization = null);
+    FinalizationData? Finalization = null,
+    CancellationData? Cancellation = null);
+
+/// <summary>A cancellation made with Cancel (medical-request-actions.md, C6); a request cancelled before has none.</summary>
+/// <param name="ReasonName">The reason's name, even if it was deactivated since; its code when the reason is gone.</param>
+public sealed record CancellationData(DateTimeOffset CancelledAt, int CancelledBy, string ReasonCode, string ReasonName);
 
 /// <summary>The requested appointment beyond its clinic name and date (section 9.4, <c>requestedSchedule</c>).</summary>
 /// <param name="ClinicId">The clinic, for View Clinic Location (S8).</param>
@@ -342,6 +347,7 @@ public sealed class RequestDetailService(
             .Concat(data.Examination?.CheckedInBy is { } checkedInBy ? [checkedInBy] : [])
             .Concat(data.Results?.RecordedBy is { } recordedBy ? [recordedBy] : [])
             .Concat(data.Finalization?.FinalizedBy is { } finalizedBy ? [finalizedBy] : [])
+            .Concat(data.Cancellation?.CancelledBy is { } cancelledBy ? [cancelledBy] : [])
             .Distinct()
             .ToList();
         var names = actorIds.Count == 0 ? new Dictionary<int, string>() : await store.UserNamesAsync(actorIds, cancellationToken);

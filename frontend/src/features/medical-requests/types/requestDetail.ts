@@ -373,6 +373,41 @@ export function isFinishedProcedure(status: ProcedureStatus): boolean {
 /** The examination's progress (M4, section 11.3): every procedure, and how many of the tests are finished. */
 export type ExaminationProgress = { procedures: ScheduledProcedure[]; done: number; total: number }
 
+/** Who cancelled the request, when, from which status and why (medical-request-actions.md, C6). */
+export type CancellationDetails = {
+  cancelledAt: string
+  /** Null when that user no longer exists. */
+  cancelledBy: string | null
+  fromStatus: MedicalRequestStatus | null
+  reasonCode: string
+  reason: string
+  note: string | null
+}
+
+/** A reason the Cancel dialog offers (C3); `other` needs a note. */
+export type CancelReason = { code: string; name: string; requiresNote: boolean }
+
+/** GET .../details: what the Edit dialog starts from (medical-request-actions.md, E3). Only the creator, while Pending Approval. */
+export type EditableDetails = {
+  id: number
+  version: number
+  crewMemberId: number
+  priority: MedicalRequestPriority
+  targetCompletionDate: IsoDate
+  requestingUnitId: number
+  deploymentId: number | null
+  remarks: string | null
+}
+
+/** The fields an edit can change, as `changedFields` names them (E3). */
+export type EditedField = 'priority' | 'targetCompletionDate' | 'requestingUnitId' | 'deploymentId' | 'remarks'
+
+/** PUT .../details: all five details, with the version the dialog was opened on. */
+export type EditDetailsInput = Omit<EditableDetails, 'id' | 'crewMemberId'>
+
+/** The edit's answer: `changedFields` is empty when nothing changed (then nothing was saved and the version stays). */
+export type EditDetailsResult = { id: number; status: 'PendingApproval'; version: number; changedFields: EditedField[] }
+
 export type RejectionDetails = {
   rejectedAt: string | null
   /** Null when that user no longer exists. */
@@ -464,6 +499,7 @@ export type OverviewSection =
   | { type: 'slaTurnaround'; data: SlaTurnaround }
   | { type: 'stageDocuments'; data: { documents: StageDocument[] } }
   | { type: 'rejectionDetails'; data: RejectionDetails }
+  | { type: 'cancellationDetails'; data: CancellationDetails }
   | { type: 'clinicScheduleDetails'; data: ClinicScheduleDetails }
   | { type: 'scheduledProcedures'; data: { procedures: ScheduledProcedure[] } }
   | { type: 'examinationProgress'; data: ExaminationProgress }

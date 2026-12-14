@@ -105,6 +105,12 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
     /// <summary>Why a crew member who isn't cleared leaves the process (section 13, F9).</summary>
     public DbSet<DispositionReason> DispositionReasons => Set<DispositionReason>();
 
+    /// <summary>Why a request was cancelled (medical-request-actions.md, C3).</summary>
+    public DbSet<CancelReason> CancelReasons => Set<CancelReason>();
+
+    /// <summary>Each edit of a request's details while it waits for approval (E5), append-only.</summary>
+    public DbSet<MedicalRequestDetailEdit> MedicalRequestDetailEdits => Set<MedicalRequestDetailEdit>();
+
     /// <summary>The documents a request needs before it is finalized (F4).</summary>
     public DbSet<FinalDocumentRequirement> FinalDocumentRequirements => Set<FinalDocumentRequirement>();
 

@@ -296,7 +296,7 @@ public sealed class FitToWorkFinalOverviewTests
     {
         var detail = RequestDetailBuilder.Detail(ForReview(clearance), Finalizer with { CanUploadDocuments = true }, Calendar, RecordedAt.AddHours(1));
 
-        Assert.Equal(offered ? "finalize,upload-document,escalate" : "upload-document,escalate", ActionNames(detail.AllowedActions));
+        Assert.Equal(offered ? "finalize,upload-document" : "upload-document", ActionNames(detail.AllowedActions));
     }
 
     [Theory]

@@ -200,4 +200,30 @@ public sealed class OverviewBuilderTests
             Section<RejectionDetailsView>(overview, OverviewSectionTypes.RejectionDetails));
         Assert.Equal("rejected", Section<InitiationSummaryView>(overview, OverviewSectionTypes.InitiationSummary).Callout.Key);
     }
+
+    // ---- The Cancelled layout (medical-request-actions.md, C6) ----
+
+    [Fact]
+    public void ACancelledRequest_WithItsRecord_ShowsWhoCancelledItWhenFromWhereAndWhy()
+    {
+        var at = OverviewBaseline.Approved.AddHours(2);
+        var data = Data(MedicalRequestStage.Cancelled,
+                new StatusChangeView(MedicalRequestStage.PendingApproval, MedicalRequestStage.Approved, OverviewBaseline.Approved, MedicalOfficer),
+                new StatusChangeView(MedicalRequestStage.Approved, MedicalRequestStage.Cancelled, at, MedicalOfficer, "Crew member resigned."))
+            with { Cancellation = new CancellationData(at, MedicalOfficer, "other", "Other") };
+
+        var overview = Build(data, AsRequester);
+
+        Assert.Equal(OverviewLayouts.Cancelled, overview.Layout);
+        Assert.Equal(OverviewLayouts.Sections[OverviewLayouts.Cancelled], overview.Sections.Select(s => s.Type).ToList());
+        Assert.Equal(
+            new CancellationDetailsView(at, "Dr. Cruz", MedicalRequestStage.Approved, "other", "Other", "Crew member resigned."),
+            Section<CancellationDetailsView>(overview, OverviewSectionTypes.CancellationDetails));
+        Assert.Equal("cancelled", Section<InitiationSummaryView>(overview, OverviewSectionTypes.InitiationSummary).Callout.Key);
+        Assert.Equal("Approved", SectionJson(overview, OverviewSectionTypes.CancellationDetails)!["fromStatus"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void ACancelledRequest_WithoutARecord_KeepsTodaysCards() =>
+        Assert.Equal(OverviewLayouts.PendingApproval, Build(Data(MedicalRequestStage.Cancelled), AsRequester).Layout);
 }

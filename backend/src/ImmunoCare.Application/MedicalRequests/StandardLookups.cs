@@ -67,6 +67,19 @@ public static class StandardLookups
     ];
 
     /// <summary>
+    /// Why a request was cancelled (medical-request-actions.md, C3). TODO(product-review): the codes and names are a
+    /// proposal, marked for review. "other" needs a note. Added for existing clients by the RequestActionsData migration.
+    /// </summary>
+    public static readonly IReadOnlyList<StandardUnit> CancelReasons =
+    [
+        new("crew-unavailable", "Crew member unavailable", 10),
+        new("deployment-changed", "Deployment changed", 20),
+        new("duplicate-request", "Duplicate request", 30),
+        new("no-longer-required", "No longer required", 40),
+        new(CancelReason.OtherCode, "Other", 90),
+    ];
+
+    /// <summary>
     /// The result codes per procedure kind (medical-request-detail.md, R4), each with the status it suggests.
     /// TODO(product-review): a proposal, marked for review by the medical officer. Added for existing clients by the
     /// ResultsClearanceData migration. The evaluation has none: its code is the medical result.

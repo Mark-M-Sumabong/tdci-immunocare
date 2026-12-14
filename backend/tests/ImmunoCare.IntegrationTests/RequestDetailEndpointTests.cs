@@ -100,7 +100,7 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
             ["created", "approved", "clinic-scheduled", "medical-examination", "results-clearance", "fit-to-work"],
             body.GetProperty("milestones").EnumerateArray().Select(m => m.GetProperty("key").GetString()));
         Assert.Equal("current", body.GetProperty("milestones")[1].GetProperty("state").GetString());
-        Assert.Equal(["edit", "escalate", "cancel"], Strings(body.GetProperty("allowedActions")));
+        Assert.Equal(["edit", "cancel"], Strings(body.GetProperty("allowedActions")));
         Assert.DoesNotContain(RequestDetailTabs.AuditTrail, Strings(body.GetProperty("visibleTabs")));
 
         var entry = Assert.Single(Log(host).Entries);
@@ -117,7 +117,7 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
 
         var body = await Body(await AsMedicalOfficer(host).GetAsync($"{Base}/{RequestId}"));
 
-        Assert.Equal(["approve", "reject", "escalate", "cancel"], Strings(body.GetProperty("allowedActions")));
+        Assert.Equal(["approve", "reject", "cancel"], Strings(body.GetProperty("allowedActions")));
         Assert.Contains(RequestDetailTabs.AuditTrail, Strings(body.GetProperty("visibleTabs")));
     }
 
@@ -242,7 +242,7 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
         var body = await Body(await client.GetAsync($"{Base}/{ApprovedId}/overview"));
 
         Assert.Equal(812u, frame.GetProperty("version").GetUInt32());
-        Assert.Equal(["escalate", "cancel"], Strings(frame.GetProperty("allowedActions")));
+        Assert.Equal(["cancel"], Strings(frame.GetProperty("allowedActions")));
         Assert.Equal(OverviewLayouts.Approved, body.GetProperty("layout").GetString());
         Assert.Equal(
             OverviewLayouts.Sections[OverviewLayouts.Approved],
@@ -277,8 +277,8 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
         var body = await Body(await scheduler.GetAsync($"{Base}/{ScheduledId}/overview"));
         var plain = await Body(await AsRequester(host).GetAsync($"{Base}/{ScheduledId}"));
 
-        Assert.Equal(["reschedule", "upload-document", "escalate", "cancel"], Strings(frame.GetProperty("allowedActions")));
-        Assert.Equal(["escalate", "cancel"], Strings(plain.GetProperty("allowedActions")));
+        Assert.Equal(["reschedule", "upload-document", "cancel"], Strings(frame.GetProperty("allowedActions")));
+        Assert.Equal(["cancel"], Strings(plain.GetProperty("allowedActions")));
         Assert.Equal(OverviewLayouts.Scheduled, body.GetProperty("layout").GetString());
         Assert.Equal(
             OverviewLayouts.Sections[OverviewLayouts.Scheduled],
@@ -309,7 +309,7 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
         var frame = await Body(await tracker.GetAsync($"{Base}/{CheckedInId}"));
         var body = await Body(await tracker.GetAsync($"{Base}/{CheckedInId}/overview"));
 
-        Assert.Equal(["update-progress", "upload-document", "escalate"], Strings(frame.GetProperty("allowedActions")));
+        Assert.Equal(["update-progress", "upload-document"], Strings(frame.GetProperty("allowedActions")));
         Assert.Equal(OverviewLayouts.InProgress, body.GetProperty("layout").GetString());
         Assert.Equal(
             OverviewLayouts.Sections[OverviewLayouts.InProgress],

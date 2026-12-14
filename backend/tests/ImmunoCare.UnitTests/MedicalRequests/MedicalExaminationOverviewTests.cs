@@ -256,7 +256,7 @@ public sealed class MedicalExaminationOverviewTests
     private static RequestSchedulingFacts Facts(bool confirmed = true, bool dayReached = true, bool checkedIn = false, bool toUpdate = true) =>
         new(confirmed, 0, 3, dayReached, checkedIn, toUpdate);
 
-    // A tracker who neither owns the request nor approves gets no Escalate or Cancel.
+    // A tracker who neither owns the request nor approves gets no Cancel.
     [Fact]
     public void CheckIn_IsOffered_OnTheAppointmentDay_ToSomeoneWhoTracksTheExamination()
     {
@@ -278,8 +278,8 @@ public sealed class MedicalExaminationOverviewTests
     [Fact]
     public void UpdateProgress_IsOffered_OnceCheckedIn_WithProceduresToUpdate()
     {
-        // The examination has started, so the requester can escalate but no longer cancel.
-        Assert.Equal("escalate", ActionNames(RequestActionPolicy.Allowed(MedicalRequestStage.InProgress, AsRequester, Facts(confirmed: false, checkedIn: true))));
+        // The examination has started, so the requester can no longer cancel.
+        Assert.Equal("", ActionNames(RequestActionPolicy.Allowed(MedicalRequestStage.InProgress, AsRequester, Facts(confirmed: false, checkedIn: true))));
 
         var facts = Facts(confirmed: false, checkedIn: true);
 

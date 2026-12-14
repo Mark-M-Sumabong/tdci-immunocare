@@ -175,6 +175,8 @@ public static class DependencyInjection
         // MedicalRequestApproved; TODO(notifications) tells the requester about either decision.
         services.AddScoped<IRequestDecisionStore, RequestDecisionStore>();
         services.AddScoped<IRequestDecisions, RequestDecisionService>();
+        services.AddScoped<IRequestActionStore, RequestActionStore>();
+        services.AddScoped<IRequestActions, RequestActionService>();
 
         return services;
     }

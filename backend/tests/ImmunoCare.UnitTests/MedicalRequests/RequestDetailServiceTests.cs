@@ -63,7 +63,7 @@ public sealed class RequestDetailServiceTests
         Assert.Equal(new TargetCompletionView(new DateOnly(2026, 12, 18), 9), detail.TargetCompletion);
         Assert.Equal(new SlaView(SlaStatus.NotStarted, 5, "approval", null, null, null), detail.Sla);
         Assert.Equal(6, detail.Milestones.Count);
-        Assert.Equal([RequestAction.Edit, RequestAction.Escalate, RequestAction.Cancel], detail.AllowedActions);
+        Assert.Equal([RequestAction.Edit, RequestAction.Cancel], detail.AllowedActions);
         Assert.DoesNotContain(RequestDetailTabs.AuditTrail, detail.VisibleTabs);
     }
 
@@ -232,7 +232,7 @@ public sealed class RequestDetailServiceTests
         var detail = (await service.GetAsync(1924, CancellationToken.None))!.Detail!;
 
         Assert.Equal(812u, detail.Version);
-        Assert.Equal([RequestAction.Approve, RequestAction.Reject, RequestAction.Escalate, RequestAction.Cancel], detail.AllowedActions);
+        Assert.Equal([RequestAction.Approve, RequestAction.Reject, RequestAction.Cancel], detail.AllowedActions);
     }
 
     [Fact]

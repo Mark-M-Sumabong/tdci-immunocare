@@ -34,6 +34,7 @@ import type { RequestDetailService } from '../services/requestDetailService.ts'
 import { isRestrictedDocument } from '../types/requestDetail.ts'
 import type {
   ApprovalDetails,
+  CancellationDetails,
   ClearanceReadiness,
   CreationDetails,
   InformationAtCreation,
@@ -50,7 +51,7 @@ import type {
   RequestOverview,
   SlaTurnaround,
 } from '../types/requestDetail.ts'
-import { readinessLabel, readinessTone } from '../statusConfig.ts'
+import { readinessLabel, readinessTone, statusLabel } from '../statusConfig.ts'
 import {
   approverText,
   coverageLabel,
@@ -186,6 +187,8 @@ function SectionCard({ section, documents, requestId, service, actions, onAction
       )
     case 'rejectionDetails':
       return <RejectionDetailsCard rejection={section.data} />
+    case 'cancellationDetails':
+      return <CancellationDetailsCard cancellation={section.data} />
     case 'clinicScheduleDetails':
       return <ClinicScheduleDetailsCard schedule={section.data} />
     case 'scheduledProcedures':
@@ -617,6 +620,24 @@ function SlaTurnaroundCard({ sla }: { sla: SlaTurnaround }) {
           : { id: 'remaining', label: text('remaining'), value: remainingText(sla) },
         { id: 'due', label: text('due'), value: sla.dueDate ? formatDate(sla.dueDate) : null },
         { id: 'status', label: text('status'), value: <StatusBadge label={slaLabel(sla.status)} tone={slaTone(sla.status)} /> },
+      ]}
+    />
+  )
+}
+
+/** Who cancelled the request, when, from which status and why (medical-request-actions.md, C6). */
+function CancellationDetailsCard({ cancellation }: { cancellation: CancellationDetails }) {
+  const text = (key: string) => dt(`overview.cancellation.${key}`)
+  return (
+    <KeyValueCard
+      title={text('title')}
+      titleIcon={<XCircle size={18} aria-hidden="true" />}
+      rows={[
+        { id: 'cancelled-on', label: text('cancelledOn'), value: moment(cancellation.cancelledAt) },
+        { id: 'cancelled-by', label: text('cancelledBy'), value: cancellation.cancelledBy },
+        { id: 'cancelled-from', label: text('cancelledFrom'), value: cancellation.fromStatus ? statusLabel(cancellation.fromStatus) : null },
+        { id: 'reason', label: text('reason'), value: cancellation.reason },
+        { id: 'note', label: text('note'), value: cancellation.note },
       ]}
     />
   )

@@ -109,6 +109,15 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
             finalization = new FinalizationData(finalizedAt, finalizedBy, request.ClosingNote, disposition, ReceivingTeams.Of(team));
         }
 
+        // C6: only a request cancelled with Cancel has a cancellation record; the reason's name is kept even if deactivated.
+        CancellationData? cancellation = null;
+        if (request is { Stage: MedicalRequestStage.Cancelled, CancelledAt: { } cancelledAt, CancelledBy: { } cancelledBy, CancelReasonCode: { } reasonCode })
+        {
+            var reasonName = await db.CancelReasons.AsNoTracking()
+                .Where(r => r.Code == reasonCode).Select(r => r.Name).SingleOrDefaultAsync(cancellationToken);
+            cancellation = new CancellationData(cancelledAt, cancelledBy, reasonCode, reasonName ?? reasonCode);
+        }
+
         return new RequestDetailData(
             request.Id,
             request.Stage,
@@ -145,7 +154,8 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
                 : null,
             examination,
             results,
-            finalization);
+            finalization,
+            cancellation);
     }
 
     public async Task<IReadOnlyList<RequestDocumentData>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken) =>

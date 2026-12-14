@@ -154,13 +154,10 @@ public static class RequestActionPolicy
             actions.Add(RequestAction.UploadDocument);
         }
 
-        if (IsOpen(stage) && (owner || viewer.CanApprove))
-        {
-            actions.Add(RequestAction.Escalate);
-        }
+        // Escalate is never offered until notifications exist (medical-request-actions.md, X1): a flag nobody is told about does nothing.
 
-        // The transitions allow cancelling until the examination starts.
-        if (MedicalRequest.CanTransition(stage, MedicalRequestStage.Cancelled) && stage != MedicalRequestStage.Draft && (owner || viewer.CanApprove))
+        // C1 and C2: until the examination starts, by the creator or an approver.
+        if (MedicalRequest.CanCancel(stage) && (owner || viewer.CanApprove))
         {
             actions.Add(RequestAction.Cancel);
         }

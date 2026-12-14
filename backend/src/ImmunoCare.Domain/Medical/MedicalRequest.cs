@@ -190,6 +190,17 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
     /// <summary>A <see cref="DispositionReason"/> code: only for Not Cleared (F9).</summary>
     public string? DispositionCode { get; set; }
 
+    /// <summary>When the request was cancelled (medical-request-actions.md, C4); set only when <see cref="Stage"/> is Cancelled.</summary>
+    public DateTimeOffset? CancelledAt { get; set; }
+
+    public int? CancelledBy { get; set; }
+
+    /// <summary>A <see cref="CancelReason"/> code, set with <see cref="CancelledAt"/>. The note is in the status history.</summary>
+    public string? CancelReasonCode { get; set; }
+
+    /// <summary>Each edit of the details while waiting for approval, oldest first (E5).</summary>
+    public List<MedicalRequestDetailEdit> DetailEdits { get; set; } = [];
+
     /// <summary>
     /// The concurrency token (PostgreSQL's <c>xmin</c>). It changes on every save; an update that carries an older
     /// value is refused, so two people (or two browser tabs) cannot silently overwrite each other.
@@ -415,6 +426,113 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
         var text = MedicalRequestText.Normalize(reason)
                    ?? throw new ArgumentException("A request is rejected only with a reason.", nameof(reason));
         Decide(MedicalRequestStage.Rejected, rejectedBy, rejectedAt, text, idempotencyKey);
+    }
+
+    /// <summary>The stages a submitted request can be cancelled from (C1): before the examination starts.</summary>
+    public static bool CanCancel(MedicalRequestStage stage) =>
+        stage is MedicalRequestStage.PendingApproval or MedicalRequestStage.Approved or MedicalRequestStage.Scheduled;
+
+    /// <summary>
+    /// Cancels the request (medical-request-actions.md, C4): Pending Approval, Approved or Scheduled → Cancelled, with
+    /// who, when and the reason code on the request and a history entry holding the note and the idempotency key. The
+    /// clinic slot is released because a cancelled request no longer holds one (<see cref="HoldsSlot"/>). The
+    /// application has already checked the permission, the reason and the version; these checks make an invalid
+    /// cancellation impossible even if it didn't.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The request is a draft, or past the stages that can be cancelled.</exception>
+    /// <exception cref="ArgumentException">A detail is missing or malformed, or the note is too long.</exception>
+    public void Cancel(RequestCancellation cancellation)
+    {
+        if (!CanCancel(Stage))
+        {
+            throw new InvalidOperationException($"Request {RequestNumber} is {Stage}; only a request waiting for approval, approved or scheduled can be cancelled.");
+        }
+
+        if (cancellation.CancelledBy <= 0 || cancellation.IdempotencyKey == Guid.Empty)
+        {
+            throw new ArgumentException("The cancellation needs who made it and an idempotency key.", nameof(cancellation));
+        }
+
+        if (!IsReasonCode(cancellation.ReasonCode, CancelReason.CodeMaxLength))
+        {
+            throw new ArgumentException("The cancellation needs a valid reason code.", nameof(cancellation));
+        }
+
+        var note = MedicalRequestText.Normalize(cancellation.Note);
+        if (cancellation.ReasonCode == CancelReason.OtherCode && note is null)
+        {
+            throw new ArgumentException("A cancellation for another reason needs a note.", nameof(cancellation));
+        }
+
+        TransitionTo(MedicalRequestStage.Cancelled, cancellation.CancelledAt, cancellation.CancelledBy, note, cancellation.IdempotencyKey);
+        CancelledAt = cancellation.CancelledAt;
+        CancelledBy = cancellation.CancelledBy;
+        CancelReasonCode = cancellation.ReasonCode;
+    }
+
+    /// <summary>
+    /// Changes the details that don't decide the rest of the request (medical-request-actions.md, E3) while it waits
+    /// for approval, by its creator: priority, target date, requesting unit, deployment and remarks. The stage, number
+    /// and submission stay. Returns the changed fields' names (empty when nothing changed, and then nothing is
+    /// written); otherwise one <see cref="MedicalRequestDetailEdit"/> row is added. The application has already
+    /// checked the unit and deployment against the client's data.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The request isn't waiting for approval, or the editor didn't create it.</exception>
+    /// <exception cref="ArgumentException">A detail is missing, unknown, too long or in the past.</exception>
+    public IReadOnlyList<string> EditDetails(RequestDetailsEdit edit, DateOnly clientToday)
+    {
+        if (Stage != MedicalRequestStage.PendingApproval)
+        {
+            throw new InvalidOperationException($"Request {RequestNumber} is {Stage}; only a request waiting for approval can be edited.");
+        }
+
+        if (edit.EditedBy <= 0 || edit.IdempotencyKey == Guid.Empty)
+        {
+            throw new ArgumentException("The edit needs who made it and an idempotency key.", nameof(edit));
+        }
+
+        if (CreatedBy != edit.EditedBy)
+        {
+            throw new InvalidOperationException($"Request {RequestNumber} can be edited only by the person who created it.");
+        }
+
+        var remarks = MedicalRequestText.Normalize(edit.Remarks);
+        if (!Enum.IsDefined(edit.Priority) || edit.RequestingUnitId <= 0 || edit.DeploymentId <= 0 || remarks?.Length > RemarksMaxLength)
+        {
+            throw new ArgumentException("A detail is missing, unknown or too long.", nameof(edit));
+        }
+
+        if (edit.TargetCompletionDate < clientToday)
+        {
+            throw new ArgumentException("The target completion date is in the past.", nameof(edit));
+        }
+
+        var changed = new List<string>(5);
+        if (Priority != edit.Priority) changed.Add(MedicalRequestDetailEdit.Priority);
+        if (TargetCompletionDate != edit.TargetCompletionDate) changed.Add(MedicalRequestDetailEdit.TargetCompletionDate);
+        if (RequestingUnitId != edit.RequestingUnitId) changed.Add(MedicalRequestDetailEdit.RequestingUnitId);
+        if (DeploymentId != edit.DeploymentId) changed.Add(MedicalRequestDetailEdit.DeploymentId);
+        if (Remarks != remarks) changed.Add(MedicalRequestDetailEdit.Remarks);
+        if (changed.Count == 0)
+        {
+            return changed;
+        }
+
+        Priority = edit.Priority;
+        TargetCompletionDate = edit.TargetCompletionDate;
+        RequestingUnitId = edit.RequestingUnitId;
+        DeploymentId = edit.DeploymentId;
+        Remarks = remarks;
+        DetailEdits.Add(new MedicalRequestDetailEdit
+        {
+            ClientId = ClientId,
+            MedicalRequestId = Id,
+            ChangedFields = string.Join(',', changed),
+            EditedBy = edit.EditedBy,
+            EditedAt = edit.EditedAt,
+            IdempotencyKey = edit.IdempotencyKey,
+        });
+        return changed;
     }
 
     /// <summary>Whether the clinic's schedule was confirmed with <see cref="ConfirmSchedule"/> (S10).</summary>
@@ -947,6 +1065,10 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
         };
     }
 
+    /// <summary>A lookup code as the reason tables' check constraints allow: lower-case letters, digits and hyphens.</summary>
+    private static bool IsReasonCode(string? code, int maxLength) =>
+        !string.IsNullOrEmpty(code) && code.Length <= maxLength && code.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-');
+
     private void Decide(MedicalRequestStage to, int by, DateTimeOffset at, string? note, Guid idempotencyKey)
     {
         if (Stage != MedicalRequestStage.PendingApproval)
@@ -1036,6 +1158,20 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
         Remarks = remarks;
     }
 }
+
+/// <summary>A cancellation (medical-request-actions.md, C3): who, when, a <see cref="CancelReason"/> code and an optional note.</summary>
+public sealed record RequestCancellation(int CancelledBy, DateTimeOffset CancelledAt, string ReasonCode, string? Note, Guid IdempotencyKey);
+
+/// <summary>The details an edit sets (E3), already checked against the client's data. All five are sent; unchanged ones are kept.</summary>
+public sealed record RequestDetailsEdit(
+    int EditedBy,
+    DateTimeOffset EditedAt,
+    MedicalRequestPriority Priority,
+    DateOnly TargetCompletionDate,
+    int RequestingUnitId,
+    int? DeploymentId,
+    string? Remarks,
+    Guid IdempotencyKey);
 
 /// <summary>The Step 1 details of a draft, already validated against the client's data.</summary>
 /// <param name="ReportingType">The chosen purpose's <see cref="MedicalRequestPurpose.ReportingType"/>.</param>

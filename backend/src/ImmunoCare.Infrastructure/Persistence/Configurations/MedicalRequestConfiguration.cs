@@ -75,6 +75,13 @@ internal sealed class MedicalRequestConfiguration : IEntityTypeConfiguration<Med
         builder.Property(r => r.ClosingNote).HasMaxLength(FinalizationRules.ClosingNoteMaxLength);
         builder.Property(r => r.DispositionCode).HasMaxLength(DispositionReason.CodeMaxLength);
 
+        // Cancel and Edit (medical-request-actions.md): the cancellation's reason, and the edits' history.
+        builder.Property(r => r.CancelReasonCode).HasMaxLength(CancelReason.CodeMaxLength);
+        builder.HasMany(r => r.DetailEdits).WithOne()
+            .HasForeignKey(e => new { e.ClientId, e.MedicalRequestId })
+            .HasPrincipalKey(r => new { r.ClientId, r.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+
         // PostgreSQL's xmin system column: changes on every update, so a stale save is detected.
         builder.Property(r => r.Version).IsRowVersion();
 
@@ -107,6 +114,13 @@ internal sealed class MedicalRequestConfiguration : IEntityTypeConfiguration<Med
         {
             t.HasCheckConstraint("CK_MedicalRequests_CompletedAt", "(\"Stage\" = 'Completed') = (\"CompletedAt\" IS NOT NULL)");
             t.HasCheckConstraint("CK_MedicalRequests_CompletedAfterRequested", "\"CompletedAt\" IS NULL OR \"CompletedAt\" >= \"RequestedAt\"");
+            // C4: who, when and why together, and only on a cancelled request. A Cancelled request without them is
+            // allowed, for a draft discarded later (medical-request-actions.md, section 5).
+            t.HasCheckConstraint(
+                "CK_MedicalRequests_Cancellation",
+                "(\"CancelledAt\" IS NULL) = (\"CancelledBy\" IS NULL) "
+                + "AND (\"CancelledAt\" IS NULL) = (\"CancelReasonCode\" IS NULL) "
+                + "AND (\"CancelledAt\" IS NULL OR \"Stage\" = 'Cancelled')");
             t.HasCheckConstraint("CK_MedicalRequests_RequestedAt", "(\"Stage\" = 'Draft') = (\"RequestedAt\" IS NULL)");
             t.HasCheckConstraint("CK_MedicalRequests_RequestTypeOtherText", "(\"RequestType\" = 'Other') = (\"RequestTypeOtherText\" IS NOT NULL)");
             t.HasCheckConstraint("CK_MedicalRequests_RequestNumber", "\"RequestNumber\" ~ '^MR-[0-9]{4}-[0-9]{6,12}$'");

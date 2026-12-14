@@ -65,6 +65,8 @@ const RECORD_LABELS: Record<string, string> = {
   Clinics: 'Clinic',
   MedicalRequests: 'Medical request',
   MedicalRequestAttachments: 'Medical request attachment',
+  MedicalRequestDetailEdits: 'Medical request edit',
+  CancelReasons: 'Cancel reason',
   Appointments: 'Appointment',
   MedicalCases: 'Medical case',
   MedicalCertificates: 'Medical certificate',

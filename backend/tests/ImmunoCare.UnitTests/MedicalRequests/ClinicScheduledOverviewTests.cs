@@ -207,11 +207,11 @@ public sealed class ClinicScheduledOverviewTests
     private static RequestSchedulingFacts Facts(bool confirmed = true, int count = 0, bool dayReached = false) => new(confirmed, count, 3, dayReached);
 
     [Theory]
-    [InlineData(MedicalRequestStage.PendingApproval, false, "approve,reject,escalate,cancel")]
-    [InlineData(MedicalRequestStage.Approved, false, "confirmschedule,uploaddocument,escalate,cancel")]
-    [InlineData(MedicalRequestStage.Scheduled, true, "reschedule,uploaddocument,escalate,cancel")]
-    [InlineData(MedicalRequestStage.Scheduled, false, "escalate,cancel")]
-    [InlineData(MedicalRequestStage.InProgress, true, "escalate")]
+    [InlineData(MedicalRequestStage.PendingApproval, false, "approve,reject,cancel")]
+    [InlineData(MedicalRequestStage.Approved, false, "confirmschedule,uploaddocument,cancel")]
+    [InlineData(MedicalRequestStage.Scheduled, true, "reschedule,uploaddocument,cancel")]
+    [InlineData(MedicalRequestStage.Scheduled, false, "cancel")]
+    [InlineData(MedicalRequestStage.InProgress, true, "")]
     [InlineData(MedicalRequestStage.Rejected, false, "")]
     [InlineData(MedicalRequestStage.Cancelled, true, "")]
     public void ASchedulerWhoUploads_GetsTheSchedulingActions_InTheHeadersOrder(MedicalRequestStage stage, bool confirmed, string expected) =>
@@ -219,14 +219,14 @@ public sealed class ClinicScheduledOverviewTests
 
     [Fact]
     public void TheRequester_WhoMaySchedule_GetsTheSameSchedulingActions_ButStillNoEditAfterApproval() =>
-        Assert.Equal("confirmschedule,uploaddocument,escalate,cancel",
+        Assert.Equal("confirmschedule,uploaddocument,cancel",
             ActionNames(RequestActionPolicy.Allowed(MedicalRequestStage.Approved, AsRequesterWhoSchedules, Facts(false))));
 
     [Fact]
     public void WithoutThePermissions_TheSchedulingActionsAreNeverOffered()
     {
-        Assert.Equal("escalate,cancel", ActionNames(RequestActionPolicy.Allowed(MedicalRequestStage.Approved, AsApprover, Facts(false))));
-        Assert.Equal("escalate,cancel", ActionNames(RequestActionPolicy.Allowed(MedicalRequestStage.Scheduled, AsApprover, Facts())));
+        Assert.Equal("cancel", ActionNames(RequestActionPolicy.Allowed(MedicalRequestStage.Approved, AsApprover, Facts(false))));
+        Assert.Equal("cancel", ActionNames(RequestActionPolicy.Allowed(MedicalRequestStage.Scheduled, AsApprover, Facts())));
     }
 
     [Fact]
@@ -262,7 +262,7 @@ public sealed class ClinicScheduledOverviewTests
     {
         var detail = RequestDetailBuilder.Detail(Confirmed(), AsScheduler, Calendar, Now);
 
-        Assert.Equal([RequestAction.Reschedule, RequestAction.UploadDocument, RequestAction.Escalate, RequestAction.Cancel], detail.AllowedActions);
+        Assert.Equal([RequestAction.Reschedule, RequestAction.UploadDocument, RequestAction.Cancel], detail.AllowedActions);
     }
 
     private static string ActionNames(IEnumerable<RequestAction> actions) => string.Join(',', actions.Select(a => a.ToString().ToLowerInvariant()));

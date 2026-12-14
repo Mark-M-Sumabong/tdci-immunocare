@@ -47,6 +47,7 @@ import {
   isRestrictedDocument,
   type ClinicScheduleDetails,
   type DecisionResult,
+  type EditedField,
   type ExaminationAction,
   type ExaminationProgress,
   type RequestAction,
@@ -56,9 +57,11 @@ import {
   type ReadableStageDocument,
   type StageDocumentUploaded,
 } from '../types/requestDetail.ts'
+import { CancelDialog } from './CancelDialog.tsx'
 import { CheckInDialog } from './CheckInDialog.tsx'
 import { ConfirmScheduleDialog } from './ConfirmScheduleDialog.tsx'
 import { DecisionDialog } from './DecisionDialog.tsx'
+import { EditDialog } from './EditDialog.tsx'
 import { FinalizeDialog } from './FinalizeDialog.tsx'
 import { dt, milestoneLabel, remainingText, slaFinalText, slaLabel, slaTone } from './detailText.ts'
 import { OverviewTab } from './OverviewTab.tsx'
@@ -117,13 +120,15 @@ export function RequestDetailPage({ id, tab, from = null, onOpenDraft, onCreateR
   const [examining, setExamining] = useState<ExaminationAction | null>(null)
   const [recording, setRecording] = useState(false)
   const [finalizing, setFinalizing] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
+  const [editing, setEditing] = useState(false)
   // Upload Document opened from the Finalize dialog's checklist: the type to choose, and Finalize opens again after.
   const [uploadFor, setUploadFor] = useState<string | null>(null)
   const [done, setDone] = useState<Done | null>(null)
 
-  // Approve, Reject, the scheduling, the examination and the results actions open their dialogs; Edit, Escalate and
-  // Cancel are still "coming soon". Check In, Update Progress and Record Results need the Overview's schedule,
-  // procedures or documents, so from another tab they open the Overview first and the dialog once it has loaded.
+  // Every action opens its dialog (Escalate is never offered, medical-request-actions.md X1). Check In, Update
+  // Progress and Record Results need the Overview's schedule, procedures or documents, so from another tab they open
+  // the Overview first and the dialog once it has loaded.
   const selectAction = (action: RequestAction) => {
     switch (action) {
       case 'approve':
@@ -149,6 +154,12 @@ export function RequestDetailPage({ id, tab, from = null, onOpenDraft, onCreateR
         }
         setRecording(true)
         break
+      case 'cancel':
+        setCancelling(true)
+        break
+      case 'edit':
+        setEditing(true)
+        break
       case 'finalize':
         // Needs the Overview's Valid Until for the summary, as Record Results needs its documents.
         if (activeTab !== 'overview') {
@@ -171,6 +182,8 @@ export function RequestDetailPage({ id, tab, from = null, onOpenDraft, onCreateR
     setExamining(null)
     setRecording(false)
     setFinalizing(false)
+    setCancelling(false)
+    setEditing(false)
     setUploadFor(null)
     setDone(next)
     reload()
@@ -427,6 +440,31 @@ export function RequestDetailPage({ id, tab, from = null, onOpenDraft, onCreateR
         />
       ) : null}
 
+      {cancelling && detail ? (
+        <CancelDialog
+          requestId={id}
+          requestNumber={detail.requestNumber}
+          status={detail.status}
+          version={detail.version}
+          service={service}
+          onClose={() => setCancelling(false)}
+          onCancelled={() => finish({ kind: 'cancelled' })}
+          onChanged={reload}
+        />
+      ) : null}
+
+      {editing && detail ? (
+        <EditDialog
+          requestId={id}
+          requestNumber={detail.requestNumber}
+          service={service}
+          onClose={() => setEditing(false)}
+          onEdited={(fields) => finish({ kind: 'edited', fields })}
+          onChanged={reload}
+          onCreateRequest={onCreateRequest}
+        />
+      ) : null}
+
       {comingSoon ? (
         <Dialog
           title={dt('actions.comingSoonTitle', { action: dt(`actions.${comingSoon}`) })}
@@ -448,15 +486,22 @@ type SchedulingDialog = Extract<RequestAction, 'confirm-schedule' | 'reschedule'
 
 /** What the last dialog did, for the success banner. */
 type Done =
-  | { kind: 'approved' | 'rejected' | 'confirmed' | 'rescheduled' | 'checkedIn' | 'progressUpdated' | 'resultsRecorded' }
+  | { kind: 'approved' | 'rejected' | 'confirmed' | 'rescheduled' | 'checkedIn' | 'progressUpdated' | 'resultsRecorded' | 'cancelled' }
   | { kind: 'uploaded'; document: StageDocumentUploaded }
   | { kind: 'finalized'; team: string }
+  | { kind: 'edited'; fields: EditedField[] }
 
 function doneText(done: Done, part: 'title' | 'message'): string {
   switch (done.kind) {
     case 'approved':
     case 'rejected':
       return dt(`decision.done.${done.kind}.${part}`)
+    case 'cancelled':
+      return dt(`cancelRequest.done.${part}`)
+    case 'edited':
+      return done.fields.length === 0
+        ? dt(part === 'title' ? 'editRequest.done.unchangedTitle' : 'editRequest.done.unchangedMessage')
+        : dt(`editRequest.done.${part}`, { fields: done.fields.map((field) => dt(`editRequest.fields.${field}`)).join(', ') })
     case 'uploaded':
       return dt(`scheduling.done.uploaded.${part}`, { name: done.document.fileName })
     case 'finalized':
@@ -535,7 +580,7 @@ const ACTION_ICONS: Record<RequestAction, typeof Pencil> = {
  * The viewer's allowed actions, in a fixed order (section 9.2, A4). Approve, Reject, Confirm Schedule, Check In,
  * Reschedule, Update Progress and Upload Document open their dialogs.
  * Record Results & Clearance and Finalize & Release open their dialogs too.
- * TODO(actions): Edit, Escalate and Cancel open "coming soon" until their flows are built.
+ * Cancel and Edit open theirs (medical-request-actions.md).
  */
 function HeaderActions({ actions, onSelect }: { actions: RequestAction[]; onSelect: (action: RequestAction) => void }) {
   const ordered = REQUEST_ACTION_ORDER.filter((action) => actions.includes(action))
