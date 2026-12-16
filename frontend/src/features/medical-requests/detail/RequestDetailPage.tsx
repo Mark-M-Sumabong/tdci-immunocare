@@ -34,7 +34,6 @@ import { EntitySummaryStrip, InitialsAvatar, type SummaryItem } from '../../../c
 import { PageHeader } from '../../../components/layout/PageHeader.tsx'
 import { HorizontalWorkflowTracker, type WorkflowStep } from '../../../components/navigation/HorizontalWorkflowTracker.tsx'
 import { RoutedTabs } from '../../../components/navigation/RoutedTabs.tsx'
-import { features } from '../../../config/features.ts'
 import { appPaths, navigate, type RequestOrigin } from '../../../routes/appRoute.ts'
 import { listAddress } from '../../../routes/listReturn.ts'
 import { formatDate, formatMoment } from '../create/format.ts'
@@ -65,11 +64,12 @@ import { EditDialog } from './EditDialog.tsx'
 import { FinalizeDialog } from './FinalizeDialog.tsx'
 import { dt, milestoneLabel, remainingText, slaFinalText, slaLabel, slaTone } from './detailText.ts'
 import { OverviewTab } from './OverviewTab.tsx'
+import { RequestDetailsTab } from './RequestDetailsTab.tsx'
 import { RecordResultsDialog } from './RecordResultsDialog.tsx'
 import { RescheduleDialog } from './RescheduleDialog.tsx'
 import { UpdateProgressDialog } from './UpdateProgressDialog.tsx'
 import { UploadDocumentDialog } from './UploadDocumentDialog.tsx'
-import { useRequestFrame, useRequestOverview } from './useRequestDetail.ts'
+import { useRequestDetailsTab, useRequestFrame, useRequestOverview } from './useRequestDetail.ts'
 import './RequestDetailPage.css'
 
 type RequestDetailPageProps = {
@@ -89,7 +89,7 @@ type RequestDetailPageProps = {
 /**
  * `/medical-requests/{id}[/{tab}]`: the Request Full Details page (docs/architecture/medical-request-detail.md).
  * The frame (header, summary, tracker, tabs) loads once per page load, since each load is access-logged; switching
- * tabs only changes the address. Only the Overview tab has content so far.
+ * tabs only changes the address. Overview and Request Details have content so far.
  */
 export function RequestDetailPage({ id, tab, from = null, onOpenDraft, onCreateRequest, service = apiRequestDetailService }: RequestDetailPageProps) {
   const frame = useRequestFrame(id, service)
@@ -114,6 +114,7 @@ export function RequestDetailPage({ id, tab, from = null, onOpenDraft, onCreateR
   }, [draftId, onOpenDraft])
 
   const overview = useRequestOverview(id, detail !== null && activeTab === 'overview', service)
+  const requestDetails = useRequestDetailsTab(id, detail !== null && activeTab === 'request-details', service)
   const [comingSoon, setComingSoon] = useState<RequestAction | null>(null)
   const [deciding, setDeciding] = useState<RequestDecision | null>(null)
   const [scheduling, setScheduling] = useState<SchedulingDialog | null>(null)
@@ -298,6 +299,16 @@ export function RequestDetailPage({ id, tab, from = null, onOpenDraft, onCreateR
               onAction={selectAction}
               onCreateRequest={onCreateRequest}
             />
+          ) : activeTab === 'request-details' ? (
+            <RequestDetailsTab
+              requestId={id}
+              state={requestDetails.state}
+              onRetry={requestDetails.retry}
+              service={service}
+              actions={detail.allowedActions}
+              onAction={selectAction}
+              onCreateRequest={onCreateRequest}
+            />
           ) : (
             <Panel title={dt(`tabs.${activeTab}`)}>
               <p className="request-detail__coming-soon">{dt('tabs.comingSoon')}</p>
@@ -313,12 +324,24 @@ export function RequestDetailPage({ id, tab, from = null, onOpenDraft, onCreateR
         </button>
         {detail ? (
           <div className="request-detail__footer-actions">
-            {/* TODO(pdf): the server-side summary PDF (decision 6); hidden until a PDF library is approved. */}
-            {features.requestSummaryPdf ? (
-              <button type="button" className="button" disabled>
-                <Download size={16} aria-hidden="true" />
-                {dt('footer.downloadSummary')}
-              </button>
+            {/* Q7 (medical-request-details-tab.md): the Request Details tab is the request's summary, saved as a PDF
+                through the browser's print dialog. A server-side PDF stays postponed (decision 6). */}
+            {activeTab === 'request-details' ? (
+              <>
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => window.print()}
+                  title={dt('footer.downloadSummaryHint')}
+                  aria-describedby="request-detail-summary-hint"
+                >
+                  <Download size={16} aria-hidden="true" />
+                  {dt('footer.downloadSummary')}
+                </button>
+                <span id="request-detail-summary-hint" className="visually-hidden">
+                  {dt('footer.downloadSummaryHint')}
+                </span>
+              </>
             ) : null}
             <button type="button" className="button button--primary" onClick={() => window.print()}>
               <Printer size={16} aria-hidden="true" />

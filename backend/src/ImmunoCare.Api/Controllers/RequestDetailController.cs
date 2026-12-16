@@ -84,6 +84,29 @@ public sealed class RequestDetailController(IRequestDetails details, IRequestVie
     }
 
     /// <summary>
+    /// The Request Details tab (medical-request-details-tab.md, section 3.1). Logged as the Overview is: unless this
+    /// user viewed the request in the last 30 minutes (decision 7). It has no clinical results, so nothing more is logged.
+    /// </summary>
+    [HttpGet("{id:int}/request-details")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<RequestDetailsTabView>> RequestDetails(int id, CancellationToken cancellationToken)
+    {
+        var tab = await details.GetRequestDetailsAsync(id, cancellationToken);
+        if (tab is null)
+        {
+            return RequestNotFound();
+        }
+
+        if (!await viewHistory.ViewedRecentlyAsync(id, ViewAuditWindow, cancellationToken))
+        {
+            await RecordViewAsync(id, tab.CrewMemberId, "request-details", cancellationToken);
+        }
+
+        return Ok(tab);
+    }
+
+    /// <summary>
     /// An initial document's file (section 3.3), <c>inline</c> (the default) or as an <c>attachment</c>. Always logged
     /// first, never with the file name; if logging fails, nothing is served.
     /// </summary>

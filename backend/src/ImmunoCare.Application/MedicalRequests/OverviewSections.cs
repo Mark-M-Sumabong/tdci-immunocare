@@ -431,13 +431,7 @@ public static class OverviewBuilder
                 .Where(d => d.Stage == DocumentStage.RequestCreation && ClinicalAccess.CanRead(d.Sensitivity, facts.Viewer))
                 .Select(d => new InitialDocumentView(d.Id, d.FileName, d.DocumentType, d.ContentType, d.SizeBytes))
                 .ToList()),
-            OverviewSectionTypes.NextAction => NextActionResolver.Resolve(
-                data.Stage, facts.Viewer, facts.ApproverRoles, data.AppointmentDate, data.ClinicName,
-                data.Confirmation is null ? null : new ConfirmedScheduleFacts(data.Purpose.Name, StartTime(data)),
-                data.Examination is { } examination ? new ExaminationProgressFacts(examination.ProceduresFinished, examination.ProceduresToUpdate) : null,
-                RequestDetailBuilder.Scheduling(data, facts.Now, facts.MaxReschedules),
-                data.Results?.Clearance,
-                FinalOutcome(facts)),
+            OverviewSectionTypes.NextAction => NextAction(facts),
             OverviewSectionTypes.ApprovalDetails => ApprovalDetails(facts),
             OverviewSectionTypes.RequestedSchedule => RequestedSchedule(data),
             OverviewSectionTypes.SlaTurnaround => SlaTurnaround(sla, layout),
@@ -452,6 +446,19 @@ public static class OverviewBuilder
             OverviewSectionTypes.FinalDetails => FinalDetails(facts),
             _ => throw new InvalidOperationException($"No builder for the Overview section '{type}'."),
         };
+    }
+
+    /// <summary>The Next Action card, shared with the Request Details tab (medical-request-details-tab.md, Q9).</summary>
+    public static NextActionView NextAction(OverviewFacts facts)
+    {
+        var data = facts.Data;
+        return NextActionResolver.Resolve(
+            data.Stage, facts.Viewer, facts.ApproverRoles, data.AppointmentDate, data.ClinicName,
+            data.Confirmation is null ? null : new ConfirmedScheduleFacts(data.Purpose.Name, StartTime(data)),
+            data.Examination is { } examination ? new ExaminationProgressFacts(examination.ProceduresFinished, examination.ProceduresToUpdate) : null,
+            RequestDetailBuilder.Scheduling(data, facts.Now, facts.MaxReschedules),
+            data.Results?.Clearance,
+            FinalOutcome(facts));
     }
 
     /// <summary>The variance fields only in the final layout (F7); the other layouts answer as before.</summary>
@@ -610,7 +617,8 @@ public static class OverviewBuilder
         return months > 0 && released.AddMonths(months) == until ? months : null;
     }
 
-    private static string? StartTime(RequestDetailData data) => data.Schedule?.StartTime?.ToString("HH:mm", CultureInfo.InvariantCulture);
+    /// <summary>The requested slot's start, <c>HH:mm</c> on the clinic's clock.</summary>
+    public static string? StartTime(RequestDetailData data) => data.Schedule?.StartTime?.ToString("HH:mm", CultureInfo.InvariantCulture);
 
     private static RequestedScheduleView RequestedSchedule(RequestDetailData data)
     {

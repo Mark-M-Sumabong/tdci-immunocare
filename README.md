@@ -15,6 +15,7 @@ A React frontend calls an ASP.NET Core API, which stores data in PostgreSQL thro
 | Approvals (the requests waiting for the user's approval that someone else submitted: priority tabs with counts, most urgent and oldest first, search and paging; opened requests lead back to the queue) | [Decisions, contract and verification](docs/architecture/medical-request-approvals.md) |
 | Request Full Details (page shell; status-driven Overview for every stage from Pending Approval to Fit-to-Work / Final; Approve, Reject, Confirm Schedule, Reschedule, Upload Document, Check-in, Update Progress, Record Results and Finalize; the other tabs to follow) | [Decisions, contract and verification](docs/architecture/medical-request-detail.md) |
 | Cancel and Edit Request (cancel from Pending Approval, Approved or Scheduled with a reason; edit five details while Pending Approval; Escalate hidden until notifications exist) | [Decisions, contract and verification](docs/architecture/medical-request-actions.md) |
+| Request Details tab (the request profile, crew and employment, medical requirement, scheduling preference and submitted documents, with the Overview's timeline and Next Action; Download Summary through the browser's print-to-PDF) | [Decisions, contract and verification](docs/architecture/medical-request-details-tab.md) |
 
 ## Technology stack
 

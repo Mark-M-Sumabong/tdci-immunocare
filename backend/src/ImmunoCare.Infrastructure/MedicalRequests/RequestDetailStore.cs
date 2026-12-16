@@ -2,6 +2,7 @@ using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Domain.Deployments;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -163,7 +164,7 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
             .Where(a => a.MedicalRequestId == requestId && a.IncludeInRequest && a.DeletedAt == null)
             .OrderBy(a => a.CreatedAt).ThenBy(a => a.Id)
             .Select(a => new RequestDocumentData(
-                a.Id, a.OriginalFileName, a.DocumentType.Name, a.ContentType, a.SizeBytes, a.CreatedAt, a.Stage, a.DocumentType.Sensitivity))
+                a.Id, a.OriginalFileName, a.DocumentType.Name, a.ContentType, a.SizeBytes, a.CreatedAt, a.Stage, a.DocumentType.Sensitivity, a.CreatedBy))
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<ScheduledProcedureView>> ProceduresAsync(int requestId, CancellationToken cancellationToken) =>
@@ -220,6 +221,36 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
             .Distinct()
             .OrderBy(name => name)
             .ToListAsync(cancellationToken);
+
+    /// <summary>
+    /// The Request Details tab's extras (medical-request-details-tab.md, section 3.1): the client's name, the remarks,
+    /// the deployment's position and status, and the package's components without deliverables (Q5), in order.
+    /// </summary>
+    public async Task<RequestDetailsExtras> RequestDetailsExtrasAsync(int requestId, CancellationToken cancellationToken)
+    {
+        var row = await db.MedicalRequests.AsNoTracking()
+            .Where(r => r.Id == requestId)
+            .Select(r => new
+            {
+                r.Remarks,
+                r.PackageId,
+                Company = db.Clients.Where(c => c.Id == r.ClientId).Select(c => c.Name).SingleOrDefault(),
+                Deployment = db.CrewDeployments
+                    .Where(d => d.Id == r.DeploymentId)
+                    .Select(d => new { d.Position, Status = (DeploymentStatus?)d.Status })
+                    .SingleOrDefault(),
+            })
+            .SingleAsync(cancellationToken);
+
+        IReadOnlyList<RequestComponentView> components = row.PackageId is { } packageId
+            ? await db.MedicalPackageInclusions.AsNoTracking()
+                .Where(i => i.PackageId == packageId && i.Kind != ProcedureKind.Deliverable)
+                .OrderBy(i => i.SortOrder).ThenBy(i => i.Id)
+                .Select(i => new RequestComponentView(i.Name, i.IsConditional))
+                .ToListAsync(cancellationToken)
+            : [];
+        return new RequestDetailsExtras(row.Company ?? string.Empty, row.Remarks, row.Deployment?.Position, row.Deployment?.Status, components);
+    }
 }
 
 /// <summary>The current client's working calendar: its time zone and all its holidays (a few rows a year).</summary>

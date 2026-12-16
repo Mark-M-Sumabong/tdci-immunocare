@@ -12,6 +12,7 @@ import type {
   ProgressInput,
   RequestDocumentType,
   RequestFrame,
+  RequestDetailsTab,
   RequestOverview,
   RescheduleInput,
   ResultOptions,
@@ -33,6 +34,8 @@ export interface RequestDetailService {
   frame(id: number, signal?: AbortSignal): Promise<RequestFrame>
   /** The Overview tab. Call it after the frame, so the frame's access-log entry exists first. */
   overview(id: number, signal?: AbortSignal): Promise<RequestOverview>
+  /** The Request Details tab (medical-request-details-tab.md, section 3.1). */
+  requestDetails(id: number, signal?: AbortSignal): Promise<RequestDetailsTab>
   /** A document included at submission. Every call is audited as a view or a download. */
   documentContent(id: number, attachmentId: number, disposition: ContentDisposition, signal?: AbortSignal): Promise<Blob>
   /**
@@ -130,6 +133,7 @@ export interface RequestDetailService {
 export const apiRequestDetailService: RequestDetailService = {
   frame: (id, signal) => requestJson<RequestFrame>(`/${id}`, { signal }),
   overview: (id, signal) => requestJson<RequestOverview>(`/${id}/overview`, { signal }),
+  requestDetails: (id, signal) => requestJson<RequestDetailsTab>(`/${id}/request-details`, { signal }),
   documentContent: (id, attachmentId, disposition, signal) =>
     requestBlob(`/${id}/documents/${attachmentId}/content`, { query: { disposition }, signal, timeoutMs: UPLOAD_TIMEOUT_MS }),
   approve: (id, input, idempotencyKey) =>

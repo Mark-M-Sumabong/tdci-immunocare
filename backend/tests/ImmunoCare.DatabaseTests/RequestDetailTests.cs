@@ -4,6 +4,7 @@ using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Authentication;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Domain.Deployments;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -198,6 +199,60 @@ public sealed class RequestDetailTests(TestDatabase database) : IAsyncLifetime
         Assert.Contains(documents, d => d.DocumentType == "Crew Information Sheet");
 
         Assert.Equal("DB Test", (await store.UserNamesAsync([database.DemoUserId, -1], CancellationToken.None))[database.DemoUserId]);
+    }
+
+    // ---- The Request Details tab (medical-request-details-tab.md, Module 2) ----
+
+    [DatabaseFact]
+    public async Task TheRequestDetailsExtras_AreTheCompanyRemarksDeploymentAndPackageComponents_AndTheUploaderIsRead()
+    {
+        var id = await SubmittedRequestAsync(Tuesday(5), "09:30");
+        var demo = database.DemoClientId;
+        var company = await database.ScalarAsync<string>($"""SELECT "Name" FROM "Clients" WHERE "Id" = {demo}""");
+        var expected = new List<RequestComponentView>();
+        await using (var connection = new NpgsqlConnection(database.OwnerConnectionString))
+        {
+            await connection.OpenAsync();
+            await using var command = new NpgsqlCommand(
+                $"""
+                SELECT "Name", "IsConditional" FROM "MedicalPackageInclusions"
+                WHERE "PackageId" = {pemePackageId} AND "Kind" <> 'Deliverable' ORDER BY "SortOrder", "Id"
+                """, connection);
+            await using var reader = await command.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                expected.Add(new RequestComponentView(reader.GetString(0), reader.GetBoolean(1)));
+            }
+        }
+
+        RequestDetailsExtras before;
+        await using (var scope = Demo())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<IRequestDetailStore>();
+            before = await store.RequestDetailsExtrasAsync(id, CancellationToken.None);
+            var documents = await store.IncludedAttachmentsAsync(id, CancellationToken.None);
+            Assert.All(documents, d => Assert.Equal(database.DemoUserId, d.UploadedBy));
+        }
+
+        Assert.Equal(company, before.Company);
+        Assert.Null(before.Remarks);
+        Assert.Equal((null, null), (before.DeploymentPosition, before.DeploymentStatus));
+        Assert.NotEmpty(expected);
+        Assert.Equal(expected, before.PackageComponents);
+
+        // A planned deployment of another crew member, with that crew member, and remarks.
+        var deploymentId = await database.ScalarAsync<int>($"""SELECT min("Id") FROM "CrewDeployments" WHERE "ClientId" = {demo} AND "Status" = 'Planned'""");
+        var deployedCrewId = await database.ScalarAsync<int>($"""SELECT "CrewMemberId" FROM "CrewDeployments" WHERE "Id" = {deploymentId}""");
+        var position = await database.ScalarAsync<string>($"""SELECT "Position" FROM "CrewDeployments" WHERE "Id" = {deploymentId}""");
+        Assert.Null(await TestDatabase.TryExecuteAsync(database.OwnerConnectionString,
+            $"""UPDATE "MedicalRequests" SET "CrewMemberId" = {deployedCrewId}, "DeploymentId" = {deploymentId}, "Remarks" = 'Bring the previous PEME.' WHERE "Id" = {id}"""));
+
+        await using (var scope = Demo())
+        {
+            var after = await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>().RequestDetailsExtrasAsync(id, CancellationToken.None);
+            Assert.Equal(("Bring the previous PEME.", position, (DeploymentStatus?)DeploymentStatus.Planned),
+                (after.Remarks, after.DeploymentPosition, after.DeploymentStatus));
+        }
     }
 
     [DatabaseFact]

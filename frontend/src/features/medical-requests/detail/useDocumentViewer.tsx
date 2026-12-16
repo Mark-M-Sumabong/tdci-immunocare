@@ -5,13 +5,16 @@ import type { RequestDetailService } from '../services/requestDetailService.ts'
 import type { ContentDisposition, InitialDocument } from '../types/requestDetail.ts'
 import { dt } from './detailText.ts'
 
-type Preview = { document: InitialDocument; state: FilePreviewState }
+/** What View and Download need of a document: its id, name and type. */
+export type ViewableDocument = Pick<InitialDocument, 'id' | 'fileName' | 'contentType'>
+
+type Preview = { document: ViewableDocument; state: FilePreviewState }
 
 export type DocumentViewer = {
   /** Shows the file in the preview dialog (audited as a view). */
-  view: (document: InitialDocument) => void
+  view: (document: ViewableDocument) => void
   /** Downloads the file (audited as a download). */
-  download: (document: InitialDocument) => Promise<void>
+  download: (document: ViewableDocument) => Promise<void>
   /** Why the last download failed; null otherwise. */
   downloadError: string | null
   /** The preview dialog while open; render it anywhere in the card. */
@@ -48,13 +51,13 @@ export function useDocumentViewer(requestId: number, service: RequestDetailServi
     [],
   )
 
-  const fetchFile = async (document: InitialDocument, disposition: ContentDisposition, signal?: AbortSignal) => {
+  const fetchFile = async (document: ViewableDocument, disposition: ContentDisposition, signal?: AbortSignal) => {
     const blob = await service.documentContent(requestId, document.id, disposition, signal)
     // Typed as the API detected it at upload, so the browser shows a PDF as a PDF.
     return new Blob([blob], { type: document.contentType })
   }
 
-  const view = (document: InitialDocument) => {
+  const view = (document: ViewableDocument) => {
     releasePreview()
     const controller = new AbortController()
     previewRequest.current = controller
@@ -80,7 +83,7 @@ export function useDocumentViewer(requestId: number, service: RequestDetailServi
     setPreview(null)
   }
 
-  const download = async (document: InitialDocument) => {
+  const download = async (document: ViewableDocument) => {
     setDownloadError(null)
     try {
       // Fetched again as a download, so the access log records a download, not a view.

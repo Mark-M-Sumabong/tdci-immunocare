@@ -91,7 +91,7 @@ There are three levels. The server applies them: restricted data is left out of 
 Document types carry their level (`DocumentSensitivity`: Standard, Clinical or Clearance).
 
 What gets audited:
-- every page load: `medical-request.viewed`;
+- every page load: `medical-request.viewed`. A tab endpoint (Overview, Request Details) writes one only if this user has none for the request in the last 30 minutes;
 - every page of the My Requests list: `medical-requests.listed`, with the crew members shown and never the search text;
 - every overview that returned clinical data: `medical-request.clinical-results-read`;
 - every attempt to read a clinical document without access: `medical-request.clinical-document-refused`;
@@ -138,6 +138,14 @@ Finalize also writes the crew member's current clearance to `CrewMedicalClearanc
 
 A request without its stage's record keeps the PendingApproval layout. Examples are an older Completed request with no finalization, or a Scheduled request with no confirmation. This keeps data created before a stage existed readable.
 
+### The Request Details tab
+
+`GET /api/medical-requests/{id}/request-details` (medical-request-details-tab.md) has one layout for every status:
+- **five panels:** request profile, crew and employment, medical requirement, scheduling preference with the remarks, and the documents attached at submission with a submission summary;
+- **the Overview's own timeline and Next Action.**
+
+It carries Standard data only: required components are names, never their status, and a clinical document the viewer can't read keeps only its type and date. Download Summary (PDF) prints this tab through the browser.
+
 ### How to add a stage layout
 
 Backend (`backend/src/ImmunoCare.Application/MedicalRequests/`):
@@ -174,6 +182,7 @@ The feature's open TODOs are listed in the final report of Fit-to-Work / Final (
 - Escalate, hidden until notifications exist (medical-request-actions.md, X1);
 - `TODO(reopen)`;
 - a results correction screen;
-- PDF generation;
+- PDF generation (a server-side summary PDF; the Request Details tab prints to PDF through the browser);
 - field encryption, antivirus scanning and retention;
-- the remaining tabs, the Approvals queue and My Requests.
+- the remaining tabs (Documents, Process Tracking, SLA & Performance, Cost & Coverage, Notes & Communication, Audit Trail);
+- crew master data (nationality, department, employment type, contract duration), hidden on the Request Details tab until a source exists (Q1).

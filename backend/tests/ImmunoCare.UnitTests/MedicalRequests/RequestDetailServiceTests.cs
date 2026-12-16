@@ -149,6 +149,7 @@ public sealed class RequestDetailServiceTests
         Assert.Null(outcome.Detail);
         Assert.Equal(new DraftReferenceView(1924, MedicalRequestStage.Draft, "MR-2026-000231"), outcome.Draft);
         Assert.Null(await service.GetOverviewAsync(1924, CancellationToken.None));
+        Assert.Null(await service.GetRequestDetailsAsync(1924, CancellationToken.None));
     }
 
     [Fact]
@@ -158,6 +159,29 @@ public sealed class RequestDetailServiceTests
 
         Assert.Null(await service.GetAsync(1924, CancellationToken.None));
         Assert.Null(await service.GetOverviewAsync(1924, CancellationToken.None));
+        Assert.Null(await service.GetRequestDetailsAsync(1924, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task TheRequestDetailsTab_NamesTheSubmitterAndUploader_AndUsesTheStoresExtras()
+    {
+        var store = new FakeStore(Data())
+        {
+            Extras = new RequestDetailsExtras("Demo Maritime Services", "Bring the previous PEME.", "Oiler", null, []),
+        };
+        var service = new RequestDetailService(
+            store, new FakeCalendars(), new FakeUser(MedicalOfficer), new FakePermissions(Permissions.MedicalRequestsApprove),
+            new FakeStorage(), new SchedulingSettings(), TimeProvider.System);
+
+        var tab = (await service.GetRequestDetailsAsync(1924, CancellationToken.None))!;
+
+        Assert.Equal(new SubmissionSummaryView("Ana Reyes", Submitted, 1), tab.Submission);
+        Assert.Equal("Ana Reyes", tab.Documents.Single().UploadedBy);
+        Assert.Equal(("Oiler", "Demo Maritime Services"), (tab.Crew.Position, tab.Crew.Company));
+        Assert.Equal("Bring the previous PEME.", tab.Scheduling.Remarks);
+        Assert.Equal(NextActionResolver.ApprovalRequired, tab.NextAction.Key);
+        Assert.True(tab.NextAction.YourTurn);
+        Assert.Equal(458, tab.CrewMemberId);
     }
 
     [Fact]
@@ -324,7 +348,7 @@ public sealed class RequestDetailServiceTests
         }
 
         public Task<IReadOnlyList<RequestDocumentData>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<RequestDocumentData>>([new RequestDocumentData(31, "passport.pdf", "Passport", "application/pdf", 2048, Submitted.AddMinutes(-20))]);
+            Task.FromResult<IReadOnlyList<RequestDocumentData>>([new RequestDocumentData(31, "passport.pdf", "Passport", "application/pdf", 2048, Submitted.AddMinutes(-20), UploadedBy: Requester)]);
 
         public Task<IReadOnlyList<ScheduledProcedureView>> ProceduresAsync(int requestId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<ScheduledProcedureView>>(Procedures);
@@ -349,6 +373,10 @@ public sealed class RequestDetailServiceTests
             RolesAskedFor = userId;
             return Task.FromResult<IReadOnlyList<string>>(["Administrator", "Medical Officer"]);
         }
+
+        public RequestDetailsExtras Extras { get; set; } = new("Demo Maritime Services", null, null, null, []);
+
+        public Task<RequestDetailsExtras> RequestDetailsExtrasAsync(int requestId, CancellationToken cancellationToken) => Task.FromResult(Extras);
     }
 
     private sealed class FakeStorage : IFileStorage

@@ -113,6 +113,7 @@ public sealed record InitialDocumentView(int Id, string FileName, string Documen
 
 /// <summary>An included attachment as the store reads it, with when it was uploaded (section 9, A3) and its stage (S6).</summary>
 /// <param name="Sensitivity">Its document type's (M6): a clinical one is only shown in full with the permission.</param>
+/// <param name="UploadedBy">The user who uploaded it, for the Request Details tab; null when unknown.</param>
 public sealed record RequestDocumentData(
     int Id,
     string FileName,
@@ -121,7 +122,8 @@ public sealed record RequestDocumentData(
     long SizeBytes,
     DateTimeOffset UploadedAt,
     string Stage = DocumentStage.RequestCreation,
-    DocumentSensitivity Sensitivity = DocumentSensitivity.Standard);
+    DocumentSensitivity Sensitivity = DocumentSensitivity.Standard,
+    int? UploadedBy = null);
 
 /// <summary>An included attachment's stored file. The storage key never leaves the server.</summary>
 public sealed record IncludedDocumentFile(
@@ -160,6 +162,9 @@ public interface IRequestDetailStore
 
     /// <summary>The names of the user's own roles in the client that hold <c>medical-requests.approve</c>, Administrator included.</summary>
     Task<IReadOnlyList<string>> UserApproverRolesAsync(int userId, CancellationToken cancellationToken);
+
+    /// <summary>What the Request Details tab needs beyond <see cref="FindAsync"/>. Call only for a request it returned.</summary>
+    Task<RequestDetailsExtras> RequestDetailsExtrasAsync(int requestId, CancellationToken cancellationToken);
 }
 
 /// <summary>The current client's working calendar (time zone and holidays).</summary>
@@ -292,6 +297,9 @@ public interface IRequestDetails
     /// <summary>The Overview tab; null when the viewer can't open the request or it is a draft (404).</summary>
     Task<RequestOverviewView?> GetOverviewAsync(int requestId, CancellationToken cancellationToken);
 
+    /// <summary>The Request Details tab (medical-request-details-tab.md); null when the viewer can't open the request or it is a draft (404).</summary>
+    Task<RequestDetailsTabView?> GetRequestDetailsAsync(int requestId, CancellationToken cancellationToken);
+
     /// <summary>
     /// A document's file (decision 5, S6): an attachment included in a submitted request the viewer can open. Null
     /// otherwise (404). A clinical document without the permission is refused (M6). A draft's files are served by
@@ -342,21 +350,30 @@ public sealed class RequestDetailService(
         IReadOnlyList<ScheduledProcedureView> procedures = OverviewBuilder.NeedsProcedures(layout)
             ? await store.ProceduresAsync(data.Id, cancellationToken)
             : [];
-        var actorIds = data.History.Where(h => h.ChangedBy is not null).Select(h => h.ChangedBy!.Value)
-            .Concat(data.Confirmation?.ConfirmedBy is { } confirmedBy ? [confirmedBy] : [])
-            .Concat(data.Examination?.CheckedInBy is { } checkedInBy ? [checkedInBy] : [])
-            .Concat(data.Results?.RecordedBy is { } recordedBy ? [recordedBy] : [])
-            .Concat(data.Finalization?.FinalizedBy is { } finalizedBy ? [finalizedBy] : [])
-            .Concat(data.Cancellation?.CancelledBy is { } cancelledBy ? [cancelledBy] : [])
-            .Distinct()
-            .ToList();
-        var names = actorIds.Count == 0 ? new Dictionary<int, string>() : await store.UserNamesAsync(actorIds, cancellationToken);
+        var names = await NamesAsync(ActorIds(data), cancellationToken);
         var approverRoles = ApproverRoleNames(await store.ApproverRolesAsync(cancellationToken));
         IReadOnlyList<string> deciderRoles = OverviewBuilder.NeedsDeciderRoles(layout) && OverviewBuilder.Decider(data) is { } decider
             ? await store.UserApproverRolesAsync(decider, cancellationToken)
             : [];
         return OverviewBuilder.Build(new OverviewFacts(
             data, viewer, calendar, clock.GetUtcNow(), documents, names, approverRoles, deciderRoles, procedures, scheduling.MaxReschedules));
+    }
+
+    public async Task<RequestDetailsTabView?> GetRequestDetailsAsync(int requestId, CancellationToken cancellationToken)
+    {
+        if (await FindAsync(requestId, cancellationToken) is not var (data, viewer) || data.Stage == MedicalRequestStage.Draft)
+        {
+            return null;
+        }
+
+        var calendar = await calendars.GetAsync(cancellationToken);
+        var documents = await store.IncludedAttachmentsAsync(data.Id, cancellationToken);
+        var procedures = await store.ProceduresAsync(data.Id, cancellationToken);
+        var extras = await store.RequestDetailsExtrasAsync(data.Id, cancellationToken);
+        var names = await NamesAsync(ActorIds(data).Concat(RequestDetailsTabBuilder.NamedUsers(data, documents)), cancellationToken);
+        var approverRoles = ApproverRoleNames(await store.ApproverRolesAsync(cancellationToken));
+        var shared = new OverviewFacts(data, viewer, calendar, clock.GetUtcNow(), documents, names, approverRoles, [], procedures, scheduling.MaxReschedules);
+        return RequestDetailsTabBuilder.Build(shared, extras);
     }
 
     public async Task<DocumentReadOutcome?> GetDocumentAsync(int requestId, int attachmentId, CancellationToken cancellationToken)
@@ -411,6 +428,21 @@ public sealed class RequestDetailService(
             CanViewClearance: permissions.Has(Permissions.MedicalRequestsViewClearance),
             CanFinalize: permissions.Has(Permissions.MedicalRequestsFinalize));
         return (data, viewer);
+    }
+
+    /// <summary>The users who made a change the Overview and the timeline name.</summary>
+    private static IEnumerable<int> ActorIds(RequestDetailData data) =>
+        data.History.Where(h => h.ChangedBy is not null).Select(h => h.ChangedBy!.Value)
+            .Concat(data.Confirmation?.ConfirmedBy is { } confirmedBy ? [confirmedBy] : [])
+            .Concat(data.Examination?.CheckedInBy is { } checkedInBy ? [checkedInBy] : [])
+            .Concat(data.Results?.RecordedBy is { } recordedBy ? [recordedBy] : [])
+            .Concat(data.Finalization?.FinalizedBy is { } finalizedBy ? [finalizedBy] : [])
+            .Concat(data.Cancellation?.CancelledBy is { } cancelledBy ? [cancelledBy] : []);
+
+    private async Task<IReadOnlyDictionary<int, string>> NamesAsync(IEnumerable<int> userIds, CancellationToken cancellationToken)
+    {
+        var ids = userIds.Distinct().ToList();
+        return ids.Count == 0 ? new Dictionary<int, string>() : await store.UserNamesAsync(ids, cancellationToken);
     }
 
     /// <summary>Administrator holds every permission by definition, so it doesn't name who approves.</summary>

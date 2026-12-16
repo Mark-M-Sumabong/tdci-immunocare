@@ -135,6 +135,8 @@ Only uploaded attachments are listed, with `TODO(request-form-pdf)`. A generated
   - **PDFsharp + MigraDoc** (MIT licence: free for any use; layout written in code).
   - **QuestPDF** (a nicer API, but its Community licence is free only for organisations under USD 1M annual revenue, otherwise a paid licence).
 
+> **Update (2026-12-16):** Download Summary (PDF) now prints the Request Details tab through the browser's print dialog, and `features.requestSummaryPdf` is removed (medical-request-details-tab.md, Q7). A server-side PDF stays postponed.
+
 ### Decision 7: audit once per page load
 
 - `GET /api/medical-requests/{id}` (the page frame) writes `medical-request.viewed`, with the detail `request {id}: detail` and the crew member as subject, before returning (fail closed, as Step 5).

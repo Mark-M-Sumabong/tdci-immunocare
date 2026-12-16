@@ -699,3 +699,57 @@ export type FinalizeProblemCode =
   | 'idempotency-key-reused'
 
 export type { ContentDisposition }
+
+// ---- The Request Details tab (docs/architecture/medical-request-details-tab.md, section 3.1) ----
+
+export type DeploymentStatus = 'Planned' | 'Onboard' | 'Completed' | 'Cancelled'
+
+/** A required component: its name and whether it is done only when required (Q5). Never a status. */
+export type RequestComponent = { name: string; conditional: boolean }
+
+/** Where the components come from (Q5): the package before the clinic confirms, its procedures after. */
+export type ComponentsSource = 'package' | 'procedures' | 'none'
+
+export type SchedulingCalloutKey = 'awaiting-confirmation' | 'confirmed' | 'closed'
+
+/** A document attached at submission; a clinical one the viewer can't read keeps only its type and time (M6). */
+export type SubmittedDocument =
+  | { id: number; fileName: string; documentType: string; contentType: string; uploadedBy: string | null; uploadedAt: string; restricted?: false }
+  | { documentType: string; uploadedBy: null; uploadedAt: string; restricted: true }
+
+export type RequestDetailsTab = {
+  profile: {
+    requestNumber: string
+    requestType: { kind: MedicalRequestKind; otherText: string | null }
+    services: string[]
+    purpose: string
+    status: MedicalRequestStatus
+    requestedAt: string | null
+    requestedBy: string
+    priority: MedicalRequestPriority
+    targetCompletion: TargetCompletion
+    slaStatus: SlaStatus
+  }
+  crew: {
+    displayName: string
+    employeeNumber: string
+    position: string
+    company: string
+    employment: 'Active' | 'Inactive'
+    deployment: { vesselName: string; joiningDate: IsoDate; status: DeploymentStatus | null } | null
+  }
+  requirement: { examinationType: string; services: string[]; components: RequestComponent[]; componentsSource: ComponentsSource }
+  scheduling: {
+    clinic: { name: string; address: string | null; city: string | null } | null
+    date: IsoDate | null
+    /** HH:mm on the clinic's clock. */
+    startTime: string | null
+    timeZoneId: string | null
+    remarks: string | null
+    callout: { key: SchedulingCalloutKey; referenceNumber?: string | null; confirmedAt?: string }
+  }
+  documents: SubmittedDocument[]
+  submission: { submittedBy: string | null; submittedAt: string | null; totalDocuments: number }
+  timeline: OverviewTimelineItem[]
+  nextAction: NextAction
+}

@@ -515,3 +515,124 @@
   font-weight: 700;
   color: var(--navy-800);
 }
+
+/* ---------- The Request Details tab (medical-request-details-tab.md) ---------- */
+.request-details {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.request-details__main,
+.request-details__side {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.request-details__main > *,
+.request-details__side > * {
+  margin: 0;
+  min-width: 0;
+}
+
+/* The two key-value cards read as two columns of rows where there is room. */
+.request-details__two-column .key-value-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24px;
+}
+
+.request-details__stack {
+  display: grid;
+  gap: 12px;
+}
+
+.request-details__subheading {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.request-details__components {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 6px 16px;
+}
+
+.request-details__component {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.request-details__check {
+  flex: none;
+  margin-top: 2px;
+  color: var(--green-600);
+}
+
+.request-details__muted,
+.request-details__note {
+  color: var(--muted);
+}
+
+.request-details__note {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+
+.request-details__remarks {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.request-details__documents-body {
+  display: grid;
+  gap: 12px;
+}
+
+.request-details__submission {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+@media (max-width: 1100px) {
+  .request-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .request-details__two-column .key-value-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A4: the side column goes under the panels; the table keeps its columns without the actions. */
+@media print {
+  .request-details {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .request-details__main,
+  .request-details__side {
+    gap: 10px;
+  }
+
+  .request-details .panel__body,
+  .request-details .action-card__body {
+    padding: 10px 12px;
+  }
+
+  .request-details .panel,
+  .request-details .action-card {
+    break-inside: avoid;
+  }
+}

@@ -1,49 +1,35 @@
 import {
   BadgeCheck,
   CalendarCheck,
-  Check,
   CheckCircle2,
   CircleAlert,
   ClipboardList,
   Download,
   Eye,
-  FileCheck,
-  FilePlus,
   FileText,
   Info,
   ListChecks,
-  Route,
-  Send,
-  Sparkles,
   Timer,
-  UserCheck,
-  X,
   XCircle,
 } from 'lucide-react'
 import { Panel } from '../../../components/Panel.tsx'
 import { InfoCallout } from '../../../components/feedback/InfoCallout.tsx'
 import { DeltaIndicator } from '../../../components/feedback/DeltaIndicator.tsx'
 import { StatusBadge } from '../../../components/feedback/StatusBadge.tsx'
-import { VerticalTimeline, type TimelineState, type VerticalTimelineItem } from '../../../components/feedback/VerticalTimeline.tsx'
 import { FileList, FileRow } from '../../../components/files/FileList.tsx'
 import { formatFileSize } from '../../../components/files/fileSize.ts'
-import { ActionCard } from '../../../components/layout/ActionCard.tsx'
 import { KeyValueCard } from '../../../components/layout/KeyValueCard.tsx'
-import { formatDate, formatMoment, formatTime } from '../create/format.ts'
+import { formatDate, formatTime } from '../create/format.ts'
 import type { RequestDetailService } from '../services/requestDetailService.ts'
 import { isRestrictedDocument } from '../types/requestDetail.ts'
 import type {
   ApprovalDetails,
   CancellationDetails,
-  ClearanceReadiness,
   CreationDetails,
   InformationAtCreation,
   InitialDocument,
   InitiationSummary,
-  NextAction,
   OverviewSection,
-  OverviewTimelineItem,
-  OverviewTimelineState,
   ReadableStageDocument,
   RejectionDetails,
   RequestAction,
@@ -51,13 +37,12 @@ import type {
   RequestOverview,
   SlaTurnaround,
 } from '../types/requestDetail.ts'
-import { readinessLabel, readinessTone, statusLabel } from '../statusConfig.ts'
+import { statusLabel } from '../statusConfig.ts'
 import {
   approverText,
   coverageLabel,
   dt,
   formatDays,
-  milestoneLabel,
   remainingText,
   requestKindLabel,
   slaFinalText,
@@ -69,6 +54,7 @@ import { FinalDetailsCard } from './finalCards.tsx'
 import { PriorityBadge } from '../PriorityBadge.tsx'
 import { ExaminationResultsCard, ResultsClearanceDetailsCard } from './resultsCards.tsx'
 import { ClinicScheduleDetailsCard, ScheduledProceduresCard, StageDocumentsCard } from './scheduledCards.tsx'
+import { Moment, NextActionCard, TimelineCard } from './sharedCards.tsx'
 import { useDocumentViewer } from './useDocumentViewer.tsx'
 import type { LoadState } from './useRequestDetail.ts'
 
@@ -218,10 +204,6 @@ function SectionCard({ section, documents, requestId, service, actions, onAction
   }
 }
 
-function Moment({ at }: { at: string | null }) {
-  return at ? <time dateTime={at}>{formatMoment(at)}</time> : null
-}
-
 /** An instant as a value, or null (so a key-value row shows its placeholder). */
 function moment(at: string | null) {
   return at ? <Moment at={at} /> : null
@@ -276,36 +258,6 @@ function InitiationSummaryCard({ initiation }: { initiation: InitiationSummary }
           ))}
         </ul>
       </div>
-    </Panel>
-  )
-}
-
-const TIMELINE_STATES: Record<OverviewTimelineState, TimelineState> = {
-  completed: 'completed',
-  next: 'current',
-  'after-approval': 'upcoming',
-  pending: 'upcoming',
-  stopped: 'stopped',
-}
-
-function TimelineCard({ timeline }: { timeline: OverviewTimelineItem[] }) {
-  const items: VerticalTimelineItem[] = timeline.map((item) => ({
-    id: item.key,
-    label: milestoneLabel(item.key),
-    state: TIMELINE_STATES[item.state],
-    description: [dt(`overview.timeline.state.${item.state}`), item.by ? dt('overview.timeline.by', { name: item.by }) : null]
-      .filter(Boolean)
-      .join(' · '),
-    time: item.at ? (
-      <Moment at={item.at} />
-    ) : item.expectedOn ? (
-      dt('overview.timeline.expected', { date: formatDate(item.expectedOn) })
-    ) : undefined,
-  }))
-  return (
-    <Panel title={dt('overview.timeline.title')} icon={<Route size={18} aria-hidden="true" />}>
-      {/* The state is written out in each item's description, so no extra screen-reader state text is needed. */}
-      <VerticalTimeline items={items} label={dt('overview.timeline.title')} stateText={{ completed: '', current: '', upcoming: '' }} />
     </Panel>
   )
 }
@@ -399,125 +351,6 @@ function DocumentsCard<T extends InitialDocument>({ requestId, documents, servic
       {viewer.dialog}
     </Panel>
   )
-}
-
-type NextActionCardProps = Pick<OverviewTabProps, 'actions' | 'onAction' | 'onCreateRequest'> & { nextAction: NextAction }
-
-/**
- * What happens next. An approver who may decide gets Approve and Reject here (A6), and someone who may schedule gets
- * Confirm Schedule (S12), as in the page header.
- */
-function NextActionCard({ nextAction, actions, onAction, onCreateRequest }: NextActionCardProps) {
-  const { key, params } = nextAction
-  const item = (part: 'heading' | 'description' | 'link', options?: Record<string, unknown>) => dt(`overview.nextAction.items.${key}.${part}`, options)
-  const scheduled = params.appointmentDate && params.clinicName ? { date: formatDate(params.appointmentDate), clinic: params.clinicName } : null
-  const team = params.receivingTeam ?? ''
-  const description =
-    key === 'onboarding-deployment' || key === 'onboarding-with-restrictions' || key === 'replacement-required' || key === 'request-completed'
-      ? item('description', { team })
-      : key === 'clearance-expired'
-        ? item('description', { date: params.validUntil ? formatDate(params.validUntil) : '' })
-        : key === 'examination-in-progress'
-      ? item('description', { done: params.done ?? 0, total: params.total ?? 0, clinic: params.clinicName ?? '' })
-      : key === 'awaiting-clinician-evaluation'
-        ? item('description')
-        : key === 'proceed-to-examination' && scheduled
-      ? item('description', { ...scheduled, purpose: params.purpose ?? '', time: params.startTime ? formatTime(params.startTime) : '' })
-      : key === 'examination-scheduled' || key === 'awaiting-clinic-scheduling' || key === 'proceed-to-examination'
-        ? scheduled
-          ? item('description', scheduled)
-          : dt('overview.nextAction.scheduleUnknown')
-        : item('description', { approvers: approverText(params.approverRoles) })
-  const tone =
-    key === 'request-rejected' || key === 'not-cleared' || key === 'replacement-required'
-      ? 'danger'
-      : key === 'clearance-expired' || key === 'onboarding-with-restrictions'
-        ? 'warning'
-        : key === 'request-cancelled' || key === 'none' || key === 'results-released' || key === 'request-completed'
-          ? 'info'
-          : 'accent'
-  // The final Next Action shows the readiness it stands for (F11), never more than the key already says.
-  const readiness = FINAL_READINESS[key]
-  // Confirm Schedule only while waiting on the clinic; Update Progress only while tests are open (M8); Record Results
-  // once they are all finished (R10). The header keeps offering Update Progress afterwards, for corrections.
-  const shown = NEXT_ACTION_BUTTONS.filter(
-    (action) =>
-      actions.includes(action) &&
-      (action !== 'confirm-schedule' || key === 'awaiting-clinic-scheduling') &&
-      (action !== 'update-progress' || key === 'examination-in-progress') &&
-      (action !== 'record-results' || key === 'awaiting-clinician-evaluation') &&
-      (action !== 'finalize' || FINALIZE_KEYS.includes(key)),
-  )
-  // Pending Further Evaluation: a follow-up request is made in the wizard, by whoever can create one (R12).
-  // TODO(follow-up-prefill): the wizard only opens drafts, so it starts empty rather than as a Follow-up.
-  // Clearance expired: a new request, also through the wizard (F11).
-  const followUp =
-    (key === 'further-evaluation-required' || key === 'clearance-expired') && nextAction.yourTurn && onCreateRequest ? (
-      <button type="button" className="button button--primary print-hidden" onClick={onCreateRequest}>
-        <FilePlus size={16} aria-hidden="true" />
-        {item('link')}
-      </button>
-    ) : null
-
-  return (
-    <ActionCard
-      title={dt('overview.nextAction.title')}
-      titleIcon={<Sparkles size={18} aria-hidden="true" />}
-      heading={item('heading')}
-      description={
-        <>
-          {readiness ? <StatusBadge label={readinessLabel(readiness)} tone={readinessTone(readiness)} /> : null}
-          <p>{description}</p>
-        </>
-      }
-      tone={tone}
-      actions={
-        shown.length > 0 || followUp ? (
-          <>
-            {followUp}
-            {shown.map((action) => {
-              const Icon = NEXT_ACTION_ICONS[action] ?? CalendarCheck
-              return (
-                <button
-                  key={action}
-                  type="button"
-                  className={`button${action === 'reject' ? ' request-detail__action--danger' : ' button--primary'}`}
-                  onClick={() => onAction(action)}
-                >
-                  <Icon size={16} aria-hidden="true" />
-                  {dt(`actions.${action}`)}
-                </button>
-              )
-            })}
-          </>
-        ) : undefined
-      }
-    />
-  )
-}
-
-/** The actions the Next Action card repeats from the header, in this order. */
-const NEXT_ACTION_BUTTONS: readonly RequestAction[] = ['approve', 'reject', 'confirm-schedule', 'check-in', 'update-progress', 'record-results', 'finalize']
-
-/** The Results & Clearance keys after which the finalizer acts (F11). */
-const FINALIZE_KEYS: readonly NextAction['key'][] = ['proceed-to-fit-to-work', 'review-restrictions', 'not-cleared']
-
-/** The readiness badge of each final key (F11). */
-const FINAL_READINESS: Partial<Record<NextAction['key'], ClearanceReadiness>> = {
-  'onboarding-deployment': 'ready-for-onboarding',
-  'onboarding-with-restrictions': 'ready-with-restrictions',
-  'replacement-required': 'not-ready',
-  'clearance-expired': 'expired',
-}
-
-const NEXT_ACTION_ICONS: Partial<Record<RequestAction, typeof Check>> = {
-  approve: Check,
-  reject: X,
-  'confirm-schedule': CalendarCheck,
-  'check-in': UserCheck,
-  'update-progress': ListChecks,
-  'record-results': FileCheck,
-  finalize: Send,
 }
 
 function ApprovalDetailsCard({ approval }: { approval: ApprovalDetails }) {
