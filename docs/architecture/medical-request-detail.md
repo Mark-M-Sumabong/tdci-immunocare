@@ -2451,3 +2451,112 @@ All need decision 8 visibility (otherwise 404; a clinical document the viewer ca
 ### 14.5 Approve (D4)
 
 `POST /{id}/approve` also answers 409 `documents-not-verified`, with `missing: [{ "documentType": "Request Form (PEME)", "state": "missing" }]`, where `state` is `missing`, `pending-review` or `rejected`. This happens while a Required, or Conditional-that-applies, requirement has no Verified current document. To Be Confirmed doesn't block. It is checked under the row lock after the version (a stale version is answered first); rejecting is never blocked. The Approve dialog lists the `missing` documents with their state and offers the Documents tab.
+
+## 15. The Process Tracking tab (medical-request-process-tracking.md)
+
+The decisions (D1 to D9) and the changes to existing behaviour (C1 to C5) are in medical-request-process-tracking.md. This section is the contract.
+
+### 15.1 Process definition and snapshot
+
+- **`ProcessDefinitions`:** client, purpose (null = the client's default), version, active, `NeedsBusinessReview`.
+- **`ProcessDefinitionSteps`:** order, key, name, responsible role (a display label), target working days (`numeric(4,1)`, 0 to 30, in halves), description and "starts when" text.
+- The six keys are fixed, in order: `created`, `approved`, `clinic-scheduled`, `medical-examination`, `results-clearance`, `fit-to-work`. They are the milestones of section 4.
+- The step targets after approval add up to no more than the purpose's SLA target.
+- **`MedicalRequestProcessSnapshots`:** one row per submitted request, written at submission (or by the backfill, `Backfilled = true`), with the steps as `jsonb`.
+- **Seed:** PEME and the client default, both flagged for business review (D1).
+
+### 15.2 Target dates
+
+Each target is the end of a working day on the client's clock. The start day doesn't count, and a half-day sum rounds up.
+- `created` and `approved`: from the date of draft creation, plus ceil(the targets of steps 1..n) working days.
+- `clinic-scheduled` to `fit-to-work`: from the date of approval (for older data the submission, as the SLA does), plus ceil(the targets of steps 3..n) working days. These are empty before approval.
+
+### 15.3 `GET /api/medical-requests/{id}/process-tracking`
+
+There is one layout, `default`, for every status. `workflowProgress` and `processTrackingDetails` go in the main column; `currentStepDetails` and `keyMilestones` go in the side column. A section that fails is `{ "type": "…", "error": true }`, and the rest still render.
+
+```json
+{
+  "layout": "default",
+  "sections": [
+    { "type": "workflowProgress", "data": {
+        "completed": 2, "total": 6, "percent": 33,
+        "steps": [ { "key": "created", "name": "Request Created", "state": "completed" },
+                   { "key": "approved", "name": "Approval", "state": "completed" },
+                   { "key": "clinic-scheduled", "name": "Clinic Scheduling", "state": "current" } ] } },
+    { "type": "processTrackingDetails", "data": { "rows": [
+        { "kind": "step", "key": "created", "number": 1, "name": "Request Created", "status": "Completed",
+          "owner": { "kind": "person", "person": "Maria Lopez", "role": "HR – Planning & Deployment" },
+          "at": "2026-12-07T10:31:39Z",
+          "remark": { "key": "events.created", "params": { "services": "PEME" } } },
+        { "kind": "step", "key": "clinic-scheduled", "number": 3, "name": "Clinic Scheduling", "status": "InProgress",
+          "owner": { "kind": "responsible", "person": null, "role": "Clinic / Medical Provider" },
+          "at": "2026-12-08T02:15:00Z",
+          "remark": { "key": "waiting.clinic-scheduled", "params": {} } },
+        { "kind": "step", "key": "medical-examination", "number": 4, "name": "Medical Examination", "status": "Pending",
+          "owner": { "kind": "responsible", "person": null, "role": "Clinic / Medical Provider" }, "at": null,
+          "remark": { "text": "The crew member attends the clinic for the examination and tests." } } ] } },
+    { "type": "currentStepDetails", "data": {
+        "step": { "key": "clinic-scheduled", "name": "Clinic Scheduling", "status": "InProgress" },
+        "scheduledDate": null, "clinic": null, "owner": "Clinic / Medical Provider",
+        "next": { "name": "Medical Examination", "startsWhen": "At the scheduled clinic visit" },
+        "closed": null } },
+    { "type": "keyMilestones", "data": { "rows": [
+        { "key": "created", "name": "Request Created", "targetDate": "2026-12-08", "status": "Completed", "timing": "on-time" },
+        { "key": "clinic-scheduled", "name": "Clinic Scheduling", "targetDate": "2026-12-09", "status": "DueToday", "timing": null },
+        { "key": "fit-to-work", "name": "Fit-to-Work / Final", "targetDate": "2026-12-14", "status": "Pending", "timing": null } ] } }
+  ]
+}
+```
+
+Field notes:
+- **Step `status`:** `Completed`, `InProgress`, `Pending`, `Skipped` or `Cancelled`. **Tracker `state`:** `completed`, `current`, `upcoming` or `stopped`.
+- **`owner.kind`:** `person` (a completed row's user), `responsible` (the snapshot's responsible role), `system` (a change made without a user) or `unknown` (completed before the status history existed, or by a user who is gone).
+- **`owner.person`:** set only when `kind` is `person` (D4). `role` is then the person's current role names, or for step 1 the requesting unit.
+- **`kind`** of a row: `step`. Sub-events (reschedules, escalations) come later as `subEvent` (D6).
+- **`remark`:** either `{ key, params }` (a key under `medicalRequests.detail.processTracking`, safe parameters only) or `{ text }` (the step's description from the snapshot). Never a history note or a clinical field.
+- **`currentStepDetails`:**
+  - `scheduledDate` (`{ date, time }`) and `clinic` (a name) are set when the step has them: from Clinic Scheduled onward, the confirmed appointment.
+  - `next` is null on the last step.
+  - `closed` is set instead of `step` and `next` when the request is closed: `{ "kind": "completed", "at": "…" }`, or `{ "kind": "ended", "reason": { key, params } }`.
+- **Milestone `status`:** `Completed`, `Pending`, `DueToday`, `Overdue`, `Skipped` or `Cancelled`. `timing` is `on-time` or `late` on Completed milestones with a known time and target, otherwise null.
+- **`targetDate`:** null before it is known. The client shows "Set at approval" for a request pending approval.
+- **Errors:** as section 3.5. A tab not in `visibleTabs` answers 404.
+- **Audit:** decision 7 (one entry per page load).
+
+### 15.4 Step status mapping
+
+See D3 in medical-request-process-tracking.md for the full table. In short:
+- The steps before the request's current milestone are Completed; that milestone's step is In Progress; the later ones are Pending.
+- Completed: all six are Completed.
+- Rejected: the Approval step is Cancelled, and 3–6 are Skipped.
+- Cancelled: the step in progress is Cancelled, and the later ones are Skipped.
+- Not Cleared: all six are Completed, with step 6's remark gated by `view-clearance`.
+
+### 15.5 Text keys (`medicalRequests.detail.processTracking.*`)
+
+| Key | English | Parameters |
+|---|---|---|
+| `events.created` | {services} request submitted | services |
+| `events.approved` | Request approved for scheduling | |
+| `events.clinic-scheduled` | Appointment confirmed at {clinic} on {date} | clinic, date |
+| `events.clinic-scheduled-plain` | Appointment confirmed (no clinic or date known) | |
+| `events.medical-examination` | Crew member checked in at {clinic} | clinic |
+| `events.medical-examination-plain` | Crew member checked in (no clinic known) | |
+| `events.results-clearance` | Results recorded | |
+| `events.fit-to-work` | Request finalized and released | |
+| `events.fit-to-work-outcome` | Closed – {outcome} (only with `view-clearance`) | outcome: `cleared`, `conditionally-cleared`, `not-cleared` |
+| `events.rejected` | Request rejected by the approver | |
+| `events.cancelled` | Request cancelled: {reason} | reason (the cancel reason's name) |
+| `events.cancelled-plain` | Request cancelled (cancelled before cancel reasons existed) | |
+| `waiting.approved` | Waiting for approval by {approverRoles} | approverRoles |
+| `waiting.clinic-scheduled` | Waiting for the clinic to confirm the appointment | |
+| `waiting.medical-examination` | Appointment on {date} at {clinic}; with a time, "Appointment on {date}, {time}, at {clinic}" (i18next context `time`) | date, clinic, time (`HH:mm` on the clinic's clock, or empty) |
+| `waiting.medical-examination-plain` | Waiting for the clinic visit (no appointment known) | |
+| `waiting.results-clearance` | Waiting for the clinic's results | |
+| `waiting.fit-to-work` | Waiting for the clearance review and release | |
+
+### 15.6 Not added
+
+- `GET /{id}/process-report.pdf`: the server-side PDF stays postponed (decision 6). Download Process Report (PDF) prints the tab (D7); `TODO(pdf)` marks the places to change.
+- Section types or text keys the client doesn't know are left out, not shown raw.

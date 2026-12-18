@@ -307,6 +307,12 @@ public interface IRequestDetails
     Task<DocumentsTabSectionsView?> GetDocumentsAsync(int requestId, bool history, CancellationToken cancellationToken);
 
     /// <summary>
+    /// The Process Tracking tab (medical-request-detail.md, section 15). Null when the viewer can't open the request,
+    /// it is a draft, or the tab isn't in the viewer's visible tabs (404).
+    /// </summary>
+    Task<ProcessTrackingView?> GetProcessTrackingAsync(int requestId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// A document's file (decision 5, S6): an attachment included in a submitted request the viewer can open. Null
     /// otherwise (404). A clinical document without the permission is refused (M6). A draft's files are served by
     /// Step 4's endpoint.
@@ -322,7 +328,8 @@ public sealed class RequestDetailService(
     ICurrentPermissions permissions,
     IFileStorage storage,
     SchedulingSettings scheduling,
-    TimeProvider clock) : IRequestDetails
+    TimeProvider clock,
+    IProcessTrackingStore processTracking) : IRequestDetails
 {
     public async Task<RequestDetailOutcome?> GetAsync(int requestId, CancellationToken cancellationToken)
     {
@@ -400,6 +407,31 @@ public sealed class RequestDetailService(
         // The timeline and Next Action are the Overview's; they read neither its documents nor its procedures.
         var shared = new OverviewFacts(data, viewer, calendar, clock.GetUtcNow(), [], names, approverRoles, [], null, scheduling.MaxReschedules);
         return DocumentsTabBuilder.Build(new DocumentsTabFacts(shared, currentUser.UserId!.Value, documents, requirements, verifierRoles, history));
+    }
+
+    public async Task<ProcessTrackingView?> GetProcessTrackingAsync(int requestId, CancellationToken cancellationToken)
+    {
+        if (await FindAsync(requestId, cancellationToken) is not var (data, viewer)
+            || data.Stage == MedicalRequestStage.Draft
+            || !RequestDetailTabs.Visible(viewer).Contains(RequestDetailTabs.ProcessTracking))
+        {
+            return null;
+        }
+
+        if (await processTracking.ReadAsync(data.Id, cancellationToken) is not { } tracking)
+        {
+            return null;
+        }
+
+        var calendar = await calendars.GetAsync(cancellationToken);
+        var userIds = ProcessTrackingBuilder.NamedUsers(data).Distinct().ToList();
+        var names = await NamesAsync(userIds, cancellationToken);
+        var roles = userIds.Count == 0
+            ? new Dictionary<int, IReadOnlyList<string>>()
+            : await processTracking.UserRoleNamesAsync(userIds, cancellationToken);
+        var approverRoles = ApproverRoleNames(await store.ApproverRolesAsync(cancellationToken));
+        var shared = new OverviewFacts(data, viewer, calendar, clock.GetUtcNow(), [], names, approverRoles, [], null, scheduling.MaxReschedules);
+        return ProcessTrackingBuilder.Build(new ProcessTrackingFacts(shared, tracking.DraftCreatedAt, ProcessSnapshotJson.Read(tracking.SnapshotSteps), roles));
     }
 
     public async Task<DocumentReadOutcome?> GetDocumentAsync(int requestId, int attachmentId, CancellationToken cancellationToken)

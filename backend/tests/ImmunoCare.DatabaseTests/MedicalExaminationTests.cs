@@ -434,7 +434,8 @@ public sealed class MedicalExaminationTests(TestDatabase database) : IAsyncLifet
             RequestDetailService Details(params string[] granted) => new(
                 provider.GetRequiredService<IRequestDetailStore>(), provider.GetRequiredService<IDocumentsTabStore>(),
                 provider.GetRequiredService<IWorkingCalendars>(), provider.GetRequiredService<ICurrentUser>(),
-                new Granted(granted), provider.GetRequiredService<IFileStorage>(), new SchedulingSettings(), TimeProvider.System);
+                new Granted(granted), provider.GetRequiredService<IFileStorage>(), new SchedulingSettings(), TimeProvider.System,
+                provider.GetRequiredService<IProcessTrackingStore>());
 
             var refused = (await Details(Permissions.MedicalRequestsCreate).GetDocumentAsync(id, uploaded.Document.Id, CancellationToken.None))!;
             Assert.True(refused.ClinicalRefused);

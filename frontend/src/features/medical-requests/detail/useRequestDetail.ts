@@ -33,7 +33,7 @@ export type Loaded<T> = {
  * Loads `load` while `enabled`, again on `retry` or `refresh`. A result is kept with the key it was loaded for, so a
  * stale answer (an older id or attempt) is never shown; only a refresh keeps the last loaded value until the new one.
  */
-function useLoad<T>(key: string, enabled: boolean, load: (signal: AbortSignal) => Promise<T>): Loaded<T> {
+export function useLoad<T>(key: string, enabled: boolean, load: (signal: AbortSignal) => Promise<T>): Loaded<T> {
   const [attempt, setAttempt] = useState({ count: 0, quiet: false })
   const [loaded, setLoaded] = useState<{ key: string; state: LoadState<T> } | null>(null)
   const fullKey = `${key}:${attempt.count}`

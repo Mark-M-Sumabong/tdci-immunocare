@@ -145,6 +145,31 @@ public sealed class RequestDetailController(IRequestDetails details, IRequestVie
     }
 
     /// <summary>
+    /// The Process Tracking tab (medical-request-detail.md, section 15.3): workflow progress, the steps with their
+    /// owners and remarks, the current step and the milestone targets. Logged as the other tabs are (decision 7), so
+    /// opening it after the page frame adds no entry. It carries no clinical detail (D5), so nothing more is logged.
+    /// Read-only: there are no actions on this tab.
+    /// </summary>
+    [HttpGet("{id:int}/process-tracking")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ProcessTrackingView>> ProcessTracking(int id, CancellationToken cancellationToken)
+    {
+        var tab = await details.GetProcessTrackingAsync(id, cancellationToken);
+        if (tab is null)
+        {
+            return RequestNotFound();
+        }
+
+        if (!await viewHistory.ViewedRecentlyAsync(id, ViewAuditWindow, cancellationToken))
+        {
+            await RecordViewAsync(id, tab.CrewMemberId, "process-tracking", cancellationToken);
+        }
+
+        return Ok(tab);
+    }
+
+    /// <summary>
     /// An initial document's file (section 3.3), <c>inline</c> (the default) or as an <c>attachment</c>. Always logged
     /// first, never with the file name; if logging fails, nothing is served.
     /// </summary>

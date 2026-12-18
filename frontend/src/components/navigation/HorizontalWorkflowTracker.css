@@ -167,3 +167,175 @@
     font-size: 9px;
   }
 }
+
+/*
+ * The numbered variant (change C3): compact circles with the step number, joined by a line, labels underneath. It only
+ * overrides the chevrons above, so the default looks exactly as before. The line into a step is green once that step
+ * has been reached.
+ */
+.workflow-tracker--numbered {
+  --tracker-circle: 28px;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.workflow-tracker--numbered .workflow-tracker__step,
+.workflow-tracker--numbered .workflow-tracker__step:first-child,
+.workflow-tracker--numbered .workflow-tracker__step:last-child {
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-left: 0;
+  padding: 0 4px;
+  background: transparent;
+  clip-path: none;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.workflow-tracker--numbered .workflow-tracker__step:not(:first-child)::before {
+  content: '';
+  position: absolute;
+  top: calc(var(--tracker-circle) / 2 - 1px);
+  left: calc(-50% + var(--tracker-circle) / 2 + 4px);
+  right: calc(50% + var(--tracker-circle) / 2 + 4px);
+  height: 2px;
+  background: var(--border);
+}
+
+.workflow-tracker--numbered .workflow-tracker__step--completed:not(:first-child)::before,
+.workflow-tracker--numbered .workflow-tracker__step--current:not(:first-child)::before {
+  background: var(--green-600);
+}
+
+.workflow-tracker--numbered .workflow-tracker__marker {
+  position: relative;
+  width: var(--tracker-circle);
+  height: var(--tracker-circle);
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.workflow-tracker--numbered .workflow-tracker__step--current .workflow-tracker__marker {
+  background: var(--blue-600);
+  border-color: var(--blue-600);
+  color: #fff;
+  box-shadow: 0 0 0 3px var(--blue-100);
+}
+
+.workflow-tracker--numbered .workflow-tracker__step--completed .workflow-tracker__marker {
+  background: var(--green-600);
+  border-color: var(--green-600);
+  color: #fff;
+}
+
+.workflow-tracker--numbered .workflow-tracker__step--stopped .workflow-tracker__marker {
+  background: var(--red-600);
+  border-color: var(--red-600);
+  color: #fff;
+}
+
+.workflow-tracker--numbered .workflow-tracker__text {
+  align-items: center;
+}
+
+.workflow-tracker--numbered .workflow-tracker__label {
+  font-weight: 600;
+}
+
+.workflow-tracker--numbered .workflow-tracker__step--completed {
+  color: var(--navy-800);
+}
+
+.workflow-tracker--numbered .workflow-tracker__step--current {
+  color: var(--blue-600);
+}
+
+.workflow-tracker--numbered .workflow-tracker__step--current .workflow-tracker__label {
+  font-weight: 700;
+}
+
+.workflow-tracker--numbered .workflow-tracker__step--stopped {
+  color: var(--red-600);
+}
+
+/* Narrow screens: one step per line, the circle beside its label, no joining line. */
+@media (max-width: 900px) {
+  .workflow-tracker--numbered {
+    gap: 8px;
+  }
+
+  .workflow-tracker--numbered .workflow-tracker__step,
+  .workflow-tracker--numbered .workflow-tracker__step:first-child,
+  .workflow-tracker--numbered .workflow-tracker__step:last-child {
+    flex-direction: row;
+    padding: 0;
+    border-radius: 0;
+    text-align: left;
+  }
+
+  .workflow-tracker--numbered .workflow-tracker__step:not(:first-child)::before {
+    content: none;
+  }
+
+  .workflow-tracker--numbered .workflow-tracker__text {
+    align-items: flex-start;
+  }
+}
+
+@media (forced-colors: active) {
+  .workflow-tracker--numbered .workflow-tracker__step {
+    border: 0;
+  }
+
+  .workflow-tracker--numbered .workflow-tracker__marker {
+    border-color: CanvasText;
+  }
+
+  .workflow-tracker--numbered .workflow-tracker__step--current {
+    outline: 0;
+  }
+
+  .workflow-tracker--numbered .workflow-tracker__step--current .workflow-tracker__marker {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .workflow-tracker--numbered .workflow-tracker__step:not(:first-child)::before {
+    background: CanvasText;
+  }
+}
+
+@media print {
+  .workflow-tracker--numbered {
+    --tracker-circle: 18px;
+  }
+
+  .workflow-tracker--numbered .workflow-tracker__step,
+  .workflow-tracker--numbered .workflow-tracker__step:first-child,
+  .workflow-tracker--numbered .workflow-tracker__step:last-child {
+    flex-direction: column;
+    gap: 3px;
+    margin-left: 0;
+    padding: 0 2px;
+    clip-path: none;
+    font-size: 9px;
+    text-align: center;
+  }
+
+  .workflow-tracker--numbered .workflow-tracker__step:not(:first-child)::before {
+    content: '';
+  }
+
+  .workflow-tracker--numbered .workflow-tracker__text {
+    align-items: center;
+  }
+
+  .workflow-tracker--numbered .workflow-tracker__marker {
+    font-size: 9px;
+    box-shadow: none;
+  }
+}

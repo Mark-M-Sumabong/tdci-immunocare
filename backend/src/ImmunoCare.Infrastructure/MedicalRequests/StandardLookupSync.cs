@@ -7,7 +7,8 @@ namespace ImmunoCare.Infrastructure.MedicalRequests;
 
 /// <summary>
 /// Adds the standard purposes, requesting units, reschedule, waive, correction and disposition reasons, result codes and the default
-/// validity rule (<see cref="StandardLookups"/>) a client is missing, by code.
+/// validity rule (<see cref="StandardLookups"/>) a client is missing, by code, then the standard process
+/// definition (<see cref="StandardProcessDefinitionSync"/>).
 /// Existing rows are never changed. Runs without a current client, so it selects each client's rows explicitly.
 /// </summary>
 internal sealed class StandardLookupSync(ImmunoCareDbContext db) : IStandardLookupSync
@@ -88,5 +89,8 @@ internal sealed class StandardLookupSync(ImmunoCareDbContext db) : IStandardLook
         }
 
         await db.SaveChangesAsync(cancellationToken);
+
+        // The process definition (process tracking, D1) needs the purposes saved above.
+        await StandardProcessDefinitionSync.SyncClientAsync(db, clientId, cancellationToken);
     }
 }

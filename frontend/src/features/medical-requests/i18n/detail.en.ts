@@ -1,3 +1,5 @@
+import { processTrackingEn } from './processTracking.en.ts'
+
 /**
  * English texts of the Request Full Details page, under `medicalRequests.detail.*`
  * (docs/architecture/medical-request-detail.md). Milestone names, statuses, request types, priorities and coverage
@@ -1104,4 +1106,6 @@ export const requestDetailEn = {
       },
     },
   },
+  // The Process Tracking tab (docs/architecture/medical-request-process-tracking.md).
+  processTracking: processTrackingEn,
 } as const

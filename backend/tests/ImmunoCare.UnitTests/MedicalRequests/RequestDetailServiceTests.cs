@@ -171,7 +171,7 @@ public sealed class RequestDetailServiceTests
         };
         var service = new RequestDetailService(
             store, new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(MedicalOfficer), new FakePermissions(Permissions.MedicalRequestsApprove),
-            new FakeStorage(), new SchedulingSettings(), TimeProvider.System);
+            new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking());
 
         var tab = (await service.GetRequestDetailsAsync(1924, CancellationToken.None))!;
 
@@ -204,7 +204,7 @@ public sealed class RequestDetailServiceTests
         };
         var service = new RequestDetailService(
             new FakeStore(Data()), tabStore, new FakeCalendars(), new FakeUser(Requester),
-            new FakePermissions(Permissions.MedicalRequestsCreate, Permissions.MedicalRequestsVerifyDocuments), new FakeStorage(), new SchedulingSettings(), TimeProvider.System);
+            new FakePermissions(Permissions.MedicalRequestsCreate, Permissions.MedicalRequestsVerifyDocuments), new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking());
 
         var current = (await service.GetDocumentsAsync(1924, history: false, CancellationToken.None))!;
         var withHistory = (await service.GetDocumentsAsync(1924, history: true, CancellationToken.None))!;
@@ -226,7 +226,7 @@ public sealed class RequestDetailServiceTests
     public async Task WithoutASignedInUser_NothingIsRead()
     {
         var store = new FakeStore(Data());
-        var service = new RequestDetailService(store, new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(null), new FakePermissions(), new FakeStorage(), new SchedulingSettings(), TimeProvider.System);
+        var service = new RequestDetailService(store, new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(null), new FakePermissions(), new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking());
 
         Assert.Null(await service.GetAsync(1924, CancellationToken.None));
         Assert.False(store.Searched);
@@ -263,7 +263,7 @@ public sealed class RequestDetailServiceTests
             new(MedicalRequestStage.PendingApproval, MedicalRequestStage.Approved, approved, MedicalOfficer, "Fit to proceed."),
         ]));
         var service = new RequestDetailService(
-            store, new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(Requester), new FakePermissions(Permissions.MedicalRequestsCreate), new FakeStorage(), new SchedulingSettings(), TimeProvider.System);
+            store, new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(Requester), new FakePermissions(Permissions.MedicalRequestsCreate), new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking());
 
         var overview = (await service.GetOverviewAsync(1924, CancellationToken.None))!;
 
@@ -279,7 +279,7 @@ public sealed class RequestDetailServiceTests
     {
         var store = new FakeStore(Data());
         var service = new RequestDetailService(
-            store, new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(Requester), new FakePermissions(Permissions.MedicalRequestsCreate), new FakeStorage(), new SchedulingSettings(), TimeProvider.System);
+            store, new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(Requester), new FakePermissions(Permissions.MedicalRequestsCreate), new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking());
 
         await service.GetOverviewAsync(1924, CancellationToken.None);
 
@@ -315,7 +315,7 @@ public sealed class RequestDetailServiceTests
     {
         var store = new FakeStore(Data());
         var service = new RequestDetailService(
-            store, new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(MedicalOfficer), new FakePermissions(Permissions.MedicalRequestsApprove), new FakeStorage(), new SchedulingSettings(), TimeProvider.System);
+            store, new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(MedicalOfficer), new FakePermissions(Permissions.MedicalRequestsApprove), new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking());
 
         await service.GetAsync(1924, CancellationToken.None);
 
@@ -365,8 +365,42 @@ public sealed class RequestDetailServiceTests
         Assert.Equal("lab.pdf", outcome.Content!.FileName);
     }
 
+    [Fact]
+    public async Task TheProcessTrackingTab_HasItsFourSections_WithTheSnapshotsSteps_AndTheNamesRoles()
+    {
+        var snapshot = StandardProcessDefinition.Steps.Select(s => s with { Name = s.Name + " (v2)" }).ToList();
+        var tracking = new FakeProcessTracking
+        {
+            Data = new ProcessTrackingData(Submitted.AddHours(-1), ProcessSnapshotJson.Write(snapshot)),
+            Roles = new Dictionary<int, IReadOnlyList<string>> { [Requester] = ["Crewing Officer"] },
+        };
+        var service = new RequestDetailService(
+            new FakeStore(Data()), new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(Requester), new FakePermissions(Permissions.MedicalRequestsCreate),
+            new FakeStorage(), new SchedulingSettings(), TimeProvider.System, tracking);
+
+        var tab = (await service.GetProcessTrackingAsync(1924, CancellationToken.None))!;
+
+        Assert.Equal(ProcessTrackingSectionTypes.Default, tab.Sections.Select(s => s.Type));
+        Assert.All(tab.Sections, s => Assert.False(s.Error));
+        var rows = ((ProcessTrackingDetailsSection)tab.Sections[1].Data!).Rows;
+        Assert.Equal("Request Created (v2)", rows[0].Name);
+        Assert.Equal(new ProcessOwnerView(OwnerKinds.Person, "Ana Reyes", "Crewing Department"), rows[0].Owner);
+        Assert.Equal(458, tab.CrewMemberId);
+    }
+
+    [Fact]
+    public async Task TheProcessTrackingTab_IsNotFound_ForADraft_AnUnknownRequest_OrNoTrackingData()
+    {
+        Assert.Null(await Service(Data(MedicalRequestStage.Draft), Requester, Permissions.MedicalRequestsCreate).GetProcessTrackingAsync(1924, CancellationToken.None));
+        Assert.Null(await Service(null, Requester, Permissions.MedicalRequestsCreate).GetProcessTrackingAsync(1924, CancellationToken.None));
+        var service = new RequestDetailService(
+            new FakeStore(Data()), new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(Requester), new FakePermissions(Permissions.MedicalRequestsCreate),
+            new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking { Data = null });
+        Assert.Null(await service.GetProcessTrackingAsync(1924, CancellationToken.None));
+    }
+
     private static RequestDetailService Service(RequestDetailData? data, int userId, params string[] permissions) =>
-        new(new FakeStore(data), new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(userId), new FakePermissions(permissions), new FakeStorage(), new SchedulingSettings(), TimeProvider.System);
+        new(new FakeStore(data), new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(userId), new FakePermissions(permissions), new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking());
 
     private sealed class FakeStore(RequestDetailData? data) : IRequestDetailStore
     {
@@ -415,6 +449,18 @@ public sealed class RequestDetailServiceTests
         public RequestDetailsExtras Extras { get; set; } = new("Demo Maritime Services", null, null, null, []);
 
         public Task<RequestDetailsExtras> RequestDetailsExtrasAsync(int requestId, CancellationToken cancellationToken) => Task.FromResult(Extras);
+    }
+
+    private sealed class FakeProcessTracking : IProcessTrackingStore
+    {
+        public ProcessTrackingData? Data { get; init; } = new(Submitted.AddHours(-1), null);
+
+        public IReadOnlyDictionary<int, IReadOnlyList<string>> Roles { get; init; } = new Dictionary<int, IReadOnlyList<string>>();
+
+        public Task<ProcessTrackingData?> ReadAsync(int requestId, CancellationToken cancellationToken) => Task.FromResult(Data);
+
+        public Task<IReadOnlyDictionary<int, IReadOnlyList<string>>> UserRoleNamesAsync(IReadOnlyCollection<int> userIds, CancellationToken cancellationToken) =>
+            Task.FromResult(Roles);
     }
 
     private sealed class FakeDocumentsTab : IDocumentsTabStore

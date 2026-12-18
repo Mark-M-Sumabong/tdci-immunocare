@@ -1,0 +1,102 @@
+/* The Process Tracking tab (medical-request-process-tracking.md). The columns are the Request Details tab's. */
+.process-tracking__subtitle {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.process-tracking__subheading {
+  margin: 0 0 8px;
+  color: var(--navy-800);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.process-tracking__tracker {
+  margin-top: 16px;
+}
+
+.process-tracking__number {
+  width: 2.5em;
+  color: var(--muted);
+}
+
+.process-tracking__owner {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.process-tracking__person {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.process-tracking__role,
+.process-tracking__muted {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.process-tracking__muted {
+  margin: 4px 0 0;
+}
+
+.process-tracking__when {
+  white-space: nowrap;
+}
+
+.process-tracking__remark {
+  min-width: 14em;
+}
+
+.process-tracking__current {
+  display: grid;
+  gap: 12px;
+}
+
+.process-tracking__next-name {
+  margin: 0;
+  font-weight: 700;
+}
+
+.process-tracking__milestone-status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.process-tracking__timing {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.process-tracking__timing--on-time {
+  color: var(--green-600);
+}
+
+.process-tracking__timing--late {
+  color: var(--red-600);
+}
+
+@media (max-width: 760px) {
+  .process-tracking__when {
+    white-space: normal;
+  }
+}
+
+@media print {
+  .process-tracking__subtitle {
+    margin-bottom: 6px;
+    font-size: 10px;
+  }
+
+  .process-tracking__tracker {
+    margin-top: 8px;
+  }
+
+  .process-tracking__remark {
+    min-width: 0;
+  }
+}

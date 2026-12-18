@@ -64,8 +64,12 @@ import { DocumentsTab } from './DocumentsTab.tsx'
 import { EditDialog } from './EditDialog.tsx'
 import { FinalizeDialog } from './FinalizeDialog.tsx'
 import { dt, milestoneLabel, remainingText, slaFinalText, slaLabel, slaTone } from './detailText.ts'
+import { FOOTER_PDF_BUTTONS } from './footerPdf.ts'
 import { OverviewTab } from './OverviewTab.tsx'
 import { RequestDetailsTab } from './RequestDetailsTab.tsx'
+import { ProcessTrackingTab } from './tabs/processTracking/ProcessTrackingTab.tsx'
+import { apiProcessTrackingService, type ProcessTrackingService } from './tabs/processTracking/services/processTrackingService.ts'
+import { useProcessTracking } from './tabs/processTracking/useProcessTracking.ts'
 import { RecordResultsDialog } from './RecordResultsDialog.tsx'
 import { RescheduleDialog } from './RescheduleDialog.tsx'
 import { UpdateProgressDialog } from './UpdateProgressDialog.tsx'
@@ -85,6 +89,8 @@ type RequestDetailPageProps = {
   onCreateRequest?: () => void
   /** Defaults to the real API. */
   service?: RequestDetailService
+  /** The Process Tracking tab's data; defaults to the real API. */
+  processTrackingService?: ProcessTrackingService
 }
 
 /**
@@ -92,7 +98,15 @@ type RequestDetailPageProps = {
  * The frame (header, summary, tracker, tabs) loads once per page load, since each load is access-logged; switching
  * tabs only changes the address. Overview, Request Details and Documents have content so far.
  */
-export function RequestDetailPage({ id, tab, from = null, onOpenDraft, onCreateRequest, service = apiRequestDetailService }: RequestDetailPageProps) {
+export function RequestDetailPage({
+  id,
+  tab,
+  from = null,
+  onOpenDraft,
+  onCreateRequest,
+  service = apiRequestDetailService,
+  processTrackingService = apiProcessTrackingService,
+}: RequestDetailPageProps) {
   const frame = useRequestFrame(id, service)
   const detail = frame.state.kind === 'loaded' && !isDraftReference(frame.state.value) ? frame.state.value : null
   const draftId = frame.state.kind === 'loaded' && isDraftReference(frame.state.value) ? frame.state.value.id : null
@@ -119,6 +133,8 @@ export function RequestDetailPage({ id, tab, from = null, onOpenDraft, onCreateR
   // Show history on the Documents tab: superseded documents are listed too (D5).
   const [documentsHistory, setDocumentsHistory] = useState(false)
   const documentsTab = useDocumentsTab(id, detail !== null && activeTab === 'documents', documentsHistory, service)
+  // Process Tracking also refreshes when the user comes back to the window (D8).
+  const processTracking = useProcessTracking(id, detail !== null && activeTab === 'process-tracking', processTrackingService)
   const [comingSoon, setComingSoon] = useState<RequestAction | null>(null)
   const [deciding, setDeciding] = useState<RequestDecision | null>(null)
   const [scheduling, setScheduling] = useState<SchedulingDialog | null>(null)
@@ -183,6 +199,7 @@ export function RequestDetailPage({ id, tab, from = null, onOpenDraft, onCreateR
     overview.refresh()
     requestDetails.refresh()
     documentsTab.refresh()
+    processTracking.refresh()
   }
   const finish = (next: Done) => {
     setDeciding(null)
@@ -234,6 +251,7 @@ export function RequestDetailPage({ id, tab, from = null, onOpenDraft, onCreateR
     loadedSections.flatMap((section) => (section.type === 'resultsClearanceDetails' && section.data.validUntil ? [section.data.validUntil] : []))[0] ??
     null
   const printedAt = usePrintTime()
+  const pdfButton = FOOTER_PDF_BUTTONS[activeTab]
 
   // A finalized request: "My Requests / Fit-to-Work / Final" (F10). Opened from the queue: "Approvals / …" (A6).
   const backTo = listAddress(from === 'approvals' ? 'approvals' : 'my-requests')
@@ -331,6 +349,8 @@ export function RequestDetailPage({ id, tab, from = null, onOpenDraft, onCreateR
               onCreateRequest={onCreateRequest}
               onChanged={reload}
             />
+          ) : activeTab === 'process-tracking' ? (
+            <ProcessTrackingTab state={processTracking.state} onRetry={processTracking.retry} />
           ) : (
             <Panel title={dt(`tabs.${activeTab}`)}>
               <p className="request-detail__coming-soon">{dt('tabs.comingSoon')}</p>
@@ -346,22 +366,21 @@ export function RequestDetailPage({ id, tab, from = null, onOpenDraft, onCreateR
         </button>
         {detail ? (
           <div className="request-detail__footer-actions">
-            {/* Q7 (medical-request-details-tab.md): the Request Details tab is the request's summary, saved as a PDF
-                through the browser's print dialog. A server-side PDF stays postponed (decision 6). */}
-            {activeTab === 'request-details' ? (
+            {/* The PDF button, set per tab (C4): saved through the browser's print dialog for now. */}
+            {pdfButton ? (
               <>
                 <button
                   type="button"
                   className="button"
-                  onClick={() => window.print()}
-                  title={dt('footer.downloadSummaryHint')}
-                  aria-describedby="request-detail-summary-hint"
+                  onClick={pdfButton.run}
+                  title={dt(pdfButton.hint)}
+                  aria-describedby="request-detail-pdf-hint"
                 >
                   <Download size={16} aria-hidden="true" />
-                  {dt('footer.downloadSummary')}
+                  {dt(pdfButton.label)}
                 </button>
-                <span id="request-detail-summary-hint" className="visually-hidden">
-                  {dt('footer.downloadSummaryHint')}
+                <span id="request-detail-pdf-hint" className="visually-hidden">
+                  {dt(pdfButton.hint)}
                 </span>
               </>
             ) : null}

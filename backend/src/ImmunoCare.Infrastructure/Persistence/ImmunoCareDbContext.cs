@@ -117,6 +117,14 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
     /// <summary>Verify, reject, replace and applicability actions: append-only (D3 to D5).</summary>
     public DbSet<MedicalRequestDocumentReview> MedicalRequestDocumentReviews => Set<MedicalRequestDocumentReview>();
 
+    /// <summary>A client's process per purpose (null: its default), versioned (process tracking, D1).</summary>
+    public DbSet<ProcessDefinition> ProcessDefinitions => Set<ProcessDefinition>();
+
+    public DbSet<ProcessDefinitionStep> ProcessDefinitionSteps => Set<ProcessDefinitionStep>();
+
+    /// <summary>The process definition as it stood at the request's submission (D1).</summary>
+    public DbSet<MedicalRequestProcessSnapshot> MedicalRequestProcessSnapshots => Set<MedicalRequestProcessSnapshot>();
+
     /// <summary>Each edit of a request's details while it waits for approval (E5), append-only.</summary>
     public DbSet<MedicalRequestDetailEdit> MedicalRequestDetailEdits => Set<MedicalRequestDetailEdit>();
 

@@ -115,6 +115,9 @@ internal sealed class SubmissionSession(
 
         // D1, D2: the requirements as they stand now, and the review of the request's documents, in the same save.
         await RequirementSnapshots.AddAsync(db, request, cancellationToken);
+
+        // Process tracking (D1, C1): the process definition as it stands now, in the same save.
+        await ProcessSnapshots.AddAsync(db, request, cancellationToken);
         db.OutboxMessages.Add(new OutboxMessage
         {
             ClientId = clientId,
