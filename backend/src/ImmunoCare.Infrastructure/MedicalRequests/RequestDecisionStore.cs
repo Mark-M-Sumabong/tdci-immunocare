@@ -70,6 +70,15 @@ internal sealed class RequestDecisionSession(
             .Select(h => (MedicalRequestStage?)h.ToStatus)
             .SingleOrDefaultAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<UnverifiedRequirement>> UnverifiedDocumentsAsync(CancellationToken cancellationToken)
+    {
+        // Read under the request's row lock, which every review and upload also takes: nothing changes before the commit.
+        var requirements = await DocumentReviewReads.RequirementsAsync(db, request.Id, cancellationToken);
+        return requirements.Count == 0
+            ? []
+            : DocumentReviewRules.Unverified(requirements, await DocumentReviewReads.DocumentsAsync(db, request.Id, cancellationToken));
+    }
+
     public async Task<uint> CommitAsync(DecisionDetails details, OutboxEvent outbox, CancellationToken cancellationToken)
     {
         // The row is locked, so the version can't have moved; the UPDATE still carries "WHERE xmin = version".

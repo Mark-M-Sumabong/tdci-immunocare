@@ -300,8 +300,11 @@ public interface IRequestDetails
     /// <summary>The Request Details tab (medical-request-details-tab.md); null when the viewer can't open the request or it is a draft (404).</summary>
     Task<RequestDetailsTabView?> GetRequestDetailsAsync(int requestId, CancellationToken cancellationToken);
 
-    /// <summary>The Documents tab (medical-request-documents-tab.md); null when the viewer can't open the request or it is a draft (404).</summary>
-    Task<DocumentsTabView?> GetDocumentsAsync(int requestId, CancellationToken cancellationToken);
+    /// <summary>
+    /// The Documents tab with document verification (medical-request-detail.md, section 14); superseded documents are
+    /// listed only with <paramref name="history"/>. Null when the viewer can't open the request or it is a draft (404).
+    /// </summary>
+    Task<DocumentsTabSectionsView?> GetDocumentsAsync(int requestId, bool history, CancellationToken cancellationToken);
 
     /// <summary>
     /// A document's file (decision 5, S6): an attachment included in a submitted request the viewer can open. Null
@@ -313,6 +316,7 @@ public interface IRequestDetails
 
 public sealed class RequestDetailService(
     IRequestDetailStore store,
+    IDocumentsTabStore documentsTab,
     IWorkingCalendars calendars,
     ICurrentUser currentUser,
     ICurrentPermissions permissions,
@@ -379,16 +383,23 @@ public sealed class RequestDetailService(
         return RequestDetailsTabBuilder.Build(shared, extras);
     }
 
-    public async Task<DocumentsTabView?> GetDocumentsAsync(int requestId, CancellationToken cancellationToken)
+    public async Task<DocumentsTabSectionsView?> GetDocumentsAsync(int requestId, bool history, CancellationToken cancellationToken)
     {
         if (await FindAsync(requestId, cancellationToken) is not var (data, viewer) || data.Stage == MedicalRequestStage.Draft)
         {
             return null;
         }
 
-        var documents = await store.IncludedAttachmentsAsync(data.Id, cancellationToken);
-        var names = await NamesAsync(DocumentsTabBuilder.Uploaders(documents), cancellationToken);
-        return DocumentsTabBuilder.Build(data, viewer, documents, names);
+        var calendar = await calendars.GetAsync(cancellationToken);
+        var documents = await documentsTab.DocumentsAsync(data.Id, cancellationToken);
+        var requirements = await documentsTab.RequirementsAsync(data.Id, cancellationToken);
+        var verifierRoles = await documentsTab.VerifierRolesAsync(cancellationToken);
+        var names = await NamesAsync(ActorIds(data).Concat(DocumentsTabBuilder.NamedUsers(documents, requirements)), cancellationToken);
+        var approverRoles = ApproverRoleNames(await store.ApproverRolesAsync(cancellationToken));
+
+        // The timeline and Next Action are the Overview's; they read neither its documents nor its procedures.
+        var shared = new OverviewFacts(data, viewer, calendar, clock.GetUtcNow(), [], names, approverRoles, [], null, scheduling.MaxReschedules);
+        return DocumentsTabBuilder.Build(new DocumentsTabFacts(shared, currentUser.UserId!.Value, documents, requirements, verifierRoles, history));
     }
 
     public async Task<DocumentReadOutcome?> GetDocumentAsync(int requestId, int attachmentId, CancellationToken cancellationToken)
@@ -441,7 +452,8 @@ public sealed class RequestDetailService(
             CanViewClinicalDocuments: permissions.Has(Permissions.MedicalRequestsViewClinicalDocuments),
             CanRecordResults: permissions.Has(Permissions.MedicalRequestsRecordResults),
             CanViewClearance: permissions.Has(Permissions.MedicalRequestsViewClearance),
-            CanFinalize: permissions.Has(Permissions.MedicalRequestsFinalize));
+            CanFinalize: permissions.Has(Permissions.MedicalRequestsFinalize),
+            CanVerifyDocuments: permissions.Has(Permissions.MedicalRequestsVerifyDocuments));
         return (data, viewer);
     }
 

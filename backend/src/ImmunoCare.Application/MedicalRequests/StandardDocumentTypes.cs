@@ -16,6 +16,14 @@ public static class StandardDocumentTypes
     public const string VaccinationRecordCode = "VACCINATION_RECORD";
     public const string OtherCode = "OTHER";
 
+    /// <summary>The signed PEME request form and the initial requirements checklist (D1, section 3.3). TODO(product-review).</summary>
+    public const string RequestFormPemeCode = "REQUEST_FORM_PEME";
+    public const string InitialRequirementsChecklistCode = "INITIAL_REQUIREMENTS_CHECKLIST";
+
+    /// <summary>The vaccination record's condition: a vessel flagged in Panama (D1). TODO(product-review).</summary>
+    public static readonly string PanamaFlagCondition =
+        new ConditionRule([new ConditionClause(ConditionInputs.FlagState, ConditionOperators.In, ["PA"])], ConditionNotes.FlagState).ToJson();
+
     /// <summary>The clinic's appointment confirmation, uploaded at Clinic Scheduling (S6).</summary>
     public const string AppointmentConfirmationCode = "APPOINTMENT_CONFIRMATION";
 
@@ -44,6 +52,8 @@ public static class StandardDocumentTypes
 
     public static readonly IReadOnlyList<StandardDocumentType> All =
     [
+        new(RequestFormPemeCode, "Request Form (PEME)", 5),
+        new(InitialRequirementsChecklistCode, "Initial Requirements Checklist", 7),
         new(CrewInformationSheetCode, "Crew Information Sheet", 10),
         new(PreviousMedicalRecordCode, "Previous Medical Record", 20),
         new(ValidIdPassportCode, "Valid ID / Passport", 30),
@@ -71,14 +81,32 @@ public static class StandardDocumentTypes
                 [new(ClearanceCertificateCode, ClearedOnly: true), new(FitToWorkAssessmentCode, ClearedOnly: false)],
         };
 
-    /// <summary>Package code → the document type codes it requires, in display order.</summary>
-    public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> RequiredByPackage =
-        new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
+    /// <summary>
+    /// Package code → its document requirements, in display order, with their level and condition (D1, section 3.3).
+    /// Added to a client's package only while it has none; the DocumentVerificationData migration moves a client still
+    /// on the old standard list (the four types, all required) to this one.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, IReadOnlyList<StandardRequirement>> RequiredByPackage =
+        new Dictionary<string, IReadOnlyList<StandardRequirement>>(StringComparer.Ordinal)
         {
             [StandardServiceCoverage.SeafarerPemePackageCode] =
-                [CrewInformationSheetCode, PreviousMedicalRecordCode, ValidIdPassportCode, VaccinationRecordCode],
+            [
+                new(RequestFormPemeCode, RequirementLevel.Required),
+                new(InitialRequirementsChecklistCode, RequirementLevel.Required),
+                new(CrewInformationSheetCode, RequirementLevel.Required),
+                new(ValidIdPassportCode, RequirementLevel.Required),
+                new(PreviousMedicalRecordCode, RequirementLevel.Optional),
+                new(VaccinationRecordCode, RequirementLevel.Conditional, PanamaFlagCondition),
+            ],
         };
+
+    /// <summary>The package list before document verification: what the data migration recognises as unchanged.</summary>
+    public static readonly IReadOnlyList<string> PreviousPemeRequirements =
+        [CrewInformationSheetCode, PreviousMedicalRecordCode, ValidIdPassportCode, VaccinationRecordCode];
 }
+
+/// <summary>A standard document requirement of a package (D1).</summary>
+public sealed record StandardRequirement(string DocumentTypeCode, RequirementLevel Level, string? Condition = null);
 
 /// <summary>A standard required final document (F4).</summary>
 public sealed record StandardFinalRequirement(string DocumentTypeCode, bool ClearedOnly);

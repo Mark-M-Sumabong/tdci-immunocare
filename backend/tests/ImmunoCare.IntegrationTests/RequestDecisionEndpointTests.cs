@@ -216,6 +216,10 @@ public sealed class RequestDecisionEndpointTests(ApiFactory factory) : IClassFix
         public Task<MedicalRequestStage?> StatusDecidedByAsync(Guid idempotencyKey, CancellationToken cancellationToken) =>
             Task.FromResult(keys.TryGetValue(idempotencyKey, out var status) ? status : (MedicalRequestStage?)null);
 
+        public IReadOnlyList<UnverifiedRequirement> Unverified { get; set; } = [];
+
+        public Task<IReadOnlyList<UnverifiedRequirement>> UnverifiedDocumentsAsync(CancellationToken cancellationToken) => Task.FromResult(Unverified);
+
         public Task<uint> CommitAsync(DecisionDetails details, OutboxEvent outbox, CancellationToken cancellationToken)
         {
             var status = details.Decision == RequestDecision.Approve ? MedicalRequestStage.Approved : MedicalRequestStage.Rejected;

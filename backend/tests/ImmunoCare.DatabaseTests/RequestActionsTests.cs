@@ -116,6 +116,7 @@ public sealed class RequestActionsTests(TestDatabase database) : IAsyncLifetime
                  {
                      StandardDocumentTypes.CrewInformationSheetCode, StandardDocumentTypes.PreviousMedicalRecordCode,
                      StandardDocumentTypes.ValidIdPassportCode, StandardDocumentTypes.VaccinationRecordCode,
+                     StandardDocumentTypes.RequestFormPemeCode, StandardDocumentTypes.InitialRequirementsChecklistCode,
                  })
         {
             var uploaded = await provider.GetRequiredService<IMedicalRequestAttachments>().UploadAsync(
@@ -133,6 +134,7 @@ public sealed class RequestActionsTests(TestDatabase database) : IAsyncLifetime
 
     private async Task ApproveAsync(int id)
     {
+        await database.VerifyDocumentsAsync(id, medicalOfficerId);
         await using var scope = Demo(medicalOfficerId);
         var provider = scope.ServiceProvider;
         var decided = await new RequestDecisionService(

@@ -178,6 +178,11 @@ public static class DependencyInjection
         services.AddScoped<IRequestActionStore, RequestActionStore>();
         services.AddScoped<IRequestActions, RequestActionService>();
 
+        // Document verification (medical-request-document-verification.md).
+        services.AddScoped<IDocumentReviewStore, DocumentReviewStore>();
+        services.AddScoped<IDocumentReviews, DocumentReviewService>();
+        services.AddScoped<IDocumentsTabStore, DocumentsTabStore>();
+
         return services;
     }
 

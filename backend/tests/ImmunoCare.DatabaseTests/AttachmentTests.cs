@@ -2,6 +2,7 @@ using System.Text;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Application.Storage;
 using ImmunoCare.Infrastructure.Persistence;
+using ImmunoCare.Infrastructure.Persistence.Migrations;
 using ImmunoCare.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -94,19 +95,27 @@ public sealed class AttachmentTests(TestDatabase database) : IAsyncLifetime
     // The standard rows.
 
     [DatabaseFact]
-    public async Task EveryClient_HasTheStandardDocumentTypes_AndThePemePackageRequiresFour()
+    public async Task EveryClient_HasTheStandardDocumentTypes_AndThePemePackageList_WithLevels()
     {
         foreach (var client in new[] { database.DemoClientId, database.NewClientId })
         {
             Assert.Equal(
-                "CREW_INFO_SHEET,PREVIOUS_MEDICAL_RECORD,VALID_ID_PASSPORT,VACCINATION_RECORD,APPOINTMENT_CONFIRMATION,"
+                "REQUEST_FORM_PEME,INITIAL_REQUIREMENTS_CHECKLIST,"
+                + "CREW_INFO_SHEET,PREVIOUS_MEDICAL_RECORD,VALID_ID_PASSPORT,VACCINATION_RECORD,APPOINTMENT_CONFIRMATION,"
                 + "MEDICAL_EXAM_REPORT,LABORATORY_RESULTS,RADIOLOGY_REPORT,ECG_REPORT,DRUG_TEST_RESULT,MEDICAL_CLEARANCE_CERTIFICATE,FIT_TO_WORK_ASSESSMENT,OTHER",
                 await database.ScalarAsync<string>(
                     $"""SELECT string_agg("Code", ',' ORDER BY "SortOrder") FROM "DocumentTypes" WHERE "ClientId" = {client} AND "IsActive" """));
+        }
+
+        // D1 (section 3.3): two new Required types, the previous record Optional, the vaccination record Conditional. The
+        // demo client only: another test changes the new client's list on purpose.
+        {
+            var client = database.DemoClientId;
             Assert.Equal(
-                "CREW_INFO_SHEET,PREVIOUS_MEDICAL_RECORD,VALID_ID_PASSPORT,VACCINATION_RECORD",
+                "REQUEST_FORM_PEME:Required,INITIAL_REQUIREMENTS_CHECKLIST:Required,CREW_INFO_SHEET:Required,"
+                + "PREVIOUS_MEDICAL_RECORD:Optional,VALID_ID_PASSPORT:Required,VACCINATION_RECORD:Conditional",
                 await database.ScalarAsync<string>($"""
-                    SELECT string_agg(t."Code", ',' ORDER BY t."SortOrder")
+                    SELECT string_agg(t."Code" || ':' || r."Level", ',' ORDER BY t."SortOrder")
                     FROM "PackageRequiredDocumentTypes" r
                     JOIN "MedicalPackages" m ON m."Id" = r."PackageId" JOIN "DocumentTypes" t ON t."Id" = r."DocumentTypeId"
                     WHERE r."ClientId" = {client} AND m."Code" = 'PEME-SEAFARER-STD'
@@ -125,7 +134,10 @@ public sealed class AttachmentTests(TestDatabase database) : IAsyncLifetime
         var types = await store.ListDocumentTypesAsync(CancellationToken.None);
 
         Assert.Equal(
-            ["CREW_INFO_SHEET", "PREVIOUS_MEDICAL_RECORD", "VALID_ID_PASSPORT", "VACCINATION_RECORD", "APPOINTMENT_CONFIRMATION", "OTHER"],
+            [
+                "REQUEST_FORM_PEME", "INITIAL_REQUIREMENTS_CHECKLIST", "CREW_INFO_SHEET", "PREVIOUS_MEDICAL_RECORD", "VALID_ID_PASSPORT",
+                "VACCINATION_RECORD", "APPOINTMENT_CONFIRMATION", "OTHER",
+            ],
             types.Select(t => t.Code));
         Assert.Null(await store.GetDocumentTypeAsync(radiology, CancellationToken.None));
         Assert.Null(await store.GetDocumentTypeAsync(certificate, CancellationToken.None));
@@ -149,7 +161,7 @@ public sealed class AttachmentTests(TestDatabase database) : IAsyncLifetime
             await scope.ServiceProvider.GetRequiredService<IStandardServiceCoverageSync>().SyncClientAsync(newCo, CancellationToken.None);
         }
 
-        Assert.Equal(13L, await database.ScalarAsync<long>($"""SELECT count(*) FROM "DocumentTypes" WHERE "ClientId" = {newCo}"""));
+        Assert.Equal(15L, await database.ScalarAsync<long>($"""SELECT count(*) FROM "DocumentTypes" WHERE "ClientId" = {newCo}"""));
         Assert.Equal("Passport (original)", await database.ScalarAsync<string>(
             $"""SELECT "Name" FROM "DocumentTypes" WHERE "ClientId" = {newCo} AND "Code" = 'VALID_ID_PASSPORT'"""));
         Assert.Equal(1L, await database.ScalarAsync<long>($"""SELECT count(*) FROM "PackageRequiredDocumentTypes" WHERE "PackageId" = {package}"""));
@@ -345,21 +357,22 @@ public sealed class AttachmentTests(TestDatabase database) : IAsyncLifetime
     public async Task RequiredDocuments_AndReadiness_FollowTheIncludedAttachments()
     {
         var draft = await CreateDraftAsync();
+        // The four Required types (D1: the Optional and Conditional ones don't count), the passport not included.
         string[] required =
         [
-            StandardDocumentTypes.CrewInformationSheetCode, StandardDocumentTypes.PreviousMedicalRecordCode,
-            StandardDocumentTypes.ValidIdPassportCode, StandardDocumentTypes.VaccinationRecordCode,
+            StandardDocumentTypes.RequestFormPemeCode, StandardDocumentTypes.InitialRequirementsChecklistCode,
+            StandardDocumentTypes.CrewInformationSheetCode, StandardDocumentTypes.ValidIdPassportCode,
         ];
         foreach (var code in required)
         {
-            await UploadAsync(draft.Id, Pdf(code), code, include: code == StandardDocumentTypes.VaccinationRecordCode ? "false" : "true");
+            await UploadAsync(draft.Id, Pdf(code), code, include: code == StandardDocumentTypes.ValidIdPassportCode ? "false" : "true");
         }
 
         var documents = (await WithAttachmentsAsync(a => a.GetRequiredDocumentsAsync(draft.Id, CancellationToken.None)))!;
         Assert.Equal((3, 4), (documents.AttachedCount, documents.RequiredCount));
-        Assert.Equal([StandardDocumentTypes.VaccinationRecordCode], documents.Missing.Select(t => t.Code));
+        Assert.Equal([StandardDocumentTypes.ValidIdPassportCode], documents.Missing.Select(t => t.Code));
 
-        // No clinic chosen yet: Step 3's rules fail, and the unincluded vaccination record leaves one document missing.
+        // No clinic chosen yet: Step 3's rules fail, and the unincluded passport leaves one document missing.
         await using var scope = Demo();
         var readiness = (await scope.ServiceProvider.GetRequiredService<ISubmissionReadiness>().CheckAsync(draft.Id, CancellationToken.None))!;
         Assert.Equal(
@@ -435,9 +448,20 @@ public sealed class AttachmentTests(TestDatabase database) : IAsyncLifetime
 
             // Five from Step 4, Appointment Confirmation from ClinicSchedulingData, five clinical reports from
             // MedicalExaminationData, the clearance certificate from ResultsClearanceData and the Fit-to-Work Assessment from
-            // FitToWorkFinalData.
-            Assert.Equal(13L, await database.ScalarAsync<long>("""SELECT count(*) FROM "DocumentTypes" """, fresh));
-            Assert.Equal(4L, await database.ScalarAsync<long>("""SELECT count(*) FROM "PackageRequiredDocumentTypes" """, fresh));
+            // FitToWorkFinalData, and the PEME request form and requirements checklist from DocumentVerificationData.
+            Assert.Equal(15L, await database.ScalarAsync<long>("""SELECT count(*) FROM "DocumentTypes" """, fresh));
+
+            // DocumentVerificationData moved the old standard list (four, all Required) to the new one, once.
+            Assert.Equal(
+                "REQUEST_FORM_PEME:Required,INITIAL_REQUIREMENTS_CHECKLIST:Required,CREW_INFO_SHEET:Required,"
+                + "PREVIOUS_MEDICAL_RECORD:Optional,VALID_ID_PASSPORT:Required,VACCINATION_RECORD:Conditional",
+                await database.ScalarAsync<string>("""
+                    SELECT string_agg(t."Code" || ':' || r."Level", ',' ORDER BY t."SortOrder")
+                    FROM "PackageRequiredDocumentTypes" r JOIN "DocumentTypes" t ON t."Id" = r."DocumentTypeId"
+                    """, fresh));
+            Assert.Equal(
+                DocumentVerificationData.PanamaFlagCondition,
+                await database.ScalarAsync<string>("""SELECT "Condition" FROM "PackageRequiredDocumentTypes" WHERE "Level" = 'Conditional'""", fresh));
         }
         finally
         {

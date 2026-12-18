@@ -107,15 +107,18 @@ public sealed class RequestDetailController(IRequestDetails details, IRequestVie
     }
 
     /// <summary>
-    /// The Documents tab (medical-request-documents-tab.md, section 3.1): every included document, metadata only. Logged
-    /// as the other tabs are (decision 7), never with a file name. Opening a file goes through <see cref="DocumentContent"/>.
+    /// The Documents tab with document verification (medical-request-detail.md, section 14.2): the requirements
+    /// checklist, the documents with their review, what is missing or pending, the compliance notes, the timeline and
+    /// Next Action. Superseded documents only with <c>history=true</c>. Metadata only; opening a file goes through
+    /// <see cref="DocumentContent"/>. Logged as the other tabs are (decision 7); an answer that lists clinical or
+    /// clearance documents is also logged every time, with their ids (D7). Never with a file name.
     /// </summary>
     [HttpGet("{id:int}/documents")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<DocumentsTabView>> Documents(int id, CancellationToken cancellationToken)
+    public async Task<ActionResult<DocumentsTabSectionsView>> Documents(int id, [FromQuery] bool history, CancellationToken cancellationToken)
     {
-        var tab = await details.GetDocumentsAsync(id, cancellationToken);
+        var tab = await details.GetDocumentsAsync(id, history, cancellationToken);
         if (tab is null)
         {
             return RequestNotFound();
@@ -124,6 +127,18 @@ public sealed class RequestDetailController(IRequestDetails details, IRequestVie
         if (!await viewHistory.ViewedRecentlyAsync(id, ViewAuditWindow, cancellationToken))
         {
             await RecordViewAsync(id, tab.CrewMemberId, "documents", cancellationToken);
+        }
+
+        if (tab.ClinicalAttachmentIds.Count > 0)
+        {
+            // Fail closed: no clinical rows without a record that they were listed. Ids only, never a file name.
+            await accessLog.RecordAsync(
+                new AccessEntry(
+                    AccessEvents.ClinicalDocumentsListed,
+                    SubjectType: SubjectTypes.CrewMember,
+                    SubjectIds: [tab.CrewMemberId],
+                    Detail: string.Create(CultureInfo.InvariantCulture, $"request {id}: attachments {string.Join(", ", tab.ClinicalAttachmentIds)}")),
+                cancellationToken);
         }
 
         return Ok(tab);

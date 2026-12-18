@@ -28,7 +28,8 @@ public sealed record RequestViewerContext(
     bool CanViewClinicalDocuments = false,
     bool CanRecordResults = false,
     bool CanViewClearance = false,
-    bool CanFinalize = false);
+    bool CanFinalize = false,
+    bool CanVerifyDocuments = false);
 
 /// <summary>What the scheduling and examination actions depend on (S12, M13).</summary>
 /// <param name="Confirmed">A Scheduled request confirmed with Confirm Schedule (S10).</param>

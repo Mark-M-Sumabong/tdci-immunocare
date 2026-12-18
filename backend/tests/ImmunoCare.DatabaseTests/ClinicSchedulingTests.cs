@@ -106,6 +106,7 @@ public sealed class ClinicSchedulingTests(TestDatabase database) : IAsyncLifetim
                      {
                          StandardDocumentTypes.CrewInformationSheetCode, StandardDocumentTypes.PreviousMedicalRecordCode,
                          StandardDocumentTypes.ValidIdPassportCode, StandardDocumentTypes.VaccinationRecordCode,
+                         StandardDocumentTypes.RequestFormPemeCode, StandardDocumentTypes.InitialRequirementsChecklistCode,
                      })
             {
                 var uploaded = await provider.GetRequiredService<IMedicalRequestAttachments>().UploadAsync(
@@ -124,6 +125,7 @@ public sealed class ClinicSchedulingTests(TestDatabase database) : IAsyncLifetim
         await using (var scope = Demo(medicalOfficerId))
         {
             var provider = scope.ServiceProvider;
+            await database.VerifyDocumentsAsync(id, medicalOfficerId);
             var decided = await new RequestDecisionService(
                     provider.GetRequiredService<IRequestDecisionStore>(), provider.GetRequiredService<ICurrentUser>(),
                     new Granted(Permissions.MedicalRequestsApprove), TimeProvider.System)
@@ -212,7 +214,7 @@ public sealed class ClinicSchedulingTests(TestDatabase database) : IAsyncLifetim
 
             var documents = await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>().IncludedAttachmentsAsync(id, CancellationToken.None);
             Assert.Equal(DocumentStage.ClinicScheduling, documents.Single(d => d.Id == uploaded.Document.Id).Stage);
-            Assert.Equal(4, documents.Count(d => d.Stage == DocumentStage.RequestCreation));
+            Assert.Equal(6, documents.Count(d => d.Stage == DocumentStage.RequestCreation));
         }
 
         // The outbox message: ids and times only, never the reference.

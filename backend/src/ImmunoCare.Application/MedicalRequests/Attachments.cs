@@ -124,7 +124,7 @@ public interface IAttachmentStore
     /// <summary>A document type of the client, whatever its status; null when it doesn't exist in the client.</summary>
     Task<DocumentTypeFacts?> GetDocumentTypeAsync(int documentTypeId, CancellationToken cancellationToken);
 
-    /// <summary>The document types the package requires (active or not), in display order.</summary>
+    /// <summary>The document types the package marks Required (active or not), in display order; not Optional or Conditional ones (D1).</summary>
     Task<IReadOnlyList<DocumentTypeFacts>> ListRequiredDocumentTypesAsync(int packageId, CancellationToken cancellationToken);
 
     /// <summary>The draft's attachments that aren't deleted, oldest first.</summary>

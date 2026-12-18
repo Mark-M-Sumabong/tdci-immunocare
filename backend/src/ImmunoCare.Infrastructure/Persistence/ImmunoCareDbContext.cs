@@ -108,6 +108,15 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
     /// <summary>Why a request was cancelled (medical-request-actions.md, C3).</summary>
     public DbSet<CancelReason> CancelReasons => Set<CancelReason>();
 
+    /// <summary>Why a submitted document is rejected (document verification, D5).</summary>
+    public DbSet<DocumentRejectionReason> DocumentRejectionReasons => Set<DocumentRejectionReason>();
+
+    /// <summary>The request's document requirements as they stood at submission (D1).</summary>
+    public DbSet<MedicalRequestDocumentRequirement> MedicalRequestDocumentRequirements => Set<MedicalRequestDocumentRequirement>();
+
+    /// <summary>Verify, reject, replace and applicability actions: append-only (D3 to D5).</summary>
+    public DbSet<MedicalRequestDocumentReview> MedicalRequestDocumentReviews => Set<MedicalRequestDocumentReview>();
+
     /// <summary>Each edit of a request's details while it waits for approval (E5), append-only.</summary>
     public DbSet<MedicalRequestDetailEdit> MedicalRequestDetailEdits => Set<MedicalRequestDetailEdit>();
 

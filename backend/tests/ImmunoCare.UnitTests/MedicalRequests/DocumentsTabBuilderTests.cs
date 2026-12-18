@@ -6,38 +6,55 @@ using static ImmunoCare.UnitTests.MedicalRequests.OverviewBaseline;
 
 namespace ImmunoCare.UnitTests.MedicalRequests;
 
-/// <summary>The Documents tab (medical-request-documents-tab.md): its builder.</summary>
+/// <summary>
+/// The Documents tab's uploads section (medical-request-detail.md, section 14.2): what the shipped tab did (stage order,
+/// metadata, uploader names, Final, clinical access), kept under document verification. The review rules and the other
+/// sections are in <see cref="DocumentVerificationTests"/>.
+/// </summary>
 public sealed class DocumentsTabBuilderTests
 {
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
-    private static readonly RequestDocumentData Passport =
-        new(31, "passport.pdf", "Passport", "application/pdf", 2048, Submitted.AddMinutes(-20), UploadedBy: Requester);
+    private static ReviewDocumentData Document(
+        int id,
+        string fileName,
+        string type,
+        DateTimeOffset at,
+        string stage = DocumentStage.RequestCreation,
+        DocumentSensitivity sensitivity = DocumentSensitivity.Standard,
+        int? uploadedBy = Requester) =>
+        new(id, fileName, id, type, "application/pdf", 1024, stage, sensitivity, uploadedBy, at,
+            stage == DocumentStage.RequestCreation ? DocumentVerificationStatus.Verified : null, null, null, null, null, null, null, true, 7u);
 
-    private static readonly RequestDocumentData Referral =
-        new(32, "referral.png", "Referral Letter", "image/png", 512, Submitted.AddMinutes(-10), UploadedBy: Requester);
+    private static readonly ReviewDocumentData Passport = Document(31, "passport.pdf", "Passport", Submitted.AddMinutes(-20));
 
-    private static readonly RequestDocumentData ClinicUpload =
-        new(40, "schedule.pdf", "Schedule Confirmation", "application/pdf", 1024, Submitted.AddDays(1), DocumentStage.ClinicScheduling, UploadedBy: MedicalOfficer);
+    private static readonly ReviewDocumentData Referral = Document(32, "referral.png", "Referral Letter", Submitted.AddMinutes(-10));
 
-    private static readonly RequestDocumentData ExamReport = new(
-        50, "exam-report.pdf", "Medical Examination Report", "application/pdf", 4096, Submitted.AddDays(2),
-        DocumentStage.MedicalExamination, DocumentSensitivity.Clinical, MedicalOfficer);
+    private static readonly ReviewDocumentData ClinicUpload =
+        Document(40, "schedule.pdf", "Schedule Confirmation", Submitted.AddDays(1), DocumentStage.ClinicScheduling, uploadedBy: MedicalOfficer);
 
-    private static readonly RequestDocumentData Certificate = new(
-        60, "certificate.pdf", "Fit-to-Work Certificate", "application/pdf", 3072, Submitted.AddDays(3),
-        DocumentStage.ResultsClearance, DocumentSensitivity.Clearance, MedicalOfficer);
+    private static readonly ReviewDocumentData ExamReport = Document(
+        50, "exam-report.pdf", "Medical Examination Report", Submitted.AddDays(2), DocumentStage.MedicalExamination, DocumentSensitivity.Clinical, MedicalOfficer);
 
-    private static readonly RequestViewerContext Clinical = AsApprover with { CanViewClinicalDocuments = true };
+    private static readonly ReviewDocumentData Certificate = Document(
+        60, "certificate.pdf", "Fit-to-Work Certificate", Submitted.AddDays(3), DocumentStage.ResultsClearance, DocumentSensitivity.Clearance, MedicalOfficer);
+
+    private static readonly RequestViewerContext Clinical = AsApprover with { CanViewClinicalDocuments = true, CanViewClearance = true };
 
     // In upload order, as the store reads them; the certificate before the report on purpose, to test the stage order.
-    private static readonly IReadOnlyList<RequestDocumentData> All = [Passport, Certificate, Referral, ClinicUpload, ExamReport];
+    private static readonly IReadOnlyList<ReviewDocumentData> All = [Passport, Certificate, Referral, ClinicUpload, ExamReport];
 
-    private static DocumentsTabView Build(
-        RequestViewerContext viewer, IReadOnlyList<RequestDocumentData>? documents = null, RequestDetailData? data = null) =>
-        DocumentsTabBuilder.Build(data ?? Completed(), viewer, documents ?? All, Names);
+    private static DocumentsTabSectionsView Tab(RequestViewerContext viewer, IReadOnlyList<ReviewDocumentData>? documents = null, RequestDetailData? data = null) =>
+        DocumentsTabBuilder.Build(new DocumentsTabFacts(
+            new OverviewFacts(data ?? Completed(), viewer, Calendar, Now, [], Names, ApproverRoles, []), MedicalOfficer, documents ?? All, [], [], History: false));
 
-    /// <summary>A completed request whose results link the examination report as final (R12).</summary>
+    private static UploadedDocumentsSection Uploads(DocumentsTabSectionsView tab) =>
+        (UploadedDocumentsSection)tab.Sections.Single(s => s.Type == DocumentsTabSectionTypes.UploadedDocuments).Data!;
+
+    private static IReadOnlyList<UploadedDocumentView> Rows(RequestViewerContext viewer, IReadOnlyList<ReviewDocumentData>? documents = null, RequestDetailData? data = null) =>
+        Uploads(Tab(viewer, documents, data)).Documents;
+
+    /// <summary>A completed request whose results link the examination report and the certificate as final (R12).</summary>
     private static RequestDetailData Completed() => Data(MedicalRequestStage.Completed) with
     {
         Results = new ResultsData(
@@ -48,131 +65,75 @@ public sealed class DocumentsTabBuilderTests
     [Fact]
     public void TheDocuments_AreInStageOrder_ThenUploadOrder()
     {
-        var tab = Build(Clinical);
+        var rows = Rows(Clinical);
 
-        Assert.Equal([31, 32, 40, 50, 60], tab.Documents.Select(d => d.Id!.Value));
+        Assert.Equal([31, 32, 40, 50, 60], rows.Select(d => d.Id));
         Assert.Equal(
             [DocumentStage.RequestCreation, DocumentStage.RequestCreation, DocumentStage.ClinicScheduling, DocumentStage.MedicalExamination, DocumentStage.ResultsClearance],
-            tab.Documents.Select(d => d.Stage));
+            rows.Select(d => d.Stage));
     }
 
     [Fact]
     public void AReadableDocument_HasItsMetadata_AndItsUploadersName()
     {
-        var passport = Build(AsRequester).Documents[0];
+        var passport = Rows(AsRequester)[0];
 
         Assert.Equal(
-            new RequestDocumentView(31, "passport.pdf", "Passport", "application/pdf", 2048, DocumentStage.RequestCreation, "Ana Reyes", Passport.UploadedAt),
-            passport);
+            (31, "passport.pdf", "Passport", "application/pdf", 1024L, DocumentStage.RequestCreation, "Ana Reyes", Passport.UploadedAt),
+            (passport.Id, passport.FileName, passport.DocumentType, passport.ContentType, passport.SizeBytes, passport.Stage, passport.UploadedBy, passport.UploadedAt));
     }
 
     [Fact]
     public void AnUnknownUploader_HasNoName()
     {
-        var orphan = Passport with { UploadedBy = 999 };
-
-        Assert.Null(Build(AsRequester, [orphan]).Documents.Single().UploadedBy);
-        Assert.Null(Build(AsRequester, [Passport with { UploadedBy = null }]).Documents.Single().UploadedBy);
+        Assert.Null(Rows(AsRequester, [Passport with { UploadedBy = 999 }]).Single().UploadedBy);
+        Assert.Null(Rows(AsRequester, [Passport with { UploadedBy = null }]).Single().UploadedBy);
     }
 
     [Fact]
     public void ADocumentLinkedToTheResults_OrUploadedAtResultsClearance_IsFinal()
     {
-        var tab = Build(Clinical);
-
-        Assert.Equal([false, false, false, true, true], tab.Documents.Select(d => d.Final));
+        Assert.Equal([false, false, false, true, true], Rows(Clinical).Select(d => d.Final));
     }
 
     [Fact]
     public void WithoutResults_OnlyTheResultsClearanceStage_IsFinal()
     {
-        var tab = Build(Clinical, data: Data(MedicalRequestStage.InProgress));
-
-        Assert.Equal([false, false, false, false, true], tab.Documents.Select(d => d.Final));
+        Assert.Equal([false, false, false, false, true], Rows(Clinical, data: Data(MedicalRequestStage.InProgress)).Select(d => d.Final));
     }
 
     [Fact]
-    public void ADocumentTheViewerCantRead_KeepsOnlyItsType_StageAndTime()
+    public void ADocumentTheViewerCantRead_IsLeftOut_WithItsName()
     {
-        // The requester has neither clinical nor clearance access (M6, R3).
-        var tab = Build(AsRequester);
+        // D7: the requester has neither clinical nor clearance access (M6, R3); the shipped tab's restricted rows are gone.
+        var tab = Tab(AsRequester);
 
-        var report = tab.Documents[3];
-        Assert.Equal(
-            new RequestDocumentView(null, null, "Medical Examination Report", null, null, DocumentStage.MedicalExamination, null, ExamReport.UploadedAt, Restricted: true),
-            report);
-        var certificate = tab.Documents[4];
-        Assert.True(certificate.Restricted);
-        Assert.False(certificate.Final);
-        Assert.Null(certificate.UploadedBy);
-    }
-
-    [Fact]
-    public void ClearanceAccess_OpensTheCertificate_ButNotTheClinicalReport()
-    {
-        var tab = Build(AsApprover with { CanViewClearance = true });
-
-        Assert.True(tab.Documents[3].Restricted);
-        Assert.False(tab.Documents[4].Restricted);
-        Assert.Equal("certificate.pdf", tab.Documents[4].FileName);
-    }
-
-    [Fact]
-    public void ARestrictedRow_SendsNoFileName_Size_UploaderOrFinal()
-    {
-        var json = JsonSerializer.Serialize(Build(AsRequester), Web);
-
+        Assert.Equal([31, 32, 40], Uploads(tab).Documents.Select(d => d.Id));
+        var json = JsonSerializer.Serialize(tab, Web);
         Assert.DoesNotContain("exam-report.pdf", json, StringComparison.Ordinal);
         Assert.DoesNotContain("certificate.pdf", json, StringComparison.Ordinal);
-        var restricted = JsonNode.Parse(json)!["documents"]!.AsArray().Where(d => d!["restricted"] is not null).ToList();
-        Assert.Equal(2, restricted.Count);
-        Assert.All(restricted, d => Assert.Equal(
-            ["documentType", "stage", "uploadedBy", "uploadedAt", "restricted"],
-            d!.AsObject().Select(p => p.Key)));
-        Assert.All(restricted, d => Assert.Null(d!["uploadedBy"]));
+        Assert.DoesNotContain("restricted", json, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(tab.ClinicalAttachmentIds);
     }
 
     [Fact]
-    public void AReadableRow_LeavesOutFinalAndRestricted_WhenFalse_AndNeverSendsTheCrewMember()
+    public void ClearanceAccess_ListsTheCertificate_ButNotTheClinicalReport_AndOnlyItIsLogged()
     {
-        var json = JsonNode.Parse(JsonSerializer.Serialize(Build(AsRequester, [Passport]), Web))!;
+        var tab = Tab(AsApprover with { CanViewClearance = true });
 
-        Assert.Equal(
-            ["id", "fileName", "documentType", "contentType", "sizeBytes", "stage", "uploadedBy", "uploadedAt"],
-            json["documents"]![0]!.AsObject().Select(p => p.Key));
-        Assert.Equal(["documents", "summary"], json.AsObject().Select(p => p.Key));
+        Assert.Equal([31, 32, 40, 60], Uploads(tab).Documents.Select(d => d.Id));
+        Assert.Equal([60], tab.ClinicalAttachmentIds);
+        Assert.Equal([50, 60], Tab(Clinical).ClinicalAttachmentIds);
     }
 
     [Fact]
-    public void TheSummary_CountsByStage_FinalAndRestricted()
+    public void ARequestWithoutDocuments_HasEmptySections()
     {
-        var summary = Build(AsRequester).Summary;
+        var tab = Tab(AsRequester, []);
 
-        Assert.Equal(5, summary.Total);
-        Assert.Equal(
-            [new(DocumentStage.RequestCreation, 2), new(DocumentStage.ClinicScheduling, 1), new(DocumentStage.MedicalExamination, 1), new DocumentStageCountView(DocumentStage.ResultsClearance, 1)],
-            summary.ByStage);
-        Assert.Equal(0, summary.Final);
-        Assert.Equal(2, summary.Restricted);
-        Assert.Equal(Certificate.UploadedAt, summary.LastUploadedAt);
-    }
-
-    [Fact]
-    public void TheSummary_WithClinicalAccess_CountsTheFinalDocuments()
-    {
-        var summary = Build(Clinical).Summary;
-
-        Assert.Equal((2, 0), (summary.Final, summary.Restricted));
-    }
-
-    [Fact]
-    public void ARequestWithoutDocuments_HasAnEmptyListAndSummary()
-    {
-        var tab = Build(AsRequester, []);
-
-        Assert.Empty(tab.Documents);
-        Assert.Equal((0, 0, 0, (DateTimeOffset?)null), (tab.Summary.Total, tab.Summary.Final, tab.Summary.Restricted, tab.Summary.LastUploadedAt));
-        Assert.Empty(tab.Summary.ByStage);
+        Assert.Empty(Uploads(tab).Documents);
+        Assert.Equal(0, Uploads(tab).SupersededCount);
+        Assert.Empty(((DocumentVerificationSection)tab.Sections.Single(s => s.Type == DocumentsTabSectionTypes.DocumentVerification).Data!).Rows);
     }
 
     [Fact]
@@ -180,21 +141,30 @@ public sealed class DocumentsTabBuilderTests
     {
         var odd = Passport with { Id = 99, Stage = "future-stage", UploadedAt = Submitted.AddDays(-1) };
 
-        var tab = Build(AsRequester, [odd, Passport]);
-
-        Assert.Equal([31, 99], tab.Documents.Select(d => d.Id!.Value));
+        Assert.Equal([31, 99], Rows(AsRequester, [odd, Passport]).Select(d => d.Id));
     }
 
     [Fact]
-    public void TheUploaders_AreEveryDocumentsUploader()
+    public void TheNamedUsers_AreUploaders_Reviewers_AndWhoeverOverrodeARequirement()
     {
-        Assert.Equal([Requester, MedicalOfficer, Requester, MedicalOfficer, MedicalOfficer], DocumentsTabBuilder.Uploaders(All));
-        Assert.Empty(DocumentsTabBuilder.Uploaders([Passport with { UploadedBy = null }]));
+        IReadOnlyList<RequirementData> requirements =
+        [
+            new(1, 4, "Vaccination Record", DocumentSensitivity.Standard, RequirementLevel.Conditional, null, RequirementApplicability.Unknown,
+                true, "Panama flag.", 77, Now, 1, 7u),
+        ];
+
+        Assert.Equal(
+            [Requester, 55, Requester, MedicalOfficer, 77],
+            DocumentsTabBuilder.NamedUsers([Passport with { ReviewedBy = 55 }, Referral, ClinicUpload with { UploadedBy = null, ReviewedBy = MedicalOfficer }], requirements));
     }
 
     [Fact]
-    public void TheCrewMember_IsKeptForTheAccessLog()
+    public void TheCrewMember_AndTheLoggedIds_AreNeverSent()
     {
-        Assert.Equal(458, Build(AsRequester).CrewMemberId);
+        var tab = Tab(Clinical);
+        var json = JsonNode.Parse(JsonSerializer.Serialize(tab, Web))!.AsObject();
+
+        Assert.Equal(458, tab.CrewMemberId);
+        Assert.Equal(["layout", "allowedActions", "sections"], json.Select(p => p.Key));
     }
 }

@@ -149,6 +149,15 @@ public sealed class TestDatabase : IAsyncLifetime
         return (T)(await command.ExecuteScalarAsync())!;
     }
 
+    /// <summary>
+    /// Verifies the request's documents pending review, as a reviewer would before approving (document verification,
+    /// D4): approval is refused while a needed document isn't verified.
+    /// </summary>
+    public async Task VerifyDocumentsAsync(int requestId, int reviewerId) => Assert.Null(await TryExecuteAsync(OwnerConnectionString, $$"""
+        UPDATE "MedicalRequestAttachments" SET "VerificationStatus" = 'Verified', "ReviewedBy" = {{reviewerId}}, "ReviewedAt" = now()
+        WHERE "MedicalRequestId" = {{requestId}} AND "VerificationStatus" = 'PendingReview'
+        """));
+
     /// <summary>Runs SQL and returns the PostgreSQL error code, or null when it succeeded.</summary>
     public static async Task<string?> TryExecuteAsync(string connectionString, string sql)
     {

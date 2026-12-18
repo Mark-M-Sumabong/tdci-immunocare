@@ -56,6 +56,75 @@ public sealed class MedicalRequestAttachment : AuditableEntity, IClientOwned
 
     public bool IsDeleted => DeletedAt is not null;
 
+    public const int ReviewTextMaxLength = 500;
+
+    /// <summary>
+    /// The review of a request-creation document (D2): Pending Review from submission (or upload as a replacement or
+    /// missing requirement) until verified or rejected. Null for documents that aren't reviewed (later stages, drafts).
+    /// </summary>
+    public DocumentVerificationStatus? VerificationStatus { get; set; }
+
+    public int? ReviewedBy { get; set; }
+
+    public DateTimeOffset? ReviewedAt { get; set; }
+
+    /// <summary>The reviewer's optional note when verifying, or the text with a rejection. Never logged.</summary>
+    public string? ReviewNote { get; set; }
+
+    public string? RejectionReasonCode { get; set; }
+
+    /// <summary>The document this one replaces (D5); that one is Superseded from then on.</summary>
+    public int? ReplacesAttachmentId { get; set; }
+
+    /// <summary>Set by the backfill: reviewed before document review existed (no reviewer).</summary>
+    public bool VerificationBackfilled { get; set; }
+
+    /// <summary>Starts the review of a submitted or newly added request-creation document. Once only.</summary>
+    public void StartReview()
+    {
+        VerificationStatus ??= DocumentVerificationStatus.PendingReview;
+    }
+
+    /// <summary>Pending Review → Verified (D2). The caller has checked who may (D3).</summary>
+    public void Verify(int by, DateTimeOffset at, string? note)
+    {
+        RequirePendingReview();
+        if (note?.Length > ReviewTextMaxLength)
+        {
+            throw new ArgumentException("A note has at most 500 characters.", nameof(note));
+        }
+
+        VerificationStatus = DocumentVerificationStatus.Verified;
+        ReviewedBy = by;
+        ReviewedAt = at;
+        ReviewNote = note;
+        RejectionReasonCode = null;
+    }
+
+    /// <summary>Pending Review → Rejected, with the reason's code and, for <c>other</c>, its text (D5).</summary>
+    public void Reject(int by, DateTimeOffset at, string reasonCode, string? text)
+    {
+        RequirePendingReview();
+        if (string.IsNullOrWhiteSpace(reasonCode) || text?.Length > ReviewTextMaxLength)
+        {
+            throw new ArgumentException("A rejection needs a reason code; its text has at most 500 characters.");
+        }
+
+        VerificationStatus = DocumentVerificationStatus.Rejected;
+        ReviewedBy = by;
+        ReviewedAt = at;
+        ReviewNote = text;
+        RejectionReasonCode = reasonCode;
+    }
+
+    private void RequirePendingReview()
+    {
+        if (VerificationStatus != DocumentVerificationStatus.PendingReview || IsDeleted)
+        {
+            throw new InvalidOperationException("Only a document pending review can be verified or rejected.");
+        }
+    }
+
     /// <summary>Marks the attachment deleted; it is never served again. Deleting twice keeps the first time.</summary>
     public void Delete(DateTimeOffset at, int? by)
     {

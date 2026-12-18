@@ -40,6 +40,9 @@ public static class DecisionCodes
     public const string NotPendingApproval = "not-pending-approval";
     public const string StaleVersion = "stale-version";
     public const string IdempotencyKeyReused = "idempotency-key-reused";
+
+    /// <summary>Approve with needed documents missing, pending review or rejected (D4): 409 with <c>missing</c>.</summary>
+    public const string DocumentsNotVerified = "documents-not-verified";
 }
 
 /// <summary>The 200 answer of a decision, and of its replay.</summary>
@@ -73,17 +76,22 @@ public enum DecideOutcome
 
     /// <summary>The key already made the other decision on this request.</summary>
     KeyReused,
+
+    /// <summary>Approve only: a needed document isn't verified (D4): 409 <c>documents-not-verified</c>, with <see cref="DecideResult.Missing"/>.</summary>
+    DocumentsNotVerified,
 }
 
 /// <param name="Status">For <see cref="DecideOutcome.NotPendingApproval"/>: the request's current status.</param>
 /// <param name="Refusal">For <see cref="DecideOutcome.OwnRequest"/>: the access log's detail, ids only.</param>
+/// <param name="Missing">For <see cref="DecideOutcome.DocumentsNotVerified"/>: each needed document type and why.</param>
 public sealed record DecideResult(
     DecideOutcome Outcome,
     DecisionResult? Result = null,
     IReadOnlyDictionary<string, string[]>? Errors = null,
     string? Code = null,
     MedicalRequestStage? Status = null,
-    string? Refusal = null);
+    string? Refusal = null,
+    IReadOnlyList<UnverifiedRequirement>? Missing = null);
 
 /// <summary>What the store reads about a request under the decision's row lock.</summary>
 /// <param name="Submitter">Who submitted it (<see cref="MedicalRequest.Submitter"/>).</param>
@@ -140,6 +148,12 @@ public interface IRequestDecisionSession : IAsyncDisposable
 
     /// <summary>The status the transition with this key moved the request to; null when the key isn't used on it.</summary>
     Task<MedicalRequestStage?> StatusDecidedByAsync(Guid idempotencyKey, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// D4: the needed requirements of the request's snapshot without a verified current document, read under the row
+    /// lock (<see cref="DocumentReviewRules.Unverified"/>); empty when the request has no snapshot.
+    /// </summary>
+    Task<IReadOnlyList<UnverifiedRequirement>> UnverifiedDocumentsAsync(CancellationToken cancellationToken);
 
     /// <summary>
     /// Applies <see cref="MedicalRequest.Approve"/> or <see cref="MedicalRequest.Reject"/>, adds the outbox message,
@@ -241,6 +255,12 @@ public sealed class RequestDecisionService(
         if (state.Version != version)
         {
             return new DecideResult(DecideOutcome.StaleVersion, Code: DecisionCodes.StaleVersion);
+        }
+
+        // D4: rejecting is always possible; approving needs every needed document verified.
+        if (decision == RequestDecision.Approve && await session.UnverifiedDocumentsAsync(cancellationToken) is { Count: > 0 } missing)
+        {
+            return new DecideResult(DecideOutcome.DocumentsNotVerified, Code: DecisionCodes.DocumentsNotVerified, Missing: missing);
         }
 
         var now = clock.GetUtcNow();

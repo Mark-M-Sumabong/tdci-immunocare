@@ -46,7 +46,8 @@ internal sealed class AttachmentStore(ImmunoCareDbContext db, ICurrentClient cur
 
     public async Task<IReadOnlyList<DocumentTypeFacts>> ListRequiredDocumentTypesAsync(int packageId, CancellationToken cancellationToken) =>
         await db.PackageRequiredDocumentTypes.AsNoTracking()
-            .Where(r => r.PackageId == packageId)
+            // D1 (change 1): only Required types block Step 4; Optional and Conditional ones are checked at review.
+            .Where(r => r.PackageId == packageId && r.Level == RequirementLevel.Required)
             .Select(r => r.DocumentType)
             .OrderBy(t => t.SortOrder).ThenBy(t => t.Name)
             .Select(t => new DocumentTypeFacts(t.Id, t.Code, t.Name, t.IsActive))

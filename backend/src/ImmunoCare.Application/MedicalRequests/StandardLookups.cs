@@ -80,6 +80,19 @@ public static class StandardLookups
     ];
 
     /// <summary>
+    /// Why a submitted document is rejected (medical-request-document-verification.md, D5). TODO(product-review): a
+    /// proposal, marked for review. "other" needs a text. Added for existing clients by the DocumentVerificationData migration.
+    /// </summary>
+    public static readonly IReadOnlyList<StandardUnit> DocumentRejectionReasons =
+    [
+        new("illegible", "Illegible", 10),
+        new("expired", "Expired", 20),
+        new("wrong-document", "Wrong document", 30),
+        new("incomplete", "Incomplete", 40),
+        new(DocumentRejectionReason.OtherCode, "Other", 90),
+    ];
+
+    /// <summary>
     /// The result codes per procedure kind (medical-request-detail.md, R4), each with the status it suggests.
     /// TODO(product-review): a proposal, marked for review by the medical officer. Added for existing clients by the
     /// ResultsClearanceData migration. The evaluation has none: its code is the medical result.

@@ -38,8 +38,11 @@ internal static class StandardDocumentTypeSync
         {
             // A package that already has required types is the client's own list: left as it is.
             db.PackageRequiredDocumentTypes.AddRange(StandardDocumentTypes.RequiredByPackage[package.Code]
-                .Where(typeIds.ContainsKey)
-                .Select(code => new PackageRequiredDocumentType { ClientId = clientId, PackageId = package.Id, DocumentTypeId = typeIds[code] }));
+                .Where(r => typeIds.ContainsKey(r.DocumentTypeCode))
+                .Select(r => new PackageRequiredDocumentType
+                {
+                    ClientId = clientId, PackageId = package.Id, DocumentTypeId = typeIds[r.DocumentTypeCode], Level = r.Level, Condition = r.Condition,
+                }));
         }
 
         await db.SaveChangesAsync(cancellationToken);

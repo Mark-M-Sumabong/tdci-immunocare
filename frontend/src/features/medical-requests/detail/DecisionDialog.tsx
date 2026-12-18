@@ -21,6 +21,8 @@ type DecisionDialogProps = {
   onDecided: (result: DecisionResult) => void
   /** Someone else changed the request: the page reloads it, and the dialog stays open with a message. */
   onChanged: () => void
+  /** Opens the Documents tab, offered when approval waits on unverified documents (D4). */
+  onOpenDocuments?: () => void
 }
 
 type Outcome = {
@@ -30,6 +32,8 @@ type Outcome = {
   keepKey: boolean
   /** The request changed: reload the page. */
   changed: boolean
+  /** Approval waits on these documents (D4): the dialog offers the Documents tab. */
+  unverified: boolean
 }
 
 function classify(error: unknown, field: 'note' | 'reason'): Outcome {
@@ -38,6 +42,7 @@ function classify(error: unknown, field: 'note' | 'reason'): Outcome {
     fieldError: null,
     keepKey: false,
     changed: false,
+    unverified: false,
     ...more,
   })
   if (!(error instanceof ApiProblem)) {
@@ -53,6 +58,10 @@ function classify(error: unknown, field: 'note' | 'reason'): Outcome {
     case 'not-found':
       return outcome(dt('decision.problems.notFound'))
     case 'conflict':
+      if (error.code === 'documents-not-verified') {
+        const list = error.missing.map((m) => dt('decision.problems.unverifiedItem', { name: m.documentType, state: dt(`decision.problems.unverifiedState.${m.state}`) }))
+        return outcome(dt('decision.problems.documentsNotVerified', { list: list.join('; ') }), { unverified: true })
+      }
       // not-pending-approval, stale-version, or the key already used for the other decision.
       return outcome(dt('decision.problems.changed'), { changed: true })
     default:
@@ -67,13 +76,14 @@ function classify(error: unknown, field: 'note' | 'reason'): Outcome {
  * no answer, so a retry never decides twice. The note is optional; the reason is required. Both are seen by everyone
  * who can open the request and kept in the history, so the field warns against medical details.
  */
-export function DecisionDialog({ decision, requestId, requestNumber, version, service, onClose, onDecided, onChanged }: DecisionDialogProps) {
+export function DecisionDialog({ decision, requestId, requestNumber, version, service, onClose, onDecided, onChanged, onOpenDocuments }: DecisionDialogProps) {
   const field = decision === 'approve' ? 'note' : 'reason'
   const text = (key: string, options?: Record<string, unknown>) => dt(`decision.${decision}.${key}`, options)
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [fieldError, setFieldError] = useState<string | null>(null)
+  const [unverified, setUnverified] = useState(false)
   const running = useRef(false)
   const pendingKey = useRef<string | null>(null)
 
@@ -106,6 +116,7 @@ export function DecisionDialog({ decision, requestId, requestNumber, version, se
       }
       setError(outcome.message)
       setFieldError(outcome.fieldError)
+      setUnverified(outcome.unverified)
       if (outcome.changed) {
         onChanged()
       }
@@ -145,6 +156,11 @@ export function DecisionDialog({ decision, requestId, requestNumber, version, se
         formatCount={(used, max) => dt('decision.count', { used, max })}
         formatRemaining={(left) => dt('decision.remaining', { count: left })}
       />
+      {unverified && onOpenDocuments ? (
+        <button type="button" className="button button--small" onClick={onOpenDocuments}>
+          {dt('decision.problems.openDocuments')}
+        </button>
+      ) : null}
     </FormDialog>
   )
 }

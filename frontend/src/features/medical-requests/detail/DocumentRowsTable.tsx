@@ -1,11 +1,24 @@
+import type { ReactNode } from 'react'
 import { Download, Eye, Lock } from 'lucide-react'
-import { StatusBadge } from '../../../components/feedback/StatusBadge.tsx'
+import { StatusBadge, type StatusTone } from '../../../components/feedback/StatusBadge.tsx'
 import { FileTypeIcon } from '../../../components/files/FileList.tsx'
 import { formatFileSize } from '../../../components/files/fileSize.ts'
 import '../../../components/files/DocumentTable.css'
 import { dt } from './detailText.ts'
 import { Moment } from './sharedCards.tsx'
 import type { ViewableDocument } from './useDocumentViewer.tsx'
+
+/** A button after View and Download on one row, e.g. Verify or Replace. Every text comes from the caller (translated). */
+export type DocumentRowButton = {
+  /** Unique within the row (React key). */
+  id: string
+  label: string
+  /** The button's accessible name, naming the document, e.g. "Verify passport.pdf". */
+  accessibleLabel: string
+  icon?: ReactNode
+  tone?: 'danger'
+  onClick: () => void
+}
 
 /** A document the viewer can open: View and Download go through the audited content endpoint. */
 export type ReadableDocumentRow = ViewableDocument & {
@@ -15,6 +28,10 @@ export type ReadableDocumentRow = ViewableDocument & {
   uploadedAt: string
   final?: boolean
   restricted?: false
+  /** Shown in the Status column, when the table has one. */
+  badge?: { label: string; tone: StatusTone }
+  /** More buttons after View and Download. */
+  actions?: readonly DocumentRowButton[]
 }
 
 /** A clinical or clearance document the viewer can't open (M6, R3): only its type and time, with a lock. */
@@ -33,8 +50,8 @@ type DocumentRowsTableProps = {
   /** Names the table for screen readers (a visually hidden caption). */
   caption: string
   groups: DocumentRowGroup[]
-  /** The optional columns: a row number, the file's type ("PDF") and its size. */
-  columns: { number?: boolean; fileType?: boolean; size?: boolean }
+  /** The optional columns: a row number, the file's type ("PDF"), its size and a status badge. */
+  columns: { number?: boolean; fileType?: boolean; size?: boolean; status?: boolean }
   /** Translated labels; `view` and `download` get the file name for the buttons' accessible names. */
   labels: {
     number: string
@@ -44,6 +61,8 @@ type DocumentRowsTableProps = {
     uploadedBy: string
     uploadDate: string
     actions: string
+    /** The Status column's heading; needed only with `columns.status`. */
+    status?: string
     restricted: string
     restrictedHint: string
     empty: string
@@ -66,11 +85,11 @@ function fileTypeLabel(contentType: string): string {
 
 /**
  * A request's documents as a table, optionally in groups with a heading row each. The name is each row's header; a
- * restricted row shows a lock and no buttons. The Action column is left out of print. Stacks where the table is
- * narrow (DocumentTable.css).
+ * restricted row shows a lock and no buttons. A row may carry a status badge (with `columns.status`) and more buttons
+ * after View and Download. The Action column is left out of print. Stacks where the table is narrow (DocumentTable.css).
  */
 export function DocumentRowsTable({ caption, groups, columns, labels, onView, onDownload, className }: DocumentRowsTableProps) {
-  const columnCount = 4 + (columns.number ? 1 : 0) + (columns.fileType ? 1 : 0) + (columns.size ? 1 : 0)
+  const columnCount = 4 + (columns.number ? 1 : 0) + (columns.fileType ? 1 : 0) + (columns.size ? 1 : 0) + (columns.status ? 1 : 0)
   return (
     <div className="document-table-wrap">
       <table className={`document-table${className ? ` ${className}` : ''}`}>
@@ -83,6 +102,7 @@ export function DocumentRowsTable({ caption, groups, columns, labels, onView, on
             {columns.size ? <th scope="col">{labels.size}</th> : null}
             <th scope="col">{labels.uploadedBy}</th>
             <th scope="col">{labels.uploadDate}</th>
+            {columns.status ? <th scope="col">{labels.status}</th> : null}
             <th scope="col" className="document-table__action-head print-hidden">
               {labels.actions}
             </th>
@@ -135,6 +155,11 @@ export function DocumentRowsTable({ caption, groups, columns, labels, onView, on
                 <td data-label={labels.uploadDate}>
                   <Moment at={document.uploadedAt} />
                 </td>
+                {columns.status ? (
+                  <td data-label={labels.status}>
+                    {!document.restricted && document.badge ? <StatusBadge label={document.badge.label} tone={document.badge.tone} /> : labels.empty}
+                  </td>
+                ) : null}
                 <td data-label={labels.actions} className="print-hidden">
                   {document.restricted ? null : (
                     <div className="document-table__actions">
@@ -156,6 +181,18 @@ export function DocumentRowsTable({ caption, groups, columns, labels, onView, on
                         <Download size={14} aria-hidden="true" />
                         {dt('overview.documents.downloadShort')}
                       </button>
+                      {(document.actions ?? []).map((action) => (
+                        <button
+                          key={action.id}
+                          type="button"
+                          className={`button button--small${action.tone === 'danger' ? ' button--danger' : ''}`}
+                          onClick={action.onClick}
+                          aria-label={action.accessibleLabel}
+                        >
+                          {action.icon}
+                          {action.label}
+                        </button>
+                      ))}
                     </div>
                   )}
                 </td>

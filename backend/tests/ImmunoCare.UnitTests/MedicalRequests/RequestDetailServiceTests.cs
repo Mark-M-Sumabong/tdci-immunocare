@@ -170,7 +170,7 @@ public sealed class RequestDetailServiceTests
             Extras = new RequestDetailsExtras("Demo Maritime Services", "Bring the previous PEME.", "Oiler", null, []),
         };
         var service = new RequestDetailService(
-            store, new FakeCalendars(), new FakeUser(MedicalOfficer), new FakePermissions(Permissions.MedicalRequestsApprove),
+            store, new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(MedicalOfficer), new FakePermissions(Permissions.MedicalRequestsApprove),
             new FakeStorage(), new SchedulingSettings(), TimeProvider.System);
 
         var tab = (await service.GetRequestDetailsAsync(1924, CancellationToken.None))!;
@@ -185,10 +185,48 @@ public sealed class RequestDetailServiceTests
     }
 
     [Fact]
+    public async Task TheDocumentsTab_IsBuiltFromTheTabStore_WithTheViewerForTheOwnUploadRule_AndHistoryOnRequest()
+    {
+        var tabStore = new FakeDocumentsTab
+        {
+            Documents =
+            [
+                new ReviewDocumentData(41, "form.pdf", 1, "Request Form (PEME)", "application/pdf", 8, DocumentStage.RequestCreation, DocumentSensitivity.Standard,
+                    Requester, Submitted, DocumentVerificationStatus.Rejected, MedicalOfficer, Submitted.AddHours(1), "illegible", "Illegible", null, null, false, 5u),
+                new ReviewDocumentData(42, "form-2.pdf", 1, "Request Form (PEME)", "application/pdf", 8, DocumentStage.RequestCreation, DocumentSensitivity.Standard,
+                    Requester, Submitted.AddHours(2), DocumentVerificationStatus.PendingReview, null, null, null, null, null, 41, false, 6u),
+            ],
+            Requirements =
+            [
+                new RequirementData(81, 1, "Request Form (PEME)", DocumentSensitivity.Standard, RequirementLevel.Required, null, RequirementApplicability.Applies,
+                    null, null, null, null, 1, 7u),
+            ],
+        };
+        var service = new RequestDetailService(
+            new FakeStore(Data()), tabStore, new FakeCalendars(), new FakeUser(Requester),
+            new FakePermissions(Permissions.MedicalRequestsCreate, Permissions.MedicalRequestsVerifyDocuments), new FakeStorage(), new SchedulingSettings(), TimeProvider.System);
+
+        var current = (await service.GetDocumentsAsync(1924, history: false, CancellationToken.None))!;
+        var withHistory = (await service.GetDocumentsAsync(1924, history: true, CancellationToken.None))!;
+
+        Assert.Equal(DocumentsTabSectionTypes.Default, current.Sections.Select(s => s.Type));
+        Assert.All(current.Sections, s => Assert.False(s.Error));
+        var uploads = (UploadedDocumentsSection)current.Sections[1].Data!;
+        var row = Assert.Single(uploads.Documents);
+        Assert.Equal((42, "Ana Reyes", 1), (row.Id, row.UploadedBy, uploads.SupersededCount));
+
+        // The viewer uploaded it, so they can't verify it (D3), though they hold verify-documents.
+        Assert.DoesNotContain(DocumentActions.Verify, row.AllowedActions);
+        Assert.Equal([41, 42], ((UploadedDocumentsSection)withHistory.Sections[1].Data!).Documents.Select(d => d.Id));
+        Assert.Equal(458, current.CrewMemberId);
+        Assert.Null(await service.GetDocumentsAsync(9999, history: false, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task WithoutASignedInUser_NothingIsRead()
     {
         var store = new FakeStore(Data());
-        var service = new RequestDetailService(store, new FakeCalendars(), new FakeUser(null), new FakePermissions(), new FakeStorage(), new SchedulingSettings(), TimeProvider.System);
+        var service = new RequestDetailService(store, new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(null), new FakePermissions(), new FakeStorage(), new SchedulingSettings(), TimeProvider.System);
 
         Assert.Null(await service.GetAsync(1924, CancellationToken.None));
         Assert.False(store.Searched);
@@ -225,7 +263,7 @@ public sealed class RequestDetailServiceTests
             new(MedicalRequestStage.PendingApproval, MedicalRequestStage.Approved, approved, MedicalOfficer, "Fit to proceed."),
         ]));
         var service = new RequestDetailService(
-            store, new FakeCalendars(), new FakeUser(Requester), new FakePermissions(Permissions.MedicalRequestsCreate), new FakeStorage(), new SchedulingSettings(), TimeProvider.System);
+            store, new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(Requester), new FakePermissions(Permissions.MedicalRequestsCreate), new FakeStorage(), new SchedulingSettings(), TimeProvider.System);
 
         var overview = (await service.GetOverviewAsync(1924, CancellationToken.None))!;
 
@@ -241,7 +279,7 @@ public sealed class RequestDetailServiceTests
     {
         var store = new FakeStore(Data());
         var service = new RequestDetailService(
-            store, new FakeCalendars(), new FakeUser(Requester), new FakePermissions(Permissions.MedicalRequestsCreate), new FakeStorage(), new SchedulingSettings(), TimeProvider.System);
+            store, new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(Requester), new FakePermissions(Permissions.MedicalRequestsCreate), new FakeStorage(), new SchedulingSettings(), TimeProvider.System);
 
         await service.GetOverviewAsync(1924, CancellationToken.None);
 
@@ -277,7 +315,7 @@ public sealed class RequestDetailServiceTests
     {
         var store = new FakeStore(Data());
         var service = new RequestDetailService(
-            store, new FakeCalendars(), new FakeUser(MedicalOfficer), new FakePermissions(Permissions.MedicalRequestsApprove), new FakeStorage(), new SchedulingSettings(), TimeProvider.System);
+            store, new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(MedicalOfficer), new FakePermissions(Permissions.MedicalRequestsApprove), new FakeStorage(), new SchedulingSettings(), TimeProvider.System);
 
         await service.GetAsync(1924, CancellationToken.None);
 
@@ -328,7 +366,7 @@ public sealed class RequestDetailServiceTests
     }
 
     private static RequestDetailService Service(RequestDetailData? data, int userId, params string[] permissions) =>
-        new(new FakeStore(data), new FakeCalendars(), new FakeUser(userId), new FakePermissions(permissions), new FakeStorage(), new SchedulingSettings(), TimeProvider.System);
+        new(new FakeStore(data), new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(userId), new FakePermissions(permissions), new FakeStorage(), new SchedulingSettings(), TimeProvider.System);
 
     private sealed class FakeStore(RequestDetailData? data) : IRequestDetailStore
     {
@@ -377,6 +415,20 @@ public sealed class RequestDetailServiceTests
         public RequestDetailsExtras Extras { get; set; } = new("Demo Maritime Services", null, null, null, []);
 
         public Task<RequestDetailsExtras> RequestDetailsExtrasAsync(int requestId, CancellationToken cancellationToken) => Task.FromResult(Extras);
+    }
+
+    private sealed class FakeDocumentsTab : IDocumentsTabStore
+    {
+        public IReadOnlyList<ReviewDocumentData> Documents { get; init; } = [];
+
+        public IReadOnlyList<RequirementData> Requirements { get; init; } = [];
+
+        public Task<IReadOnlyList<RequirementData>> RequirementsAsync(int requestId, CancellationToken cancellationToken) => Task.FromResult(Requirements);
+
+        public Task<IReadOnlyList<ReviewDocumentData>> DocumentsAsync(int requestId, CancellationToken cancellationToken) => Task.FromResult(Documents);
+
+        public Task<IReadOnlyList<string>> VerifierRolesAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<string>>(["Medical Officer"]);
     }
 
     private sealed class FakeStorage : IFileStorage

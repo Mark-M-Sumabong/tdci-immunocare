@@ -2343,3 +2343,111 @@ Opening a restricted document directly wasn't tried in the browser, because the 
 - the walkthrough's outbox messages.
 
 They are to be removed together with the earlier drafts 1946, 1947 and 1949 once the cleanup is approved.
+
+## 14. The Documents tab and document verification
+
+**Status: contract approved on 2026-12-18 (Module 0); corrected in Module 1 to match the code.** Decisions D1 to D7 and the changes to existing behaviour are in medical-request-document-verification.md. This section replaces the Documents tab's response in medical-request-documents-tab.md, section 3.1.
+
+### 14.1 Layout
+
+One layout, `default`, for every status. Sections in order:
+
+| Region | Section type | Content |
+|---|---|---|
+| main | `requiredDocumentsChecklist` | One row per requirement in the request's snapshot: met, type name, level |
+| main | `uploadedDocuments` | Current documents grouped by stage (superseded ones only with `history=true`), with the badge from D2 and per-row actions |
+| main | `documentVerification` | One row per current reviewable (request-creation) document: review status, reviewed by, at |
+| main | `missingPendingDocuments` | Missing, To Be Confirmed, Pending Review and Rejected rows with their remark and resolving action |
+| main | `complianceNotes` | Generated notes: key and parameters (D6) |
+| side | `workflowTimeline` | The Overview's timeline, unchanged |
+| side | `nextAction` | The Overview's Next Action, unchanged |
+
+Each section is built on its own; a section that fails to build is sent as `{ "type": "...", "error": true }` and the others still render.
+
+### 14.2 `GET /api/medical-requests/{id}/documents[?history=true]`
+
+```json
+{
+  "layout": "default",
+  "allowedActions": ["upload"],
+  "sections": [
+    { "type": "requiredDocumentsChecklist", "data": {
+      "purpose": "PEME (Pre-Employment Medical Examination)",
+      "requirements": [
+        { "id": 81, "documentTypeId": 12, "documentType": "Valid ID / Passport", "level": "Required", "applicability": "Applies", "met": true, "version": 7, "allowedActions": [] },
+        { "id": 84, "documentTypeId": 15, "documentType": "Vaccination / Immunization Record", "level": "Conditional",
+          "applicability": "ToBeConfirmed", "conditionNote": "flag-state", "met": false, "version": 7, "allowedActions": ["set-applicability", "upload"] }
+      ] } },
+    { "type": "uploadedDocuments", "data": { "history": false, "supersededCount": 0, "documents": [
+      { "id": 4211, "fileName": "passport.pdf", "documentType": "Valid ID / Passport", "contentType": "application/pdf", "sizeBytes": 182044,
+        "stage": "request-creation", "uploadedBy": "A. Reyes", "uploadedAt": "2026-12-14T02:10:00Z",
+        "documentStatus": "Current", "verification": "PendingReview", "badge": "pending-review", "final": false,
+        "replacesId": null, "version": 3051, "allowedActions": ["view", "download", "verify", "reject", "replace"] }
+    ] } },
+    { "type": "documentVerification", "data": { "rows": [
+      { "attachmentId": 4211, "documentType": "Valid ID / Passport", "fileName": "passport.pdf", "status": "PendingReview", "reviewedBy": null, "reviewedAt": null, "backfilled": false }
+    ] } },
+    { "type": "missingPendingDocuments", "data": { "rows": [
+      { "kind": "Missing", "requirementId": 85, "documentTypeId": 11, "documentType": "Request Form (PEME)", "remark": { "key": "required" }, "resolve": "upload" },
+      { "kind": "ToBeConfirmed", "requirementId": 84, "documentTypeId": 15, "documentType": "Vaccination / Immunization Record", "remark": { "key": "condition", "params": { "condition": "flag-state" } }, "resolve": "set-applicability" },
+      { "kind": "PendingReview", "attachmentId": 4211, "documentTypeId": 12, "documentType": "Valid ID / Passport", "remark": null, "resolve": "review" },
+      { "kind": "Rejected", "attachmentId": 4199, "documentTypeId": 13, "documentType": "Crew Information Sheet", "remark": { "key": "rejected", "params": { "reason": "Illegible", "text": "" } }, "resolve": "replace" }
+    ] } },
+    { "type": "complianceNotes", "data": { "notes": [ { "key": "missing", "params": { "count": 1, "names": "Request Form (PEME)" } } ] } },
+    { "type": "workflowTimeline", "data": { "timeline": [] } },
+    { "type": "nextAction", "data": { "key": "approval-required", "params": {}, "yourTurn": false } }
+  ]
+}
+```
+
+- **Clinical rows (D7):** left out of every table for a viewer without `view-clinical-documents` (clearance documents by `ClinicalAccess`); requirement rows keep `met` without file names. Readable clinical rows in a response write `medical-request.clinical-documents-listed` on every answer, whatever the view window: `request 1949: attachments 33, 34` (ids in order, never names). If that entry can't be written, nothing is served.
+- **Per-row `allowedActions`:**
+  - documents: `view`, `download`, `verify`, `reject`, `replace`;
+  - requirements: `set-applicability`, `upload`;
+  - tab: `upload`.
+
+  Each action appears only when the status, the permission, the own-upload rule (D3) and the document's state all allow it.
+- **`version`:** a number: the attachment's concurrency token (sent back on verify, reject and replace) or the requirement's (sent back on applicability).
+- **Absent fields:** `conditionNote` and `override` only on Conditional rows and when set; `requirementId` or `attachmentId` on missing/pending rows, whichever applies; `data` is absent on a section with `error: true`.
+- **Audit:** as the other tabs (`request {id}: documents`, decision 7).
+
+### 14.3 Actions
+
+All need decision 8 visibility (otherwise 404; a clinical document the viewer can't read is also 404). All but the requirement upload take `Idempotency-Key` (a UUID): the same command on the same target answers the first result again with `Idempotent-Replayed: true`, and a key used for anything else on the request is 409 `idempotency-key-reused`. All are refused on a closed request (409 `request-closed`, with `status`) and after check-in (409 `review-closed`, with `status`). Field problems are 400 field errors. The change and its review row are written in one transaction; the audit entry is written after it.
+
+| Endpoint | Permission | Body | Refusals |
+|---|---|---|---|
+| `POST .../medical-requests/{id}/documents/{attachmentId}/verify` | `verify-documents` | `{ "version": 3051, "note": "…" }` (note optional, ≤ 500) | 403 `own-upload`; 409 `not-pending-review`, `superseded`, `stale-version` |
+| `POST .../medical-requests/{id}/documents/{attachmentId}/reject` | `verify-documents` | `{ "version": 3051, "reasonCode": "illegible", "text": null }` (text required for `other`, ≤ 500) | 400 on `reasonCode` (missing or not active) or `text`; 403 and 409 as verify |
+| `POST .../medical-requests/{id}/documents/{attachmentId}/replace` | `upload-documents` | multipart: `file`, `version`; Step 4's file rules (size, kind, duplicates, file count, `TODO(av-scan)`) | 409 `not-replaceable` (Verified or not reviewed), `superseded`, `stale-version`; 400 file errors as Step 4 |
+| `POST .../medical-requests/{id}/requirements/{requirementId}/applicability` | `verify-documents` | `{ "version": 7, "applies": true, "reason": "…" }` (reason required, ≤ 500) | 400 on `applies` or `reason`; 409 `not-conditional`, `stale-version` |
+| `POST .../medical-requests/{id}/requirements/documents` | `upload-documents` | multipart: `file`, `documentTypeId` (a type in the request's snapshot) | 400 `not-requirement` on `documentTypeId`, or Step 4's file errors |
+| `GET .../medical-requests/rejection-reasons` | `verify-documents` | | |
+
+- **Success:** `{ "id", "state", "version" }`: the document (the new one, for a replace) and its verification status, or the requirement and its applicability.
+- **The frame's stage upload is unchanged:** `POST /{id}/documents` keeps its stages and its `documents-closed` answer at Pending Approval; the requirement upload is its own endpoint (D3, change 4).
+
+- **Rejection reasons:** a per-client lookup with `illegible`, `expired`, `wrong-document`, `incomplete` and `other`.
+- **Audit:** written after the change, ids and codes only, never file names, notes, rejection texts or reasons. Against the crew member:
+
+  | Action | Event | Detail |
+  |---|---|---|
+  | Verify | `medical-request.document-verified` | `request 1949, attachment 31` |
+  | Reject | `medical-request.document-rejected` | `request 1949, attachment 31, reason illegible` |
+  | Replace | `medical-request.document-replaced` | `request 1949, attachment 31 replaced by 52` |
+  | Applicability | `medical-request.requirement-applicability-set` | `request 1949, requirement 84, applies` (or `does-not-apply`) |
+  | Requirement upload | `medical-request.document-uploaded` | `request 1949, attachment 53, stage request-creation` |
+
+  A clinical or clearance document adds `, clinical`. A replay isn't logged again. `own-upload` is logged as `access.denied`, a closed request as `medical-request.closed-change-refused`, and a missing permission by the filter, as everywhere.
+
+### 14.4 Models
+
+- **Requirement level:** Required, Optional, Conditional (`PackageRequiredDocumentTypes.Level`, default Required).
+- **Condition rule:** `{ all: [{ input, op, values }], note }` with inputs `purpose`, `package`, `service`, `priority`, `flagState`, `vesselType`, `crewAge`. It evaluates to Applies, DoesNotApply or Unknown ("To Be Confirmed").
+- **Snapshot:** `MedicalRequestDocumentRequirements` (request, type, level, condition, evaluation, override applies/reason/by/at, version, backfilled), written at submission.
+- **Verification:** on the attachment: `VerificationStatus` (PendingReview, Verified, Rejected), `ReviewedBy`, `ReviewedAt`, `ReviewNote` (the verify note or the rejection text), `RejectionReasonCode`, `ReplacesAttachmentId`, `VerificationBackfilled`.
+- **Met:** a current, not-deleted, not-Rejected document of the type.
+
+### 14.5 Approve (D4)
+
+`POST /{id}/approve` also answers 409 `documents-not-verified`, with `missing: [{ "documentType": "Request Form (PEME)", "state": "missing" }]`, where `state` is `missing`, `pending-review` or `rejected`. This happens while a Required, or Conditional-that-applies, requirement has no Verified current document. To Be Confirmed doesn't block. It is checked under the row lock after the version (a stale version is answered first); rejecting is never blocked. The Approve dialog lists the `missing` documents with their state and offers the Documents tab.

@@ -637,7 +637,7 @@
   }
 }
 
-/* ---------- The Documents tab (medical-request-documents-tab.md); its grid is .request-details ---------- */
+/* ---------- The Documents tab (medical-request-detail.md, section 14); its grid is .request-details ---------- */
 .document-table__group th {
   padding: 8px 12px;
   background: #f8fafd;
@@ -650,23 +650,30 @@
   border-top: 1px solid var(--border);
 }
 
-.documents-tab__stages {
+.documents-tab__intro {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.documents-tab__history {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.documents-tab__notes {
   margin: 0;
-  padding: 0;
-  list-style: none;
+  padding-left: 18px;
   display: grid;
-  gap: 4px;
+  gap: 6px;
 }
 
-.documents-tab__stages li {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.documents-tab__count {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
+.requirement-checklist .document-table__actions {
+  justify-content: flex-end;
 }
 
 /* Stacked (a narrow table): the stage heading is a block above its documents. */

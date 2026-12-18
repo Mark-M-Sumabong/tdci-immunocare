@@ -112,6 +112,9 @@ internal sealed class SubmissionSession(
         // The row is locked, so the version can't have moved; the UPDATE still carries "WHERE xmin = version".
         db.Entry(request).Property(r => r.Version).OriginalValue = State.Version;
         request.Submit(details);
+
+        // D1, D2: the requirements as they stand now, and the review of the request's documents, in the same save.
+        await RequirementSnapshots.AddAsync(db, request, cancellationToken);
         db.OutboxMessages.Add(new OutboxMessage
         {
             ClientId = clientId,

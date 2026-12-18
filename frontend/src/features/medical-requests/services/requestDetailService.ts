@@ -4,18 +4,20 @@ import type {
   ConfirmScheduleInput,
   ContentDisposition,
   DecisionResult,
-  DocumentsTab,
+  DocumentsTabSections,
   EditableDetails,
   EditDetailsInput,
   EditDetailsResult,
   FinalizeInput,
   FinalizeOptions,
   ProgressInput,
+  RejectionReason,
   RequestDocumentType,
   RequestFrame,
   RequestDetailsTab,
   RequestOverview,
   RescheduleInput,
+  ReviewDone,
   ResultOptions,
   ResultsCorrectionInput,
   ResultsInput,
@@ -37,8 +39,11 @@ export interface RequestDetailService {
   overview(id: number, signal?: AbortSignal): Promise<RequestOverview>
   /** The Request Details tab (medical-request-details-tab.md, section 3.1). */
   requestDetails(id: number, signal?: AbortSignal): Promise<RequestDetailsTab>
-  /** The Documents tab (medical-request-documents-tab.md, section 3.1): metadata only. */
-  documents(id: number, signal?: AbortSignal): Promise<DocumentsTab>
+  /**
+   * The Documents tab (medical-request-detail.md, section 14.2): its sections, metadata only. `history` adds the
+   * superseded documents. Clinical rows the viewer can't read are left out; the API logs every clinical listing.
+   */
+  documents(id: number, history: boolean, signal?: AbortSignal): Promise<DocumentsTabSections>
   /** A document included at submission. Every call is audited as a view or a download. */
   documentContent(id: number, attachmentId: number, disposition: ContentDisposition, signal?: AbortSignal): Promise<Blob>
   /**
@@ -131,13 +136,48 @@ export interface RequestDetailService {
   finalize(id: number, input: FinalizeInput, idempotencyKey: string): Promise<DecisionResult>
   /** What the Finalize dialog offers; 'forbidden' without finalize, 'not-found' without outcome access or as above. */
   finalizeOptions(id: number, signal?: AbortSignal): Promise<FinalizeOptions>
+  /**
+   * Verifies a request-creation document pending review (section 14.3). `version` is the document's; the note is
+   * optional (≤ 500). Same key rules as `approve`. Rejects with 'validation' (field errors on `version` or `note`, or
+   * code 'idempotency-key'), 'forbidden' (code 'own-upload' for the uploader), 'not-found', or 'conflict' (code
+   * 'not-pending-review', 'superseded', 'stale-version', 'review-closed', 'request-closed' or 'idempotency-key-reused').
+   */
+  verifyDocument(id: number, attachmentId: number, input: { version: number; note: string | null }, idempotencyKey: string): Promise<ReviewDone>
+  /** Rejects a document pending review, with a reason code (text required for one that asks for it); as `verifyDocument`. */
+  rejectDocument(
+    id: number,
+    attachmentId: number,
+    input: { version: number; reasonCode: string; text: string | null },
+    idempotencyKey: string,
+  ): Promise<ReviewDone>
+  /**
+   * Replaces a document pending review or rejected with a new file (Step 4's file rules); answers the new document.
+   * As `verifyDocument`, plus 'validation' with the upload's code and 'conflict' code 'not-replaceable'.
+   */
+  replaceDocument(id: number, attachmentId: number, file: File, version: number, idempotencyKey: string): Promise<ReviewDone>
+  /** Decides whether a Conditional requirement applies, with a reason (required, ≤ 500); as `verifyDocument`, plus 'not-conditional'. */
+  setRequirementApplicability(
+    id: number,
+    requirementId: number,
+    input: { version: number; applies: boolean; reason: string },
+    idempotencyKey: string,
+  ): Promise<ReviewDone>
+  /**
+   * Uploads a document for a type in the request's requirements, while documents are under review. No key. Rejects
+   * with 'validation' (code 'not-requirement' on `documentTypeId`, or the upload's code), 'forbidden', 'not-found', or
+   * 'conflict' ('review-closed' or 'request-closed').
+   */
+  uploadRequirementDocument(id: number, file: File, documentTypeId: number): Promise<ReviewDone>
+  /** The client's active rejection reasons; 'forbidden' without verify-documents. */
+  rejectionReasons(signal?: AbortSignal): Promise<RejectionReason[]>
 }
 
 export const apiRequestDetailService: RequestDetailService = {
   frame: (id, signal) => requestJson<RequestFrame>(`/${id}`, { signal }),
   overview: (id, signal) => requestJson<RequestOverview>(`/${id}/overview`, { signal }),
   requestDetails: (id, signal) => requestJson<RequestDetailsTab>(`/${id}/request-details`, { signal }),
-  documents: (id, signal) => requestJson<DocumentsTab>(`/${id}/documents`, { signal }),
+  documents: (id, history, signal) =>
+    requestJson<DocumentsTabSections>(`/${id}/documents`, { query: history ? { history: 'true' } : undefined, signal }),
   documentContent: (id, attachmentId, disposition, signal) =>
     requestBlob(`/${id}/documents/${attachmentId}/content`, { query: { disposition }, signal, timeoutMs: UPLOAD_TIMEOUT_MS }),
   approve: (id, input, idempotencyKey) =>
@@ -175,4 +215,32 @@ export const apiRequestDetailService: RequestDetailService = {
   finalize: (id, input, idempotencyKey) =>
     requestJson<DecisionResult>(`/${id}/finalize`, { method: 'POST', body: input, headers: { 'Idempotency-Key': idempotencyKey } }),
   finalizeOptions: (id, signal) => requestJson<FinalizeOptions>(`/${id}/finalize-options`, { signal }),
+  verifyDocument: (id, attachmentId, input, idempotencyKey) =>
+    requestJson<ReviewDone>(`/${id}/documents/${attachmentId}/verify`, { method: 'POST', body: input, headers: { 'Idempotency-Key': idempotencyKey } }),
+  rejectDocument: (id, attachmentId, input, idempotencyKey) =>
+    requestJson<ReviewDone>(`/${id}/documents/${attachmentId}/reject`, { method: 'POST', body: input, headers: { 'Idempotency-Key': idempotencyKey } }),
+  replaceDocument: (id, attachmentId, file, version, idempotencyKey) => {
+    const form = new FormData()
+    form.append('file', file, file.name)
+    form.append('version', String(version))
+    return requestJson<ReviewDone>(`/${id}/documents/${attachmentId}/replace`, {
+      method: 'POST',
+      body: form,
+      headers: { 'Idempotency-Key': idempotencyKey },
+      timeoutMs: UPLOAD_TIMEOUT_MS,
+    })
+  },
+  setRequirementApplicability: (id, requirementId, input, idempotencyKey) =>
+    requestJson<ReviewDone>(`/${id}/requirements/${requirementId}/applicability`, {
+      method: 'POST',
+      body: input,
+      headers: { 'Idempotency-Key': idempotencyKey },
+    }),
+  uploadRequirementDocument: (id, file, documentTypeId) => {
+    const form = new FormData()
+    form.append('file', file, file.name)
+    form.append('documentTypeId', String(documentTypeId))
+    return requestJson<ReviewDone>(`/${id}/requirements/documents`, { method: 'POST', body: form, timeoutMs: UPLOAD_TIMEOUT_MS })
+  },
+  rejectionReasons: (signal) => requestJson<RejectionReason[]>('/rejection-reasons', { signal }),
 }

@@ -88,6 +88,7 @@ public sealed class SubmissionTests(TestDatabase database) : IAsyncLifetime
             [
                 StandardDocumentTypes.CrewInformationSheetCode, StandardDocumentTypes.PreviousMedicalRecordCode,
                 StandardDocumentTypes.ValidIdPassportCode, StandardDocumentTypes.VaccinationRecordCode,
+                StandardDocumentTypes.RequestFormPemeCode, StandardDocumentTypes.InitialRequirementsChecklistCode,
             ];
             foreach (var code in required)
             {
@@ -191,7 +192,7 @@ public sealed class SubmissionTests(TestDatabase database) : IAsyncLifetime
             """);
         Assert.Contains($"\"crewMemberId\": {crewMemberId}", payload, StringComparison.Ordinal);
         Assert.Contains($"\"clinicId\": {healthFirstId}", payload, StringComparison.Ordinal);
-        Assert.Equal(4, await database.ScalarAsync<int>($"""
+        Assert.Equal(6, await database.ScalarAsync<int>($"""
             SELECT jsonb_array_length("Payload" -> 'attachmentIds') FROM "OutboxMessages" WHERE ("Payload" ->> 'medicalRequestId')::int = {id}
             """));
         Assert.DoesNotContain("Scan", payload, StringComparison.Ordinal);

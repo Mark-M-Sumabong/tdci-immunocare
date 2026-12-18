@@ -116,7 +116,9 @@ export function RequestDetailPage({ id, tab, from = null, onOpenDraft, onCreateR
 
   const overview = useRequestOverview(id, detail !== null && activeTab === 'overview', service)
   const requestDetails = useRequestDetailsTab(id, detail !== null && activeTab === 'request-details', service)
-  const documentsTab = useDocumentsTab(id, detail !== null && activeTab === 'documents', service)
+  // Show history on the Documents tab: superseded documents are listed too (D5).
+  const [documentsHistory, setDocumentsHistory] = useState(false)
+  const documentsTab = useDocumentsTab(id, detail !== null && activeTab === 'documents', documentsHistory, service)
   const [comingSoon, setComingSoon] = useState<RequestAction | null>(null)
   const [deciding, setDeciding] = useState<RequestDecision | null>(null)
   const [scheduling, setScheduling] = useState<SchedulingDialog | null>(null)
@@ -317,11 +319,17 @@ export function RequestDetailPage({ id, tab, from = null, onOpenDraft, onCreateR
           ) : activeTab === 'documents' ? (
             <DocumentsTab
               requestId={id}
+              requestNumber={detail.requestNumber}
               state={documentsTab.state}
               onRetry={documentsTab.retry}
               service={service}
-              canUpload={detail.allowedActions.includes('upload-document')}
-              onUpload={() => selectAction('upload-document')}
+              history={documentsHistory}
+              onHistoryChange={setDocumentsHistory}
+              stageUpload={detail.allowedActions.includes('upload-document')}
+              actions={detail.allowedActions}
+              onAction={selectAction}
+              onCreateRequest={onCreateRequest}
+              onChanged={reload}
             />
           ) : (
             <Panel title={dt(`tabs.${activeTab}`)}>
@@ -375,6 +383,10 @@ export function RequestDetailPage({ id, tab, from = null, onOpenDraft, onCreateR
           onClose={() => setDeciding(null)}
           onDecided={onDecided}
           onChanged={reload}
+          onOpenDocuments={() => {
+            setDeciding(null)
+            navigate(appPaths.requestTab(id, 'documents', from))
+          }}
         />
       ) : null}
 

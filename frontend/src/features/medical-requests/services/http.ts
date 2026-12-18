@@ -20,6 +20,9 @@ export type ApiProblemKind =
   /** The API is down or answered with something unexpected. */
   | 'unavailable'
 
+/** A requirement the approval found without a verified document (section 14.5). */
+export type UnverifiedDocument = { documentType: string; state: 'missing' | 'pending-review' | 'rejected' }
+
 /** A failed API call, with the parts of the RFC 9457 problem details the screen needs. */
 export class ApiProblem extends Error {
   readonly kind: ApiProblemKind
@@ -38,6 +41,8 @@ export class ApiProblem extends Error {
   readonly readiness: Readiness | null
   /** A 409 not-a-draft for the caller's own submitted request: which request, so the wizard can open its page. */
   readonly submitted: SubmittedRequestRef | null
+  /** A 409 documents-not-verified of the approval (section 14.5): each requirement still unverified; empty otherwise. */
+  readonly missing: UnverifiedDocument[]
 
   constructor(
     kind: ApiProblemKind,
@@ -51,6 +56,7 @@ export class ApiProblem extends Error {
       code?: string | null
       readiness?: Readiness | null
       submitted?: SubmittedRequestRef | null
+      missing?: UnverifiedDocument[]
     } = {},
   ) {
     super(message)
@@ -64,6 +70,7 @@ export class ApiProblem extends Error {
     this.code = options.code ?? null
     this.readiness = options.readiness ?? null
     this.submitted = options.submitted ?? null
+    this.missing = options.missing ?? []
   }
 }
 
@@ -82,6 +89,8 @@ type ProblemBody = {
   readiness?: Readiness
   /** 409 not-a-draft: the caller's own submitted request (section 14.12). */
   request?: SubmittedRequestRef
+  /** 409 documents-not-verified (section 14.5). */
+  missing?: UnverifiedDocument[]
 }
 
 async function readProblem(response: Response): Promise<ProblemBody> {
@@ -123,6 +132,7 @@ async function toProblem(response: Response): Promise<ApiProblem> {
         fieldErrors: body.errors ?? {},
         readiness: body.readiness ?? null,
         submitted: body.request ?? null,
+        missing: body.missing ?? [],
       })
     default:
       return new ApiProblem(

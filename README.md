@@ -16,7 +16,8 @@ A React frontend calls an ASP.NET Core API, which stores data in PostgreSQL thro
 | Request Full Details (page shell; status-driven Overview for every stage from Pending Approval to Fit-to-Work / Final; Approve, Reject, Confirm Schedule, Reschedule, Upload Document, Check-in, Update Progress, Record Results and Finalize; the other tabs to follow) | [Decisions, contract and verification](docs/architecture/medical-request-detail.md) |
 | Cancel and Edit Request (cancel from Pending Approval, Approved or Scheduled with a reason; edit five details while Pending Approval; Escalate hidden until notifications exist) | [Decisions, contract and verification](docs/architecture/medical-request-actions.md) |
 | Request Details tab (the request profile, crew and employment, medical requirement, scheduling preference and submitted documents, with the Overview's timeline and Next Action; Download Summary through the browser's print-to-PDF) | [Decisions, contract and verification](docs/architecture/medical-request-details-tab.md) |
-| Documents tab (every document of the request, grouped by stage, with uploader, size and Final, restricted rows for clinical and clearance files, Upload Document, and a document summary) | [Decisions, contract and verification](docs/architecture/medical-request-documents-tab.md) |
+| Documents tab, as first shipped (documents grouped by stage, restricted rows, a document summary; its response and layout are replaced by document verification below) | [Decisions, contract and verification](docs/architecture/medical-request-documents-tab.md) |
+| Document verification on the Documents tab (required-documents checklist with Required, Optional and Conditional levels, verify, reject and replace with history, missing and pending documents, compliance notes, approval waits on verified documents) | [Decisions, contract and verification](docs/architecture/medical-request-document-verification.md) |
 
 ## Technology stack
 

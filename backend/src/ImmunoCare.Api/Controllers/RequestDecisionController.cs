@@ -87,6 +87,12 @@ public sealed class RequestDecisionController(
                 return Coded(StatusCodes.Status409Conflict, "Request changed", "This request was changed since you opened it. Reload it and try again.", result);
             case DecideOutcome.KeyReused:
                 return Coded(StatusCodes.Status409Conflict, "Key already used", "This Idempotency-Key was already used for the other decision.", result);
+            case DecideOutcome.DocumentsNotVerified:
+                // D4: document types and states only; never file names.
+                var unverified = Coded(
+                    StatusCodes.Status409Conflict, "Documents not verified", "Every required document must be verified before the request is approved.", result);
+                ((ProblemDetails)unverified.Value!).Extensions["missing"] = result.Missing;
+                return unverified;
             default:
                 throw new InvalidOperationException($"Unexpected outcome {result.Outcome}.");
         }

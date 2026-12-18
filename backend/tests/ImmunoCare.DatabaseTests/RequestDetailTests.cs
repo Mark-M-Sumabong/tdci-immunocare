@@ -104,6 +104,7 @@ public sealed class RequestDetailTests(TestDatabase database) : IAsyncLifetime
         [
             StandardDocumentTypes.CrewInformationSheetCode, StandardDocumentTypes.PreviousMedicalRecordCode,
             StandardDocumentTypes.ValidIdPassportCode, StandardDocumentTypes.VaccinationRecordCode,
+            StandardDocumentTypes.RequestFormPemeCode, StandardDocumentTypes.InitialRequirementsChecklistCode,
         ];
         foreach (var code in required)
         {
@@ -194,7 +195,7 @@ public sealed class RequestDetailTests(TestDatabase database) : IAsyncLifetime
         await using var scope = Demo();
         var store = scope.ServiceProvider.GetRequiredService<IRequestDetailStore>();
         var documents = await store.IncludedAttachmentsAsync(id, CancellationToken.None);
-        Assert.Equal(4, documents.Count);
+        Assert.Equal(6, documents.Count);
         Assert.All(documents, d => Assert.Equal("application/pdf", d.ContentType));
         Assert.Contains(documents, d => d.DocumentType == "Crew Information Sheet");
 
@@ -286,21 +287,25 @@ public sealed class RequestDetailTests(TestDatabase database) : IAsyncLifetime
     {
         var id = await SubmittedRequestAsync(Tuesday(6), "10:30");
         var ids = await AttachmentIdsAsync(id);
-        Assert.Equal(4, ids.Count);
+        Assert.Equal(6, ids.Count);
         var demo = database.DemoClientId;
         var clinicalType = await database.ScalarAsync<int>($"""SELECT min("Id") FROM "DocumentTypes" WHERE "ClientId" = {demo} AND "Sensitivity" = 'Clinical'""");
         var clearanceType = await database.ScalarAsync<int>($"""SELECT min("Id") FROM "DocumentTypes" WHERE "ClientId" = {demo} AND "Sensitivity" = 'Clearance'""");
         Assert.Null(await TestDatabase.TryExecuteAsync(database.OwnerConnectionString,
             $"""
-            UPDATE "MedicalRequestAttachments" SET "Stage" = 'clinic-scheduling' WHERE "Id" = {ids[1]};
-            UPDATE "MedicalRequestAttachments" SET "Stage" = 'medical-examination', "DocumentTypeId" = {clinicalType} WHERE "Id" = {ids[2]};
-            UPDATE "MedicalRequestAttachments" SET "Stage" = 'results-clearance', "DocumentTypeId" = {clearanceType} WHERE "Id" = {ids[3]};
+            UPDATE "MedicalRequestAttachments" SET "Stage" = 'clinic-scheduling', "VerificationStatus" = NULL WHERE "Id" = {ids[1]};
+            UPDATE "MedicalRequestAttachments" SET "Stage" = 'medical-examination', "VerificationStatus" = NULL, "DocumentTypeId" = {clinicalType} WHERE "Id" = {ids[2]};
+            UPDATE "MedicalRequestAttachments" SET "Stage" = 'results-clearance', "VerificationStatus" = NULL, "DocumentTypeId" = {clearanceType} WHERE "Id" = {ids[3]};
+            UPDATE "MedicalRequestAttachments" SET "DeletedAt" = now() WHERE "Id" IN ({ids[4]}, {ids[5]});
             """));
+        ids = ids.Take(4).ToList();
 
         IReadOnlyList<RequestDocumentData> documents;
+        IReadOnlyList<ReviewDocumentData> reviewed;
         await using (var scope = Demo())
         {
             documents = await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>().IncludedAttachmentsAsync(id, CancellationToken.None);
+            reviewed = await scope.ServiceProvider.GetRequiredService<IDocumentsTabStore>().DocumentsAsync(id, CancellationToken.None);
         }
 
         Assert.Equal(ids, documents.Select(d => d.Id));
@@ -310,11 +315,17 @@ public sealed class RequestDetailTests(TestDatabase database) : IAsyncLifetime
             documents.Select(d => d.Sensitivity));
         Assert.All(documents, d => Assert.Equal(database.DemoUserId, d.UploadedBy));
 
-        // What the builder makes of it for a viewer without clinical or clearance access.
+        // The tab's read has the same documents; for a viewer without clinical or clearance access the builder leaves
+        // those two out (D7) and has nothing to log.
+        Assert.Equal(ids, reviewed.Select(d => d.Id));
         var data = (await FindAsync(id, database.DemoUserId, canApprove: false))!;
-        var tab = DocumentsTabBuilder.Build(data, new RequestViewerContext(true, true, true, false, false), documents, new Dictionary<int, string>());
-        Assert.Equal([false, false, true, true], tab.Documents.Select(d => d.Restricted));
-        Assert.Equal(4, tab.Summary.ByStage.Count);
+        var shared = new OverviewFacts(
+            data, new RequestViewerContext(true, true, true, false, false), new WorkingCalendar(TimeZoneInfo.Utc, []), DateTimeOffset.UtcNow,
+            [], new Dictionary<int, string>(), [], []);
+        var tab = DocumentsTabBuilder.Build(new DocumentsTabFacts(shared, database.DemoUserId, reviewed, [], [], History: false));
+        var uploaded = (UploadedDocumentsSection)tab.Sections.Single(s => s.Type == DocumentsTabSectionTypes.UploadedDocuments).Data!;
+        Assert.Equal(ids.Take(2), uploaded.Documents.Select(d => d.Id));
+        Assert.Empty(tab.ClinicalAttachmentIds);
 
         // Another client's scope reads none of them.
         await using (var otherClient = TestDatabase.Request(services, demo + 1_000_000, database.DemoUserId))
@@ -494,6 +505,8 @@ public sealed class RequestDetailTests(TestDatabase database) : IAsyncLifetime
     /// <summary>The decision as the API runs it, for this user holding the approve permission (the API's filter checks it).</summary>
     private async Task<DecideResult> DecideAsync(int userId, int requestId, RequestDecision decision, uint version, string key, string? text = null)
     {
+        // These tests are about the decision itself; the documents gate (D4) has its own tests.
+        await database.VerifyDocumentsAsync(requestId, userId);
         await using var scope = Demo(userId);
         var provider = scope.ServiceProvider;
         var service = new RequestDecisionService(

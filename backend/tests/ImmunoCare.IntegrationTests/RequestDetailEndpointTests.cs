@@ -40,6 +40,7 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
     private const int ClinicalDocumentId = 33;
     private const int CrewMemberId = 458;
     private const int DocumentId = 31;
+    private const int ReplacementId = 36;
 
     private static readonly DateTimeOffset Submitted = new(2026, 12, 7, 9, 30, 0, TimeSpan.FromHours(8));
 
@@ -55,6 +56,7 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
         factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.AddScoped<IRequestDetailStore>(_ => new WorldDetailStore(world));
+            services.AddScoped<IDocumentsTabStore>(_ => new WorldDocumentsTab());
             services.AddScoped<IWorkingCalendars>(_ => new ManilaCalendars());
             services.AddSingleton<IFileStorage>(_ => new WorldFiles());
             // Each host has its own RecordingAccessLog (a singleton), so each test counts its own entries.
@@ -541,25 +543,28 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
         Assert.Equal("confirmed", body.GetProperty("scheduling").GetProperty("callout").GetProperty("key").GetString());
     }
 
-    // ---- GET {id}/documents (medical-request-documents-tab.md) ----
+    // ---- GET {id}/documents (medical-request-detail.md, section 14) ----
+
+    private static JsonElement TabSection(JsonElement tab, string type) =>
+        tab.GetProperty("sections").EnumerateArray().Single(s => s.GetProperty("type").GetString() == type).GetProperty("data");
 
     [Fact]
-    public async Task TheDocumentsTab_ListsEveryStage_RestrictsTheClinicalReport_AndIsLoggedAsTheTab_WithoutFileNames()
+    public async Task TheDocumentsTab_HasItsSections_LeavesOutTheClinicalReport_AndIsLoggedAsTheTab_WithoutFileNames()
     {
         await using var host = Host();
         var response = await AsRequester(host).GetAsync($"{Base}/{CheckedInId}/documents");
 
         var body = await Body(response);
 
-        Assert.Equal(["documents", "summary"], body.EnumerateObject().Select(p => p.Name));
-        var rows = body.GetProperty("documents").EnumerateArray().ToList();
-        Assert.Equal([DocumentStage.RequestCreation, DocumentStage.MedicalExamination], rows.Select(r => r.GetProperty("stage").GetString()));
-        Assert.Equal((DocumentId, "passport.pdf"), (rows[0].GetProperty("id").GetInt32(), rows[0].GetProperty("fileName").GetString()));
-        Assert.Equal(["documentType", "stage", "uploadedBy", "uploadedAt", "restricted"], rows[1].EnumerateObject().Select(p => p.Name));
-        Assert.DoesNotContain("cxr-santos", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
-        var summary = body.GetProperty("summary");
-        Assert.Equal((2, 0, 1), (summary.GetProperty("total").GetInt32(), summary.GetProperty("final").GetInt32(), summary.GetProperty("restricted").GetInt32()));
-        Assert.Equal(2, summary.GetProperty("byStage").GetArrayLength());
+        Assert.Equal(["layout", "allowedActions", "sections"], body.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(DocumentsTabSectionTypes.Default, body.GetProperty("sections").EnumerateArray().Select(s => s.GetProperty("type").GetString()!));
+        var rows = TabSection(body, DocumentsTabSectionTypes.UploadedDocuments).GetProperty("documents").EnumerateArray().ToList();
+        var passport = Assert.Single(rows);
+        Assert.Equal((DocumentId, "passport.pdf", "verified"), (passport.GetProperty("id").GetInt32(), passport.GetProperty("fileName").GetString(), passport.GetProperty("badge").GetString()));
+        var text = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("cxr-santos", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("restricted", text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("crewMemberId", text, StringComparison.OrdinalIgnoreCase);
 
         var entry = Assert.Single(Log(host).Entries);
         Assert.Equal((AccessEvents.MedicalRequestViewed, $"request {CheckedInId}: documents"), (entry.Event, entry.Detail));
@@ -569,31 +574,54 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
     }
 
     [Fact]
-    public async Task WithViewClinicalDocuments_TheClinicalReportIsAReadableRow()
+    public async Task WithViewClinicalDocuments_TheClinicalReportIsListed_AndEveryListingIsLogged_ById()
     {
         await using var host = Host();
         var clinician = host.CreateClient().SignedInAs(
             Requester, Client, Permissions.MedicalRequestsView, Permissions.MedicalRequestsCreate, Permissions.MedicalRequestsViewClinicalDocuments);
 
         var body = await Body(await clinician.GetAsync($"{Base}/{CheckedInId}/documents"));
+        await Body(await clinician.GetAsync($"{Base}/{CheckedInId}/documents"));
 
-        var report = body.GetProperty("documents")[1];
-        Assert.Equal((ClinicalDocumentId, "cxr-santos.pdf"), (report.GetProperty("id").GetInt32(), report.GetProperty("fileName").GetString()));
-        Assert.False(report.TryGetProperty("restricted", out _));
-        Assert.Equal(0, body.GetProperty("summary").GetProperty("restricted").GetInt32());
+        var rows = TabSection(body, DocumentsTabSectionTypes.UploadedDocuments).GetProperty("documents").EnumerateArray().ToList();
+        Assert.Equal([DocumentId, ClinicalDocumentId], rows.Select(r => r.GetProperty("id").GetInt32()));
+        Assert.Equal(("cxr-santos.pdf", "uploaded"), (rows[1].GetProperty("fileName").GetString(), rows[1].GetProperty("badge").GetString()));
+
+        // The view once (decision 7); the clinical listing on every answer (D7), ids only.
+        Assert.Equal(
+            [
+                (AccessEvents.MedicalRequestViewed, $"request {CheckedInId}: documents"),
+                (AccessEvents.ClinicalDocumentsListed, $"request {CheckedInId}: attachments {ClinicalDocumentId}"),
+                (AccessEvents.ClinicalDocumentsListed, $"request {CheckedInId}: attachments {ClinicalDocumentId}"),
+            ],
+            Log(host).Entries.Select(e => (e.Event, e.Detail)));
+        Assert.All(Log(host).Entries, e => Assert.Equal(CrewMemberId, e.SubjectIds!.Single()));
     }
 
     [Fact]
-    public async Task OpeningThePage_ThenTheDocumentsTab_LogsOnce()
+    public async Task OpeningThePage_ThenTheDocumentsTab_LogsOnce_AndHistoryShowsTheReplacedDocument()
     {
         await using var host = Host();
         var client = AsMedicalOfficer(host);
 
         await Body(await client.GetAsync($"{Base}/{RequestId}"));
         var body = await Body(await client.GetAsync($"{Base}/{RequestId}/documents"));
+        var history = await Body(await client.GetAsync($"{Base}/{RequestId}/documents?history=true"));
 
         Assert.Equal([$"request {RequestId}: detail"], Log(host).Entries.Select(e => e.Detail));
-        Assert.Equal("Ana Reyes", body.GetProperty("documents")[0].GetProperty("uploadedBy").GetString());
+        var uploads = TabSection(body, DocumentsTabSectionTypes.UploadedDocuments);
+        var replacement = Assert.Single(uploads.GetProperty("documents").EnumerateArray());
+        Assert.Equal((ReplacementId, "Ana Reyes", DocumentId), (replacement.GetProperty("id").GetInt32(), replacement.GetProperty("uploadedBy").GetString(), replacement.GetProperty("replacesId").GetInt32()));
+        Assert.Equal((false, 1), (uploads.GetProperty("history").GetBoolean(), uploads.GetProperty("supersededCount").GetInt32()));
+        Assert.Equal(
+            [(DocumentId, "superseded"), (ReplacementId, "pending-review")],
+            TabSection(history, DocumentsTabSectionTypes.UploadedDocuments).GetProperty("documents").EnumerateArray()
+                .Select(d => (d.GetProperty("id").GetInt32(), d.GetProperty("badge").GetString())));
+
+        // Without verify-documents the approver can't review it; the checklist counts it as met.
+        Assert.DoesNotContain("verify", Strings(replacement.GetProperty("allowedActions")));
+        var requirement = Assert.Single(TabSection(body, DocumentsTabSectionTypes.RequiredDocumentsChecklist).GetProperty("requirements").EnumerateArray());
+        Assert.True(requirement.GetProperty("met").GetBoolean());
     }
 
     // ---- GET {id}/documents/{attachmentId}/content ----
@@ -903,6 +931,43 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
             Task.FromResult(new RequestDetailsExtras(
                 "Demo Maritime Services", Remarks, "Oiler", DeploymentStatus.Planned,
                 [new RequestComponentView("Physical Examination", false), new RequestComponentView("Drug Test", true)]));
+    }
+
+    /// <summary>
+    /// The Documents tab's reads: the checked-in request's passport (verified) and radiology report (clinical, not
+    /// reviewed); the pending request's passport, rejected and replaced.
+    /// </summary>
+    private sealed class WorldDocumentsTab : IDocumentsTabStore
+    {
+        public Task<IReadOnlyList<RequirementData>> RequirementsAsync(int requestId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<RequirementData>>(
+                [new RequirementData(81, 12, "Valid ID / Passport", DocumentSensitivity.Standard, RequirementLevel.Required, null, RequirementApplicability.Applies, null, null, null, null, 1, 7u)]);
+
+        public Task<IReadOnlyList<ReviewDocumentData>> DocumentsAsync(int requestId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<ReviewDocumentData>>(requestId switch
+            {
+                CheckedInId =>
+                [
+                    Passport(DocumentId, Submitted.AddMinutes(-30), DocumentVerificationStatus.Verified, null),
+                    new ReviewDocumentData(
+                        ClinicalDocumentId, "cxr-santos.pdf", 20, "Radiology Report", "application/pdf", 8, DocumentStage.MedicalExamination,
+                        DocumentSensitivity.Clinical, Requester, Submitted.AddDays(8).AddHours(1), null, null, null, null, null, null, null, false, 9u),
+                ],
+                RequestId =>
+                [
+                    Passport(DocumentId, Submitted.AddMinutes(-30), DocumentVerificationStatus.Rejected, null),
+                    Passport(ReplacementId, Submitted.AddHours(1), DocumentVerificationStatus.PendingReview, DocumentId),
+                ],
+                _ => [],
+            });
+
+        public Task<IReadOnlyList<string>> VerifierRolesAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<string>>([]);
+
+        private static ReviewDocumentData Passport(int id, DateTimeOffset at, DocumentVerificationStatus status, int? replaces) => new(
+            id, "passport.pdf", 12, "Valid ID / Passport", "application/pdf", 8, DocumentStage.RequestCreation, DocumentSensitivity.Standard, Requester, at,
+            status, status == DocumentVerificationStatus.PendingReview ? null : MedicalOfficer, null,
+            status == DocumentVerificationStatus.Rejected ? "illegible" : null, status == DocumentVerificationStatus.Rejected ? "Illegible" : null,
+            null, replaces, false, 3000u + (uint)id);
     }
 
     private sealed class ManilaCalendars : IWorkingCalendars

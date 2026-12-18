@@ -60,6 +60,12 @@ public static class Permissions
     /// </summary>
     public const string MedicalRequestsFinalize = "medical-requests.finalize";
 
+    /// <summary>
+    /// Verify or reject a request's submitted documents and decide whether a Conditional requirement applies
+    /// (medical-request-document-verification.md, D3). Never on one's own upload. Granted to no role, as above.
+    /// </summary>
+    public const string MedicalRequestsVerifyDocuments = "medical-requests.verify-documents";
+
     public const string CrewRecordsView = "crew-records.view";
     public const string CrewRecordsEdit = "crew-records.edit";
 
@@ -94,6 +100,7 @@ public static class Permissions
         new(MedicalRequestsRecordResults, "Medical Requests", "Record examination results and clearance"),
         new(MedicalRequestsViewClearance, "Medical Requests", "View medical clearance"),
         new(MedicalRequestsFinalize, "Medical Requests", "Finalize and release requests to deployment"),
+        new(MedicalRequestsVerifyDocuments, "Medical Requests", "Verify or reject submitted documents"),
         new(CrewRecordsView, "Crew Medical Records", "View crew medical records"),
         new(CrewRecordsEdit, "Crew Medical Records", "Edit crew medical records"),
         new(ClinicsView, "Clinic Management", "View clinics and contracts"),

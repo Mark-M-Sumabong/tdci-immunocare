@@ -527,6 +527,7 @@ export type DecisionProblemCode =
   | 'stale-version'
   | 'idempotency-key-reused'
   | 'request-closed'
+  | 'documents-not-verified'
 
 
 // ---- The Clinic Scheduled stage (section 10.3) ----
@@ -754,38 +755,120 @@ export type RequestDetailsTab = {
   nextAction: NextAction
 }
 
-// ---- The Documents tab (docs/architecture/medical-request-documents-tab.md, section 3.1) ----
+// ---- Document verification on the Documents tab (medical-request-detail.md, section 14) ----
 
-/**
- * A document of the request at any stage. One the viewer can't open (clinical or clearance, M6, R3) keeps only its
- * type, stage and upload time: no id, file name, size, uploader or Final.
- */
-export type RequestDocument =
-  | {
-      id: number
-      fileName: string
-      documentType: string
-      contentType: string
-      sizeBytes: number
-      stage: DocumentStage
-      uploadedBy: string | null
-      uploadedAt: string
-      final?: boolean
-      restricted?: false
-    }
-  | { documentType: string; stage: DocumentStage; uploadedBy: null; uploadedAt: string; restricted: true }
+export type RequirementLevel = 'Required' | 'Optional' | 'Conditional'
+export type RequirementApplicability = 'Applies' | 'DoesNotApply' | 'ToBeConfirmed'
+export type DocumentVerificationStatus = 'PendingReview' | 'Verified' | 'Rejected'
+/** The uploads table's badge (D2): one label per document, no combinations. */
+export type DocumentBadge = 'pending-review' | 'verified' | 'rejected' | 'superseded' | 'uploaded'
+export type DocumentRowAction = 'view' | 'download' | 'verify' | 'reject' | 'replace'
+export type RequirementAction = 'set-applicability' | 'upload'
+export type MissingPendingKind = 'Missing' | 'ToBeConfirmed' | 'PendingReview' | 'Rejected'
+/** What resolves a missing or pending row, when the viewer may do it. */
+export type ResolveAction = 'upload' | 'set-applicability' | 'review' | 'replace'
 
-export type DocumentsTab = {
-  /** In stage order, then upload order. */
-  documents: RequestDocument[]
-  summary: {
-    total: number
-    /** Only stages with documents, in workflow order. */
-    byStage: { stage: DocumentStage; count: number }[]
-    /** Final documents the viewer can open. */
-    final: number
-    /** Documents the viewer can't open. */
-    restricted: number
-    lastUploadedAt: string | null
-  }
+/** A text key and its parameters, built on the server (remarks, compliance notes). */
+export type TextKey = { key: string; params?: Record<string, string | number> | null }
+
+export type DocumentRequirement = {
+  id: number
+  documentTypeId: number
+  documentType: string
+  level: RequirementLevel
+  applicability: RequirementApplicability
+  /** The condition's text key, on Conditional requirements. */
+  conditionNote?: string
+  /** A reviewer's decision that a Conditional requirement applies or not. */
+  override?: { applies: boolean; reason: string; by: string | null; at: string | null }
+  met: boolean
+  /** Sent back on Set applicability. */
+  version: number
+  allowedActions: RequirementAction[]
 }
+
+/** A document the viewer can read. Clinical rows a viewer can't read are left out (D7), never sent as restricted. */
+export type UploadedDocument = {
+  id: number
+  fileName: string
+  documentType: string
+  contentType: string
+  sizeBytes: number
+  stage: DocumentStage
+  uploadedBy: string | null
+  uploadedAt: string
+  documentStatus: 'Current' | 'Superseded'
+  /** Null for a document that isn't reviewed (later stages). */
+  verification: DocumentVerificationStatus | null
+  badge: DocumentBadge
+  /** A release document (R12, F4), as on the Overview. */
+  final: boolean
+  replacesId: number | null
+  /** Sent back on Verify, Reject and Replace. */
+  version: number
+  allowedActions: DocumentRowAction[]
+}
+
+export type VerificationRow = {
+  attachmentId: number
+  documentType: string
+  fileName: string
+  status: DocumentVerificationStatus
+  reviewedBy: string | null
+  reviewedAt: string | null
+  /** Marked Verified by the migration for a request already past approval, with no reviewer. */
+  backfilled: boolean
+}
+
+export type MissingPendingRow = {
+  kind: MissingPendingKind
+  requirementId?: number
+  attachmentId?: number
+  documentTypeId: number
+  documentType: string
+  /** Under `documents.remarks.*`. */
+  remark: TextKey | null
+  resolve: ResolveAction | null
+}
+
+/** A section that failed to build comes as `{ type, error: true }`; the others still render. */
+type Section<T extends string, D> = { type: T; data: D; error?: false } | { type: T; error: true }
+
+/** Each section's data, by its type (section 14.1). */
+export type DocumentsTabSectionData = {
+  requiredDocumentsChecklist: { purpose: string; requirements: DocumentRequirement[] }
+  uploadedDocuments: { documents: UploadedDocument[]; history: boolean; supersededCount: number }
+  documentVerification: { rows: VerificationRow[] }
+  missingPendingDocuments: { rows: MissingPendingRow[] }
+  complianceNotes: { notes: TextKey[] }
+  workflowTimeline: { timeline: OverviewTimelineItem[] }
+  nextAction: NextAction
+}
+
+export type DocumentsTabSectionType = keyof DocumentsTabSectionData
+
+export type DocumentsTabSection = { [T in DocumentsTabSectionType]: Section<T, DocumentsTabSectionData[T]> }[DocumentsTabSectionType]
+
+/** GET /{id}/documents[?history=true] (section 14.2). */
+export type DocumentsTabSections = {
+  layout: 'default'
+  allowedActions: 'upload'[]
+  sections: DocumentsTabSection[]
+}
+
+/** A verify, reject, replace, applicability or requirement upload answer: the document (the new one, for a replace) or the requirement. */
+export type ReviewDone = { id: number; state: string; version: number }
+
+export type RejectionReason = { code: string; name: string; requiresText: boolean }
+
+/** The review endpoints' problem codes (section 14.3). */
+export type DocumentReviewProblemCode =
+  | 'own-upload'
+  | 'not-pending-review'
+  | 'superseded'
+  | 'not-replaceable'
+  | 'not-conditional'
+  | 'stale-version'
+  | 'review-closed'
+  | 'request-closed'
+  | 'idempotency-key-reused'

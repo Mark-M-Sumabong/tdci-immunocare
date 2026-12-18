@@ -198,6 +198,41 @@ public sealed class RequestDecisionServiceTests
         Assert.Equal((DecideOutcome.KeyReused, DecisionCodes.IdempotencyKeyReused), (result.Outcome, result.Code));
     }
 
+    [Fact]
+    public async Task Approve_WithAnUnverifiedNeededDocument_IsRefused_WithWhatIsMissing()
+    {
+        var (service, store) = Service(Pending());
+        store.Unverified = [new UnverifiedRequirement("Valid ID", UnverifiedStates.Rejected), new UnverifiedRequirement("Request Form (PEME)", UnverifiedStates.Missing)];
+
+        var result = await service.ApproveAsync(RequestId, new ApproveInput(41, null), KeyText, CancellationToken.None);
+
+        Assert.Equal((DecideOutcome.DocumentsNotVerified, DecisionCodes.DocumentsNotVerified), (result.Outcome, result.Code));
+        Assert.Equal(store.Unverified, result.Missing);
+        Assert.Null(store.Committed);
+    }
+
+    [Fact]
+    public async Task Reject_IsNotBlocked_ByUnverifiedDocuments()
+    {
+        var (service, store) = Service(Pending());
+        store.Unverified = [new UnverifiedRequirement("Valid ID", UnverifiedStates.PendingReview)];
+
+        var result = await service.RejectAsync(RequestId, new RejectInput(41, "Wrong purpose."), KeyText, CancellationToken.None);
+
+        Assert.Equal(DecideOutcome.Decided, result.Outcome);
+    }
+
+    [Fact]
+    public async Task TheVersion_IsCheckedBefore_TheDocuments()
+    {
+        var (service, store) = Service(Pending());
+        store.Unverified = [new UnverifiedRequirement("Valid ID", UnverifiedStates.PendingReview)];
+
+        var result = await service.ApproveAsync(RequestId, new ApproveInput(40, null), KeyText, CancellationToken.None);
+
+        Assert.Equal(DecideOutcome.StaleVersion, result.Outcome);
+    }
+
     private sealed class FakeStore(DecisionState? state, IReadOnlyDictionary<Guid, MedicalRequestStage> keys) : IRequestDecisionStore, IRequestDecisionSession
     {
         public bool Began { get; private set; }
@@ -214,6 +249,10 @@ public sealed class RequestDecisionServiceTests
 
         public Task<MedicalRequestStage?> StatusDecidedByAsync(Guid idempotencyKey, CancellationToken cancellationToken) =>
             Task.FromResult(keys.TryGetValue(idempotencyKey, out var status) ? status : (MedicalRequestStage?)null);
+
+        public IReadOnlyList<UnverifiedRequirement> Unverified { get; set; } = [];
+
+        public Task<IReadOnlyList<UnverifiedRequirement>> UnverifiedDocumentsAsync(CancellationToken cancellationToken) => Task.FromResult(Unverified);
 
         public Task<uint> CommitAsync(DecisionDetails details, OutboxEvent outbox, CancellationToken cancellationToken)
         {

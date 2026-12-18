@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ApiProblem } from '../services/index.ts'
 import { describeProblem } from '../services/http.ts'
 import { apiRequestDetailService, type RequestDetailService } from '../services/requestDetailService.ts'
-import type { DocumentsTab, RequestDetailsTab, RequestFrame, RequestOverview } from '../types/requestDetail.ts'
+import type { DocumentsTabSections, RequestDetailsTab, RequestFrame, RequestOverview } from '../types/requestDetail.ts'
 
 export type LoadState<T> =
   | { kind: 'loading' }
@@ -84,7 +84,7 @@ export function useRequestDetailsTab(id: number, enabled: boolean, service: Requ
   return useLoad<RequestDetailsTab>(`request-details:${id}`, enabled, (signal) => service.requestDetails(id, signal))
 }
 
-/** The Documents tab (medical-request-documents-tab.md), loaded only while it is the open tab. */
-export function useDocumentsTab(id: number, enabled: boolean, service: RequestDetailService = apiRequestDetailService) {
-  return useLoad<DocumentsTab>(`documents:${id}`, enabled, (signal) => service.documents(id, signal))
+/** The Documents tab (medical-request-detail.md, section 14), loaded only while it is the open tab; `history` adds superseded documents. */
+export function useDocumentsTab(id: number, enabled: boolean, history: boolean, service: RequestDetailService = apiRequestDetailService) {
+  return useLoad<DocumentsTabSections>(`documents:${id}:${history}`, enabled, (signal) => service.documents(id, history, signal))
 }

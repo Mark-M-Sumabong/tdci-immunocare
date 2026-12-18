@@ -13,7 +13,13 @@ internal sealed class VesselConfiguration : IEntityTypeConfiguration<Vessel>
         builder.Property(v => v.ImoNumber).HasMaxLength(7);
         // PostgreSQL allows any number of NULLs in a unique index: vessels without an IMO number are fine.
         builder.HasIndex(v => new { v.ClientId, v.ImoNumber }).IsUnique();
-        builder.ToTable(t => t.HasCheckConstraint("CK_Vessels_ImoNumber", "\"ImoNumber\" IS NULL OR \"ImoNumber\" ~ '^[0-9]{7}$'"));
+        // D1: the flag state (ISO 3166-1 alpha-2) a flag-state condition reads; unknown until someone records it.
+        builder.Property(v => v.FlagState).HasMaxLength(Vessel.FlagStateLength).IsFixedLength();
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint("CK_Vessels_ImoNumber", "\"ImoNumber\" IS NULL OR \"ImoNumber\" ~ '^[0-9]{7}$'");
+            t.HasCheckConstraint("CK_Vessels_FlagState", "\"FlagState\" IS NULL OR \"FlagState\" ~ '^[A-Z]{2}$'");
+        });
     }
 }
 

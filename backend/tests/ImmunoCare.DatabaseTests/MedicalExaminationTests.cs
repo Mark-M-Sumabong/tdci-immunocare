@@ -112,6 +112,7 @@ public sealed class MedicalExaminationTests(TestDatabase database) : IAsyncLifet
                      {
                          StandardDocumentTypes.CrewInformationSheetCode, StandardDocumentTypes.PreviousMedicalRecordCode,
                          StandardDocumentTypes.ValidIdPassportCode, StandardDocumentTypes.VaccinationRecordCode,
+                         StandardDocumentTypes.RequestFormPemeCode, StandardDocumentTypes.InitialRequirementsChecklistCode,
                      })
             {
                 var uploaded = await provider.GetRequiredService<IMedicalRequestAttachments>().UploadAsync(
@@ -130,6 +131,7 @@ public sealed class MedicalExaminationTests(TestDatabase database) : IAsyncLifet
         await using (var scope = Demo(medicalOfficerId))
         {
             var provider = scope.ServiceProvider;
+            await database.VerifyDocumentsAsync(id, medicalOfficerId);
             var decided = await new RequestDecisionService(
                     provider.GetRequiredService<IRequestDecisionStore>(), provider.GetRequiredService<ICurrentUser>(),
                     new Granted(Permissions.MedicalRequestsApprove), TimeProvider.System)
@@ -430,7 +432,8 @@ public sealed class MedicalExaminationTests(TestDatabase database) : IAsyncLifet
             Assert.All(documents.Where(d => d.Id != uploaded.Document.Id), d => Assert.Equal(DocumentSensitivity.Standard, d.Sensitivity));
 
             RequestDetailService Details(params string[] granted) => new(
-                provider.GetRequiredService<IRequestDetailStore>(), provider.GetRequiredService<IWorkingCalendars>(), provider.GetRequiredService<ICurrentUser>(),
+                provider.GetRequiredService<IRequestDetailStore>(), provider.GetRequiredService<IDocumentsTabStore>(),
+                provider.GetRequiredService<IWorkingCalendars>(), provider.GetRequiredService<ICurrentUser>(),
                 new Granted(granted), provider.GetRequiredService<IFileStorage>(), new SchedulingSettings(), TimeProvider.System);
 
             var refused = (await Details(Permissions.MedicalRequestsCreate).GetDocumentAsync(id, uploaded.Document.Id, CancellationToken.None))!;
@@ -457,7 +460,7 @@ public sealed class MedicalExaminationTests(TestDatabase database) : IAsyncLifet
                 $"""SELECT count(*) FROM "RescheduleReasons" WHERE "ClientId" = {client} AND "Code" = 'crew-no-show'"""));
             Assert.Equal("MEDICAL_EXAM_REPORT,LABORATORY_RESULTS,RADIOLOGY_REPORT,ECG_REPORT,DRUG_TEST_RESULT", await database.ScalarAsync<string>(
                 $"""SELECT string_agg("Code", ',' ORDER BY "SortOrder") FROM "DocumentTypes" WHERE "ClientId" = {client} AND "Sensitivity" = 'Clinical'"""));
-            Assert.Equal(6L, await database.ScalarAsync<long>(
+            Assert.Equal(8L, await database.ScalarAsync<long>(
                 $"""SELECT count(*) FROM "DocumentTypes" WHERE "ClientId" = {client} AND "Sensitivity" = 'Standard'"""));
         }
     }

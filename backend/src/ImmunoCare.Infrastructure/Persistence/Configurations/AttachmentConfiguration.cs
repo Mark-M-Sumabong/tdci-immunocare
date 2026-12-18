@@ -36,6 +36,12 @@ internal sealed class PackageRequiredDocumentTypeConfiguration : IEntityTypeConf
             .HasForeignKey(r => new { r.ClientId, r.DocumentTypeId })
             .HasPrincipalKey(t => new { t.ClientId, t.Id })
             .OnDelete(DeleteBehavior.Restrict);
+
+        // D1: Required (every existing row), Optional or Conditional; only a Conditional row has a condition.
+        builder.Property(r => r.Level).HasDefaultValue(RequirementLevel.Required).HasSentinel(RequirementLevel.Required);
+        builder.Property(r => r.Condition).HasMaxLength(MedicalRequestDocumentRequirement.ConditionMaxLength);
+        builder.ToTable(t => t.HasCheckConstraint(
+            "CK_PackageRequiredDocumentTypes_Condition", "\"Condition\" IS NULL OR \"Level\" = 'Conditional'"));
     }
 }
 
@@ -74,6 +80,18 @@ internal sealed class MedicalRequestAttachmentConfiguration : IEntityTypeConfigu
         // PostgreSQL's xmin: changes on every update of this row only (section 13.7).
         builder.Property(a => a.Version).IsRowVersion();
 
+        // Document verification (D2, D5): the review, and the document this one replaces (same request, once only).
+        builder.Property(a => a.ReviewNote).HasMaxLength(MedicalRequestAttachment.ReviewTextMaxLength);
+        builder.Property(a => a.RejectionReasonCode).HasMaxLength(DocumentRejectionReason.CodeMaxLength);
+        builder.HasOne<MedicalRequestAttachment>().WithOne()
+            .HasForeignKey<MedicalRequestAttachment>(a => new { a.ClientId, a.MedicalRequestId, a.ReplacesAttachmentId })
+            .HasPrincipalKey<MedicalRequestAttachment>(a => new { a.ClientId, a.MedicalRequestId, a.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(a => new { a.ClientId, a.MedicalRequestId, a.ReplacesAttachmentId })
+            .IsUnique()
+            .HasFilter("\"ReplacesAttachmentId\" IS NOT NULL")
+            .HasDatabaseName("IX_MedicalRequestAttachments_Replaces");
+
         builder.ToTable(t =>
         {
             t.HasCheckConstraint(
@@ -85,6 +103,18 @@ internal sealed class MedicalRequestAttachmentConfiguration : IEntityTypeConfigu
             t.HasCheckConstraint("CK_MedicalRequestAttachments_Sha256", "\"Sha256\" ~ '^[0-9a-f]{64}$'");
             t.HasCheckConstraint("CK_MedicalRequestAttachments_OriginalFileName", "length(btrim(\"OriginalFileName\")) > 0");
             t.HasCheckConstraint("CK_MedicalRequestAttachments_Deleted", "\"DeletedBy\" IS NULL OR \"DeletedAt\" IS NOT NULL");
+            t.HasCheckConstraint(
+                "CK_MedicalRequestAttachments_Rejection",
+                "(\"RejectionReasonCode\" IS NOT NULL) = (\"VerificationStatus\" IS NOT DISTINCT FROM 'Rejected')");
+            t.HasCheckConstraint(
+                "CK_MedicalRequestAttachments_Review",
+                "\"VerificationStatus\" IS NULL OR \"Stage\" = 'request-creation'");
+            t.HasCheckConstraint(
+                "CK_MedicalRequestAttachments_Reviewed",
+                "(\"ReviewedAt\" IS NULL) = (\"ReviewedBy\" IS NULL)"
+                + " AND (\"ReviewedAt\" IS NULL OR \"VerificationStatus\" IN ('Verified', 'Rejected'))"
+                + " AND (\"VerificationStatus\" IS DISTINCT FROM 'Rejected' OR \"ReviewedAt\" IS NOT NULL)"
+                + " AND (\"VerificationStatus\" IS DISTINCT FROM 'Verified' OR \"ReviewedAt\" IS NOT NULL OR \"VerificationBackfilled\")");
             t.HasCheckConstraint(
                 "CK_MedicalRequestAttachments_Stage",
                 $"\"Stage\" IN ({string.Join(", ", DocumentStage.All.Select(stage => $"'{stage}'"))})");

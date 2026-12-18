@@ -171,6 +171,9 @@ public enum KeyUse
     /// <summary>An edit of the details that changed something (E5); an edit that changed nothing leaves no trace.</summary>
     EditDetails,
 
+    /// <summary>A document review: verify, reject, replace or set applicability (document verification, D3 to D5).</summary>
+    DocumentReview,
+
     /// <summary>Another transition (an approval, say).</summary>
     Other,
 }

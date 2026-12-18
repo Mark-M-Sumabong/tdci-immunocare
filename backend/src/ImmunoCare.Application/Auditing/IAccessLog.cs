@@ -99,6 +99,37 @@ public static class AccessEvents
     /// page; Detail names the scope, tab and page, e.g. "mine, all, page 1: 3 requests". The search text is never logged.
     /// </summary>
     public const string RequestsListed = "medical-requests.listed";
+
+    /// <summary>
+    /// A Documents tab answer listed clinical or clearance documents the viewer may read (D7); SubjectIds is the crew
+    /// member. Logged on every such answer, whatever the view window. Detail names the request and the attachment ids,
+    /// e.g. "request 1949: attachments 33, 34"; never a file name.
+    /// </summary>
+    public const string ClinicalDocumentsListed = "medical-request.clinical-documents-listed";
+
+    /// <summary>
+    /// A request-creation document was verified (medical-request-detail.md, section 14.3); SubjectIds is the crew member.
+    /// Detail names the request and the attachment, e.g. "request 1949, attachment 31"; never the note or the file name.
+    /// </summary>
+    public const string DocumentVerified = "medical-request.document-verified";
+
+    /// <summary>
+    /// A request-creation document was rejected; SubjectIds is the crew member. Detail names the request, the attachment
+    /// and the reason code, e.g. "request 1949, attachment 31, reason illegible"; never the text or the file name.
+    /// </summary>
+    public const string DocumentRejected = "medical-request.document-rejected";
+
+    /// <summary>
+    /// A document was replaced by a new upload; SubjectIds is the crew member. Detail names the request and both
+    /// attachments, e.g. "request 1949, attachment 31 replaced by 52"; never a file name.
+    /// </summary>
+    public const string DocumentReplaced = "medical-request.document-replaced";
+
+    /// <summary>
+    /// Whether a Conditional requirement applies was set by hand; SubjectIds is the crew member. Detail names the
+    /// request, the requirement and the choice, e.g. "request 1949, requirement 84, applies"; never the reason.
+    /// </summary>
+    public const string RequirementApplicabilitySet = "medical-request.requirement-applicability-set";
 }
 
 /// <param name="Event">One of <see cref="AccessEvents"/>.</param>

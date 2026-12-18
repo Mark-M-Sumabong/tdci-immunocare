@@ -115,6 +115,7 @@ public sealed class ResultsClearanceTests(TestDatabase database) : IAsyncLifetim
                      {
                          StandardDocumentTypes.CrewInformationSheetCode, StandardDocumentTypes.PreviousMedicalRecordCode,
                          StandardDocumentTypes.ValidIdPassportCode, StandardDocumentTypes.VaccinationRecordCode,
+                         StandardDocumentTypes.RequestFormPemeCode, StandardDocumentTypes.InitialRequirementsChecklistCode,
                      })
             {
                 var uploaded = await provider.GetRequiredService<IMedicalRequestAttachments>().UploadAsync(
@@ -133,6 +134,7 @@ public sealed class ResultsClearanceTests(TestDatabase database) : IAsyncLifetim
         await using (var scope = Demo(medicalOfficerId))
         {
             var provider = scope.ServiceProvider;
+            await database.VerifyDocumentsAsync(id, medicalOfficerId);
             var decided = await new RequestDecisionService(
                     provider.GetRequiredService<IRequestDecisionStore>(), provider.GetRequiredService<ICurrentUser>(),
                     new Granted(Permissions.MedicalRequestsApprove), TimeProvider.System)

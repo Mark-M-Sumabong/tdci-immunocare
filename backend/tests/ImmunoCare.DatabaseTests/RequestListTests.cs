@@ -102,6 +102,7 @@ public sealed class RequestListTests(TestDatabase database) : IAsyncLifetime
         await using (var scope = Demo(medicalOfficerId))
         {
             var provider = scope.ServiceProvider;
+            await database.VerifyDocumentsAsync(id, medicalOfficerId);
             var decided = await new RequestDecisionService(
                     provider.GetRequiredService<IRequestDecisionStore>(), provider.GetRequiredService<ICurrentUser>(),
                     new Granted(Permissions.MedicalRequestsApprove), TimeProvider.System)
@@ -132,6 +133,7 @@ public sealed class RequestListTests(TestDatabase database) : IAsyncLifetime
                      {
                          StandardDocumentTypes.CrewInformationSheetCode, StandardDocumentTypes.PreviousMedicalRecordCode,
                          StandardDocumentTypes.ValidIdPassportCode, StandardDocumentTypes.VaccinationRecordCode,
+                         StandardDocumentTypes.RequestFormPemeCode, StandardDocumentTypes.InitialRequirementsChecklistCode,
                      })
             {
                 var typeId = await database.ScalarAsync<int>(

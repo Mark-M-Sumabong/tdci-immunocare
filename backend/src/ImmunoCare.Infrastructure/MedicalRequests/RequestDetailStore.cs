@@ -162,6 +162,8 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
     public async Task<IReadOnlyList<RequestDocumentData>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken) =>
         await db.MedicalRequestAttachments.AsNoTracking()
             .Where(a => a.MedicalRequestId == requestId && a.IncludeInRequest && a.DeletedAt == null)
+            // D5: a replaced document isn't current; only the Documents tab's history lists it (its file stays readable).
+            .Where(a => !db.MedicalRequestAttachments.Any(n => n.MedicalRequestId == a.MedicalRequestId && n.ReplacesAttachmentId == a.Id))
             .OrderBy(a => a.CreatedAt).ThenBy(a => a.Id)
             .Select(a => new RequestDocumentData(
                 a.Id, a.OriginalFileName, a.DocumentType.Name, a.ContentType, a.SizeBytes, a.CreatedAt, a.Stage, a.DocumentType.Sensitivity, a.CreatedBy))
