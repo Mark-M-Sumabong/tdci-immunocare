@@ -419,7 +419,7 @@ public sealed class DocumentVerificationTests(TestDatabase database) : IAsyncLif
     [DatabaseFact]
     public void TheMigrationsCondition_IsTheCodes()
     {
-        Assert.Equal(StandardDocumentTypes.PanamaFlagCondition, DocumentVerificationData.PanamaFlagCondition);
+        Assert.Equal(DocumentVerificationData.PanamaFlagCondition, StandardDocumentTypes.PanamaFlagCondition);
     }
 
     private sealed class Granted(params string[] permissions) : ICurrentPermissions

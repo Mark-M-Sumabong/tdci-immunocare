@@ -122,7 +122,12 @@ export function DocumentsTab(props: DocumentsTabProps) {
     kind: 'upload',
     requirements: requirements
       .filter((r) => r.allowedActions.includes('upload'))
-      .map((r) => ({ documentTypeId: r.documentTypeId, documentType: r.documentType, missing: !r.met })),
+      // Missing means needed and not met: an Optional or not-applying requirement is never "missing".
+      .map((r) => ({
+        documentTypeId: r.documentTypeId,
+        documentType: r.documentType,
+        missing: !r.met && r.level !== 'Optional' && r.applicability === 'Applies',
+      })),
     stageUpload: props.stageUpload,
     preferredTypeId,
   })

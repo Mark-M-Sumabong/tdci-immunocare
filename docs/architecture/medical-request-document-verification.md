@@ -268,9 +268,9 @@ None beyond approving D1 to D7 and the eight changes in section 3. For the Modul
 **In the browser** (`npm run dev -- --port 5174`, the API with `dotnet run`):
 
 1. As the administrator, open a Pending Approval request (e.g. MR-2026-001950) → Documents. The checklist shows four Required types, all submitted; each uploaded document is **Pending Review** with no Verify or Reject (your own upload) and **Replace**.
-2. Approve from the header: the dialog lists the documents pending review and offers the Documents tab.
+2. As the approver (Test Medical Officer: approval is the Medical Officer's, not the administrator's), Approve from the header: the dialog lists the documents pending review and offers the Documents tab.
 3. Replace one document: it becomes **Pending Review** again, and **Show history (1 replaced document)** shows the old one as **Superseded**, still viewable.
 4. Sign in as Test Medical Officer (Document Reviewer). The same documents now offer **Verify** and **Reject**. Reject one with "Other" (details required): it shows **Rejected** with the reason, Missing / Pending says to replace it, and the compliance notes count it.
-5. As the administrator, replace the rejected one; as Test Medical Officer, verify all four. The notes say every required document is verified, and Approve (by the administrator) goes through.
+5. As the administrator, replace the rejected one; as Test Medical Officer, verify all four. The notes say every required document is verified, and Approve (by Test Medical Officer) goes through.
 6. Create and submit a new PEME request: its checklist shows the two new Required types, Previous Medical Record as **Optional** and Vaccination Record as **Conditional, To Be Confirmed**. As Test Medical Officer, **Set Applicability** to Applies with a reason: the row becomes Missing and the uploader gets **Upload** for it, listed first as "(missing)".
 7. A viewer without `view-clinical-documents` never sees clinical rows or names on this tab; each listing of readable clinical documents is in the access log as `medical-request.clinical-documents-listed`.

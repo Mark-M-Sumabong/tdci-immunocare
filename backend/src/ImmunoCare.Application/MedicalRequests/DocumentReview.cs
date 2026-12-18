@@ -84,7 +84,7 @@ public interface IDocumentsTabStore
     /// <summary>The request's documents that aren't deleted, every stage, superseded ones included.</summary>
     Task<IReadOnlyList<ReviewDocumentData>> DocumentsAsync(int requestId, CancellationToken cancellationToken);
 
-    /// <summary>The names of the client's roles holding verify-documents (D6's note); none until an admin grants it.</summary>
+    /// <summary>The names of the client's roles holding verify-documents (D6's note): Administrator by definition, others once an admin grants it.</summary>
     Task<IReadOnlyList<string>> VerifierRolesAsync(CancellationToken cancellationToken);
 }
 
