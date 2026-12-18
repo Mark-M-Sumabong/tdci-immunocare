@@ -134,9 +134,11 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Base}/{RequestId}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Base}/{RequestId}/overview")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Base}/{RequestId}/request-details")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Base}/{RequestId}/documents")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Base}/{RequestId}/documents/{DocumentId}/content")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Base}/999999")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Base}/999999/request-details")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Base}/999999/documents")).StatusCode);
         Assert.Empty(Log(host).Entries);
     }
 
@@ -149,6 +151,7 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"{Base}/{RequestId}")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"{Base}/{RequestId}/overview")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"{Base}/{RequestId}/request-details")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"{Base}/{RequestId}/documents")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"{Base}/{RequestId}/documents/{DocumentId}/content")).StatusCode);
         Assert.DoesNotContain(Log(host).Entries, e => e.Event == AccessEvents.MedicalRequestViewed);
     }
@@ -165,6 +168,7 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
         Assert.Equal("Draft", body.GetProperty("status").GetString());
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Base}/{DraftId}/overview")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Base}/{DraftId}/request-details")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Base}/{DraftId}/documents")).StatusCode);
         Assert.Empty(Log(host).Entries);
     }
 
@@ -178,9 +182,10 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
         var detail = await client.GetAsync($"{Base}/{RequestId}");
         var overview = await client.GetAsync($"{Base}/{RequestId}/overview");
         var requestDetails = await client.GetAsync($"{Base}/{RequestId}/request-details");
+        var documents = await client.GetAsync($"{Base}/{RequestId}/documents");
         var document = await client.GetAsync($"{Base}/{RequestId}/documents/{DocumentId}/content");
 
-        foreach (var response in new[] { detail, overview, requestDetails, document })
+        foreach (var response in new[] { detail, overview, requestDetails, documents, document })
         {
             Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
             var text = await response.Content.ReadAsStringAsync();
@@ -534,6 +539,61 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
         Assert.Equal("procedures", requirement.GetProperty("componentsSource").GetString());
         Assert.All(requirement.GetProperty("components").EnumerateArray(), c => Assert.Equal(["name", "conditional"], c.EnumerateObject().Select(p => p.Name)));
         Assert.Equal("confirmed", body.GetProperty("scheduling").GetProperty("callout").GetProperty("key").GetString());
+    }
+
+    // ---- GET {id}/documents (medical-request-documents-tab.md) ----
+
+    [Fact]
+    public async Task TheDocumentsTab_ListsEveryStage_RestrictsTheClinicalReport_AndIsLoggedAsTheTab_WithoutFileNames()
+    {
+        await using var host = Host();
+        var response = await AsRequester(host).GetAsync($"{Base}/{CheckedInId}/documents");
+
+        var body = await Body(response);
+
+        Assert.Equal(["documents", "summary"], body.EnumerateObject().Select(p => p.Name));
+        var rows = body.GetProperty("documents").EnumerateArray().ToList();
+        Assert.Equal([DocumentStage.RequestCreation, DocumentStage.MedicalExamination], rows.Select(r => r.GetProperty("stage").GetString()));
+        Assert.Equal((DocumentId, "passport.pdf"), (rows[0].GetProperty("id").GetInt32(), rows[0].GetProperty("fileName").GetString()));
+        Assert.Equal(["documentType", "stage", "uploadedBy", "uploadedAt", "restricted"], rows[1].EnumerateObject().Select(p => p.Name));
+        Assert.DoesNotContain("cxr-santos", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        var summary = body.GetProperty("summary");
+        Assert.Equal((2, 0, 1), (summary.GetProperty("total").GetInt32(), summary.GetProperty("final").GetInt32(), summary.GetProperty("restricted").GetInt32()));
+        Assert.Equal(2, summary.GetProperty("byStage").GetArrayLength());
+
+        var entry = Assert.Single(Log(host).Entries);
+        Assert.Equal((AccessEvents.MedicalRequestViewed, $"request {CheckedInId}: documents"), (entry.Event, entry.Detail));
+        Assert.Equal((SubjectTypes.CrewMember, CrewMemberId), (entry.SubjectType, entry.SubjectIds!.Single()));
+        Assert.DoesNotContain("passport", entry.Detail, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("cxr", entry.Detail, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task WithViewClinicalDocuments_TheClinicalReportIsAReadableRow()
+    {
+        await using var host = Host();
+        var clinician = host.CreateClient().SignedInAs(
+            Requester, Client, Permissions.MedicalRequestsView, Permissions.MedicalRequestsCreate, Permissions.MedicalRequestsViewClinicalDocuments);
+
+        var body = await Body(await clinician.GetAsync($"{Base}/{CheckedInId}/documents"));
+
+        var report = body.GetProperty("documents")[1];
+        Assert.Equal((ClinicalDocumentId, "cxr-santos.pdf"), (report.GetProperty("id").GetInt32(), report.GetProperty("fileName").GetString()));
+        Assert.False(report.TryGetProperty("restricted", out _));
+        Assert.Equal(0, body.GetProperty("summary").GetProperty("restricted").GetInt32());
+    }
+
+    [Fact]
+    public async Task OpeningThePage_ThenTheDocumentsTab_LogsOnce()
+    {
+        await using var host = Host();
+        var client = AsMedicalOfficer(host);
+
+        await Body(await client.GetAsync($"{Base}/{RequestId}"));
+        var body = await Body(await client.GetAsync($"{Base}/{RequestId}/documents"));
+
+        Assert.Equal([$"request {RequestId}: detail"], Log(host).Entries.Select(e => e.Detail));
+        Assert.Equal("Ana Reyes", body.GetProperty("documents")[0].GetProperty("uploadedBy").GetString());
     }
 
     // ---- GET {id}/documents/{attachmentId}/content ----

@@ -60,6 +60,7 @@ import { CancelDialog } from './CancelDialog.tsx'
 import { CheckInDialog } from './CheckInDialog.tsx'
 import { ConfirmScheduleDialog } from './ConfirmScheduleDialog.tsx'
 import { DecisionDialog } from './DecisionDialog.tsx'
+import { DocumentsTab } from './DocumentsTab.tsx'
 import { EditDialog } from './EditDialog.tsx'
 import { FinalizeDialog } from './FinalizeDialog.tsx'
 import { dt, milestoneLabel, remainingText, slaFinalText, slaLabel, slaTone } from './detailText.ts'
@@ -69,7 +70,7 @@ import { RecordResultsDialog } from './RecordResultsDialog.tsx'
 import { RescheduleDialog } from './RescheduleDialog.tsx'
 import { UpdateProgressDialog } from './UpdateProgressDialog.tsx'
 import { UploadDocumentDialog } from './UploadDocumentDialog.tsx'
-import { useRequestDetailsTab, useRequestFrame, useRequestOverview } from './useRequestDetail.ts'
+import { useDocumentsTab, useRequestDetailsTab, useRequestFrame, useRequestOverview } from './useRequestDetail.ts'
 import './RequestDetailPage.css'
 
 type RequestDetailPageProps = {
@@ -89,7 +90,7 @@ type RequestDetailPageProps = {
 /**
  * `/medical-requests/{id}[/{tab}]`: the Request Full Details page (docs/architecture/medical-request-detail.md).
  * The frame (header, summary, tracker, tabs) loads once per page load, since each load is access-logged; switching
- * tabs only changes the address. Overview and Request Details have content so far.
+ * tabs only changes the address. Overview, Request Details and Documents have content so far.
  */
 export function RequestDetailPage({ id, tab, from = null, onOpenDraft, onCreateRequest, service = apiRequestDetailService }: RequestDetailPageProps) {
   const frame = useRequestFrame(id, service)
@@ -115,6 +116,7 @@ export function RequestDetailPage({ id, tab, from = null, onOpenDraft, onCreateR
 
   const overview = useRequestOverview(id, detail !== null && activeTab === 'overview', service)
   const requestDetails = useRequestDetailsTab(id, detail !== null && activeTab === 'request-details', service)
+  const documentsTab = useDocumentsTab(id, detail !== null && activeTab === 'documents', service)
   const [comingSoon, setComingSoon] = useState<RequestAction | null>(null)
   const [deciding, setDeciding] = useState<RequestDecision | null>(null)
   const [scheduling, setScheduling] = useState<SchedulingDialog | null>(null)
@@ -172,10 +174,13 @@ export function RequestDetailPage({ id, tab, from = null, onOpenDraft, onCreateR
         setComingSoon(action)
     }
   }
-  // After a decision (or a conflict) the frame and the Overview load again, keeping the page on screen meanwhile.
+  // After a decision (or a conflict) the frame and the tabs load again, keeping the page on screen meanwhile. A tab
+  // that isn't open loads its new data when it is opened.
   const reload = () => {
     frame.refresh()
     overview.refresh()
+    requestDetails.refresh()
+    documentsTab.refresh()
   }
   const finish = (next: Done) => {
     setDeciding(null)
@@ -308,6 +313,15 @@ export function RequestDetailPage({ id, tab, from = null, onOpenDraft, onCreateR
               actions={detail.allowedActions}
               onAction={selectAction}
               onCreateRequest={onCreateRequest}
+            />
+          ) : activeTab === 'documents' ? (
+            <DocumentsTab
+              requestId={id}
+              state={documentsTab.state}
+              onRetry={documentsTab.retry}
+              service={service}
+              canUpload={detail.allowedActions.includes('upload-document')}
+              onUpload={() => selectAction('upload-document')}
             />
           ) : (
             <Panel title={dt(`tabs.${activeTab}`)}>

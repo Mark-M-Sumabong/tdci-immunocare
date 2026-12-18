@@ -107,6 +107,29 @@ public sealed class RequestDetailController(IRequestDetails details, IRequestVie
     }
 
     /// <summary>
+    /// The Documents tab (medical-request-documents-tab.md, section 3.1): every included document, metadata only. Logged
+    /// as the other tabs are (decision 7), never with a file name. Opening a file goes through <see cref="DocumentContent"/>.
+    /// </summary>
+    [HttpGet("{id:int}/documents")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<DocumentsTabView>> Documents(int id, CancellationToken cancellationToken)
+    {
+        var tab = await details.GetDocumentsAsync(id, cancellationToken);
+        if (tab is null)
+        {
+            return RequestNotFound();
+        }
+
+        if (!await viewHistory.ViewedRecentlyAsync(id, ViewAuditWindow, cancellationToken))
+        {
+            await RecordViewAsync(id, tab.CrewMemberId, "documents", cancellationToken);
+        }
+
+        return Ok(tab);
+    }
+
+    /// <summary>
     /// An initial document's file (section 3.3), <c>inline</c> (the default) or as an <c>attachment</c>. Always logged
     /// first, never with the file name; if logging fails, nothing is served.
     /// </summary>

@@ -279,6 +279,50 @@ public sealed class RequestDetailTests(TestDatabase database) : IAsyncLifetime
         Assert.Equal(("application/pdf", true), (file.ContentType, file.StorageKey.Length > 0));
     }
 
+    // ---- The Documents tab (medical-request-documents-tab.md, Module 2) ----
+
+    [DatabaseFact]
+    public async Task TheDocumentsTab_ReadsEveryStage_WithItsSensitivityAndUploader_OnlyInTheClient()
+    {
+        var id = await SubmittedRequestAsync(Tuesday(6), "10:30");
+        var ids = await AttachmentIdsAsync(id);
+        Assert.Equal(4, ids.Count);
+        var demo = database.DemoClientId;
+        var clinicalType = await database.ScalarAsync<int>($"""SELECT min("Id") FROM "DocumentTypes" WHERE "ClientId" = {demo} AND "Sensitivity" = 'Clinical'""");
+        var clearanceType = await database.ScalarAsync<int>($"""SELECT min("Id") FROM "DocumentTypes" WHERE "ClientId" = {demo} AND "Sensitivity" = 'Clearance'""");
+        Assert.Null(await TestDatabase.TryExecuteAsync(database.OwnerConnectionString,
+            $"""
+            UPDATE "MedicalRequestAttachments" SET "Stage" = 'clinic-scheduling' WHERE "Id" = {ids[1]};
+            UPDATE "MedicalRequestAttachments" SET "Stage" = 'medical-examination', "DocumentTypeId" = {clinicalType} WHERE "Id" = {ids[2]};
+            UPDATE "MedicalRequestAttachments" SET "Stage" = 'results-clearance', "DocumentTypeId" = {clearanceType} WHERE "Id" = {ids[3]};
+            """));
+
+        IReadOnlyList<RequestDocumentData> documents;
+        await using (var scope = Demo())
+        {
+            documents = await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>().IncludedAttachmentsAsync(id, CancellationToken.None);
+        }
+
+        Assert.Equal(ids, documents.Select(d => d.Id));
+        Assert.Equal(DocumentStage.All, documents.Select(d => d.Stage));
+        Assert.Equal(
+            [DocumentSensitivity.Standard, DocumentSensitivity.Standard, DocumentSensitivity.Clinical, DocumentSensitivity.Clearance],
+            documents.Select(d => d.Sensitivity));
+        Assert.All(documents, d => Assert.Equal(database.DemoUserId, d.UploadedBy));
+
+        // What the builder makes of it for a viewer without clinical or clearance access.
+        var data = (await FindAsync(id, database.DemoUserId, canApprove: false))!;
+        var tab = DocumentsTabBuilder.Build(data, new RequestViewerContext(true, true, true, false, false), documents, new Dictionary<int, string>());
+        Assert.Equal([false, false, true, true], tab.Documents.Select(d => d.Restricted));
+        Assert.Equal(4, tab.Summary.ByStage.Count);
+
+        // Another client's scope reads none of them.
+        await using (var otherClient = TestDatabase.Request(services, demo + 1_000_000, database.DemoUserId))
+        {
+            Assert.Empty(await otherClient.ServiceProvider.GetRequiredService<IRequestDetailStore>().IncludedAttachmentsAsync(id, CancellationToken.None));
+        }
+    }
+
     private async Task<List<int>> AttachmentIdsAsync(int requestId)
     {
         var ids = new List<int>();

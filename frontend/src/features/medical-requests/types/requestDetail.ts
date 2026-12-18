@@ -753,3 +753,39 @@ export type RequestDetailsTab = {
   timeline: OverviewTimelineItem[]
   nextAction: NextAction
 }
+
+// ---- The Documents tab (docs/architecture/medical-request-documents-tab.md, section 3.1) ----
+
+/**
+ * A document of the request at any stage. One the viewer can't open (clinical or clearance, M6, R3) keeps only its
+ * type, stage and upload time: no id, file name, size, uploader or Final.
+ */
+export type RequestDocument =
+  | {
+      id: number
+      fileName: string
+      documentType: string
+      contentType: string
+      sizeBytes: number
+      stage: DocumentStage
+      uploadedBy: string | null
+      uploadedAt: string
+      final?: boolean
+      restricted?: false
+    }
+  | { documentType: string; stage: DocumentStage; uploadedBy: null; uploadedAt: string; restricted: true }
+
+export type DocumentsTab = {
+  /** In stage order, then upload order. */
+  documents: RequestDocument[]
+  summary: {
+    total: number
+    /** Only stages with documents, in workflow order. */
+    byStage: { stage: DocumentStage; count: number }[]
+    /** Final documents the viewer can open. */
+    final: number
+    /** Documents the viewer can't open. */
+    restricted: number
+    lastUploadedAt: string | null
+  }
+}

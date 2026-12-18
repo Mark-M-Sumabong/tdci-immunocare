@@ -300,6 +300,9 @@ public interface IRequestDetails
     /// <summary>The Request Details tab (medical-request-details-tab.md); null when the viewer can't open the request or it is a draft (404).</summary>
     Task<RequestDetailsTabView?> GetRequestDetailsAsync(int requestId, CancellationToken cancellationToken);
 
+    /// <summary>The Documents tab (medical-request-documents-tab.md); null when the viewer can't open the request or it is a draft (404).</summary>
+    Task<DocumentsTabView?> GetDocumentsAsync(int requestId, CancellationToken cancellationToken);
+
     /// <summary>
     /// A document's file (decision 5, S6): an attachment included in a submitted request the viewer can open. Null
     /// otherwise (404). A clinical document without the permission is refused (M6). A draft's files are served by
@@ -374,6 +377,18 @@ public sealed class RequestDetailService(
         var approverRoles = ApproverRoleNames(await store.ApproverRolesAsync(cancellationToken));
         var shared = new OverviewFacts(data, viewer, calendar, clock.GetUtcNow(), documents, names, approverRoles, [], procedures, scheduling.MaxReschedules);
         return RequestDetailsTabBuilder.Build(shared, extras);
+    }
+
+    public async Task<DocumentsTabView?> GetDocumentsAsync(int requestId, CancellationToken cancellationToken)
+    {
+        if (await FindAsync(requestId, cancellationToken) is not var (data, viewer) || data.Stage == MedicalRequestStage.Draft)
+        {
+            return null;
+        }
+
+        var documents = await store.IncludedAttachmentsAsync(data.Id, cancellationToken);
+        var names = await NamesAsync(DocumentsTabBuilder.Uploaders(documents), cancellationToken);
+        return DocumentsTabBuilder.Build(data, viewer, documents, names);
     }
 
     public async Task<DocumentReadOutcome?> GetDocumentAsync(int requestId, int attachmentId, CancellationToken cancellationToken)

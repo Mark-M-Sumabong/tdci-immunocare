@@ -4,6 +4,7 @@ import type {
   ConfirmScheduleInput,
   ContentDisposition,
   DecisionResult,
+  DocumentsTab,
   EditableDetails,
   EditDetailsInput,
   EditDetailsResult,
@@ -36,6 +37,8 @@ export interface RequestDetailService {
   overview(id: number, signal?: AbortSignal): Promise<RequestOverview>
   /** The Request Details tab (medical-request-details-tab.md, section 3.1). */
   requestDetails(id: number, signal?: AbortSignal): Promise<RequestDetailsTab>
+  /** The Documents tab (medical-request-documents-tab.md, section 3.1): metadata only. */
+  documents(id: number, signal?: AbortSignal): Promise<DocumentsTab>
   /** A document included at submission. Every call is audited as a view or a download. */
   documentContent(id: number, attachmentId: number, disposition: ContentDisposition, signal?: AbortSignal): Promise<Blob>
   /**
@@ -134,6 +137,7 @@ export const apiRequestDetailService: RequestDetailService = {
   frame: (id, signal) => requestJson<RequestFrame>(`/${id}`, { signal }),
   overview: (id, signal) => requestJson<RequestOverview>(`/${id}/overview`, { signal }),
   requestDetails: (id, signal) => requestJson<RequestDetailsTab>(`/${id}/request-details`, { signal }),
+  documents: (id, signal) => requestJson<DocumentsTab>(`/${id}/documents`, { signal }),
   documentContent: (id, attachmentId, disposition, signal) =>
     requestBlob(`/${id}/documents/${attachmentId}/content`, { query: { disposition }, signal, timeoutMs: UPLOAD_TIMEOUT_MS }),
   approve: (id, input, idempotencyKey) =>

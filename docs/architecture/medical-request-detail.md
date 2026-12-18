@@ -154,6 +154,8 @@ Worked out on the server (`visibleTabs`). Everyone who can open the request sees
 
 The task's "ViewDocuments" action would be a new permission code. Without grants, only Administrator would have it, which would hide documents from the people who uploaded them. So documents follow the request's visibility instead. A separate code can be added later together with a decision about grants.
 
+> **Update (2026-12-18):** the Documents tab is built (medical-request-documents-tab.md). It follows this decision: everyone who can open the request sees it, and clinical and clearance files stay restricted by `ClinicalAccess`.
+
 ## 3. Contract
 
 All paths are under `/api/medical-requests`. They are authenticated and scoped to the client in the token. Every endpoint needs `medical-requests.view` and the visibility rule of decision 8. Anything else answers 404.

@@ -91,7 +91,7 @@ There are three levels. The server applies them: restricted data is left out of 
 Document types carry their level (`DocumentSensitivity`: Standard, Clinical or Clearance).
 
 What gets audited:
-- every page load: `medical-request.viewed`. A tab endpoint (Overview, Request Details) writes one only if this user has none for the request in the last 30 minutes;
+- every page load: `medical-request.viewed`. A tab endpoint (Overview, Request Details, Documents) writes one only if this user has none for the request in the last 30 minutes;
 - every page of the My Requests list: `medical-requests.listed`, with the crew members shown and never the search text;
 - every overview that returned clinical data: `medical-request.clinical-results-read`;
 - every attempt to read a clinical document without access: `medical-request.clinical-document-refused`;
@@ -146,6 +146,10 @@ A request without its stage's record keeps the PendingApproval layout. Examples 
 
 It carries Standard data only: required components are names, never their status, and a clinical document the viewer can't read keeps only its type and date. Download Summary (PDF) prints this tab through the browser.
 
+### The Documents tab
+
+`GET /api/medical-requests/{id}/documents` (medical-request-documents-tab.md) lists every included document of the request, at every stage, in stage order then upload order, with a summary. It is metadata only: a clinical or clearance document the viewer can't read keeps only its type, stage and upload time, and opening a file goes through the audited content endpoint. Upload Document opens the existing dialog when the frame allows it.
+
 ### How to add a stage layout
 
 Backend (`backend/src/ImmunoCare.Application/MedicalRequests/`):
@@ -184,5 +188,6 @@ The feature's open TODOs are listed in the final report of Fit-to-Work / Final (
 - a results correction screen;
 - PDF generation (a server-side summary PDF; the Request Details tab prints to PDF through the browser);
 - field encryption, antivirus scanning and retention;
-- the remaining tabs (Documents, Process Tracking, SLA & Performance, Cost & Coverage, Notes & Communication, Audit Trail);
+- the remaining tabs (Process Tracking, SLA & Performance, Cost & Coverage, Notes & Communication, Audit Trail);
+- on the Documents tab: Download all (Q6) and the release checklist (Q8);
 - crew master data (nationality, department, employment type, contract duration), hidden on the Request Details tab until a source exists (Q1).

@@ -1,17 +1,16 @@
-import { Briefcase, CalendarClock, CheckCircle2, CircleAlert, ClipboardList, Download, Eye, FileText, Lock, Stethoscope } from 'lucide-react'
+import { Briefcase, CalendarClock, CheckCircle2, CircleAlert, ClipboardList, FileText, Stethoscope } from 'lucide-react'
 import { Panel } from '../../../components/Panel.tsx'
 import { CopyableValue } from '../../../components/feedback/CopyableValue.tsx'
 import { InfoCallout } from '../../../components/feedback/InfoCallout.tsx'
 import { StatusBadge } from '../../../components/feedback/StatusBadge.tsx'
-import { FileTypeIcon } from '../../../components/files/FileList.tsx'
 import { KeyValueCard, KeyValueList } from '../../../components/layout/KeyValueCard.tsx'
-import '../../../components/files/DocumentTable.css'
 import { formatDate, formatMoment, formatTime } from '../create/format.ts'
 import { PriorityBadge } from '../PriorityBadge.tsx'
 import type { RequestDetailService } from '../services/requestDetailService.ts'
 import { statusLabel, statusTone } from '../statusConfig.ts'
 import type { RequestAction, RequestDetailsTab as RequestDetailsData, SubmittedDocument } from '../types/requestDetail.ts'
 import { dt, requestKindLabel, slaLabel, slaTone } from './detailText.ts'
+import { DocumentRowsTable } from './DocumentRowsTable.tsx'
 import { Moment, NextActionCard, TimelineCard } from './sharedCards.tsx'
 import { useDocumentViewer } from './useDocumentViewer.tsx'
 import type { LoadState } from './useRequestDetail.ts'
@@ -215,15 +214,6 @@ function SchedulingCard({ scheduling }: { scheduling: RequestDetailsData['schedu
   )
 }
 
-/** "PDF", "JPEG", "PNG"… from the file's type; the subtype when there is no better name. */
-function fileTypeLabel(contentType: string): string {
-  if (contentType === 'application/pdf') {
-    return 'PDF'
-  }
-  const subtype = contentType.split('/')[1] ?? contentType
-  return subtype.replace(/^x-/, '').toUpperCase()
-}
-
 type DocumentsPanelProps = {
   requestId: number
   service: RequestDetailService
@@ -244,74 +234,28 @@ function DocumentsPanel({ requestId, service, documents, submission }: Documents
         {documents.length === 0 ? (
           <p className="request-overview__empty">{label('none')}</p>
         ) : (
-          <div className="document-table-wrap">
-            <table className="document-table request-details__table">
-              <caption className="visually-hidden">{label('tableLabel')}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">{label('number')}</th>
-                  <th scope="col">{label('name')}</th>
-                  <th scope="col">{label('fileType')}</th>
-                  <th scope="col">{label('uploadedBy')}</th>
-                  <th scope="col">{label('uploadDate')}</th>
-                  <th scope="col" className="document-table__action-head print-hidden">
-                    {label('actions')}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {documents.map((document, index) => (
-                  <tr key={document.restricted ? `restricted-${index}` : document.id}>
-                    <td data-label={label('number')}>{index + 1}</td>
-                    <th scope="row" className="document-table__document">
-                      <span className="document-table__file">
-                        {document.restricted ? (
-                          <Lock className="file-row__type" size={20} aria-hidden="true" />
-                        ) : (
-                          <FileTypeIcon contentType={document.contentType} />
-                        )}
-                        <span className="document-table__text">
-                          <span className="document-table__name">{document.restricted ? label('restricted') : document.fileName}</span>
-                          <span className="document-table__detail">
-                            {document.restricted ? `${document.documentType} · ${label('restrictedHint')}` : document.documentType}
-                          </span>
-                        </span>
-                      </span>
-                    </th>
-                    <td data-label={label('fileType')}>{document.restricted ? label('unknownUser') : fileTypeLabel(document.contentType)}</td>
-                    <td data-label={label('uploadedBy')}>{document.uploadedBy ?? label('unknownUser')}</td>
-                    <td data-label={label('uploadDate')}>
-                      <Moment at={document.uploadedAt} />
-                    </td>
-                    <td data-label={label('actions')} className="print-hidden">
-                      {document.restricted ? null : (
-                        <div className="document-table__actions">
-                          <button
-                            type="button"
-                            className="button button--small"
-                            onClick={() => viewer.view(document)}
-                            aria-label={label('view', { name: document.fileName })}
-                          >
-                            <Eye size={14} aria-hidden="true" />
-                            {dt('overview.documents.viewShort')}
-                          </button>
-                          <button
-                            type="button"
-                            className="button button--small"
-                            onClick={() => void viewer.download(document)}
-                            aria-label={label('download', { name: document.fileName })}
-                          >
-                            <Download size={14} aria-hidden="true" />
-                            {dt('overview.documents.downloadShort')}
-                          </button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DocumentRowsTable
+            caption={label('tableLabel')}
+            className="request-details__table"
+            groups={[{ id: 'submission', rows: documents }]}
+            columns={{ number: true, fileType: true }}
+            labels={{
+              number: label('number'),
+              name: label('name'),
+              fileType: label('fileType'),
+              size: '',
+              uploadedBy: label('uploadedBy'),
+              uploadDate: label('uploadDate'),
+              actions: label('actions'),
+              restricted: label('restricted'),
+              restrictedHint: label('restrictedHint'),
+              empty: label('unknownUser'),
+              view: (name) => label('view', { name }),
+              download: (name) => label('download', { name }),
+            }}
+            onView={(document) => viewer.view(document)}
+            onDownload={(document) => void viewer.download(document)}
+          />
         )}
         {viewer.downloadError ? (
           <p className="request-overview__error" role="alert">

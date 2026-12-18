@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ApiProblem } from '../services/index.ts'
 import { describeProblem } from '../services/http.ts'
 import { apiRequestDetailService, type RequestDetailService } from '../services/requestDetailService.ts'
-import type { RequestDetailsTab, RequestFrame, RequestOverview } from '../types/requestDetail.ts'
+import type { DocumentsTab, RequestDetailsTab, RequestFrame, RequestOverview } from '../types/requestDetail.ts'
 
 export type LoadState<T> =
   | { kind: 'loading' }
@@ -82,4 +82,9 @@ export function useRequestOverview(id: number, enabled: boolean, service: Reques
 /** The Request Details tab (medical-request-details-tab.md), loaded only while it is the open tab. */
 export function useRequestDetailsTab(id: number, enabled: boolean, service: RequestDetailService = apiRequestDetailService) {
   return useLoad<RequestDetailsTab>(`request-details:${id}`, enabled, (signal) => service.requestDetails(id, signal))
+}
+
+/** The Documents tab (medical-request-documents-tab.md), loaded only while it is the open tab. */
+export function useDocumentsTab(id: number, enabled: boolean, service: RequestDetailService = apiRequestDetailService) {
+  return useLoad<DocumentsTab>(`documents:${id}`, enabled, (signal) => service.documents(id, signal))
 }
