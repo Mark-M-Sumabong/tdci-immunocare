@@ -597,6 +597,13 @@ public sealed class RequestDetailTests(TestDatabase database) : IAsyncLifetime
         Assert.Equal(1, await database.ScalarAsync<long>($"""
             SELECT count(*) FROM "OutboxMessages" WHERE "Type" = 'MedicalRequestRejected' AND ("Payload" ->> 'requestId')::int = {id}
             """));
+
+        // The SLA outcome, once (SLA tab, C1): no SLA result, so never in a rate; no step durations.
+        Assert.Equal("Rejected:none:False", await database.ScalarAsync<string>($"""
+            SELECT "Outcome" || ':' || COALESCE("SlaResult", 'none') || ':' || CASE WHEN "Backfilled" THEN 'True' ELSE 'False' END
+            FROM "MedicalRequestSlaOutcomes" WHERE "MedicalRequestId" = {id}
+            """));
+        Assert.Equal(0L, await database.ScalarAsync<long>($"""SELECT count(*) FROM "MedicalRequestStepDurations" WHERE "MedicalRequestId" = {id}"""));
     }
 
     [DatabaseFact]

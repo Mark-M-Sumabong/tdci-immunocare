@@ -2561,3 +2561,81 @@ See D3 in medical-request-process-tracking.md for the full table. In short:
 
 - `GET /{id}/process-report.pdf`: the server-side PDF stays postponed (decision 6). Download Process Report (PDF) prints the tab (D7); `TODO(pdf)` marks the places to change.
 - Section types or text keys the client doesn't know are left out, not shown raw.
+
+## 16. The SLA & Performance tab (built 2026-12-19; medical-request-sla-tab.md)
+
+The decisions (S1 to S13) and the changes to existing behaviour (C1 to C7) are in medical-request-sla-tab.md. This section is the contract.
+
+### 16.1 One SLA calculator
+
+`SlaCalculator` (decision 2) is the only SLA calculation: the strip, the Overview, Request Details, the lists and this tab use its result through `RequestDetailBuilder.Sla` (or the list's same facts). The clock starts at approval (the submission for older data), is due at the end of the target's last working day after the approval day, and stops when the results are recorded (R6). Statuses and thresholds are unchanged: At Risk at max(1 day, 20% of the target) left or less.
+
+### 16.2 Step durations, variance, projection and risk
+
+- **Duration** of step n: working time (weekends and holidays excluded, the client's clock) from milestone n − 1 first reached to milestone n first reached; step 1 from the earlier of draft creation and submission to the submission. In progress: so far. Not reached: none. Shown to one decimal, rounded down.
+- **Variance:** duration − the step's snapshot target (negative = faster). **Timeliness:** On Time or Late as Process Tracking's milestone timing; In Progress; Not Started.
+- **Projection** (to the SLA's stop, the end of Results & Clearance): `left = max(0, expected(current) − so far) + Σ expected(later steps up to results-clearance)`, `expected` = the company median for the purpose and step with at least N completed samples, else the snapshot target; projected stop = now + left working days. **Projected delay** = working time from the due time to the projected stop, if positive.
+- **Risk of Delay:** High when Breached or projected delay > 0; Medium when At Risk or slack < X; Low otherwise. Open requests with a running SLA only.
+- **Settings** (`ClientSlaSettings`, flagged for business review): X = 1 working day, N = 10, minimum sample = 5.
+
+### 16.3 Company figures
+
+- `MedicalRequestSlaOutcomes` (one row per ended request) and `MedicalRequestStepDurations` (one row per completed request and step), written in the same transaction as Finalize & Release, Reject and Cancel; backfilled at start-up with the same calculation (idempotent: only missing rows).
+- Rates and averages use Completed requests only; months and year to date by the end time on the client's clock.
+- Below the minimum sample, an average or rate is `null` with `"notEnoughData": true`; counts are always sent.
+- Aggregates only, of the session's client: never a request, crew member or link.
+
+### 16.4 `GET /api/medical-requests/{id}/sla`
+
+One layout, `default`. Main column: `slaSummary`, `slaProgress`, `stepPerformance`, `slaInsights`. Side column: `slaCountdown`, `slaRequestPerformance`, and with `medical-requests.view-sla-analytics` only, `slaTrend`, `performanceMetricsYtd`, `relatedPerformance` (otherwise absent from `sections`). A section that fails is `{ "type": "…", "error": true }`.
+
+```json
+{
+  "layout": "default",
+  "sections": [
+    { "type": "slaSummary", "data": {
+        "status": "OnTrack", "targetWorkingDays": 5, "startedAt": "2026-12-07T03:05:00Z",
+        "dueDate": "2026-12-14", "elapsedDays": 1.4, "remaining": { "days": 3.6, "overdue": false },
+        "stoppedAt": null } },
+    { "type": "slaProgress", "data": {
+        "elapsedDays": 1.4, "targetWorkingDays": 5, "percent": 28,
+        "steps": [ { "key": "created", "name": "Request Created", "state": "completed", "durationDays": 0.4, "targetDays": 0.5 },
+                   { "key": "clinic-scheduled", "name": "Clinic Scheduling", "state": "current", "durationDays": 0.6, "targetDays": 1 },
+                   { "key": "medical-examination", "name": "Medical Examination", "state": "upcoming", "durationDays": null, "targetDays": 1 } ] } },
+    { "type": "slaCountdown", "data": { "kind": "running", "days": 3.6, "dueDate": "2026-12-14", "status": "OnTrack" } },
+    { "type": "slaRequestPerformance", "data": {
+        "status": "OnTrack", "projectedDelayDays": null, "projectedCompletion": "2026-12-10",
+        "risk": "Low", "usesCompanyHistory": false } },
+    { "type": "stepPerformance", "data": { "rows": [
+        { "number": 2, "key": "approved", "name": "Approval", "targetDays": 1, "actualDays": 1.3, "varianceDays": 0.3,
+          "timeliness": "OnTime", "status": "Completed", "inProgress": false, "notRecorded": false } ] } },
+    { "type": "slaInsights", "data": { "items": [
+        { "key": "on-track", "tone": "success", "params": { "days": "3.6" } },
+        { "key": "step-slower", "tone": "warning", "params": { "step": "Approval", "days": "0.3" } } ] } },
+    { "type": "slaTrend", "data": { "purpose": "PEME", "months": [
+        { "month": "2026-07", "completed": 12, "compliancePercent": 92, "notEnoughData": false },
+        { "month": "2026-12", "completed": 3, "compliancePercent": null, "notEnoughData": true } ] } },
+    { "type": "performanceMetricsYtd", "data": {
+        "purpose": "PEME", "year": 2026, "totalRequests": 140, "compliancePercent": 91, "averageCycleDays": 3.8,
+        "onTime": 127, "delayed": 13, "delayedPercent": 9, "notEnoughData": false } },
+    { "type": "relatedPerformance", "data": {
+        "clinic": { "name": "HealthFirst Medical Center", "averageDays": 1.2, "sample": 34, "notEnoughData": false },
+        "approval": { "averageDays": 0.8, "sample": 140, "notEnoughData": false },
+        "overallCycle": { "purpose": "PEME", "averageDays": 4.6, "sample": 140, "notEnoughData": false } } }
+  ]
+}
+```
+
+Field notes:
+- **`slaSummary` / `slaCountdown`** are `SlaCalculator`'s result: the same status, due date, elapsed and remaining as the strip and the Overview. `slaCountdown.kind` is `running`, `overdue`, `closed` (with `status` Met or Breached and `days` = elapsed), `not-started` or `not-applicable`.
+- **`slaProgress.steps[].state`** is Process Tracking's tracker state; `durationDays` is set for completed steps and the current one (so far).
+- **`stepPerformance.rows[]`:** `timeliness` is `OnTime`, `Late`, `InProgress`, `NotStarted` or null (ended step, unknown time); `status` is Process Tracking's step status; `actualDays` and `varianceDays` are null when unknown; `notRecorded` is true when the step was reached but a time predates the status history.
+- **`slaRequestPerformance`:** `projectedDelayDays`, `projectedCompletion` and `risk` are null for requests not open with a running SLA.
+- **`slaInsights.items[]`:** keys under `medicalRequests.detail.sla.insights.*`, parameters are numbers, dates and step names only.
+- **Section B** values are aggregates only. `relatedPerformance.clinic` is null when the request has no clinic.
+- **Audit:** decision 7 (one entry per page load, detail `request {id}: sla`). A tab not in `visibleTabs` answers 404.
+
+### 16.5 Not added
+
+- `GET /{id}/sla-report.pdf`: the server-side PDF stays postponed (decision 6). Download SLA Report (PDF) prints the tab; `TODO(pdf)`.
+- SLA breach notifications and escalation: `TODO(sla-alerts)`.

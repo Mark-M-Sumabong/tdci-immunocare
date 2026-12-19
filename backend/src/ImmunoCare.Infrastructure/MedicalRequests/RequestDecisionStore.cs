@@ -103,6 +103,13 @@ internal sealed class RequestDecisionSession(
 
         // The change history (the request's update, the history and outbox inserts) is written in this same save.
         await db.SaveChangesAsync(cancellationToken);
+
+        // A rejection ends the request: its SLA outcome (SLA tab, C1). If it can't be written, nothing is committed.
+        if (details.Decision == RequestDecision.Reject)
+        {
+            await SlaOutcomes.WriteAsync(db, request, details.DecidedAt, cancellationToken);
+        }
+
         await transaction.CommitAsync(cancellationToken);
         committed = true;
         return request.Version;

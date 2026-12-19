@@ -313,6 +313,13 @@ public interface IRequestDetails
     Task<ProcessTrackingView?> GetProcessTrackingAsync(int requestId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// The SLA &amp; Performance tab (medical-request-detail.md, section 16). Null when the viewer can't open the request,
+    /// it is a draft, or the tab isn't in the viewer's visible tabs (404). The company figures only with
+    /// <c>medical-requests.view-sla-analytics</c>.
+    /// </summary>
+    Task<SlaTabView?> GetSlaAsync(int requestId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// A document's file (decision 5, S6): an attachment included in a submitted request the viewer can open. Null
     /// otherwise (404). A clinical document without the permission is refused (M6). A draft's files are served by
     /// Step 4's endpoint.
@@ -329,7 +336,8 @@ public sealed class RequestDetailService(
     IFileStorage storage,
     SchedulingSettings scheduling,
     TimeProvider clock,
-    IProcessTrackingStore processTracking) : IRequestDetails
+    IProcessTrackingStore processTracking,
+    ISlaPerformanceStore slaPerformance) : IRequestDetails
 {
     public async Task<RequestDetailOutcome?> GetAsync(int requestId, CancellationToken cancellationToken)
     {
@@ -434,6 +442,43 @@ public sealed class RequestDetailService(
         return ProcessTrackingBuilder.Build(new ProcessTrackingFacts(shared, tracking.DraftCreatedAt, ProcessSnapshotJson.Read(tracking.SnapshotSteps), roles));
     }
 
+    public async Task<SlaTabView?> GetSlaAsync(int requestId, CancellationToken cancellationToken)
+    {
+        if (await FindAsync(requestId, cancellationToken) is not var (data, viewer)
+            || data.Stage == MedicalRequestStage.Draft
+            || !RequestDetailTabs.Visible(viewer).Contains(RequestDetailTabs.Sla))
+        {
+            return null;
+        }
+
+        if (await processTracking.ReadAsync(data.Id, cancellationToken) is not { } tracking)
+        {
+            return null;
+        }
+
+        var calendar = await calendars.GetAsync(cancellationToken);
+        var now = clock.GetUtcNow();
+        var settings = await slaPerformance.SettingsAsync(cancellationToken);
+        var medians = await SlaAnalyticsReader.MediansAsync(slaPerformance, data.Purpose.Id, calendar, now, cancellationToken);
+
+        // Section B is read only for viewers who may see it (S9). If the read fails, its sections are sent as errors.
+        SlaAnalyticsFacts? analytics = null;
+        if (viewer.CanViewSlaAnalytics)
+        {
+            try
+            {
+                analytics = await SlaAnalyticsReader.ReadAsync(slaPerformance, data.Purpose.Id, data.Schedule?.ClinicId, calendar, now, cancellationToken);
+            }
+            catch (Exception e) when (e is not (OperationCanceledException or OutOfMemoryException))
+            {
+                analytics = null;
+            }
+        }
+
+        return SlaTabBuilder.Build(new SlaTabFacts(
+            data, viewer, calendar, now, tracking.DraftCreatedAt, ProcessSnapshotJson.Read(tracking.SnapshotSteps), settings, medians, analytics));
+    }
+
     public async Task<DocumentReadOutcome?> GetDocumentAsync(int requestId, int attachmentId, CancellationToken cancellationToken)
     {
         if (await FindAsync(requestId, cancellationToken) is not var (data, viewer) || data.Stage == MedicalRequestStage.Draft)
@@ -485,7 +530,8 @@ public sealed class RequestDetailService(
             CanRecordResults: permissions.Has(Permissions.MedicalRequestsRecordResults),
             CanViewClearance: permissions.Has(Permissions.MedicalRequestsViewClearance),
             CanFinalize: permissions.Has(Permissions.MedicalRequestsFinalize),
-            CanVerifyDocuments: permissions.Has(Permissions.MedicalRequestsVerifyDocuments));
+            CanVerifyDocuments: permissions.Has(Permissions.MedicalRequestsVerifyDocuments),
+            CanViewSlaAnalytics: permissions.Has(Permissions.MedicalRequestsViewSlaAnalytics));
         return (data, viewer);
     }
 
@@ -588,18 +634,11 @@ public static class RequestDetailBuilder
                         : m.ActorUserId is { } actor && userNames.TryGetValue(actor, out var name) ? name : null))
             .ToList();
 
-    public static SlaResult Sla(RequestDetailData data, WorkingCalendar calendar, DateTimeOffset now)
-    {
-        var approvedAt = data.History.Where(h => h.ToStatus == MedicalRequestStage.Approved).Select(h => (DateTimeOffset?)h.ChangedAt).Min();
-        var facts = new SlaFacts(
-            data.Stage,
-            approvedAt,
-            data.RequestedAt,
-            data.CompletedAt,
-            data.PurposeSlaTargetWorkingDays ?? SlaCalculator.DefaultTargetWorkingDays,
-            data.Results?.RecordedAt);
-        return SlaCalculator.Calculate(facts, calendar, now);
-    }
+    public static SlaResult Sla(RequestDetailData data, WorkingCalendar calendar, DateTimeOffset now) =>
+        SlaCalculator.Calculate(
+            SlaCalculator.FactsFor(data.Stage, data.History, data.RequestedAt, data.CompletedAt, data.PurposeSlaTargetWorkingDays, data.Results?.RecordedAt),
+            calendar,
+            now);
 
     /// <summary>
     /// With an appointment and the package's turnaround: the appointment plus the turnaround; otherwise, once the SLA

@@ -320,6 +320,19 @@ public sealed class FitToWorkFinalTests(TestDatabase database) : IAsyncLifetime
         Assert.Contains("\"readiness\": \"ReadyForOnboarding\"", payload, StringComparison.Ordinal);
         Assert.DoesNotContain("crewing", payload, StringComparison.Ordinal);
 
+        // The SLA outcome, in the same transaction (SLA tab, C1): the strip's own result, and one duration per step.
+        await using (var scope = Demo())
+        {
+            var calendar = await scope.ServiceProvider.GetRequiredService<IWorkingCalendars>().GetAsync(CancellationToken.None);
+            var sla = RequestDetailBuilder.Sla(data, calendar, data.CompletedAt!.Value);
+            Assert.Equal($"Completed:{sla.Status}:{sla.ElapsedDays:0.0000}:False", await database.ScalarAsync<string>($"""
+                SELECT "Outcome" || ':' || "SlaResult" || ':' || "SlaDays" || ':' || CASE WHEN "Backfilled" THEN 'True' ELSE 'False' END
+                FROM "MedicalRequestSlaOutcomes" WHERE "MedicalRequestId" = {id}
+                """));
+        }
+
+        Assert.Equal(6L, await database.ScalarAsync<long>($"""SELECT count(*) FROM "MedicalRequestStepDurations" WHERE "MedicalRequestId" = {id}"""));
+
         // A double click's second answer is the first; the closed request refuses another key.
         var replay = await FinalizeAsync(id, new FinalizeInput(data.Version, null, null), key, At(day.AddDays(1), 9));
         var again = await FinalizeAsync(id, new FinalizeInput(data.Version, null, null), NewKey(), At(day.AddDays(1), 10));

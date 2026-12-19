@@ -1,6 +1,6 @@
 # Medical Request: document verification on the Documents tab
 
-**Status:** Module 0 approved on 2026-12-18 (D1 to D7 and the eight changes). Modules 1 to 6 are built; the dev database was migrated on 2026-12-18. The browser check (section 6) is still to be done by a signed-in user.
+**Status:** Module 0 approved on 2026-12-18 (D1 to D7 and the eight changes). Modules 1 to 6 are built; the dev database was migrated on 2026-12-18. The browser check (section 6) passed on 2026-12-19, on MR-2026-001956 and a new PEME request.
 
 This extends the Documents tab shipped in `0f8ac60` (medical-request-documents-tab.md, epic IM-170). It adds a required-documents checklist, a verification status per document, Verify, Reject, Replace, upload of missing requirements, applicability overrides for Conditional requirements, and generated compliance notes. The contract is in medical-request-detail.md, section 14.
 

@@ -1,0 +1,152 @@
+/* The SLA & Performance tab (medical-request-sla-tab.md). The columns are the Request Details tab's. */
+.sla-tab__subtitle {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.sla-tab__subheading {
+  margin: 0 0 8px;
+  color: var(--navy-800);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.sla-tab__note,
+.sla-tab__muted {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sla-tab__muted {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* Time per step under the SLA bar: name, state, then the time against the target. */
+.sla-tab__steps {
+  display: grid;
+  gap: 0;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sla-tab__step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'name time'
+    'state time';
+  column-gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.sla-tab__step-name {
+  grid-area: name;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.sla-tab__step-state {
+  grid-area: state;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sla-tab__step-time {
+  grid-area: time;
+  align-self: center;
+  color: var(--text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.sla-tab__step--upcoming .sla-tab__step-name,
+.sla-tab__step--upcoming .sla-tab__step-time {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.sla-tab__step--current .sla-tab__step-state {
+  color: var(--blue-600);
+  font-weight: 600;
+}
+
+.sla-tab__number {
+  width: 2.5em;
+  color: var(--muted);
+}
+
+.sla-tab__step-table td {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Days and variance stay on one line, so "0.6 so far" and "+0.3 (slower)" don't break in the main column. */
+.sla-tab__step-table td:nth-child(n + 3):nth-child(-n + 5) {
+  white-space: nowrap;
+}
+
+.sla-tab__meter--over .progress-meter__fill {
+  background: var(--red-600);
+}
+
+.sla-tab__insights {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sla-tab__insight {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.sla-tab__insight-icon {
+  flex: none;
+  margin-top: 2px;
+}
+
+.sla-tab__insight--success .sla-tab__insight-icon {
+  color: var(--green-600);
+}
+
+.sla-tab__insight--info .sla-tab__insight-icon {
+  color: var(--blue-600);
+}
+
+.sla-tab__insight--warning .sla-tab__insight-icon {
+  color: var(--orange-500);
+}
+
+.sla-tab__insight--danger .sla-tab__insight-icon {
+  color: var(--red-600);
+}
+
+.sla-tab__side-metrics .metric-tile__value {
+  font-size: 18px;
+}
+
+@media print {
+  .sla-tab__subtitle,
+  .sla-tab__note {
+    font-size: 10px;
+  }
+
+  .sla-tab__steps {
+    margin-top: 8px;
+  }
+
+  .sla-tab__step {
+    padding: 4px 0;
+  }
+}

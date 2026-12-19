@@ -7,7 +7,7 @@ namespace ImmunoCare.Infrastructure.MedicalRequests;
 
 /// <summary>
 /// Adds the standard purposes, requesting units, reschedule, waive, correction and disposition reasons, result codes and the default
-/// validity rule (<see cref="StandardLookups"/>) a client is missing, by code, then the standard process
+/// validity rule (<see cref="StandardLookups"/>) and the SLA settings a client is missing, by code, then the standard process
 /// definition (<see cref="StandardProcessDefinitionSync"/>).
 /// Existing rows are never changed. Runs without a current client, so it selects each client's rows explicitly.
 /// </summary>
@@ -78,6 +78,12 @@ internal sealed class StandardLookupSync(ImmunoCareDbContext db) : IStandardLook
         db.DocumentRejectionReasons.AddRange(StandardLookups.DocumentRejectionReasons
             .Where(r => !rejectionCodes.Contains(r.Code))
             .Select(r => new DocumentRejectionReason { ClientId = clientId, Code = r.Code, Name = r.Name, SortOrder = r.SortOrder }));
+        // The SLA tab's settings (S12), flagged for business review; a client's own values are never changed.
+        if (!await db.ClientSlaSettings.IgnoreQueryFilters().AnyAsync(x => x.ClientId == clientId, cancellationToken))
+        {
+            db.ClientSlaSettings.Add(new ClientSlaSettings { ClientId = clientId });
+        }
+
         if (!hasDefaultRule)
         {
             db.ClearanceValidityRules.Add(new ClearanceValidityRule

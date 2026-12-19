@@ -170,6 +170,31 @@ public sealed class RequestDetailController(IRequestDetails details, IRequestVie
     }
 
     /// <summary>
+    /// The SLA &amp; Performance tab (medical-request-detail.md, section 16.4): the request's SLA, its steps against their
+    /// targets, the projection and the insights; with <c>medical-requests.view-sla-analytics</c>, also the company's
+    /// figures (aggregates of the session's client only, never a request or a crew member). Logged as the other tabs
+    /// are (decision 7, S8). Read-only.
+    /// </summary>
+    [HttpGet("{id:int}/sla")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<SlaTabView>> Sla(int id, CancellationToken cancellationToken)
+    {
+        var tab = await details.GetSlaAsync(id, cancellationToken);
+        if (tab is null)
+        {
+            return RequestNotFound();
+        }
+
+        if (!await viewHistory.ViewedRecentlyAsync(id, ViewAuditWindow, cancellationToken))
+        {
+            await RecordViewAsync(id, tab.CrewMemberId, "sla", cancellationToken);
+        }
+
+        return Ok(tab);
+    }
+
+    /// <summary>
     /// An initial document's file (section 3.3), <c>inline</c> (the default) or as an <c>attachment</c>. Always logged
     /// first, never with the file name; if logging fails, nothing is served.
     /// </summary>

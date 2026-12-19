@@ -810,6 +810,55 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ImmunoCare.Domain.Medical.ClientSlaSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MedianMinimumSamples")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MinimumSampleSize")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("NeedsBusinessReview")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal>("RiskSlackDays")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId")
+                        .IsUnique();
+
+                    b.ToTable("ClientSlaSettings", t =>
+                        {
+                            t.HasCheckConstraint("CK_ClientSlaSettings_RiskSlackDays", "\"RiskSlackDays\" >= 0 AND \"RiskSlackDays\" <= 30");
+
+                            t.HasCheckConstraint("CK_ClientSlaSettings_Samples", "\"MedianMinimumSamples\" BETWEEN 1 AND 1000 AND \"MinimumSampleSize\" BETWEEN 1 AND 1000");
+                        });
+                });
+
             modelBuilder.Entity("ImmunoCare.Domain.Medical.CoveragePolicy", b =>
                 {
                     b.Property<int>("Id")
@@ -2559,6 +2608,96 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.ToTable("MedicalRequestServices", (string)null);
                 });
 
+            modelBuilder.Entity("ImmunoCare.Domain.Medical.MedicalRequestSlaOutcome", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal?>("ApprovalDays")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)");
+
+                    b.Property<bool>("Backfilled")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("ClinicDays")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)");
+
+                    b.Property<int?>("ClinicId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("EndedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("EndedMonth")
+                        .HasColumnType("date");
+
+                    b.Property<int>("MedicalRequestId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<decimal?>("OverallDays")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)");
+
+                    b.Property<int>("PurposeId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("SlaDays")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)");
+
+                    b.Property<string>("SlaResult")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int>("TargetWorkingDays")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId", "MedicalRequestId")
+                        .IsUnique();
+
+                    b.HasIndex("ClientId", "ClinicId", "EndedMonth");
+
+                    b.HasIndex("ClientId", "PurposeId", "EndedMonth");
+
+                    b.ToTable("MedicalRequestSlaOutcomes", t =>
+                        {
+                            t.HasCheckConstraint("CK_MedicalRequestSlaOutcomes_CompletedOnly", "\"Outcome\" = 'Completed' OR (\"SlaResult\" IS NULL AND \"SlaDays\" IS NULL AND \"OverallDays\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_MedicalRequestSlaOutcomes_Days", "(\"SlaDays\" IS NULL OR \"SlaDays\" >= 0) AND (\"ApprovalDays\" IS NULL OR \"ApprovalDays\" >= 0) AND (\"ClinicDays\" IS NULL OR \"ClinicDays\" >= 0) AND (\"OverallDays\" IS NULL OR \"OverallDays\" >= 0)");
+
+                            t.HasCheckConstraint("CK_MedicalRequestSlaOutcomes_Month", "date_part('day', \"EndedMonth\") = 1");
+
+                            t.HasCheckConstraint("CK_MedicalRequestSlaOutcomes_Target", "\"TargetWorkingDays\" >= 1");
+                        });
+                });
+
             modelBuilder.Entity("ImmunoCare.Domain.Medical.MedicalRequestStatusChange", b =>
                 {
                     b.Property<int>("Id")
@@ -2619,6 +2758,79 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.ToTable("MedicalRequestStatusHistory", null, t =>
                         {
                             t.HasCheckConstraint("CK_MedicalRequestStatusHistory_Change", "\"FromStatus\" IS NULL OR \"FromStatus\" <> \"ToStatus\"");
+                        });
+                });
+
+            modelBuilder.Entity("ImmunoCare.Domain.Medical.MedicalRequestStepDuration", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ClinicId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Days")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)");
+
+                    b.Property<DateOnly>("EndedMonth")
+                        .HasColumnType("date");
+
+                    b.Property<int>("MedicalRequestId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<bool?>("OnTime")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("PurposeId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("StepKey")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int>("StepNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("TargetDays")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId", "ClinicId");
+
+                    b.HasIndex("ClientId", "MedicalRequestId", "StepKey")
+                        .IsUnique();
+
+                    b.HasIndex("ClientId", "PurposeId", "StepKey", "EndedMonth");
+
+                    b.ToTable("MedicalRequestStepDurations", t =>
+                        {
+                            t.HasCheckConstraint("CK_MedicalRequestStepDurations_Days", "\"Days\" >= 0 AND \"TargetDays\" >= 0");
+
+                            t.HasCheckConstraint("CK_MedicalRequestStepDurations_Month", "date_part('day', \"EndedMonth\") = 1");
+
+                            t.HasCheckConstraint("CK_MedicalRequestStepDurations_Step", "\"StepNumber\" BETWEEN 1 AND 6");
                         });
                 });
 
@@ -3910,6 +4122,15 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("ImmunoCare.Domain.Medical.ClientSlaSettings", b =>
+                {
+                    b.HasOne("ImmunoCare.Domain.Clients.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ImmunoCare.Domain.Medical.CoveragePolicy", b =>
                 {
                     b.HasOne("ImmunoCare.Domain.Clients.Client", null)
@@ -4423,6 +4644,35 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ImmunoCare.Domain.Medical.MedicalRequestSlaOutcome", b =>
+                {
+                    b.HasOne("ImmunoCare.Domain.Clients.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ImmunoCare.Domain.Clinics.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "ClinicId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ImmunoCare.Domain.Medical.MedicalRequest", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "MedicalRequestId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ImmunoCare.Domain.Medical.MedicalRequestPurpose", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "PurposeId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ImmunoCare.Domain.Medical.MedicalRequestStatusChange", b =>
                 {
                     b.HasOne("ImmunoCare.Domain.Clients.Client", null)
@@ -4434,6 +4684,35 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.HasOne("ImmunoCare.Domain.Medical.MedicalRequest", null)
                         .WithMany("StatusHistory")
                         .HasForeignKey("ClientId", "MedicalRequestId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ImmunoCare.Domain.Medical.MedicalRequestStepDuration", b =>
+                {
+                    b.HasOne("ImmunoCare.Domain.Clients.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ImmunoCare.Domain.Clinics.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "ClinicId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ImmunoCare.Domain.Medical.MedicalRequest", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "MedicalRequestId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ImmunoCare.Domain.Medical.MedicalRequestPurpose", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "PurposeId")
                         .HasPrincipalKey("ClientId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();

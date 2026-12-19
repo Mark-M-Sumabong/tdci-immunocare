@@ -70,6 +70,9 @@ import { RequestDetailsTab } from './RequestDetailsTab.tsx'
 import { ProcessTrackingTab } from './tabs/processTracking/ProcessTrackingTab.tsx'
 import { apiProcessTrackingService, type ProcessTrackingService } from './tabs/processTracking/services/processTrackingService.ts'
 import { useProcessTracking } from './tabs/processTracking/useProcessTracking.ts'
+import { SlaTab } from './tabs/sla/SlaTab.tsx'
+import { apiSlaService, type SlaService } from './tabs/sla/services/slaService.ts'
+import { useSla } from './tabs/sla/useSla.ts'
 import { RecordResultsDialog } from './RecordResultsDialog.tsx'
 import { RescheduleDialog } from './RescheduleDialog.tsx'
 import { UpdateProgressDialog } from './UpdateProgressDialog.tsx'
@@ -91,12 +94,14 @@ type RequestDetailPageProps = {
   service?: RequestDetailService
   /** The Process Tracking tab's data; defaults to the real API. */
   processTrackingService?: ProcessTrackingService
+  /** The SLA & Performance tab's data; defaults to the real API. */
+  slaService?: SlaService
 }
 
 /**
  * `/medical-requests/{id}[/{tab}]`: the Request Full Details page (docs/architecture/medical-request-detail.md).
  * The frame (header, summary, tracker, tabs) loads once per page load, since each load is access-logged; switching
- * tabs only changes the address. Overview, Request Details and Documents have content so far.
+ * tabs only changes the address. Overview, Request Details, Documents, Process Tracking and SLA & Performance have content so far.
  */
 export function RequestDetailPage({
   id,
@@ -106,6 +111,7 @@ export function RequestDetailPage({
   onCreateRequest,
   service = apiRequestDetailService,
   processTrackingService = apiProcessTrackingService,
+  slaService = apiSlaService,
 }: RequestDetailPageProps) {
   const frame = useRequestFrame(id, service)
   const detail = frame.state.kind === 'loaded' && !isDraftReference(frame.state.value) ? frame.state.value : null
@@ -135,6 +141,8 @@ export function RequestDetailPage({
   const documentsTab = useDocumentsTab(id, detail !== null && activeTab === 'documents', documentsHistory, service)
   // Process Tracking also refreshes when the user comes back to the window (D8).
   const processTracking = useProcessTracking(id, detail !== null && activeTab === 'process-tracking', processTrackingService)
+  // SLA & Performance refreshes the same way (S8).
+  const slaTab = useSla(id, detail !== null && activeTab === 'sla', slaService)
   const [comingSoon, setComingSoon] = useState<RequestAction | null>(null)
   const [deciding, setDeciding] = useState<RequestDecision | null>(null)
   const [scheduling, setScheduling] = useState<SchedulingDialog | null>(null)
@@ -200,6 +208,7 @@ export function RequestDetailPage({
     requestDetails.refresh()
     documentsTab.refresh()
     processTracking.refresh()
+    slaTab.refresh()
   }
   const finish = (next: Done) => {
     setDeciding(null)
@@ -351,6 +360,8 @@ export function RequestDetailPage({
             />
           ) : activeTab === 'process-tracking' ? (
             <ProcessTrackingTab state={processTracking.state} onRetry={processTracking.retry} />
+          ) : activeTab === 'sla' ? (
+            <SlaTab state={slaTab.state} onRetry={slaTab.retry} />
           ) : (
             <Panel title={dt(`tabs.${activeTab}`)}>
               <p className="request-detail__coming-soon">{dt('tabs.comingSoon')}</p>

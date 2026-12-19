@@ -174,6 +174,9 @@ internal sealed class RequestFinalizationSession(
 
         // The request, its status history, the crew clearance and the outbox are in this save, in one transaction.
         await db.SaveChangesAsync(cancellationToken);
+
+        // The SLA outcome and step durations (SLA tab, C1): if they can't be written, nothing is committed.
+        await SlaOutcomes.WriteAsync(db, request, record.FinalizedAt, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         committed = true;
         return request.Version;

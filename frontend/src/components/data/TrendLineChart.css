@@ -1,0 +1,105 @@
+.trend-chart {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.trend-chart__title {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.trend-chart__frame {
+  position: relative;
+}
+
+.trend-chart__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.trend-chart__grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.trend-chart__tick,
+.trend-chart__period {
+  font-size: 11px;
+  fill: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-chart__period--gap {
+  font-style: italic;
+}
+
+.trend-chart__crosshair {
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+
+.trend-chart__line {
+  fill: none;
+  stroke: var(--blue-600);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.trend-chart__dot {
+  fill: var(--blue-600);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.trend-chart__dot--active {
+  fill: var(--navy-800);
+}
+
+.trend-chart__latest {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--text);
+}
+
+.trend-chart__hit {
+  fill: transparent;
+  cursor: default;
+  outline: none;
+}
+
+.trend-chart__hit:focus-visible {
+  stroke: var(--blue-500);
+  stroke-width: 1.5;
+}
+
+.trend-chart__tooltip {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  display: grid;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.trend-chart__tooltip strong {
+  font-size: 13px;
+  color: var(--text);
+}
+
+@media print {
+  .trend-chart__tooltip,
+  .trend-chart__crosshair {
+    display: none;
+  }
+}

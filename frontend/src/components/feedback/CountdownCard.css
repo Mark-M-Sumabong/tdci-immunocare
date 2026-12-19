@@ -1,0 +1,70 @@
+.countdown-card {
+  display: grid;
+  gap: 8px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.countdown-card--neutral {
+  border-left-color: #94a3b8;
+}
+
+.countdown-card--info {
+  border-left-color: var(--blue-600);
+}
+
+.countdown-card--success {
+  border-left-color: var(--green-600);
+}
+
+.countdown-card--warning {
+  border-left-color: var(--orange-500);
+}
+
+.countdown-card--danger {
+  border-left-color: var(--red-600);
+}
+
+.countdown-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.countdown-card__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.countdown-card__figure {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0;
+  color: var(--text);
+}
+
+.countdown-card__value {
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.countdown-card__unit {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.countdown-card__caption {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}

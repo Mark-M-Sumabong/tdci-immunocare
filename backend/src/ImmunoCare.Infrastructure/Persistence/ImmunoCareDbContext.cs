@@ -125,6 +125,15 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
     /// <summary>The process definition as it stood at the request's submission (D1).</summary>
     public DbSet<MedicalRequestProcessSnapshot> MedicalRequestProcessSnapshots => Set<MedicalRequestProcessSnapshot>();
 
+    /// <summary>One SLA outcome per ended request (SLA tab, S5).</summary>
+    public DbSet<MedicalRequestSlaOutcome> MedicalRequestSlaOutcomes => Set<MedicalRequestSlaOutcome>();
+
+    /// <summary>One duration per completed request and step (SLA tab, S5).</summary>
+    public DbSet<MedicalRequestStepDuration> MedicalRequestStepDurations => Set<MedicalRequestStepDuration>();
+
+    /// <summary>Each client's SLA performance settings (SLA tab, S12).</summary>
+    public DbSet<ClientSlaSettings> ClientSlaSettings => Set<ClientSlaSettings>();
+
     /// <summary>Each edit of a request's details while it waits for approval (E5), append-only.</summary>
     public DbSet<MedicalRequestDetailEdit> MedicalRequestDetailEdits => Set<MedicalRequestDetailEdit>();
 

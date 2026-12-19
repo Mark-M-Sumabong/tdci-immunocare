@@ -127,5 +127,23 @@ public static class SlaCalculator
             atRisk ? SlaStatus.AtRisk : SlaStatus.OnTrack, target, startedAt, dueDate, new SlaRemaining(left, Overdue: false), elapsed);
     }
 
-    private static decimal RoundDown(decimal days) => Math.Floor(days * 10m) / 10m;
+    /// <summary>
+    /// A request's SLA facts: the one place they are read from a request (S1 of medical-request-sla-tab.md), so the
+    /// strip, the Overview, Request Details, the SLA tab and the stored outcomes always agree. The clock starts at the
+    /// earliest Approved entry of the status history.
+    /// </summary>
+    public static SlaFacts FactsFor(
+        MedicalRequestStage stage,
+        IReadOnlyList<StatusChangeView> history,
+        DateTimeOffset? requestedAt,
+        DateTimeOffset? completedAt,
+        int? purposeTargetWorkingDays,
+        DateTimeOffset? resultsRecordedAt)
+    {
+        var approvedAt = history.Where(h => h.ToStatus == MedicalRequestStage.Approved).Select(h => (DateTimeOffset?)h.ChangedAt).Min();
+        return new SlaFacts(stage, approvedAt, requestedAt, completedAt, purposeTargetWorkingDays ?? DefaultTargetWorkingDays, resultsRecordedAt);
+    }
+
+    /// <summary>Working days to one decimal, rounded down, as every SLA figure is shown.</summary>
+    public static decimal RoundDown(decimal days) => Math.Floor(days * 10m) / 10m;
 }

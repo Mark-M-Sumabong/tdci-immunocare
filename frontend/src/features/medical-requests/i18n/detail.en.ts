@@ -1,4 +1,5 @@
 import { processTrackingEn } from './processTracking.en.ts'
+import { slaTabEn } from './sla.en.ts'
 
 /**
  * English texts of the Request Full Details page, under `medicalRequests.detail.*`
@@ -79,7 +80,9 @@ export const requestDetailEn = {
     /** Fit-to-Work / Final once finalized (F10). */
     finalized: 'Completed',
   },
+  /** The SLA status names, shared by every tab, and the SLA & Performance tab's texts (sla.en.ts). */
   sla: {
+    ...slaTabEn,
     NotStarted: 'Not Started',
     OnTrack: 'On Track',
     AtRisk: 'At Risk',

@@ -128,7 +128,7 @@ internal sealed class RequestActionSession(
     public async Task<uint> CommitCancelAsync(RequestCancellation cancellation, OutboxEvent outbox, CancellationToken cancellationToken)
     {
         request.Cancel(cancellation);
-        await SaveAsync(outbox, cancellation.CancelledAt, cancellationToken);
+        await SaveAsync(outbox, cancellation.CancelledAt, cancellationToken, endsRequest: true);
         return request.Version;
     }
 
@@ -146,7 +146,8 @@ internal sealed class RequestActionSession(
         return (request.Version, changed);
     }
 
-    private async Task SaveAsync(OutboxEvent outbox, DateTimeOffset occurredAt, CancellationToken cancellationToken)
+    /// <param name="endsRequest">Cancel: the request's SLA outcome is written in the same transaction (SLA tab, C1).</param>
+    private async Task SaveAsync(OutboxEvent outbox, DateTimeOffset occurredAt, CancellationToken cancellationToken, bool endsRequest = false)
     {
         // The row is locked, so the version can't have moved; the UPDATE still carries "WHERE xmin = version".
         db.Entry(request).Property(r => r.Version).OriginalValue = State.Version;
@@ -161,6 +162,11 @@ internal sealed class RequestActionSession(
 
         // The change history (the request's update, the history, edit and outbox inserts) is written in this same save.
         await db.SaveChangesAsync(cancellationToken);
+        if (endsRequest)
+        {
+            await SlaOutcomes.WriteAsync(db, request, occurredAt, cancellationToken);
+        }
+
         await transaction.CommitAsync(cancellationToken);
         committed = true;
     }

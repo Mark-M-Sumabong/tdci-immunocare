@@ -92,4 +92,36 @@ public sealed class WorkingCalendar
 
         return total;
     }
+
+    /// <summary>
+    /// The instant <paramref name="workingDays"/> of working time after <paramref name="from"/>, counted as
+    /// <see cref="WorkingTimeInDays"/> does: the inverse of it. Time on other days is skipped. Returns
+    /// <paramref name="from"/> for 0 or less.
+    /// </summary>
+    public DateTimeOffset AddWorkingTime(DateTimeOffset from, decimal workingDays)
+    {
+        var left = workingDays;
+        var cursor = from;
+        while (left > 0m)
+        {
+            var day = DateOf(cursor);
+            var dayStart = StartOf(day);
+            var dayEnd = StartOf(day.AddDays(1));
+            if (IsWorkingDay(day))
+            {
+                var length = (dayEnd - dayStart).Ticks;
+                var available = (decimal)(dayEnd - cursor).Ticks / length;
+                if (left <= available)
+                {
+                    return cursor.AddTicks((long)Math.Round(left * length, MidpointRounding.AwayFromZero));
+                }
+
+                left -= available;
+            }
+
+            cursor = dayEnd;
+        }
+
+        return cursor;
+    }
 }

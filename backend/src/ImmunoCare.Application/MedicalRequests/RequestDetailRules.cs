@@ -16,6 +16,7 @@ namespace ImmunoCare.Application.MedicalRequests;
 /// <param name="CanRecordResults">Holds <c>medical-requests.record-results</c> (R2).</param>
 /// <param name="CanViewClearance">Holds <c>medical-requests.view-clearance</c> (R3).</param>
 /// <param name="CanFinalize">Holds <c>medical-requests.finalize</c> (section 13, F8).</param>
+/// <param name="CanViewSlaAnalytics">Holds <c>medical-requests.view-sla-analytics</c> (medical-request-sla-tab.md, S9): the company figures on the SLA tab.</param>
 public sealed record RequestViewerContext(
     bool IsCreator,
     bool IsSubmitter,
@@ -29,7 +30,8 @@ public sealed record RequestViewerContext(
     bool CanRecordResults = false,
     bool CanViewClearance = false,
     bool CanFinalize = false,
-    bool CanVerifyDocuments = false);
+    bool CanVerifyDocuments = false,
+    bool CanViewSlaAnalytics = false);
 
 /// <summary>What the scheduling and examination actions depend on (S12, M13).</summary>
 /// <param name="Confirmed">A Scheduled request confirmed with Confirm Schedule (S10).</param>

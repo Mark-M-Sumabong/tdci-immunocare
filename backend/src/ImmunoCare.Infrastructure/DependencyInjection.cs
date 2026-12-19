@@ -183,6 +183,8 @@ public static class DependencyInjection
         services.AddScoped<IDocumentReviews, DocumentReviewService>();
         services.AddScoped<IDocumentsTabStore, DocumentsTabStore>();
         services.AddScoped<IProcessTrackingStore, ProcessTrackingStore>();
+        services.AddScoped<ISlaPerformanceStore, SlaPerformanceStore>();
+        services.AddScoped<ISlaOutcomeBackfill, SlaOutcomeBackfill>();
 
         return services;
     }

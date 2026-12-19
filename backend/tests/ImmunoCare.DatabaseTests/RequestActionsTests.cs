@@ -203,6 +203,13 @@ public sealed class RequestActionsTests(TestDatabase database) : IAsyncLifetime
         Assert.DoesNotContain("resigned", payload, StringComparison.Ordinal);
         Assert.Equal(0, await BookingsAsync(day));
 
+        // The SLA outcome, in the same transaction (SLA tab, C1): no SLA result, so never in a rate.
+        Assert.Equal("Cancelled:none:none:False", await database.ScalarAsync<string>($"""
+            SELECT "Outcome" || ':' || COALESCE("SlaResult", 'none') || ':' || COALESCE("SlaDays"::text, 'none') || ':'
+                || CASE WHEN "Backfilled" THEN 'True' ELSE 'False' END
+            FROM "MedicalRequestSlaOutcomes" WHERE "MedicalRequestId" = {id} AND "EndedAt" = (SELECT "CancelledAt" FROM "MedicalRequests" WHERE "Id" = {id})
+            """));
+
         // The Overview's cancellation record (C6): the reason's name, who and when.
         await using (var scope = Demo())
         {
@@ -218,6 +225,31 @@ public sealed class RequestActionsTests(TestDatabase database) : IAsyncLifetime
         var again = await CancelAsync(id, result.Result.Version, NewKey());
         Assert.Equal((ActionOutcome.WrongStatus, ClosedRequests.Code), (again.Outcome, again.Code));
         Assert.Equal(1L, await database.ScalarAsync<long>($"""SELECT count(*) FROM "MedicalRequestStatusHistory" WHERE "MedicalRequestId" = {id} AND "ToStatus" = 'Cancelled'"""));
+    }
+
+    [DatabaseFact]
+    public async Task ACancellation_WhoseSlaOutcomeCantBeWritten_IsRolledBack()
+    {
+        var id = await SubmittedRequestAsync(Friday(40));
+        var version = await VersionAsync(id);
+
+        // An outcome row already there (it can't be, outside this test): the action's own insert then fails.
+        Assert.Null(await TestDatabase.TryExecuteAsync(database.OwnerConnectionString, $"""
+            INSERT INTO "MedicalRequestSlaOutcomes" ("ClientId", "MedicalRequestId", "PurposeId", "Outcome", "EndedAt", "EndedMonth", "TargetWorkingDays", "Backfilled", "CreatedAt")
+            SELECT "ClientId", "Id", "PurposeId", 'Cancelled', now(), date_trunc('month', now())::date, 5, FALSE, now() FROM "MedicalRequests" WHERE "Id" = {id}
+            """));
+
+        await Assert.ThrowsAnyAsync<DbUpdateException>(() => CancelAsync(id, version, NewKey()));
+
+        // Nothing of the action was kept: the status, the history and the outbox are as before.
+        Assert.Equal("PendingApproval", await database.ScalarAsync<string>($"""SELECT "Stage" FROM "MedicalRequests" WHERE "Id" = {id}"""));
+        Assert.Equal(version, await VersionAsync(id));
+        Assert.Equal(0L, await database.ScalarAsync<long>(
+            $"""SELECT count(*) FROM "MedicalRequestStatusHistory" WHERE "MedicalRequestId" = {id} AND "ToStatus" = 'Cancelled'"""));
+        Assert.Equal(0L, await database.ScalarAsync<long>(
+            $"""SELECT count(*) FROM "OutboxMessages" WHERE "Type" = 'MedicalRequestCancelled' AND ("Payload" ->> 'requestId')::int = {id}"""));
+        Assert.Null(await TestDatabase.TryExecuteAsync(database.OwnerConnectionString,
+            $"""DELETE FROM "MedicalRequestSlaOutcomes" WHERE "MedicalRequestId" = {id}"""));
     }
 
     [DatabaseFact]

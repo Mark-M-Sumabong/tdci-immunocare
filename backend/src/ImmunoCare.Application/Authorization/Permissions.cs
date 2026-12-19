@@ -66,6 +66,12 @@ public static class Permissions
     /// </summary>
     public const string MedicalRequestsVerifyDocuments = "medical-requests.verify-documents";
 
+    /// <summary>
+    /// See the company's SLA performance on a request's SLA &amp; Performance tab: the trend, the year to date and the
+    /// related averages (medical-request-sla-tab.md, S9). Aggregates of the session's client only. Granted to no role, as above.
+    /// </summary>
+    public const string MedicalRequestsViewSlaAnalytics = "medical-requests.view-sla-analytics";
+
     public const string CrewRecordsView = "crew-records.view";
     public const string CrewRecordsEdit = "crew-records.edit";
 
@@ -101,6 +107,7 @@ public static class Permissions
         new(MedicalRequestsViewClearance, "Medical Requests", "View medical clearance"),
         new(MedicalRequestsFinalize, "Medical Requests", "Finalize and release requests to deployment"),
         new(MedicalRequestsVerifyDocuments, "Medical Requests", "Verify or reject submitted documents"),
+        new(MedicalRequestsViewSlaAnalytics, "Medical Requests", "View company SLA performance"),
         new(CrewRecordsView, "Crew Medical Records", "View crew medical records"),
         new(CrewRecordsEdit, "Crew Medical Records", "Edit crew medical records"),
         new(ClinicsView, "Clinic Management", "View clinics and contracts"),
