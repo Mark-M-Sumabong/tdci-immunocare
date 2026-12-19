@@ -43,11 +43,12 @@
 }
 
 .process-tracking__when {
-  white-space: nowrap;
+  min-width: 7.5em;
 }
 
+/* Narrow enough that the six columns fit the main column without scrolling sideways (browser check, 2026-12-19). */
 .process-tracking__remark {
-  min-width: 14em;
+  min-width: 10em;
 }
 
 .process-tracking__current {
@@ -78,12 +79,6 @@
 
 .process-tracking__timing--late {
   color: var(--red-600);
-}
-
-@media (max-width: 760px) {
-  .process-tracking__when {
-    white-space: normal;
-  }
 }
 
 @media print {

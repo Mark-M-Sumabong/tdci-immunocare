@@ -74,6 +74,7 @@ export const processTrackingEn = {
   /** What happened when a step was completed, or why the request ended. */
   events: {
     created: '{{services}} request submitted',
+    'created-plain': 'Request submitted',
     approved: 'Request approved for scheduling',
     'clinic-scheduled': 'Appointment confirmed at {{clinic}} on {{date}}',
     'clinic-scheduled-plain': 'Appointment confirmed',

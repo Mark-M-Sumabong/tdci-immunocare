@@ -110,6 +110,13 @@ public static class MilestoneTargetCalculator
         return targets;
     }
 
+    /// <summary>
+    /// The first two targets' start (D2): the draft's creation, or the submission when that is earlier. A draft is
+    /// never created after its submission, but older and seeded data can say so; the earlier one keeps the targets in order.
+    /// </summary>
+    public static DateTimeOffset CreationStart(DateTimeOffset draftCreatedAt, DateTimeOffset? requestedAt) =>
+        requestedAt is { } submitted && submitted < draftCreatedAt ? submitted : draftCreatedAt;
+
     /// <summary>The clock's start (D2): the approval time; for a request past approval without one (older data), its submission, as the SLA does.</summary>
     public static DateTimeOffset? ApprovalStart(RequestDetailData data, IReadOnlyList<WorkflowMilestone> milestones)
     {
@@ -232,7 +239,9 @@ public static class ProcessEventSummaries
     /// <summary>What happened when the step was completed.</summary>
     public static ProcessRemarkView Completed(string key, RequestDetailData data, RequestViewerContext viewer) => key switch
     {
-        RequestMilestones.Created => Remark(ProcessTextKeys.EventPrefix + key, ("services", string.Join(", ", data.Services.Select(s => s.Name)))),
+        RequestMilestones.Created when data.Services.Count > 0 =>
+            Remark(ProcessTextKeys.EventPrefix + key, ("services", string.Join(", ", data.Services.Select(s => s.Name)))),
+        RequestMilestones.Created => Remark(ProcessTextKeys.EventPrefix + key + ProcessTextKeys.PlainSuffix),
         RequestMilestones.ClinicScheduled when data.ClinicName is { } clinic && data.AppointmentDate is { } date =>
             Remark(ProcessTextKeys.EventPrefix + key, ("clinic", clinic), ("date", Iso(date))),
         RequestMilestones.MedicalExamination when data.ClinicName is { } clinic => Remark(ProcessTextKeys.EventPrefix + key, ("clinic", clinic)),
@@ -464,7 +473,10 @@ public static class ProcessTrackingBuilder
             var shared = facts.Shared;
             var milestones = RequestWorkflow.Build(Data.Stage, Data.RequestedAt, Data.History, Data.AppointmentDate);
             var targets = MilestoneTargetCalculator.Targets(
-                steps, facts.DraftCreatedAt, MilestoneTargetCalculator.ApprovalStart(Data, milestones), shared.Calendar);
+                steps,
+                MilestoneTargetCalculator.CreationStart(facts.DraftCreatedAt, Data.RequestedAt),
+                MilestoneTargetCalculator.ApprovalStart(Data, milestones),
+                shared.Calendar);
             Steps = StepStatusResolver.Resolve(Data.Stage, milestones, steps, targets, shared.Calendar, shared.Now);
             EndedChange = StepStatusResolver.Ended(Data.Stage)
                 ? Data.History.Where(h => h.ToStatus == Data.Stage).MaxBy(h => h.ChangedAt)

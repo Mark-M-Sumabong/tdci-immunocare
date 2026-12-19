@@ -2468,7 +2468,7 @@ The decisions (D1 to D9) and the changes to existing behaviour (C1 to C5) are in
 ### 15.2 Target dates
 
 Each target is the end of a working day on the client's clock. The start day doesn't count, and a half-day sum rounds up.
-- `created` and `approved`: from the date of draft creation, plus ceil(the targets of steps 1..n) working days.
+- `created` and `approved`: from the date of draft creation (or the submission, when older or seeded data has it earlier), plus ceil(the targets of steps 1..n) working days.
 - `clinic-scheduled` to `fit-to-work`: from the date of approval (for older data the submission, as the SLA does), plus ceil(the targets of steps 3..n) working days. These are empty before approval.
 
 ### 15.3 `GET /api/medical-requests/{id}/process-tracking`
@@ -2538,6 +2538,7 @@ See D3 in medical-request-process-tracking.md for the full table. In short:
 | Key | English | Parameters |
 |---|---|---|
 | `events.created` | {services} request submitted | services |
+| `events.created-plain` | Request submitted (no services on the request) | |
 | `events.approved` | Request approved for scheduling | |
 | `events.clinic-scheduled` | Appointment confirmed at {clinic} on {date} | clinic, date |
 | `events.clinic-scheduled-plain` | Appointment confirmed (no clinic or date known) | |

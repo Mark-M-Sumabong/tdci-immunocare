@@ -411,6 +411,29 @@ public sealed class ProcessTrackingTests
     }
 
     [Fact]
+    public void WithoutServices_TheCreatedEvent_UsesItsPlainKey()
+    {
+        var remark = Rows(At(MedicalRequestStage.Approved) with { Services = [] })[0].Remark;
+
+        Assert.Equal("events.created-plain", remark.Key);
+        Assert.Empty(remark.Params!);
+    }
+
+    [Fact]
+    public void ASubmissionBeforeTheDraftsCreation_StartsTheFirstTwoTargets()
+    {
+        // Seeded data: the draft row is newer than its submission. The targets start from the earlier of the two.
+        var submitted = DraftCreated.AddDays(-14);
+        var targets = Milestones(At(MedicalRequestStage.Approved) with { RequestedAt = submitted }).Select(m => m.TargetDate).ToList();
+
+        Assert.Equal(Calendar.AddWorkingDays(Calendar.DateOf(submitted), 1), targets[0]);
+        Assert.Equal(Calendar.AddWorkingDays(Calendar.DateOf(submitted), 2), targets[1]);
+        Assert.Equal(submitted, MilestoneTargetCalculator.CreationStart(DraftCreated, submitted));
+        Assert.Equal(DraftCreated, MilestoneTargetCalculator.CreationStart(DraftCreated, DraftCreated.AddHours(1)));
+        Assert.Equal(DraftCreated, MilestoneTargetCalculator.CreationStart(DraftCreated, null));
+    }
+
+    [Fact]
     public void WithoutAClinic_TheSchedulingAndExaminationEvents_UseTheirPlainKeys()
     {
         var remarks = Rows(At(MedicalRequestStage.InProgress) with { ClinicName = null }).Select(r => r.Remark.Key).ToList();

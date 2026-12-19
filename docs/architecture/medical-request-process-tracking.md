@@ -1,6 +1,6 @@
 # Medical Request: the Process Tracking tab and the process definition
 
-**Status:** Module 0 approved on 2026-12-18 (D1 to D9, C1 to C5). Modules 1 to 6 are built; the dev database was migrated on 2026-12-19 (the default and PEME definitions for both clients, snapshots for all 1,934 submitted requests). The browser check (section 6) is still to be done by a signed-in user.
+**Status:** Module 0 approved on 2026-12-18 (D1 to D9, C1 to C5). Modules 1 to 6 are built; the dev database was migrated on 2026-12-19 (the default and PEME definitions for both clients, snapshots for all 1,934 submitted requests). The browser check (section 6) passed on 2026-12-19, signed in as the administrator, on requests in all eight statuses; it led to three fixes: the details table fits its column, "Request submitted" when a request has no services, and the first two targets start from the earlier of draft creation and submission.
 
 The tab at `/medical-requests/{id}/process-tracking`, on the Request Full Details page (medical-request-detail.md). Before this feature it showed the "coming soon" panel (C5). The contract is in medical-request-detail.md, section 15.
 
