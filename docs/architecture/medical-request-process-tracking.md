@@ -73,7 +73,7 @@ The task recommends starting the clock at creation unless the team decided other
 
 | Milestones | Counted from | Target of milestone *n* |
 |---|---|---|
-| `created`, `approved` | Draft creation (`CreatedAt`) | `AddWorkingDays(date of CreatedAt, ceil(sum of targets of steps 1..n))` |
+| `created`, `approved` | Draft creation (`CreatedAt`), or the submission (`RequestedAt`) when older or seeded data has it earlier | `AddWorkingDays(date of that start, ceil(sum of targets of steps 1..n))` |
 | `clinic-scheduled` to `fit-to-work` | Approval (history entry → Approved; for older data `RequestedAt`, as the SLA does) | `AddWorkingDays(date of approval, ceil(sum of targets of steps 3..n))` |
 
 With the seed: `created` +1, `approved` +2 (from creation); `clinic-scheduled` +1, `medical-examination` +2, `results-clearance` +3, `fit-to-work` +4 (from approval).
