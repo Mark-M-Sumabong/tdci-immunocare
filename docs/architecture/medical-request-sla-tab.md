@@ -508,4 +508,4 @@ Sign in on the Vite app (port 5174) with an account that can open requests.
   - 5 new unit tests: Saturday and last-minute Sunday stops are Met; a stop from Monday 00:00 is Breached; an open request on the weekend is At Risk with nothing left; a holiday and a weekend behave the same;
   - 1 database test: the migration removes only matching rows, and the backfill writes them again with the strip's result.
 - **Unchanged:** Process Tracking's step targets (Due Today and Overdue). They are per-step plan dates, not the SLA (section 1.2).
-- **Dev database:** not migrated yet. Run `SlaWeekendStops`, then restart the API so the backfill rewrites the affected rows.
+- **Dev database:** migrated to `SlaWeekendStops` with `--migrate` on 2026-12-21, with the user's approval. On restart, the backfill wrote the 26 removed outcomes again ("26 added, 0 without a known end"). They are now Met, giving 986 Met, 0 Breached, 2 Rejected and 1 Cancelled. The 24 step rows are unchanged.
