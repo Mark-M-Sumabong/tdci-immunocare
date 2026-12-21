@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Permission, hasPermission } from './auth/permissions.ts'
 import { useSession } from './auth/sessionContext.ts'
+import { ErrorBoundary } from './components/feedback/ErrorBoundary.tsx'
 import { CreateMedicalRequestPage } from './features/medical-requests/create/CreateMedicalRequestPage.tsx'
 import { readDraftIdFromUrl } from './features/medical-requests/create/draftUrl.ts'
 import { RequestDetailPage } from './features/medical-requests/detail/RequestDetailPage.tsx'
@@ -151,7 +152,10 @@ export default function App() {
       onNavigate={navigate}
       onQuickAccess={openQuickAccess}
     >
-      {page()}
+      {/* A page that fails to render leaves the menu usable; moving to another page clears the error. */}
+      <ErrorBoundary scope="page" resetKey={`${JSON.stringify(route)}:${activeKey}`}>
+        {page()}
+      </ErrorBoundary>
     </AppShell>
   )
 }

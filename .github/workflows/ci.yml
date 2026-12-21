@@ -38,10 +38,10 @@ jobs:
       IMMUNOCARE_REQUIRE_DATABASE_TESTS: 'true'
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up .NET
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: '10.0.x'
 
@@ -50,6 +50,12 @@ jobs:
 
       - name: Restore
         run: dotnet restore ImmunoCare.slnx
+
+      # Fails on any known vulnerability in a direct or transitive NuGet package (P1-7).
+      - name: Check for vulnerable packages
+        run: |
+          dotnet list ImmunoCare.slnx package --vulnerable --include-transitive | tee vulnerable.txt
+          if grep -q "has the following vulnerable packages" vulnerable.txt; then exit 1; fi
 
       - name: Build
         run: dotnet build ImmunoCare.slnx --configuration Release --no-restore
@@ -77,7 +83,7 @@ jobs:
           --configuration Release --no-build --output artifacts/migrations.sql
 
       - name: Upload the migration SQL script
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: migrations-sql
           path: artifacts/migrations.sql
@@ -91,10 +97,10 @@ jobs:
         working-directory: frontend
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '24.x'
           cache: npm
@@ -102,6 +108,10 @@ jobs:
 
       - name: Install
         run: npm ci
+
+      # Fails on a known high or critical vulnerability in any npm package (P1-7).
+      - name: Check for vulnerable packages
+        run: npm audit --audit-level=high
 
       - name: Lint
         run: npm run lint
@@ -114,7 +124,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # Builds the production image to prove the Dockerfile works; nothing is pushed to a registry.
       - name: Build image

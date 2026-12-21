@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import { AuthGate } from './auth/AuthGate.tsx'
 import { LOGIN_PATH, takeSignInNotice } from './auth/session.ts'
+import { ErrorBoundary } from './components/feedback/ErrorBoundary.tsx'
 import { LoginPage } from './pages/LoginPage.tsx'
 import './index.css'
 import './components/buttons.css'
@@ -23,4 +24,9 @@ const page =
     </AuthGate>
   )
 
-createRoot(root).render(<StrictMode>{page}</StrictMode>)
+// The last line of defence: a crash anywhere shows a reload message instead of an empty page.
+createRoot(root).render(
+  <StrictMode>
+    <ErrorBoundary scope="app">{page}</ErrorBoundary>
+  </StrictMode>,
+)

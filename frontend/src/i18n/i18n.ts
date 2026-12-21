@@ -1,5 +1,6 @@
 import i18next, { type TOptions } from 'i18next'
 import { medicalRequestsEn } from '../features/medical-requests/i18n/en.ts'
+import { appEn } from './app.en.ts'
 
 /**
  * Screen texts by key (i18next). English is the only language so far; features add their texts under their own
@@ -17,6 +18,7 @@ void i18n.init({
   resources: {
     en: {
       translation: {
+        app: appEn,
         medicalRequests: medicalRequestsEn,
       },
     },

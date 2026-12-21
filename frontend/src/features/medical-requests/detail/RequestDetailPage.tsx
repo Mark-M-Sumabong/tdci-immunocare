@@ -28,6 +28,7 @@ import {
 import { Dialog } from '../../../components/Dialog.tsx'
 import { Panel } from '../../../components/Panel.tsx'
 import { CopyableValue } from '../../../components/feedback/CopyableValue.tsx'
+import { ErrorBoundary } from '../../../components/feedback/ErrorBoundary.tsx'
 import { StatusBadge } from '../../../components/feedback/StatusBadge.tsx'
 import { SuccessBanner } from '../../../components/feedback/SuccessBanner.tsx'
 import { EntitySummaryStrip, InitialsAvatar, type SummaryItem } from '../../../components/layout/EntitySummaryStrip.tsx'
@@ -323,50 +324,53 @@ export function RequestDetailPage({
             onNavigate={(href) => navigate(href)}
           />
           <h2 className="print-only request-detail__print-heading">{dt(`tabs.${activeTab}`)}</h2>
-          {activeTab === 'overview' ? (
-            <OverviewTab
-              requestId={id}
-              state={overview.state}
-              onRetry={overview.retry}
-              service={service}
-              actions={detail.allowedActions}
-              onAction={selectAction}
-              onCreateRequest={onCreateRequest}
-            />
-          ) : activeTab === 'request-details' ? (
-            <RequestDetailsTab
-              requestId={id}
-              state={requestDetails.state}
-              onRetry={requestDetails.retry}
-              service={service}
-              actions={detail.allowedActions}
-              onAction={selectAction}
-              onCreateRequest={onCreateRequest}
-            />
-          ) : activeTab === 'documents' ? (
-            <DocumentsTab
-              requestId={id}
-              requestNumber={detail.requestNumber}
-              state={documentsTab.state}
-              onRetry={documentsTab.retry}
-              service={service}
-              history={documentsHistory}
-              onHistoryChange={setDocumentsHistory}
-              stageUpload={detail.allowedActions.includes('upload-document')}
-              actions={detail.allowedActions}
-              onAction={selectAction}
-              onCreateRequest={onCreateRequest}
-              onChanged={reload}
-            />
-          ) : activeTab === 'process-tracking' ? (
-            <ProcessTrackingTab state={processTracking.state} onRetry={processTracking.retry} />
-          ) : activeTab === 'sla' ? (
-            <SlaTab state={slaTab.state} onRetry={slaTab.retry} />
-          ) : (
-            <Panel title={dt(`tabs.${activeTab}`)}>
-              <p className="request-detail__coming-soon">{dt('tabs.comingSoon')}</p>
-            </Panel>
-          )}
+          {/* One tab failing to render keeps the header, summary and other tabs usable; switching tabs clears it. */}
+          <ErrorBoundary scope="section" resetKey={activeTab}>
+            {activeTab === 'overview' ? (
+              <OverviewTab
+                requestId={id}
+                state={overview.state}
+                onRetry={overview.retry}
+                service={service}
+                actions={detail.allowedActions}
+                onAction={selectAction}
+                onCreateRequest={onCreateRequest}
+              />
+            ) : activeTab === 'request-details' ? (
+              <RequestDetailsTab
+                requestId={id}
+                state={requestDetails.state}
+                onRetry={requestDetails.retry}
+                service={service}
+                actions={detail.allowedActions}
+                onAction={selectAction}
+                onCreateRequest={onCreateRequest}
+              />
+            ) : activeTab === 'documents' ? (
+              <DocumentsTab
+                requestId={id}
+                requestNumber={detail.requestNumber}
+                state={documentsTab.state}
+                onRetry={documentsTab.retry}
+                service={service}
+                history={documentsHistory}
+                onHistoryChange={setDocumentsHistory}
+                stageUpload={detail.allowedActions.includes('upload-document')}
+                actions={detail.allowedActions}
+                onAction={selectAction}
+                onCreateRequest={onCreateRequest}
+                onChanged={reload}
+              />
+            ) : activeTab === 'process-tracking' ? (
+              <ProcessTrackingTab state={processTracking.state} onRetry={processTracking.retry} />
+            ) : activeTab === 'sla' ? (
+              <SlaTab state={slaTab.state} onRetry={slaTab.retry} />
+            ) : (
+              <Panel title={dt(`tabs.${activeTab}`)}>
+                <p className="request-detail__coming-soon">{dt('tabs.comingSoon')}</p>
+              </Panel>
+            )}
+          </ErrorBoundary>
         </>
       ) : null}
 
