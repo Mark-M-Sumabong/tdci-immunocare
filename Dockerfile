@@ -13,7 +13,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # ---- 2. Backend publish ------------------------------------------------------------------------
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS backend
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS backend
 WORKDIR /src
 # Project files first, so the restore layer is cached until a dependency changes.
 COPY backend/src/ImmunoCare.Api/ImmunoCare.Api.csproj backend/src/ImmunoCare.Api/
