@@ -39,6 +39,9 @@ if (migrate)
     return await MigrateCommand.RunAsync(migrationServices, builder.Configuration, builder.Environment.IsDevelopment());
 }
 
+// Platform hardening, Module 2: every settings problem at once, before anything is built (ConfigurationChecks.cs).
+ConfigurationChecks.ThrowIfInvalid(builder.Configuration, builder.Environment);
+
 // Validation errors name fields as the JSON does (camelCase), so forms can show each error next to its field.
 builder.Services.AddControllers().UseJsonNamesInValidationErrors();
 builder.Services.AddOpenApi();

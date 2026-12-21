@@ -1,6 +1,6 @@
 # Platform hardening (step 2 of the 2026-12-21 architecture review)
 
-**Status:** Module 0 approved 2026-12-21 with the recommended answers (Q1 to Q7), including the two new dev dependencies (`vitest`, `openapi-typescript`). Module 1 (start-up tasks) built 2026-12-21 (section 2.1).
+**Status:** Module 0 approved 2026-12-21 with the recommended answers (Q1 to Q7), including the two new dev dependencies (`vitest`, `openapi-typescript`). Module 1 (start-up tasks) built and committed 2026-12-21 (section 2.1). Module 2 (configuration checks) built 2026-12-21 (section 2.2).
 
 This is step 2 of the review in [production-readiness-review.md](production-readiness-review.md). It covers the rest of the planned Module 13b (P1-6 frontend tests, P1-8 production configuration), the `AllowedHosts` part of P1-1, and frontend debt found in the review. No screen changes what it shows, and no permissions or grants change.
 
@@ -78,13 +78,25 @@ Problems:
 - **One place.** A new `ConfigurationChecks` runs at start-up of the web host only, not `--migrate` or the other commands. It collects **all** problems and stops start-up with one message that lists them; it never prints values. The existing `throw`s move there, with their messages unchanged.
 - **New rules outside Development and Testing:**
   - `AllowedHosts` is set and is not `*`.
-  - `Authentication:Issuer` is set, and is an absolute `https` address ending in `/`.
+  - `Authentication:Issuer` is set, and is an absolute `https` address.
   - Every `Authentication:SpaClient` redirect and post-logout address is an absolute `https` address.
   - Every `Cors:AllowedOrigins` entry is an absolute `https` origin without a path. The list may be empty, because the bundled frontend is the same origin.
 - **Everywhere:** the existing number checks, and every configured address must parse.
 - **Settings files:** `appsettings.Development.json` gets `"AllowedHosts": "localhost"`, and `appsettings.json` loses `"AllowedHosts": "*"`.
 - **Docs:** the deployment doc lists the required settings.
 - **Tests:** unit tests for each rule, plus one integration test showing that start-up fails with the combined message.
+
+**Built 2026-12-21. Changes from the design above:**
+- **The existing checks stay where they are.** The number checks and the file storage check stay in Infrastructure, because moving them would take them away from `--migrate` and the database tests, which use Infrastructure without the API. The certificate loading stays in `AuthenticationSetup`.
+- **`ConfigurationChecks` also covers** the connection string and whether the certificates are set. That way, a fresh environment with nothing configured gets the whole list in one message, not one error per start.
+- **It runs for every command except `--migrate`**, before the services are built: the web host, `--check-database`, both seed commands and `--create-user`. They use the same settings as the API.
+- **No trailing-`/` rule on the issuer.** `AuthenticationSetup` already adds the `/` itself; an existing test caught the wrong rule.
+- **Files:**
+  - `Api/Hosting/ConfigurationChecks.cs`, called first in `Program.cs` after the `--migrate` branch;
+  - the two `appsettings` files;
+  - [configuration.md](../operations/configuration.md), the new settings reference;
+  - `ConfigurationCheckTests.cs`, with 21 tests.
+- **Checked on the dev API:** it starts and becomes ready, the Vite proxy still reaches it, and a request with a forged `Host` header gets 400.
 
 ### 2.3 Module 3: Vitest
 
