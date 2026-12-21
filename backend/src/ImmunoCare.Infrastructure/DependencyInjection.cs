@@ -92,6 +92,8 @@ public static class DependencyInjection
         services.AddScoped<IClientDirectory, ClientDirectory>();
         services.AddSingleton<SchemaStatus>();
         services.AddScoped<IDatabaseConnectivityCheck, DatabaseConnectivityCheck>();
+        // Platform hardening, Module 1: one instance at a time runs the start-up tasks.
+        services.AddSingleton<IStartupLock, PostgresStartupLock>();
         services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
         services.AddScoped<IDemoDataSeeder, DemoDataSeeder>();
         services.AddScoped<IDemoClinicSeeder, DemoClinicSeeder>();

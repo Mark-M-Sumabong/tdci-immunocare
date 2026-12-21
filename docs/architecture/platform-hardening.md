@@ -1,0 +1,141 @@
+# Platform hardening (step 2 of the 2026-12-21 architecture review)
+
+**Status:** Module 0 approved 2026-12-21 with the recommended answers (Q1 to Q7), including the two new dev dependencies (`vitest`, `openapi-typescript`). Module 1 (start-up tasks) built 2026-12-21 (section 2.1).
+
+This is step 2 of the review in [production-readiness-review.md](production-readiness-review.md). It covers the rest of the planned Module 13b (P1-6 frontend tests, P1-8 production configuration), the `AllowedHosts` part of P1-1, and frontend debt found in the review. No screen changes what it shows, and no permissions or grants change.
+
+## 1. What the survey found
+
+### 1.1 Start-up jobs (backend)
+
+Four `IHostedService`s run in `StartAsync`, one after the other, **before the API starts listening**:
+
+| Order | Job | Registered in | Skipped when |
+|---|---|---|---|
+| 1 | `StandardLookupRegistration`: purposes, requesting units, service types, packages | `Program.cs` | Testing |
+| 2 | `SlaOutcomeBackfillRegistration`: SLA outcomes of ended requests | `Program.cs` | Testing |
+| 3 | `SystemRoleRegistration`: standard roles and their permissions | `AuthenticationSetup.cs` | Testing |
+| 4 | `SpaClientRegistration`: the frontend's OIDC client | `AuthenticationSetup.cs` | no redirect address configured |
+
+Problems:
+- **Start-up waits for them.** On a large database the backfill can take long, and a container platform may kill the instance for not answering its probes.
+- **Not safe with two instances.** Two instances starting together run the same inserts at the same time. Today this only works because there is one instance and each job checks what is missing first.
+- **Readiness doesn't know about them.** `/health/ready` checks only the database and migrations.
+- **The order is spread over two files.** The roles must exist before users sign in, but nothing states that order.
+
+### 1.2 Configuration (backend)
+
+- **Already checked at start-up:** the connection string, the attachment storage provider, `MinDaysBeforeJoining` and `MaxReschedules` (all `throw` in `DependencyInjection.cs`), and the token certificates outside Development.
+- **Not checked:**
+  - **`AllowedHosts` is `*`.** Any `Host` header is accepted.
+  - **`Authentication:Issuer` is optional.** When it is empty, the token issuer is taken from the request's address. Together with `AllowedHosts: *`, that means a request with a forged `Host` header gets tokens with a forged issuer.
+  - **Address settings aren't checked:** `Cors:AllowedOrigins` and the SPA redirect addresses aren't checked for absolute HTTPS addresses outside Development. A typo is found only when sign-in fails.
+- **No common pattern.** Some settings use `IOptions`, others are read once with `Get<T>()` and checked by hand.
+
+### 1.3 Frontend
+
+- **No tests.** There are 28,500 lines of TypeScript and React with no test runner.
+- **The API types are written by hand.** There are 91 files of exported types, and nothing checks them against the API. The API's OpenAPI description is already good: 72 endpoints and 164 types, with only 3 success responses that have no described body (223 `ProducesResponseType` attributes).
+- **Duplicated code:**
+  - The "refresh when the user comes back" code is copied between `useSla.ts` and `useProcessTracking.ts`. The two copies are identical apart from names, and `useSla` imports its constants from the Process Tracking hook.
+  - Three `SectionFailed` components: `DocumentsTab.tsx`, `processTracking/sections` and `sla/sections`.
+- **One 784 KB JavaScript bundle.** Every page, including the create wizard and administration, loads at first visit.
+- **The router is hand-written** (`routes/appRoute.ts`, 98 lines). It is small, tested by use, and adding a router package would be a new dependency. **No change proposed.**
+
+## 2. Modules
+
+| Module | What | Main files |
+|---|---|---|
+| 0 | This design | this file |
+| 1 | Start-up tasks: one ordered runner, in the background, with a database lock and readiness | `Api/Hosting/StartupTasks*.cs`, `HealthEndpoints.cs`, the four registrations |
+| 2 | Configuration checked at start-up; `AllowedHosts` and `Issuer` required outside Development | `Api/Hosting/ConfigurationChecks.cs`, settings classes, `appsettings*.json`, `docs/operations` |
+| 3 | Frontend test runner (Vitest) and the first tests, run in CI | `frontend/package.json`, `vitest.config.ts`, `*.test.ts`, `ci.yml` |
+| 4 | API types generated from OpenAPI, with a drift check in CI, piloted on the SLA tab | an integration test that writes `openapi.json`, `frontend/src/api/generated/`, `ci.yml` |
+| 5 | Frontend clean-up: one refresh-on-return hook, one `SectionFailed`, pages loaded on demand | `useSla.ts`, `useProcessTracking.ts`, `App.tsx`, `main.tsx` |
+| 6 | Verification: full test run, browser check, docs, readiness review | docs |
+
+### 2.1 Module 1: start-up tasks
+
+- **One runner.** A new `StartupTaskRunner` (a `BackgroundService`) runs the four jobs in one fixed order: roles, OIDC client, lookups, SLA backfill. The roles come first because sign-in needs them. Each job becomes an `IStartupTask` with a name. Behaviour inside each job does not change.
+- **In the background.** The API starts listening at once. `/health/live` answers immediately.
+- **Readiness.** A new `startup-tasks` check, tagged ready, makes `/health/ready` answer 503 until the runner has finished, so a load balancer doesn't send users to an instance whose roles aren't in step yet. A job that fails is logged as an error, and the instance still becomes ready, as today (Q2).
+- **A database lock for two instances.** The runner takes a PostgreSQL session advisory lock (`pg_advisory_lock`, one fixed key) on its own connection and holds it while the jobs run. A second instance waits for the lock, then runs the jobs itself. They only add what is missing, so its run changes nothing. No new table, no new dependency.
+- **Stopping.** The runner is cancelled with the host's stop token. The lock is released when its connection closes.
+- **Waiting for the database.** Before taking the lock, the runner checks that the database is reachable and has every migration (the readiness check's own test). Until it does, the runner retries every 10 s and logs a warning once. So a version deployed before its `--migrate` runs its tasks as soon as the migration is applied; before, they failed once and only ran again at the next restart.
+- **Tests.**
+  - Integration tests: the running order of the real tasks; the order under the lock; a failing task doesn't stop the next one; retries while the database is down; stopping ends the wait; and `/health/ready` answers 503 while a task runs and 200 after, with `/health/live` answering at once.
+  - Database tests: a second instance waits for the lock until the first releases it; stopping ends the wait; and no pooled connection keeps the lock.
+
+**Built 2026-12-21.**
+- New files: `Api/Hosting/StartupTasks.cs` (`IStartupTask`, `StartupTaskRunner`, `StartupTaskStatus`, the readiness check), `Application/Abstractions/IStartupLock.cs` and `Infrastructure/Persistence/PostgresStartupLock.cs` (key `0x494D4D554E4F5354`).
+- The four jobs are now `IStartupTask`s. Their work and their error messages are unchanged; `IsEnabled` replaces the old early return.
+- `Program.cs` and `AuthenticationSetup.cs` no longer register hosted services; `AddImmunoCareStartupTasks()` registers all four in one place.
+- Checked on the dev API: `/health/live` answered 200 at once, and `/health/ready` answered 503 until the four tasks finished (about 1.2 s), then 200.
+- While the tasks run, every readiness probe logs one `fail:` line from the health-check service. That is the framework's normal logging for an unhealthy check, the same as when the database is down.
+
+### 2.2 Module 2: configuration checks
+
+- **One place.** A new `ConfigurationChecks` runs at start-up of the web host only, not `--migrate` or the other commands. It collects **all** problems and stops start-up with one message that lists them; it never prints values. The existing `throw`s move there, with their messages unchanged.
+- **New rules outside Development and Testing:**
+  - `AllowedHosts` is set and is not `*`.
+  - `Authentication:Issuer` is set, and is an absolute `https` address ending in `/`.
+  - Every `Authentication:SpaClient` redirect and post-logout address is an absolute `https` address.
+  - Every `Cors:AllowedOrigins` entry is an absolute `https` origin without a path. The list may be empty, because the bundled frontend is the same origin.
+- **Everywhere:** the existing number checks, and every configured address must parse.
+- **Settings files:** `appsettings.Development.json` gets `"AllowedHosts": "localhost"`, and `appsettings.json` loses `"AllowedHosts": "*"`.
+- **Docs:** the deployment doc lists the required settings.
+- **Tests:** unit tests for each rule, plus one integration test showing that start-up fails with the combined message.
+
+### 2.3 Module 3: Vitest
+
+- **Dependency:** `vitest`, as one new **dev** dependency (Q3). No DOM library yet.
+- **Scripts:** `npm test` (`vitest run`); CI runs it after lint.
+- **First tests cover the pure helpers with real logic:**
+  - `trendChartGeometry.ts` (gaps, the 0–100 scale);
+  - `slaText.ts`;
+  - `utils/zonedDateTime.ts` and `utils/format.ts`;
+  - `routes/appRoute.ts` (`readRoute` and `appPaths` both ways);
+  - `api/apiError.ts`.
+- **Where tests live:** next to the file as `*.test.ts`. The build ignores them.
+
+### 2.4 Module 4: generated API types
+
+- **Writing the description without a new NuGet package:** an integration test hosts the API in Testing, reads `/openapi/v1.json` and compares it with the committed `frontend/src/api/generated/openapi.json`. With `UPDATE_OPENAPI=true` it writes the file instead.
+  - The document is mapped in Testing as well as Development. It stays off in production, as today.
+- **Generating the types:** `openapi-typescript`, one new **dev** dependency with no runtime code (Q4), writes `frontend/src/api/generated/schema.d.ts`. `npm run api:types` regenerates it.
+- **Drift check:** CI fails when the committed description or types differ from what the code produces, so a backend change that breaks the frontend's types fails the pull request.
+- **Pilot:** the SLA tab's `types.ts` becomes aliases of the generated types. The other 90 files move over gradually as each area is touched (Q5); there is no big-bang rewrite.
+
+### 2.5 Module 5: frontend clean-up
+
+- **One refresh hook.** A new `useRefreshOnReturn(enabled, refresh, lastLoadedAt)` in `src/hooks/` holds the focus and visibility logic and the constants. `useSla` and `useProcessTracking` use it; their rules (1 s debounce, no reload within 30 s) don't change.
+- **One `SectionFailed`** in `components/feedback/`, used by Documents, Process Tracking and SLA. The text and the look don't change.
+- **Pages loaded on demand.**
+  - These pages get `React.lazy` with a quiet loading state: the create wizard, the request detail page, My Requests, Approvals, Users & Roles, and Audit.
+  - When a chunk fails to load, usually because a new version was deployed, the page-level `ErrorBoundary` already catches it and offers "Try again". In that case it shows "Reload page" instead.
+  - The goal is a first load under 300 KB of JavaScript. I'll measure before and after.
+- The date formatter that exists twice was found to differ only in style ("02:30 PM" vs "2:30 PM"). It's **not merged here**, because merging it would change what screens show (Q6).
+
+## 3. Changes to existing behaviour (need approval)
+
+1. **The API answers before the start-up jobs finish.** `/health/ready` answers 503 until they do. In development, the first seconds after a start may show data from before the jobs ran. While the database is down or migrations are missing, the jobs wait and retry instead of failing once (built in Module 1).
+2. **Start-up fails outside Development when `AllowedHosts`, `Authentication:Issuer` or an address setting is missing or wrong.** A deployment that started before may now stop with a clear message. That is intended, but every environment's settings must be checked before the upgrade.
+3. **The OpenAPI document is also mapped in the Testing environment.** It stays off in production.
+4. **Lazy-loaded pages show a short loading state** on first visit. A failed chunk load offers "Reload page".
+
+## 4. Open questions, with recommendations
+
+| # | Question | Recommendation | Why |
+|---|---|---|---|
+| Q1 | Run the start-up jobs inside the API (background, with a lock) or move them into the `--migrate` deployment step? | **Inside the API, with the lock.** | Developers start the API without running `--migrate` when there is no migration, and role changes in code must still apply. The lock makes it safe with several instances, and readiness covers the timing. |
+| Q2 | If a start-up job fails, should the instance stay not-ready? | **No: log the error and become ready, as today.** | Each job's failure is already designed to leave the API usable (old roles, missing backfill rows). Staying not-ready would turn one bad row into an outage of every instance. |
+| Q3 | Which test dependencies? | **Only `vitest` now** (dev only); add `jsdom` and Testing Library in a later module, when the first component test is needed. | The code worth testing first is pure functions. Every dependency is a supply-chain item to watch. |
+| Q4 | How to generate types: `openapi-typescript` (types only) or a client generator (generated fetch code)? | **`openapi-typescript`, types only.** | `apiFetch.ts` already handles tokens, errors and problem details. A generated client would replace that and add runtime code. Types alone catch drift with zero runtime cost. |
+| Q5 | Convert all 91 type files now? | **No: pilot on the SLA tab, then convert each area when it's next touched.** | A big-bang rewrite touches every screen, and its value is mostly in the drift check, which the pilot already proves. |
+| Q6 | Merge the two date formatters? | **Not in this module.** Decide the house style ("2:30 PM" or "02:30 PM") first, then merge in a small follow-up. | Merging changes what users see, so it's a product choice, not a refactor. |
+| Q7 | Keep the hand-written router? | **Yes.** | 98 lines, five routes, no bugs found. A router package is a new runtime dependency for no current gain. |
+
+## 5. Out of scope
+
+- Privacy decisions (P0-5), the month-end snapshot job (P1-4), and hosting and cloud choice (P1-1).
+- The outbox dispatcher, RLS, the backend refactors (`MedicalRequest.cs` setters, duplicated store write paths), and the remaining i18n. These are steps 3 and 4 of the review.

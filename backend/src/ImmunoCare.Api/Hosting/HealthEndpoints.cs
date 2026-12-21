@@ -16,7 +16,7 @@ namespace ImmunoCare.Api.Hosting;
 /// </summary>
 internal static class HealthEndpoints
 {
-    private const string ReadyTag = "ready";
+    internal const string ReadyTag = "ready";
 
     public static void AddImmunoCareHealthChecks(this IServiceCollection services) =>
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: [ReadyTag]);

@@ -122,7 +122,6 @@ public static class AuthenticationSetup
         services.AddSingleton<IAuthorizationHandler, ClientHandler>();
         // Every 403 to a signed-in user is recorded in the access log (access.denied).
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, DenialLogging>();
-        services.AddHostedService<SystemRoleRegistration>();
         services.AddScoped<ISessionRevocation, SessionRevocation>();
 
         services.AddRateLimiter(options =>
@@ -143,8 +142,6 @@ public static class AuthenticationSetup
                 return ValueTask.CompletedTask;
             };
         });
-
-        services.AddHostedService<SpaClientRegistration>();
     }
 
     public static void UseImmunoCareAuthentication(this WebApplication app)

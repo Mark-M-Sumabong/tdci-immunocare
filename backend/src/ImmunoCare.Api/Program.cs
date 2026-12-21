@@ -51,9 +51,8 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentPermissions, AccessTokenPermissions>();
 builder.Services.AddImmunoCareHealthChecks();
-builder.Services.AddHostedService<StandardLookupRegistration>();
-// After the standard lookups: the SLA outcomes of requests that ended before the SLA tab existed.
-builder.Services.AddHostedService<SlaOutcomeBackfillRegistration>();
+// Roles, the OIDC client, standard lookups and the SLA backfill: in the background, one instance at a time (StartupTasks.cs).
+builder.Services.AddImmunoCareStartupTasks();
 builder.AddImmunoCareTelemetry();
 builder.AddImmunoCareAuthentication();
 

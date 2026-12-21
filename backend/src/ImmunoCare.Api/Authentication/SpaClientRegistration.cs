@@ -1,3 +1,4 @@
+using ImmunoCare.Api.Hosting;
 using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
 using static OpenIddict.Abstractions.OpenIddictConstants;
@@ -12,16 +13,15 @@ namespace ImmunoCare.Api.Authentication;
 internal sealed class SpaClientRegistration(
     IServiceProvider services,
     IOptions<AuthenticationSettings> settings,
-    ILogger<SpaClientRegistration> logger) : IHostedService
+    ILogger<SpaClientRegistration> logger) : IStartupTask
 {
-    public async Task StartAsync(CancellationToken cancellationToken)
+    public string Name => "OIDC client registration";
+
+    public bool IsEnabled => settings.Value.SpaClient.RedirectUris.Length > 0;
+
+    public async Task RunAsync(CancellationToken cancellationToken)
     {
         var spa = settings.Value.SpaClient;
-        if (spa.RedirectUris.Length == 0)
-        {
-            return;
-        }
-
         try
         {
             await using var scope = services.CreateAsyncScope();
@@ -73,6 +73,4 @@ internal sealed class SpaClientRegistration(
             logger.LogError(exception, "Could not register OIDC client {ClientId}.", SpaClientSettings.ClientId);
         }
     }
-
-    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }

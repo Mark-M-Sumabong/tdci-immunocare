@@ -1,3 +1,4 @@
+using ImmunoCare.Api.Hosting;
 using ImmunoCare.Application.Authorization;
 
 namespace ImmunoCare.Api.Authorization;
@@ -9,15 +10,14 @@ namespace ImmunoCare.Api.Authorization;
 internal sealed class SystemRoleRegistration(
     IServiceProvider services,
     IHostEnvironment environment,
-    ILogger<SystemRoleRegistration> logger) : IHostedService
+    ILogger<SystemRoleRegistration> logger) : IStartupTask
 {
-    public async Task StartAsync(CancellationToken cancellationToken)
-    {
-        if (environment.IsEnvironment("Testing"))
-        {
-            return;
-        }
+    public string Name => "standard roles";
 
+    public bool IsEnabled => !environment.IsEnvironment("Testing");
+
+    public async Task RunAsync(CancellationToken cancellationToken)
+    {
         try
         {
             await using var scope = services.CreateAsyncScope();
@@ -29,6 +29,4 @@ internal sealed class SystemRoleRegistration(
             logger.LogError(exception, "Could not bring the standard roles in step with the code.");
         }
     }
-
-    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }

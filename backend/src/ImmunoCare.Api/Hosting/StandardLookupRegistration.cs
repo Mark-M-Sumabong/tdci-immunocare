@@ -10,15 +10,14 @@ namespace ImmunoCare.Api.Hosting;
 internal sealed class StandardLookupRegistration(
     IServiceProvider services,
     IHostEnvironment environment,
-    ILogger<StandardLookupRegistration> logger) : IHostedService
+    ILogger<StandardLookupRegistration> logger) : IStartupTask
 {
-    public async Task StartAsync(CancellationToken cancellationToken)
-    {
-        if (environment.IsEnvironment("Testing"))
-        {
-            return;
-        }
+    public string Name => "standard lookups";
 
+    public bool IsEnabled => !environment.IsEnvironment("Testing");
+
+    public async Task RunAsync(CancellationToken cancellationToken)
+    {
         try
         {
             await using var scope = services.CreateAsyncScope();
@@ -32,6 +31,4 @@ internal sealed class StandardLookupRegistration(
             logger.LogError(exception, "Could not add the standard medical request purposes, requesting units, service types and packages.");
         }
     }
-
-    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }

@@ -10,15 +10,14 @@ namespace ImmunoCare.Api.Hosting;
 internal sealed class SlaOutcomeBackfillRegistration(
     IServiceProvider services,
     IHostEnvironment environment,
-    ILogger<SlaOutcomeBackfillRegistration> logger) : IHostedService
+    ILogger<SlaOutcomeBackfillRegistration> logger) : IStartupTask
 {
-    public async Task StartAsync(CancellationToken cancellationToken)
-    {
-        if (environment.IsEnvironment("Testing"))
-        {
-            return;
-        }
+    public string Name => "SLA outcome backfill";
 
+    public bool IsEnabled => !environment.IsEnvironment("Testing");
+
+    public async Task RunAsync(CancellationToken cancellationToken)
+    {
         try
         {
             await using var scope = services.CreateAsyncScope();
@@ -30,6 +29,4 @@ internal sealed class SlaOutcomeBackfillRegistration(
             logger.LogError(exception, "Could not backfill the SLA outcomes of ended requests.");
         }
     }
-
-    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }
