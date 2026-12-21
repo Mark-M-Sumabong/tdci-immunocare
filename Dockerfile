@@ -26,7 +26,7 @@ RUN dotnet publish backend/src/ImmunoCare.Api/ImmunoCare.Api.csproj \
     --configuration Release --no-restore --output /app /p:UseAppHost=false
 
 # ---- 3. Runtime --------------------------------------------------------------------------------
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 COPY --from=backend /app ./
 COPY --from=frontend /src/frontend/dist ./wwwroot
