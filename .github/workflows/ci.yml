@@ -116,6 +116,10 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # Platform hardening, Module 3: unit tests of the pure helpers (Vitest).
+      - name: Test
+        run: npm test
+
       - name: Build
         run: npm run build
 

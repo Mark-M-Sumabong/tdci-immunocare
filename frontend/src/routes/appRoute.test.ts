@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest'
+import { appPaths, readRoute } from './appRoute.ts'
+
+describe('readRoute', () => {
+  it('reads each page that has its own address', () => {
+    expect(readRoute('/medical-requests/42/submitted', '')).toEqual({ kind: 'submitted', id: 42 })
+    expect(readRoute('/medical-requests/42', '')).toEqual({ kind: 'request', id: 42, tab: null, from: null })
+    expect(readRoute('/medical-requests/42/sla', '')).toEqual({ kind: 'request', id: 42, tab: 'sla', from: null })
+    expect(readRoute('/medical-requests/mine', '')).toEqual({ kind: 'my-requests' })
+    expect(readRoute('/medical-requests/approvals', '')).toEqual({ kind: 'approvals' })
+  })
+
+  it('accepts a trailing slash', () => {
+    expect(readRoute('/medical-requests/42/', '')).toMatchObject({ kind: 'request', id: 42 })
+    expect(readRoute('/medical-requests/mine/', '')).toEqual({ kind: 'my-requests' })
+  })
+
+  it('keeps the list the request was opened from, and only a known one', () => {
+    expect(readRoute('/medical-requests/42/documents', '?from=approvals')).toMatchObject({ tab: 'documents', from: 'approvals' })
+    expect(readRoute('/medical-requests/42', '?from=elsewhere')).toMatchObject({ from: null })
+  })
+
+  it('leaves the page to the menu for any other address', () => {
+    for (const path of ['/', '/medical-requests', '/medical-requests/0', '/medical-requests/abc', '/medical-requests/42/Bad', '/users']) {
+      expect(readRoute(path, '')).toEqual({ kind: 'menu' })
+    }
+  })
+
+  it('refuses ids longer than nine digits', () => {
+    expect(readRoute('/medical-requests/123456789', '')).toMatchObject({ kind: 'request', id: 123456789 })
+    expect(readRoute('/medical-requests/1234567890', '')).toEqual({ kind: 'menu' })
+  })
+})
+
+describe('appPaths', () => {
+  it('builds addresses that read back as the same route', () => {
+    expect(readRoute(appPaths.submitted(7), '')).toEqual({ kind: 'submitted', id: 7 })
+    expect(readRoute(appPaths.myRequests, '')).toEqual({ kind: 'my-requests' })
+    expect(readRoute(appPaths.approvals, '')).toEqual({ kind: 'approvals' })
+
+    const [path, query = ''] = appPaths.requestTab(7, 'sla', 'approvals').split('?')
+    expect(readRoute(path, `?${query}`)).toEqual({ kind: 'request', id: 7, tab: 'sla', from: 'approvals' })
+  })
+
+  it('gives the Overview the request’s own address', () => {
+    expect(appPaths.requestTab(7, 'overview')).toBe('/medical-requests/7')
+    expect(appPaths.request(7)).toBe('/medical-requests/7')
+    expect(appPaths.request(7, 'approvals')).toBe('/medical-requests/7?from=approvals')
+  })
+})

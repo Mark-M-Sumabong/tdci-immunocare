@@ -1,6 +1,6 @@
 # Platform hardening (step 2 of the 2026-12-21 architecture review)
 
-**Status:** Module 0 approved 2026-12-21 with the recommended answers (Q1 to Q7), including the two new dev dependencies (`vitest`, `openapi-typescript`). Module 1 (start-up tasks) built and committed 2026-12-21 (section 2.1). Module 2 (configuration checks) built 2026-12-21 (section 2.2).
+**Status:** Module 0 approved 2026-12-21 with the recommended answers (Q1 to Q7), including the two new dev dependencies (`vitest`, `openapi-typescript`). Module 1 (start-up tasks) built and committed 2026-12-21 (section 2.1). Module 2 (configuration checks) built and committed 2026-12-21 (section 2.2). Module 3 (Vitest) built 2026-12-21 (section 2.3).
 
 This is step 2 of the review in [production-readiness-review.md](production-readiness-review.md). It covers the rest of the planned Module 13b (P1-6 frontend tests, P1-8 production configuration), the `AllowedHosts` part of P1-1, and frontend debt found in the review. No screen changes what it shows, and no permissions or grants change.
 
@@ -109,6 +109,19 @@ Problems:
   - `routes/appRoute.ts` (`readRoute` and `appPaths` both ways);
   - `api/apiError.ts`.
 - **Where tests live:** next to the file as `*.test.ts`. The build ignores them.
+
+**Built 2026-12-21.**
+- **Dependency:** `vitest` 5.1.2, dev only. `npm audit` still finds 0 vulnerabilities.
+- **Config:** `vitest.config.ts` runs `src/**/*.test.ts` in Node, with the time zone fixed to `Asia/Manila` (UTC+8, the users' zone), so date helpers are tested off UTC and give the same results everywhere.
+- **Tests:** 47 tests in 5 files:
+  - `trendChartGeometry` (10): scale, clamping, gaps, latest label, hover bands, a scale with no range, paths;
+  - `slaText` (15): working days, variance signs, badge tones, insight texts (unknown key, the "then" form), month labels, averages;
+  - `zonedDateTime` (9): both directions, midnight, the daylight-saving gap and repeat, unknown zones;
+  - `format` (6) and `appRoute` (7): every route both ways, a trailing `/`, `?from=`, ids longer than nine digits.
+- **Proof the tests can fail:** two helpers were broken on purpose (a percentage, a minus sign). Both were caught, then restored from git.
+- **CI:** a `Test` step after `Lint` in the Frontend job, so it is part of the required Frontend check.
+- **`npm test` runs `scripts/test.mjs`, not `vitest run`.** On Windows, Vitest started from a folder spelled with a lower-case drive letter ("e:\\...", as VS Code terminals often are) loads itself twice, and every test fails with "Cannot read properties of undefined (reading 'config')". Changing the folder or the root inside the config is too late. The script starts Vitest from the same folder with an upper-case drive letter; Linux and CI are unaffected.
+- **Not covered yet:** `api/apiError.ts`. Importing it loads the sign-in session, which needs `window`. It gets its test with the first DOM tests (Q3).
 
 ### 2.4 Module 4: generated API types
 
