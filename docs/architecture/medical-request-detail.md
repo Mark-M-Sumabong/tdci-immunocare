@@ -150,7 +150,7 @@ Today only the request's creator can read a submitted request. The page belongs 
 
 ### Decision 9 (not in the task): which tabs each user sees
 
-Worked out on the server (`visibleTabs`). Everyone who can open the request sees Overview, Request Details, Documents, Process Tracking, SLA & Performance, Cost & Coverage and Notes & Communication. Audit Trail also needs `audit.view` (Administrator today).
+Worked out on the server (`visibleTabs`). Everyone who can open the request sees Overview, Request Details, Documents, Process Tracking, SLA & Performance, Cost & Coverage and Notes & Communication. Audit Trail also needs `audit.view` (Administrator today). Cost & Coverage needs `medical-requests.view-cost` (granted to no role; Administrator through all permissions); without it the tab is not in `visibleTabs` (medical-request-cost-tab.md, E1, approved 2026-12-21).
 
 The task's "ViewDocuments" action would be a new permission code. Without grants, only Administrator would have it, which would hide documents from the people who uploaded them. So documents follow the request's visibility instead. A separate code can be added later together with a decision about grants.
 
@@ -2639,3 +2639,118 @@ Field notes:
 
 - `GET /{id}/sla-report.pdf`: the server-side PDF stays postponed (decision 6). Download SLA Report (PDF) prints the tab; `TODO(pdf)`.
 - SLA breach notifications and escalation: `TODO(sla-alerts)`.
+
+## 17. The Cost & Coverage tab (approved 2026-12-21; medical-request-cost-tab.md)
+
+The decisions (C1 to C12), the audit and the open questions are in [medical-request-cost-tab.md](medical-request-cost-tab.md). This section is the contract.
+
+### 17.1 Money rules
+
+- **Storage:** `numeric(18,2)` with a `Currency` column (`PHP` by default). C# uses `decimal` only; never `double` or `float` for money.
+- **API:** amounts are decimal strings with two decimals plus a currency, `{ "amount": "8200.00", "currency": "PHP" }`; percentages are strings with one decimal (`"87.5"`). The frontend formats them (`en-PH`, ₱) and never calculates.
+- **Rounding:** to the centavo, half away from zero, once per cost row. Totals are sums of rows.
+- **Split (`CostSplitCalculator`):**
+  - per row, in table order: `wanted = round(price × share / 100)`;
+  - `company = min(wanted, limitLeft)`, then `limitLeft -= company`;
+  - `crew = price − company`.
+  - `share` is 100 for CompanyCovered, `CompanySharePercent` for PartiallyCovered and 0 for SelfPay.
+- **Coverage Status:**
+  - Not Covered: SelfPay.
+  - Exceeds Limit: the limit cut the company amount.
+  - Otherwise Covered (CompanyCovered) or Partially Covered (PartiallyCovered).
+- **Remaining Limit:** the limit per request minus the company total, never below 0. It is null when the policy has no limit.
+
+### 17.2 Models
+
+| Table | Holds |
+|---|---|
+| `ClinicPriceListItems` | Per clinic: item code and name, kind (`Bundle`, `Inclusion`), package, inclusion, price, currency, effective from and to (client calendar), version. Versions of an item never overlap |
+| `ClinicPriceListItemInclusions` | Which package inclusions a bundle covers |
+| `CoveragePolicies` (extended) | Plus `Name`, `Version`, `LimitPerRequest` (nullable), `Currency` |
+| `MedicalRequestCostEstimates` | Append-only snapshots: sequence, reason (`Submitted`, `Approved`, `ClinicChanged`, `Backfilled`), who and when, clinic, package, policy id, name, version and limit, coverage type and share, totals, `Incomplete`, `FrozenAt`, `IsCurrent` |
+| `MedicalRequestCostEstimateItems` | The snapshot's rows: order, item code and name, kind, conditional, provider, price, company, crew, price-list item and version |
+| `ClientCostBenchmarks` | Per client and purpose: min, max, currency |
+
+**Snapshot timing:**
+- **Submit:** taken.
+- **Approve:** re-priced, then frozen.
+- **Reschedule to another clinic:** a new snapshot with the new clinic's prices; coverage stays as approved.
+
+Each is written in that action's own transaction.
+
+**Seed (for business review):**
+- the demo client's PEME policy "Company Medical (PEME)": Company Covered, ₱10,000.00 per request;
+- PEME prices at HealthFirst (₱7,800.00 in total) and MetroHealth (₱8,600.00), with none at WellCare, which doesn't offer PEME;
+- the PEME benchmark: ₱7,500.00 – ₱9,000.00.
+
+### 17.3 `GET /api/medical-requests/{id}/cost-coverage`
+
+- **Access:** `[RequirePermission(ViewCost)]` plus the usual request access (decision 8, client filter).
+- **404** for a Draft, for a request the viewer can't open, and for a viewer without ViewCost (the tab isn't in `visibleTabs`).
+- **Audit:** one view per page load (decision 7), detail `request {id}: cost-coverage`. Denials are logged independently.
+
+```json
+{
+  "layout": "default",
+  "basis": "estimated",
+  "currency": "PHP",
+  "sections": [
+    { "type": "costOverview", "data": {
+        "estimated": { "amount": "7800.00", "currency": "PHP" },
+        "actual": null, "actualAsOf": null,
+        "company": { "amount": "6240.00", "currency": "PHP" }, "companyPercent": "80.0",
+        "crew": { "amount": "1560.00", "currency": "PHP" }, "crewPercent": "20.0",
+        "basis": "estimated" } },
+    { "type": "coverageDetails", "data": {
+        "coverageType": "PartiallyCovered", "companySharePercent": 80, "changedFromPolicy": true,
+        "policy": { "name": "Company Medical (PEME)", "version": 1 },
+        "limitPerRequest": { "amount": "10000.00", "currency": "PHP" },
+        "remainingLimit": { "amount": "3760.00", "currency": "PHP" },
+        "status": "PartiallyCovered" } },
+    { "type": "costBreakdown", "data": {
+        "basis": "estimated", "incomplete": false,
+        "rows": [
+          { "item": "PEME Examination (Basic)", "provider": "HealthFirst Medical Center", "conditional": false,
+            "estimated": { "amount": "6500.00", "currency": "PHP" }, "actual": null,
+            "company": { "amount": "5200.00", "currency": "PHP" }, "crew": { "amount": "1300.00", "currency": "PHP" } },
+          { "item": "Drug & Alcohol Test", "provider": "HealthFirst Medical Center", "conditional": true,
+            "estimated": { "amount": "800.00", "currency": "PHP" }, "actual": null,
+            "company": { "amount": "640.00", "currency": "PHP" }, "crew": { "amount": "160.00", "currency": "PHP" } } ],
+        "total": { "estimated": { "amount": "7800.00", "currency": "PHP" }, "actual": null,
+                   "company": { "amount": "6240.00", "currency": "PHP" }, "crew": { "amount": "1560.00", "currency": "PHP" } } } },
+    { "type": "costDistribution", "data": {
+        "basis": "estimated", "total": { "amount": "7800.00", "currency": "PHP" },
+        "slices": [ { "item": "PEME Examination (Basic)", "amount": { "amount": "6500.00", "currency": "PHP" }, "percent": "83.3" } ] } },
+    { "type": "costSettlementTracker", "data": { "steps": [
+        { "id": "estimated", "state": "completed", "at": "2026-12-15T02:05:00Z" },
+        { "id": "coverage-confirmed", "state": "completed", "at": "2026-12-15T06:30:00Z" },
+        { "id": "final-cost", "state": "upcoming", "at": null },
+        { "id": "settlement", "state": "upcoming", "at": null, "status": null } ] } },
+    { "type": "costInsights", "data": { "items": [
+        { "key": "covered-partial", "tone": "info", "params": { "percent": "80.0", "amount": "1560.00" } },
+        { "key": "within-benchmark", "tone": "success", "params": { "min": "7500.00", "max": "9000.00" } } ] } }
+  ]
+}
+```
+
+(The example's breakdown shows two of its four rows.)
+
+- **Part A:** `actual`, `actualAsOf` and the last two tracker steps' details are null. One failing section is sent as `{ "type": "...", "error": true }`.
+- **With no snapshot:** sections carry `"data": null`, and the tab shows empty states.
+
+### 17.4 Part B endpoints (design only; built when approved)
+
+Each carries the request `version` in the body and an `Idempotency-Key` header, as Approve does.
+
+| Endpoint | Permission | What |
+|---|---|---|
+| `PUT /api/medical-requests/{id}/actual-costs` | ManageCost | Lines matched to estimate items, extra items with a reason, an invoice document id. From ForReview onward; not on closed requests |
+| `POST /api/medical-requests/{id}/cost-corrections` | ManageCost | Corrected lines and a required reason; history keeps before and after |
+| `PUT /api/medical-requests/{id}/settlement` | ConfirmSettlement | Status (Pending, Invoiced, Paid, Disputed, Waived), invoice number and date, paid date, payment reference. Allowed after Finalize. No bank or card details |
+
+### 17.5 Not added
+
+- **A server-side Cost Report PDF:** Download Cost Report (PDF) prints the tab, `TODO(pdf)`.
+- **Out of scope for now:**
+  - the per-crew yearly limit, `TODO(cost-yearly-limit)`;
+  - finance integration, crew share collection, clinic invoicing, and price-list and policy admin screens.

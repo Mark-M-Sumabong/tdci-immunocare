@@ -17,6 +17,7 @@ namespace ImmunoCare.Application.MedicalRequests;
 /// <param name="CanViewClearance">Holds <c>medical-requests.view-clearance</c> (R3).</param>
 /// <param name="CanFinalize">Holds <c>medical-requests.finalize</c> (section 13, F8).</param>
 /// <param name="CanViewSlaAnalytics">Holds <c>medical-requests.view-sla-analytics</c> (medical-request-sla-tab.md, S9): the company figures on the SLA tab.</param>
+/// <param name="CanViewCost">Holds <c>medical-requests.view-cost</c> (medical-request-cost-tab.md, C6): the Cost &amp; Coverage tab.</param>
 public sealed record RequestViewerContext(
     bool IsCreator,
     bool IsSubmitter,
@@ -31,7 +32,8 @@ public sealed record RequestViewerContext(
     bool CanViewClearance = false,
     bool CanFinalize = false,
     bool CanVerifyDocuments = false,
-    bool CanViewSlaAnalytics = false);
+    bool CanViewSlaAnalytics = false,
+    bool CanViewCost = false);
 
 /// <summary>What the scheduling and examination actions depend on (S12, M13).</summary>
 /// <param name="Confirmed">A Scheduled request confirmed with Confirm Schedule (S10).</param>
@@ -234,9 +236,17 @@ public static class RequestDetailTabs
 
     public static readonly IReadOnlyList<string> All = [Overview, RequestDetails, Documents, ProcessTracking, Sla, CostCoverage, Notes, AuditTrail];
 
-    /// <summary>Everyone who can open the request sees every tab but Audit Trail, which also needs <c>audit.view</c>.</summary>
+    /// <summary>
+    /// Everyone who can open the request sees every tab but two: Audit Trail also needs <c>audit.view</c>, and Cost &amp;
+    /// Coverage needs <c>medical-requests.view-cost</c> (medical-request-cost-tab.md, E1).
+    /// </summary>
     public static IReadOnlyList<string> Visible(RequestViewerContext viewer) =>
-        All.Where(tab => tab != AuditTrail || viewer.CanViewAudit).ToList();
+        All.Where(tab => tab switch
+        {
+            AuditTrail => viewer.CanViewAudit,
+            CostCoverage => viewer.CanViewCost,
+            _ => true,
+        }).ToList();
 }
 
 /// <param name="ApproverRoles">The roles that can approve (their names in the client).</param>

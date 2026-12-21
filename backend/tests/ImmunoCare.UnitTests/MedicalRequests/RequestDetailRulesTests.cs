@@ -77,11 +77,21 @@ public sealed class RequestDetailRulesTests
     // ---- Tabs ----
 
     [Fact]
-    public void EveryTabButAuditTrail_IsVisibleToEveryone()
+    public void EveryTabButAuditTrailAndCost_IsVisibleToEveryone()
     {
-        Assert.Equal(7, RequestDetailTabs.Visible(Creator).Count);
-        Assert.DoesNotContain(RequestDetailTabs.AuditTrail, RequestDetailTabs.Visible(Creator));
-        Assert.Equal(RequestDetailTabs.All, RequestDetailTabs.Visible(Approver));
+        Assert.Equal(
+            [RequestDetailTabs.Overview, RequestDetailTabs.RequestDetails, RequestDetailTabs.Documents, RequestDetailTabs.ProcessTracking, RequestDetailTabs.Sla, RequestDetailTabs.Notes],
+            RequestDetailTabs.Visible(Creator));
+        Assert.Equal(RequestDetailTabs.All.Where(tab => tab != RequestDetailTabs.CostCoverage), RequestDetailTabs.Visible(Approver));
+    }
+
+    [Fact]
+    public void TheCostTab_NeedsViewCost_AndChangesNoOtherTab()
+    {
+        Assert.Equal(RequestDetailTabs.All, RequestDetailTabs.Visible(Approver with { CanViewCost = true }));
+        Assert.Equal(
+            RequestDetailTabs.Visible(Creator).Append(RequestDetailTabs.CostCoverage).Order(),
+            RequestDetailTabs.Visible(Creator with { CanViewCost = true }).Order());
     }
 
     // ---- Next action ----

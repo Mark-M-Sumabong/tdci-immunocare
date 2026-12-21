@@ -531,7 +531,8 @@ public sealed class RequestDetailService(
             CanViewClearance: permissions.Has(Permissions.MedicalRequestsViewClearance),
             CanFinalize: permissions.Has(Permissions.MedicalRequestsFinalize),
             CanVerifyDocuments: permissions.Has(Permissions.MedicalRequestsVerifyDocuments),
-            CanViewSlaAnalytics: permissions.Has(Permissions.MedicalRequestsViewSlaAnalytics));
+            CanViewSlaAnalytics: permissions.Has(Permissions.MedicalRequestsViewSlaAnalytics),
+            CanViewCost: permissions.Has(Permissions.MedicalRequestsViewCost));
         return (data, viewer);
     }
 

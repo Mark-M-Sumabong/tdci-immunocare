@@ -72,6 +72,12 @@ public static class Permissions
     /// </summary>
     public const string MedicalRequestsViewSlaAnalytics = "medical-requests.view-sla-analytics";
 
+    /// <summary>
+    /// See a request's cost and coverage: amounts, policy limits and (Part B) settlement (medical-request-cost-tab.md, C6).
+    /// Without it the Cost &amp; Coverage tab is hidden and no response carries cost fields. Granted to no role, as above.
+    /// </summary>
+    public const string MedicalRequestsViewCost = "medical-requests.view-cost";
+
     public const string CrewRecordsView = "crew-records.view";
     public const string CrewRecordsEdit = "crew-records.edit";
 
@@ -108,6 +114,7 @@ public static class Permissions
         new(MedicalRequestsFinalize, "Medical Requests", "Finalize and release requests to deployment"),
         new(MedicalRequestsVerifyDocuments, "Medical Requests", "Verify or reject submitted documents"),
         new(MedicalRequestsViewSlaAnalytics, "Medical Requests", "View company SLA performance"),
+        new(MedicalRequestsViewCost, "Medical Requests", "View request cost and coverage"),
         new(CrewRecordsView, "Crew Medical Records", "View crew medical records"),
         new(CrewRecordsEdit, "Crew Medical Records", "Edit crew medical records"),
         new(ClinicsView, "Clinic Management", "View clinics and contracts"),
