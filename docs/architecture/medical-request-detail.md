@@ -2568,7 +2568,7 @@ The decisions (S1 to S13) and the changes to existing behaviour (C1 to C7) are i
 
 ### 16.1 One SLA calculator
 
-`SlaCalculator` (decision 2) is the only SLA calculation: the strip, the Overview, Request Details, the lists and this tab use its result through `RequestDetailBuilder.Sla` (or the list's same facts). The clock starts at approval (the submission for older data), is due at the end of the target's last working day after the approval day, and stops when the results are recorded (R6). Statuses and thresholds are unchanged: At Risk at max(1 day, 20% of the target) left or less.
+`SlaCalculator` (decision 2) is the only SLA calculation: the strip, the Overview, Request Details, the lists and this tab use its result through `RequestDetailBuilder.Sla` (or the list's same facts). The clock starts at approval (the submission for older data), is due at the end of the target's last working day after the approval day, and stops when the results are recorded (R6). Statuses and thresholds are unchanged: At Risk at max(1 day, 20% of the target) left or less. **Late only from the next working day after the due day** (2026-12-21, open question 6 of medical-request-sla-tab.md): a stop on the days off right after the due day is Met, and an open request in them is At Risk with 0.0 days left.
 
 ### 16.2 Step durations, variance, projection and risk
 

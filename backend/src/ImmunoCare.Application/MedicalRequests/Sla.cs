@@ -63,7 +63,8 @@ public sealed record SlaResult(
 /// The SLA calculation (medical-request-detail.md, decision 2). Pure: the calendar and the current time are passed in.
 /// The clock starts at approval; the due time is the end of the Nth working day after the approval day, on the
 /// client's clock; the clock stops when the results are recorded (R6), or at Completed for requests without a results
-/// record.
+/// record. A request is late only from the start of the next working day after the due day: a stop on the weekend or
+/// holiday right after it adds no working time and is still Met.
 /// </summary>
 public static class SlaCalculator
 {
@@ -93,6 +94,10 @@ public static class SlaCalculator
 
         var dueDate = calendar.AddWorkingDays(calendar.DateOf(start), target);
         var dueEnd = calendar.StartOf(dueDate.AddDays(1));
+        // Late from the start of the next working day: the days off right after the due day add no working time, so a
+        // stop in them is still Met and an open request in them isn't overdue yet (open question 6 of
+        // medical-request-sla-tab.md, approved 2026-12-21). On a working day this is dueEnd.
+        var lateFrom = calendar.StartOf(calendar.AddWorkingDays(dueDate, 1));
 
         if (facts.Stage is MedicalRequestStage.Rejected or MedicalRequestStage.Cancelled)
         {
@@ -109,13 +114,13 @@ public static class SlaCalculator
             var windowStart = calendar.StartOf(calendar.DateOf(start).AddDays(1));
             var used = RoundDown(calendar.WorkingTimeInDays(windowStart, finished));
             return new SlaResult(
-                finished < dueEnd ? SlaStatus.Met : SlaStatus.Breached, target, startedAt, dueDate, null, used,
+                finished < lateFrom ? SlaStatus.Met : SlaStatus.Breached, target, startedAt, dueDate, null, used,
                 stoppedByResults ? finished : null);
         }
 
-        if (now >= dueEnd)
+        if (now >= lateFrom)
         {
-            var overdue = RoundDown(calendar.WorkingTimeInDays(dueEnd, now));
+            var overdue = RoundDown(calendar.WorkingTimeInDays(lateFrom, now));
             return new SlaResult(SlaStatus.Breached, target, startedAt, dueDate, new SlaRemaining(overdue, Overdue: true), target + overdue);
         }
 

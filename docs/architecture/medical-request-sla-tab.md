@@ -1,6 +1,6 @@
 # Medical Request: the SLA & Performance tab
 
-**Status:** Module 0 approved 2026-12-19 (S1 to S13, C1 to C7). Module 1 (calculations and section builders), Module 2 (tables, writes, backfill, queries), Module 3 (the endpoint), Module 4 (building blocks), Module 5 (the tab) and Module 6 (verification) done 2026-12-19; see sections 6 to 11. Browser check pending (section 11.2). Dev database migrated to `SlaPerformanceData` and backfilled (989 outcomes) on 2026-12-19.
+**Status:** Module 0 approved 2026-12-19 (S1 to S13, C1 to C7). Module 1 (calculations and section builders), Module 2 (tables, writes, backfill, queries), Module 3 (the endpoint), Module 4 (building blocks), Module 5 (the tab) and Module 6 (verification) done 2026-12-19; see sections 6 to 11. Browser check (section 11.2) passed 2026-12-19. Open question 6 decided and built 2026-12-21 (section 12). Dev database migrated to `SlaPerformanceData` and backfilled (989 outcomes) on 2026-12-19.
 
 The tab at `/medical-requests/{id}/sla`, on the Request Full Details page (medical-request-detail.md). The contract is in medical-request-detail.md, section 16.
 
@@ -269,7 +269,7 @@ The SLA's own At Risk thresholds (1 day, 20%) stay constants in `SlaCalculator`,
    - *Recommendation:* leave the dashboard as is now and align it in the Reports & Analytics module. It's on another page and isn't labelled as SLA.
 5. **Variance and timeliness can disagree for a step (S2).**
    - *Recommendation:* keep both, as the task asks. Timeliness matches Process Tracking; variance shows the step on its own.
-6. **A stop on a non-working day after the due day counts as Breached (found in Module 6).**
+6. **A stop on a non-working day after the due day counts as Breached (found in Module 6). Decided 2026-12-21: Met; see section 12.**
    - Example: 26 dev requests read "Breached – 0.0 days over".
    - *Recommendation:* change `SlaCalculator` to compare working time used with the target, rather than clock time with the end of the due day. A stop with no working time past the due day is then Met.
    - It is a shared rule (strip, Overview, lists, this tab and the stored outcomes), so it needs approval as its own change, together with re-running the outcomes for affected requests.
@@ -443,7 +443,7 @@ The tab at `/medical-requests/{id}/sla`, in `frontend/src/features/medical-reque
 - **Finding: weekend stops count as Breached.** All 26 Breached requests stopped on a Saturday or Sunday after their due day, with exactly 5.0 working days used. `SlaCalculator` compares clock time with the end of the due day, so a stop after it counts as Breached even when no working time has passed. Every tab shows these as "Breached – 0.0 days over".
   - This is existing behaviour (decision 2), unchanged by this feature. See open question 6.
 
-### 11.2 Browser steps (to run)
+### 11.2 Browser steps (passed 2026-12-19)
 
 Sign in on the Vite app (port 5174) with an account that can open requests.
 
@@ -484,3 +484,28 @@ Sign in on the Vite app (port 5174) with an account that can open requests.
    - the step table becomes cards;
    - the chart stays readable.
 10. **The other tabs are unchanged:** Overview, Request Details, Documents and Process Tracking look and read as before.
+
+## 12. Days off after the due day (open question 6, 2026-12-21)
+
+**The rule:** a request is late only from the start of the **next working day** after the due day.
+
+- **A stop before then is Met.** This covers a stop on the weekend or holiday right after the due day, which adds no working time.
+- **An open request in that gap is At Risk with 0.0 days left,** not Breached with "0.0 days overdue".
+  - From the next working day it is Breached, and the time overdue counts from that day's start.
+- **Why:** before this, a request whose results were recorded on the Saturday after a Friday due day read "Breached – 0.0 days over" on every tab. That covered 26 requests in the dev data.
+
+**What changed:**
+- **`SlaCalculator` only:**
+  - one new instant, `lateFrom` = the start of `AddWorkingDays(dueDate, 1)`, used for both stops and open requests;
+  - on a working day it equals the old due end, so nothing else moves: not the due date, elapsed, remaining on working days, At Risk thresholds or projections.
+  - Every page shows the change at once: the summary strip, the Overview, Request Details, the lists and this tab.
+- **Stored outcomes:**
+  - migration `SlaWeekendStops` removes the outcome rows, and their step rows, that the rule can affect: Completed, Breached, with SLA days exactly equal to the target;
+  - the start-up backfill then writes them again with the current calculation;
+  - rewritten rows are marked `Backfilled`;
+  - `Down` restores nothing, since the removed rows held the old result.
+- **Tests:**
+  - 5 new unit tests: Saturday and last-minute Sunday stops are Met; a stop from Monday 00:00 is Breached; an open request on the weekend is At Risk with nothing left; a holiday and a weekend behave the same;
+  - 1 database test: the migration removes only matching rows, and the backfill writes them again with the strip's result.
+- **Unchanged:** Process Tracking's step targets (Due Today and Overdue). They are per-step plan dates, not the SLA (section 1.2).
+- **Dev database:** not migrated yet. Run `SlaWeekendStops`, then restart the API so the backfill rewrites the affected rows.

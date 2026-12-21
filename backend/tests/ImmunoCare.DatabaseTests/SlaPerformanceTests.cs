@@ -5,6 +5,7 @@ using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Application.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using SlaDataMigration = ImmunoCare.Infrastructure.Persistence.Migrations.SlaPerformanceData;
+using SlaWeekendStopsMigration = ImmunoCare.Infrastructure.Persistence.Migrations.SlaWeekendStops;
 
 namespace ImmunoCare.DatabaseTests;
 
@@ -99,6 +100,37 @@ public sealed class SlaPerformanceTests(TestDatabase database) : IAsyncLifetime
         var sla = RequestDetailBuilder.Sla(data, calendar, new DateTimeOffset(DateTime.SpecifyKind(endedAt, DateTimeKind.Utc)));
         Assert.Equal(string.Create(CultureInfo.InvariantCulture, $"{sla.Status}:{sla.ElapsedDays:0.0000}"), await database.ScalarAsync<string>(
             $"""SELECT "SlaResult" || ':' || "SlaDays" FROM "MedicalRequestSlaOutcomes" WHERE "MedicalRequestId" = {id}"""));
+    }
+
+    [DatabaseFact]
+    public async Task TheWeekendStopsMigration_RemovesOnlyRowsTheRuleChangeCanAffect_AndTheBackfillWritesThemAgain()
+    {
+        await BackfillAsync();
+        var id = await database.ScalarAsync<int>($"""
+            SELECT "MedicalRequestId" FROM "MedicalRequestSlaOutcomes"
+            WHERE "ClientId" = {database.DemoClientId} AND "Outcome" = 'Completed' AND "SlaResult" = 'Met'
+            ORDER BY "MedicalRequestId" LIMIT 1
+            """);
+        var row = $"""SELECT "SlaResult" || ':' || "SlaDays" FROM "MedicalRequestSlaOutcomes" WHERE "MedicalRequestId" = {id}""";
+        var expected = await database.ScalarAsync<string>(row);
+
+        // A row as the old rule wrote a weekend stop: Breached, with exactly the target in SLA days.
+        Assert.Null(await TestDatabase.TryExecuteAsync(database.OwnerConnectionString, $"""
+            UPDATE "MedicalRequestSlaOutcomes" SET "SlaResult" = 'Breached', "SlaDays" = "TargetWorkingDays" WHERE "MedicalRequestId" = {id}
+            """));
+        var others = await database.ScalarAsync<long>($"""SELECT count(*) FROM "MedicalRequestSlaOutcomes" WHERE "MedicalRequestId" <> {id}""");
+
+        Assert.Null(await TestDatabase.TryExecuteAsync(database.OwnerConnectionString, SlaWeekendStopsMigration.RemoveSql));
+
+        Assert.Equal(0L, await database.ScalarAsync<long>($"""SELECT count(*) FROM "MedicalRequestSlaOutcomes" WHERE "MedicalRequestId" = {id}"""));
+        Assert.Equal(0L, await database.ScalarAsync<long>($"""SELECT count(*) FROM "MedicalRequestStepDurations" WHERE "MedicalRequestId" = {id}"""));
+        Assert.Equal(others, await database.ScalarAsync<long>($"""SELECT count(*) FROM "MedicalRequestSlaOutcomes" WHERE "MedicalRequestId" <> {id}"""));
+
+        // Written again with the current calculation; running the migration again then removes nothing it shouldn't.
+        Assert.True((await BackfillAsync()).Added >= 1);
+        Assert.Equal(expected, await database.ScalarAsync<string>(row));
+        Assert.Null(await TestDatabase.TryExecuteAsync(database.OwnerConnectionString, SlaWeekendStopsMigration.RemoveSql));
+        Assert.Equal(expected, await database.ScalarAsync<string>(row));
     }
 
     [DatabaseFact]

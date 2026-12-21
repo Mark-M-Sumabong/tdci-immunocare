@@ -168,6 +168,59 @@ public sealed class SlaCalculatorTests
         Assert.Equal(SlaStatus.Breached, late.Status);
     }
 
+    // ---- Days off right after the due day (open question 6, medical-request-sla-tab.md) ----
+
+    // Approved Fri 4 December 10:00: due Fri 11 December; the next working day is Mon 14 December.
+    private static readonly DateTimeOffset ApprovedFriday = At(12, 4, 10);
+
+    [Theory]
+    [InlineData(12, 12, 10, 0)] // Saturday
+    [InlineData(12, 13, 23, 59)] // Sunday, last minute
+    public void AStopOnTheWeekendAfterTheDueDay_IsMet_WithTheTargetElapsed(int month, int day, int hour, int minute)
+    {
+        var sla = Calculate(MedicalRequestStage.Completed, At(12, 20, 9), approvedAt: ApprovedFriday, completedAt: At(month, day, hour, minute));
+
+        Assert.Equal(SlaStatus.Met, sla.Status);
+        Assert.Equal(5m, sla.ElapsedDays);
+        Assert.Equal(new DateOnly(2026, 12, 11), sla.DueDate);
+    }
+
+    [Fact]
+    public void AStopFromTheNextWorkingDay_IsBreached()
+    {
+        var atStart = Calculate(MedicalRequestStage.Completed, At(12, 20, 9), approvedAt: ApprovedFriday, completedAt: At(12, 14, 0));
+        var later = Calculate(MedicalRequestStage.Completed, At(12, 20, 9), approvedAt: ApprovedFriday, completedAt: At(12, 14, 6));
+
+        Assert.Equal(SlaStatus.Breached, atStart.Status);
+        Assert.Equal(SlaStatus.Breached, later.Status);
+        Assert.Equal(5.2m, later.ElapsedDays);
+    }
+
+    [Fact]
+    public void OnTheWeekendAfterTheDueDay_AnOpenRequestIsAtRisk_WithNothingLeft_UntilTheNextWorkingDay()
+    {
+        var weekend = Calculate(MedicalRequestStage.InProgress, At(12, 12, 12), approvedAt: ApprovedFriday);
+        var monday = Calculate(MedicalRequestStage.InProgress, At(12, 14, 6), approvedAt: ApprovedFriday);
+
+        Assert.Equal(SlaStatus.AtRisk, weekend.Status);
+        Assert.Equal(new SlaRemaining(0m, false), weekend.Remaining);
+        Assert.Equal(5m, weekend.ElapsedDays);
+        Assert.Equal(SlaStatus.Breached, monday.Status);
+        Assert.Equal(new SlaRemaining(0.2m, true), monday.Remaining);
+        Assert.Equal(5.2m, monday.ElapsedDays);
+    }
+
+    [Fact]
+    public void AHolidayAndWeekendAfterTheDueDay_CountTheSame()
+    {
+        // Approved Thu 17 December: due Thu 24 December; Fri 25 (Christmas), Sat 26 and Sun 27 are days off.
+        var approved = At(12, 17, 10);
+
+        Assert.Equal(SlaStatus.Met, Calculate(MedicalRequestStage.Completed, At(12, 31, 9), approvedAt: approved, completedAt: At(12, 25, 15)).Status);
+        Assert.Equal(SlaStatus.Met, Calculate(MedicalRequestStage.Completed, At(12, 31, 9), approvedAt: approved, completedAt: At(12, 27, 20)).Status);
+        Assert.Equal(SlaStatus.Breached, Calculate(MedicalRequestStage.Completed, At(12, 31, 9), approvedAt: approved, completedAt: At(12, 28, 1)).Status);
+    }
+
     [Theory]
     [InlineData(MedicalRequestStage.Rejected)]
     [InlineData(MedicalRequestStage.Cancelled)]
