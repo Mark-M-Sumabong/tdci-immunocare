@@ -1,6 +1,6 @@
 # Medical Request: the Cost & Coverage tab
 
-**Status:** Module 0 approved 2026-12-21 with the recommended answers to Q1–Q8 and E1–E4. Module 1 (domain, calculations, `medical-requests.view-cost` and the tab gating) built 2026-12-21. Module 2 (tables, policy columns, snapshot writes, backfill, demo seed) built 2026-12-22. Module 3 (`GET .../cost-coverage`, the ViewCost gate, audit, the no-amounts-elsewhere check) built 2026-12-22. Module 4 (frontend building blocks: `MoneyText`, `DonutChart`, the pending tile, the table footer) built 2026-12-22; nothing on screen uses them until the tab (Module 5). See sections 6 to 8 for what Modules 2 to 4 decided. The contract summary is in section 17 of [medical-request-detail.md](medical-request-detail.md).
+**Status:** Module 0 approved 2026-12-21 with the recommended answers to Q1–Q8 and E1–E4. Module 1 (domain, calculations, `medical-requests.view-cost` and the tab gating) built 2026-12-21. Module 2 (tables, policy columns, snapshot writes, backfill, demo seed) built 2026-12-22. Module 3 (`GET .../cost-coverage`, the ViewCost gate, audit, the no-amounts-elsewhere check) built 2026-12-22. Module 4 (frontend building blocks: `MoneyText`, `DonutChart`, the pending tile, the table footer) built 2026-12-22. Module 5 (the tab, estimates) built 2026-12-22: **Part A is complete; Part B waits for a decision.** See sections 6 to 9 for what Modules 2 to 5 decided. The contract summary is in section 17 of [medical-request-detail.md](medical-request-detail.md).
 
 The tab shows a request's estimated cost, its company coverage and crew share, the coverage policy and its limit, a cost breakdown and distribution, the cost approval and settlement steps, and rule-based insights. Part A (Modules 1–5) covers estimates and coverage. Part B (Modules 6–8: actual cost and settlement) is designed here but built only when approved after Part A.
 
@@ -354,4 +354,27 @@ The building blocks of C12. Nothing on screen changes yet: the tab that uses the
 **Tests:** `money.test.ts` (formatting, every digit kept, signs, what it refuses) and `donutGeometry.test.ts` (start and direction, the ring closing at 99.9% and 100.1%, the large-arc flag, 0% and single parts, fixed slots). Vitest has no DOM yet (hardening Q3), so the components were checked by rendering them to HTML and looking at wide and narrow screenshots.
 
 **Also in this module:** Q-M3-1 (section 7), approved on 2026-12-22: the `medical-request.cost-viewed` entry and its label "Viewed request costs" on the Audit page.
+
+## 9. Module 5: the tab (2026-12-22)
+
+**`/medical-requests/{id}/cost-coverage`** now shows the tab, for viewers with ViewCost (only Administrator until a role is granted it, E1). Files are in `features/medical-requests/detail/tabs/cost/`: the types, `services/costService.ts`, `useCostCoverage.ts`, `costText.ts`, `CostTab.tsx` and one component per section. The texts are in `i18n/cost.en.ts` (`medicalRequests.detail.cost.*`).
+
+| Column | Section | What it shows |
+|---|---|---|
+| Main | Cost Overview | Estimated cost; Actual cost pending ("Available after clinic billing"); company and crew amounts with their shares |
+| Main | Coverage Details | Coverage type and share, the Coverage Status badge, the policy with its version, the limit and what remains; a note when Step 2 changed the policy's default |
+| Main | Cost Breakdown | One row per item: provider, estimated, actual ("—"), company, crew, an "If required" badge; the server's totals as the footer row; a warning when the estimate is incomplete |
+| Main | Cost Distribution | The donut, with "Other items" for the server's folded slice |
+| Side | Cost & Settlement | The numbered tracker: Cost Estimated and Coverage Confirmed with their times; Final Cost and Settlement upcoming (Part B), or stopped for Rejected and Cancelled |
+| Side | Cost Insights | The server's insights with amounts, percentages and dates formatted; an unknown key shows nothing |
+
+- **Statuses:** Covered (success), Partially Covered (info), Exceeds Limit (danger), Not Covered (warning). An unknown status is shown as sent, neutral.
+- **No estimate:** a single panel explains that requests are priced from their package and clinic at submission, instead of six empty sections. One failed section says so; the others still show.
+- **Loading:** only while the tab is open, and again after an action on the page (Approve, Reschedule and the others call `refresh`). **It doesn't reload when the window regains focus,** unlike Process Tracking and SLA: costs change only through actions, and every load is a `cost-viewed` audit entry (Q-M3-1).
+- **Footer:** Download Cost Report (PDF) prints the tab (`TODO(pdf)`, C11). The tab exists only with ViewCost, so the printout respects it.
+- **The other tabs are unchanged.** The page's only change is the new branch for this tab, before the placeholder that Notes and Audit Trail still use.
+
+**Q-M4-1 (approved 2026-12-22):** with more than four priced rows, the server sends the first three slices and one more, flagged `"other": true` with an empty name, holding the rest added up in decimal. Its share is worked out like any other. The browser names it "Other items". Four or fewer priced rows are sent as they are.
+
+**Tests:** `costText.test.ts` (insight texts for every key, amounts in the tab's currency, singular and plural, unknown keys, status badges, the empty state). On the server, a unit test for the "Other" slice. The tab was checked from a static render at desktop and phone widths; the browser check against the real API is Module 6 (IM-219).
 

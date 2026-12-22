@@ -1,5 +1,6 @@
 import { processTrackingEn } from './processTracking.en.ts'
 import { slaTabEn } from './sla.en.ts'
+import { costTabEn } from './cost.en.ts'
 
 /**
  * English texts of the Request Full Details page, under `medicalRequests.detail.*`
@@ -1111,4 +1112,6 @@ export const requestDetailEn = {
   },
   // The Process Tracking tab (docs/architecture/medical-request-process-tracking.md).
   processTracking: processTrackingEn,
+  /** The Cost & Coverage tab (cost.en.ts). */
+  cost: costTabEn,
 } as const

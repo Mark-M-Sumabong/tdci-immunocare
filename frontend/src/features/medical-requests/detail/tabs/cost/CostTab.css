@@ -1,0 +1,103 @@
+/* The Cost & Coverage tab (medical-request-cost-tab.md). The columns are the Request Details tab's. */
+.cost-tab__subtitle {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.cost-tab__subheading {
+  margin: 0 0 8px;
+  color: var(--navy-800);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.cost-tab__note,
+.cost-tab__muted {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.cost-tab__muted {
+  margin: 0;
+  font-size: 13px;
+}
+
+.cost-tab__warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid #fcd9a5;
+  border-radius: 8px;
+  background: #fff8ec;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.cost-tab__warning svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--orange-500);
+}
+
+.cost-tab__item {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.cost-tab__breakdown .data-table__table {
+  font-size: 13px;
+}
+
+.cost-tab__tracker {
+  margin-top: 4px;
+}
+
+.cost-tab__insights {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cost-tab__insight {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.cost-tab__insight-icon {
+  flex: none;
+  margin-top: 2px;
+}
+
+.cost-tab__insight--success .cost-tab__insight-icon {
+  color: var(--green-600);
+}
+
+.cost-tab__insight--info .cost-tab__insight-icon {
+  color: var(--blue-600);
+}
+
+.cost-tab__insight--warning .cost-tab__insight-icon {
+  color: var(--orange-500);
+}
+
+.cost-tab__insight--danger .cost-tab__insight-icon {
+  color: var(--red-600);
+}
+
+@media (forced-colors: active) {
+  .cost-tab__warning {
+    border-color: CanvasText;
+  }
+}

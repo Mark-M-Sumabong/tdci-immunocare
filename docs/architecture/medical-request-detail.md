@@ -2740,6 +2740,7 @@ Each is written in that action's own transaction.
 
 (The example's breakdown shows two of its four rows.)
 
+- **Distribution:** zero-cost rows are left out. With more than four priced rows, the first three are sent and then one slice `{ "item": "", "other": true, ... }` with the rest added up on the server (Q-M4-1).
 - **Part A:** `actual`, `actualAsOf` and the last two tracker steps' details are null. One failing section is sent as `{ "type": "...", "error": true }`.
 - **With no snapshot:** sections are sent without `data` (`{ "type": "costOverview" }`), and the tab shows empty states. An error section has no `data` either, but carries `"error": true`.
 

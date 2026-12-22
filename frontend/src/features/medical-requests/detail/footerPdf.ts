@@ -29,4 +29,6 @@ export const FOOTER_PDF_BUTTONS: Partial<Record<RequestTabId, FooterPdfButton>> 
   },
   // TODO(pdf): a server-side SLA Report replaces printing once approved (S10). Section B is printed only when sent.
   sla: { label: 'sla.footer.downloadReport', hint: 'sla.footer.downloadReportHint', run: printToPdf },
+  // TODO(pdf): a server-side Cost Report replaces printing once approved (C11). The tab exists only with ViewCost.
+  'cost-coverage': { label: 'cost.footer.downloadReport', hint: 'cost.footer.downloadReportHint', run: printToPdf },
 }

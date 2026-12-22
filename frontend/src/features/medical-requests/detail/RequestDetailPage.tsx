@@ -71,6 +71,9 @@ import { RequestDetailsTab } from './RequestDetailsTab.tsx'
 import { ProcessTrackingTab } from './tabs/processTracking/ProcessTrackingTab.tsx'
 import { apiProcessTrackingService, type ProcessTrackingService } from './tabs/processTracking/services/processTrackingService.ts'
 import { useProcessTracking } from './tabs/processTracking/useProcessTracking.ts'
+import { CostTab } from './tabs/cost/CostTab.tsx'
+import { apiCostService, type CostService } from './tabs/cost/services/costService.ts'
+import { useCostCoverage } from './tabs/cost/useCostCoverage.ts'
 import { SlaTab } from './tabs/sla/SlaTab.tsx'
 import { apiSlaService, type SlaService } from './tabs/sla/services/slaService.ts'
 import { useSla } from './tabs/sla/useSla.ts'
@@ -97,12 +100,15 @@ type RequestDetailPageProps = {
   processTrackingService?: ProcessTrackingService
   /** The SLA & Performance tab's data; defaults to the real API. */
   slaService?: SlaService
+  /** The Cost & Coverage tab's data; defaults to the real API. */
+  costService?: CostService
 }
 
 /**
  * `/medical-requests/{id}[/{tab}]`: the Request Full Details page (docs/architecture/medical-request-detail.md).
  * The frame (header, summary, tracker, tabs) loads once per page load, since each load is access-logged; switching
- * tabs only changes the address. Overview, Request Details, Documents, Process Tracking and SLA & Performance have content so far.
+ * tabs only changes the address. Overview, Request Details, Documents, Process Tracking, SLA & Performance and Cost & Coverage
+ * have content so far.
  */
 export function RequestDetailPage({
   id,
@@ -113,6 +119,7 @@ export function RequestDetailPage({
   service = apiRequestDetailService,
   processTrackingService = apiProcessTrackingService,
   slaService = apiSlaService,
+  costService = apiCostService,
 }: RequestDetailPageProps) {
   const frame = useRequestFrame(id, service)
   const detail = frame.state.kind === 'loaded' && !isDraftReference(frame.state.value) ? frame.state.value : null
@@ -144,6 +151,8 @@ export function RequestDetailPage({
   const processTracking = useProcessTracking(id, detail !== null && activeTab === 'process-tracking', processTrackingService)
   // SLA & Performance refreshes the same way (S8).
   const slaTab = useSla(id, detail !== null && activeTab === 'sla', slaService)
+  // Cost & Coverage: only with medical-requests.view-cost (the server leaves the tab out otherwise); no reload on focus.
+  const costTab = useCostCoverage(id, detail !== null && activeTab === 'cost-coverage', costService)
   const [comingSoon, setComingSoon] = useState<RequestAction | null>(null)
   const [deciding, setDeciding] = useState<RequestDecision | null>(null)
   const [scheduling, setScheduling] = useState<SchedulingDialog | null>(null)
@@ -210,6 +219,7 @@ export function RequestDetailPage({
     documentsTab.refresh()
     processTracking.refresh()
     slaTab.refresh()
+    costTab.refresh()
   }
   const finish = (next: Done) => {
     setDeciding(null)
@@ -365,6 +375,8 @@ export function RequestDetailPage({
               <ProcessTrackingTab state={processTracking.state} onRetry={processTracking.retry} />
             ) : activeTab === 'sla' ? (
               <SlaTab state={slaTab.state} onRetry={slaTab.retry} />
+            ) : activeTab === 'cost-coverage' ? (
+              <CostTab state={costTab.state} onRetry={costTab.retry} />
             ) : (
               <Panel title={dt(`tabs.${activeTab}`)}>
                 <p className="request-detail__coming-soon">{dt('tabs.comingSoon')}</p>

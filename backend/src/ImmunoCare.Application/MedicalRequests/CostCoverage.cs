@@ -458,7 +458,13 @@ public sealed record CostBreakdownTotalView(MoneyView Estimated, MoneyView? Actu
 
 public sealed record CostBreakdownSection(string Basis, bool Incomplete, int UnpricedCount, IReadOnlyList<CostBreakdownRowView> Rows, CostBreakdownTotalView Total);
 
-public sealed record CostSliceView(string Item, MoneyView Amount, string Percent);
+/// <param name="Item">The row's name; empty for the "Other" slice, which the browser names.</param>
+/// <param name="Other">The rows after the first three, added up here (Q-M4-1); sent only when true.</param>
+public sealed record CostSliceView(
+    string Item,
+    MoneyView Amount,
+    string Percent,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Other = false);
 
 public sealed record CostDistributionSection(string Basis, MoneyView Total, IReadOnlyList<CostSliceView> Slices);
 
@@ -571,12 +577,21 @@ public static class CostTabBuilder
         return new CostBreakdownSection(CostBasis.Estimated, e.Incomplete, e.UnpricedCount, rows, total);
     }
 
+    /// <summary>The chart's colour slots (C12): with more priced rows, the rows after the first three become one "Other" slice.</summary>
+    public const int MaxSlices = 4;
+
     private static CostDistributionSection Distribution(MedicalRequestCostEstimate e)
     {
-        var slices = e.Items.OrderBy(i => i.Position)
-            .Where(i => i.Price > 0)
-            .Select(i => new CostSliceView(i.ItemName, MoneyView.Of(i.Price, e.Currency), MoneyRules.PercentText(e.Total == 0 ? 0 : 100m * i.Price / e.Total)))
-            .ToList();
+        var priced = e.Items.OrderBy(i => i.Position).Where(i => i.Price > 0).ToList();
+        string Percent(decimal amount) => MoneyRules.PercentText(e.Total == 0 ? 0 : 100m * amount / e.Total);
+        var shown = priced.Count > MaxSlices ? priced.Take(MaxSlices - 1).ToList() : priced;
+        var slices = shown.Select(i => new CostSliceView(i.ItemName, MoneyView.Of(i.Price, e.Currency), Percent(i.Price))).ToList();
+        if (priced.Count > MaxSlices)
+        {
+            var rest = priced.Skip(MaxSlices - 1).Sum(i => i.Price);
+            slices.Add(new CostSliceView("", MoneyView.Of(rest, e.Currency), Percent(rest), Other: true));
+        }
+
         return new CostDistributionSection(CostBasis.Estimated, MoneyView.Of(e.Total, e.Currency), slices);
     }
 

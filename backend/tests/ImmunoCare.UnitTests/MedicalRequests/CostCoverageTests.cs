@@ -394,6 +394,23 @@ public sealed class CostCoverageTests
         Assert.Equal((SubmittedAt, ApprovedAt), (tracker.Steps[0].At!.Value, tracker.Steps[1].At!.Value));
     }
 
+    [Fact]
+    public void TheDistribution_FoldsTheRowsAfterTheThird_IntoOther_WhenThereAreMoreThanFour()
+    {
+        var five = CostEstimateSnapshots.OnSubmit(Input(prices: [500m, 300m, 0m, 100m, 60m, 40m]), null);
+        var four = CostEstimateSnapshots.OnSubmit(Input(prices: [500m, 300m, 0m, 100m, 100m]), null);
+
+        var folded = (CostDistributionSection)CostTabBuilder.Build(new CostTabFacts(MedicalRequestStage.PendingApproval, [five], null, 1)).Sections[3].Data!;
+        var kept = (CostDistributionSection)CostTabBuilder.Build(new CostTabFacts(MedicalRequestStage.PendingApproval, [four], null, 1)).Sections[3].Data!;
+
+        // Five priced rows (the 0 is left out): the first three, then 60 + 40 as "Other".
+        Assert.Equal(
+            [("Item 0", "500.00", "50.0", false), ("Item 1", "300.00", "30.0", false), ("Item 3", "100.00", "10.0", false), ("", "100.00", "10.0", true)],
+            folded.Slices.Select(s => (s.Item, s.Amount.Amount, s.Percent, s.Other)));
+        Assert.Equal(CostTabBuilder.MaxSlices, kept.Slices.Count);
+        Assert.DoesNotContain(kept.Slices, s => s.Other);
+    }
+
     [Theory]
     [InlineData(MedicalRequestStage.PendingApproval, "current", "upcoming")]
     [InlineData(MedicalRequestStage.Rejected, "stopped", "stopped")]
