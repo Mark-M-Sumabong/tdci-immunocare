@@ -22,6 +22,7 @@ public sealed class ConfigurationCheckTests(ApiFactory factory) : IClassFixture<
         ["Authentication:SpaClient:PostLogoutRedirectUris:0"] = "https://immunocare.example.com/",
         ["Authentication:SigningCertificate:Base64"] = "c2lnbmluZw==",
         ["Authentication:EncryptionCertificate:Base64"] = "ZW5jcnlwdGlvbg==",
+        ["Attachments:Storage:LocalDisk:PersistentVolume"] = "true",
     };
 
     private static IReadOnlyList<string> Problems(Dictionary<string, string?> settings, string environment = "Production") =>
@@ -49,6 +50,9 @@ public sealed class ConfigurationCheckTests(ApiFactory factory) : IClassFixture<
     [InlineData("Cors:AllowedOrigins:0", "http://app.example.com", "Cors:AllowedOrigins:0 must be an origin")]
     [InlineData("Cors:AllowedOrigins:0", "https://app.example.com/", "Cors:AllowedOrigins:0 must be an origin")]
     [InlineData("Cors:AllowedOrigins:0", "https://app.example.com/path", "Cors:AllowedOrigins:0 must be an origin")]
+    [InlineData("Attachments:Storage:LocalDisk:PersistentVolume", null, "Attachments:Storage:LocalDisk:PersistentVolume is not true")]
+    [InlineData("Attachments:Storage:LocalDisk:PersistentVolume", "false", "Attachments:Storage:LocalDisk:PersistentVolume is not true")]
+    [InlineData("Attachments:Storage:Provider", "InMemory", "Attachments:Storage:Provider InMemory is for automated tests only")]
     public void InProduction_EachRule_IsChecked(string key, string? value, string expected)
     {
         var settings = Production();
@@ -93,7 +97,65 @@ public sealed class ConfigurationCheckTests(ApiFactory factory) : IClassFixture<
     {
         var problems = Problems([]);
 
-        Assert.Equal(6, problems.Count);
+        Assert.Equal(7, problems.Count);
+    }
+
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Testing")]
+    public void InDevelopmentAndTests_AnyAttachmentStorage_IsFine(string environment) =>
+        Assert.Empty(Problems(new()
+        {
+            ["ConnectionStrings:ImmunoCare"] = "Host=localhost",
+            ["Attachments:Storage:Provider"] = environment == "Testing" ? "InMemory" : "LocalDisk",
+        }, environment));
+
+    /// <summary>
+    /// The settings files shipped in the image (environments.md, D3): each environment's file holds no secret and no
+    /// domain, so with only those files the API refuses to start and names exactly what the platform must still set.
+    /// </summary>
+    [Theory]
+    [InlineData("Staging")]
+    [InlineData("Production")]
+    public void TheShippedSettingsFile_LeavesTheDomainAndEverySecretToThePlatform(string environment)
+    {
+        var shipped = new ConfigurationBuilder()
+            .SetBasePath(AppContext.BaseDirectory)
+            .AddJsonFile("appsettings.json", optional: false)
+            .AddJsonFile($"appsettings.{environment}.json", optional: false)
+            .Build();
+
+        var problems = ConfigurationChecks.Find(shipped, new Environment(environment));
+
+        string[] expected =
+        [
+            "ConnectionStrings:ImmunoCare is not set",
+            "AllowedHosts is not set",
+            "Authentication:Issuer is not set",
+            "Authentication:SpaClient:RedirectUris is empty",
+            "Attachments:Storage:LocalDisk:PersistentVolume is not true",
+            "Authentication:SigningCertificate:Base64 is not set",
+            "Authentication:EncryptionCertificate:Base64 is not set",
+        ];
+        Assert.Equal(expected.Length, problems.Count);
+        Assert.All(expected.Zip(problems), pair => Assert.StartsWith(pair.First, pair.Second));
+        Assert.Empty(shipped.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? []);
+        Assert.Null(shipped.GetConnectionString("ImmunoCare"));
+    }
+
+    [Theory]
+    [InlineData("Staging")]
+    [InlineData("Production")]
+    public void TheShippedSettingsFile_WithThePlatformsSettings_HasNoProblems(string environment)
+    {
+        var configuration = new ConfigurationBuilder()
+            .SetBasePath(AppContext.BaseDirectory)
+            .AddJsonFile("appsettings.json", optional: false)
+            .AddJsonFile($"appsettings.{environment}.json", optional: false)
+            .AddInMemoryCollection(Production())
+            .Build();
+
+        Assert.Empty(ConfigurationChecks.Find(configuration, new Environment(environment)));
     }
 
     [Fact]

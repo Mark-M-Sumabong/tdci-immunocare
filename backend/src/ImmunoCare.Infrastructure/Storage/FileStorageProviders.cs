@@ -27,6 +27,13 @@ public sealed class AttachmentStorageOptions
     {
         /// <summary>An absolute folder outside the repository and the web root. Environment variables are expanded.</summary>
         public string? RootPath { get; set; }
+
+        /// <summary>
+        /// Set to true only when <see cref="RootPath"/> is a mounted, encrypted volume that outlives the container and is
+        /// shared by every instance. Outside Development and Testing the API refuses to start without it, because files on
+        /// a container's own disk are lost at the next redeploy (docs/architecture/environments.md, G1).
+        /// </summary>
+        public bool PersistentVolume { get; set; }
     }
 }
 

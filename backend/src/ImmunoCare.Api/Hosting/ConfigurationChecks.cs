@@ -1,4 +1,5 @@
 using ImmunoCare.Api.Authentication;
+using ImmunoCare.Infrastructure.Storage;
 
 namespace ImmunoCare.Api.Hosting;
 
@@ -36,6 +37,8 @@ public static class ConfigurationChecks
         CheckAddresses(auth.SpaClient.RedirectUris, $"{Auth}:SpaClient:RedirectUris", strict, problems);
         CheckAddresses(auth.SpaClient.PostLogoutRedirectUris, $"{Auth}:SpaClient:PostLogoutRedirectUris", strict, problems);
         CheckOrigins(configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [], strict, problems);
+
+        CheckAttachmentStorage(configuration, strict, problems);
 
         if (strict)
         {
@@ -78,6 +81,31 @@ public static class ConfigurationChecks
         else if (hosts.Contains("*"))
         {
             problems.Add("AllowedHosts must not be '*': list the host names the API is reached by.");
+        }
+    }
+
+    /// <summary>
+    /// Outside Development and Testing, attachments must survive a redeploy (environments.md, G1). Which providers exist
+    /// and whether the folder is valid stay checked in Infrastructure.
+    /// </summary>
+    private static void CheckAttachmentStorage(IConfiguration configuration, bool strict, List<string> problems)
+    {
+        if (!strict)
+        {
+            return;
+        }
+
+        const string Key = AttachmentStorageOptions.Section;
+        var options = configuration.GetSection(Key).Get<AttachmentStorageOptions>() ?? new();
+        if (options.Provider == AttachmentStorageOptions.Providers.InMemory)
+        {
+            problems.Add($"{Key}:Provider {AttachmentStorageOptions.Providers.InMemory} is for automated tests only: its files are lost when the API stops.");
+        }
+        else if (options.Provider == AttachmentStorageOptions.Providers.LocalDisk && !options.LocalDisk.PersistentVolume)
+        {
+            problems.Add(
+                $"{Key}:LocalDisk:PersistentVolume is not true: outside Development, LocalDisk needs a mounted, encrypted volume shared by "
+                + "every instance, or files are lost at the next redeploy. Mount one and set it to true, or use object storage.");
         }
     }
 

@@ -2,7 +2,7 @@
 
 The settings each environment must give the API, and what the API checks when it starts. The checks were built in [platform hardening, Module 2](../architecture/platform-hardening.md) (section 2.2).
 
-Settings come from `appsettings.json`, then `appsettings.{Environment}.json`, then environment variables. In an environment variable, `:` becomes `__`: for example `Authentication:Issuer` is `Authentication__Issuer`, and the first redirect address is `Authentication__SpaClient__RedirectUris__0`. Secrets come from the secret store, never from a file in the repository.
+Settings come from `appsettings.json`, then `appsettings.{Environment}.json`, then environment variables. The environments are `Development` (a developer's machine), `Staging` and `Production` ([environments.md](../architecture/environments.md)); `Testing` is used only by the automated tests. In an environment variable, `:` becomes `__`: for example `Authentication:Issuer` is `Authentication__Issuer`, and the first redirect address is `Authentication__SpaClient__RedirectUris__0`. Secrets come from the secret store, never from a file in the repository.
 
 ## 1. What the API checks at start-up
 
@@ -19,6 +19,8 @@ Before the API is built, `ConfigurationChecks` reads the settings below. If anyt
 | `Authentication:SpaClient:PostLogoutRedirectUris` | Each an absolute `https` address (may be empty) | Where the browser may return after signing out |
 | `Cors:AllowedOrigins` | Each an `https` origin with no path and no trailing `/`, e.g. `https://app.example.com`. May be empty | Empty is right when the API serves the frontend itself (one origin) |
 | `Authentication:SigningCertificate:Base64`, `Authentication:EncryptionCertificate:Base64` | Set (with their `Password` when the `.pfx` has one) | Token signing and encryption certificates, from the secret store |
+| `Attachments:Storage:Provider` | Not `InMemory` | In-memory files are lost when the API stops; that provider is for automated tests |
+| `Attachments:Storage:LocalDisk:PersistentVolume` | `true` when the provider is `LocalDisk` | Set it only when `RootPath` is a mounted, encrypted volume that outlives the container and is shared by every instance. A container's own disk is wiped at every redeploy, which would lose clinical documents |
 
 ### 1.2 Development and Testing
 
@@ -30,6 +32,10 @@ These checks stay where the settings are read, so every command gets them:
 - `MedicalRequests:MinDaysBeforeJoining` and `Scheduling:MaxReschedules` must be 0 or more (Infrastructure).
 - `Attachments:Storage:Provider` must be a known provider (Infrastructure).
 - A certificate that is set but can't be read fails when it is loaded.
+
+### 1.4 The settings files in the image
+
+`appsettings.Staging.json` and `appsettings.Production.json` hold only values that are neither secret nor tied to a domain: log levels, an empty `Cors:AllowedOrigins` (the API serves the frontend from its own origin), and the attachment folder `/var/lib/immunocare/attachments`, where the platform mounts the volume. Everything else in section 1.1 comes from the platform: the domain (until it is chosen, environments.md Q2) and every secret. With only the files, the API refuses to start and lists exactly those settings; a test keeps it that way.
 
 ## 2. Example: environment variables for production
 
@@ -44,8 +50,13 @@ Authentication__SigningCertificate__Base64=<from the secret store>
 Authentication__SigningCertificate__Password=<from the secret store>
 Authentication__EncryptionCertificate__Base64=<from the secret store>
 Authentication__EncryptionCertificate__Password=<from the secret store>
+Attachments__Storage__LocalDisk__PersistentVolume=true
 ```
 
+Staging uses the same names with its own values: `ASPNETCORE_ENVIRONMENT=Staging`, its own host name, its own database and its own certificates. Never share a secret between staging and production.
+
 ## 3. Before upgrading an existing environment
+
+Releases from before 2026-12-22 didn't check the attachment storage. Mount a persistent, encrypted volume at the attachment folder and set `Attachments:Storage:LocalDisk:PersistentVolume=true` before deploying this version, or it stops at start-up.
 
 Releases from before 2026-12-21 started without `AllowedHosts` (it was `*`) and without `Authentication:Issuer`. Set both, and check the other rows of section 1.1, **before** deploying this version, or the new version stops at start-up with the list of what is missing.

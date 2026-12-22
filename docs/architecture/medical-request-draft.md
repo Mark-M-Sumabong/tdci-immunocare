@@ -1030,7 +1030,7 @@ Step 4 shows the saved request read-only, takes the supporting documents, and ed
 
 | Provider | Where | Use |
 |---|---|---|
-| `LocalDisk` | `Attachments:Storage:LocalDisk:RootPath`. In Development the default is `%LOCALAPPDATA%/ImmunoCare/attachments`, outside the repository and the web root. Outside Development the path is required. | Development; production only on a mounted, encrypted volume |
+| `LocalDisk` | `Attachments:Storage:LocalDisk:RootPath`. In Development the default is `%LOCALAPPDATA%/ImmunoCare/attachments`, outside the repository and the web root. Outside Development the path is required. | Development; production only on a mounted, encrypted volume, declared with `LocalDisk:PersistentVolume=true` (checked at start-up, [environments.md](environments.md) §7) |
 | `ObjectStorage` | Placeholder: start-up fails with a clear message if it is chosen | Production once the cloud is chosen (S3 or Azure Blob); needs your approval for its SDK |
 | `InMemory` | Tests only | CI, with no disk and no PostgreSQL |
 
