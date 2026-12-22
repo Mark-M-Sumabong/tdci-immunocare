@@ -2690,6 +2690,7 @@ Each is written in that action's own transaction.
 - **404** for a Draft, for a request the viewer can't open, and for a viewer without ViewCost (the tab isn't in `visibleTabs`).
   - Without ViewCost, nothing about the request is read, not even whether it exists.
 - **Audit:** one view per page load (decision 7), detail `request {id}: cost-coverage`.
+  - **Every answer is also logged as `medical-request.cost-viewed`** (Q-M3-1, approved 2026-12-22), whatever the view window, before it is sent (fail closed): crew member as subject, detail `request {id}: cost`, never an amount. Labelled "Viewed request costs" on the Audit page.
   - **Denials are logged independently:** a viewer without ViewCost gets an `access.denied` entry like any 403, with the route and the permission and no request id: `GET api/medical-requests/{id:int}/cost-coverage: needs medical-requests.view-cost`.
   - A request that is a draft, another client's, or unknown answers 404 and isn't logged, as on the other tabs.
 

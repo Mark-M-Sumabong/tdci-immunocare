@@ -23,15 +23,21 @@ type DataTableProps<Row> = {
   empty?: ReactNode
   /** True while a new page loads: the old rows stay, dimmed, and the table is marked busy. */
   busy?: boolean
+  /**
+   * A footer row (e.g. totals), by column id; a column without an entry is left empty. The primary column's entry
+   * names the row (e.g. "Total") and heads it, as a row header. The values are the caller's: nothing is added up here.
+   */
+  footer?: Partial<Record<string, ReactNode>>
   className?: string
 }
 
 /**
  * A plain data table that becomes a list of cards on narrow screens (each cell labelled by its header). It knows
  * nothing about what it lists: the columns render their own cells. When the primary cell holds a link, the whole row
- * is clickable through it, so there is still exactly one link per row for keyboards and screen readers.
+ * is clickable through it, so there is still exactly one link per row for keyboards and screen readers. An optional
+ * footer row carries figures the caller worked out (or the server sent), such as totals.
  */
-export function DataTable<Row>({ rows, columns, rowKey, caption, empty, busy = false, className }: DataTableProps<Row>) {
+export function DataTable<Row>({ rows, columns, rowKey, caption, empty, busy = false, footer, className }: DataTableProps<Row>) {
   if (rows.length === 0 && empty !== undefined) {
     return <div className={`data-table__empty${className ? ` ${className}` : ''}`}>{empty}</div>
   }
@@ -73,6 +79,24 @@ export function DataTable<Row>({ rows, columns, rowKey, caption, empty, busy = f
             </tr>
           ))}
         </tbody>
+        {footer ? (
+          <tfoot>
+            <tr className="data-table__footer">
+              {columns.map((column) => {
+                const classes = column.align === 'end' ? 'data-table__cell--end' : undefined
+                return column.primary ? (
+                  <th key={column.id} scope="row" className={classes}>
+                    {footer[column.id]}
+                  </th>
+                ) : (
+                  <td key={column.id} className={classes} data-label={column.header}>
+                    {footer[column.id]}
+                  </td>
+                )
+              })}
+            </tr>
+          </tfoot>
+        ) : null}
       </table>
     </div>
   )

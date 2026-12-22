@@ -1,0 +1,165 @@
+/* Slot colours (validated light on white, ring wrap included; see medical-request-cost-tab.md, section 8). */
+.donut-chart {
+  --donut-1: var(--series-1);
+  --donut-2: var(--series-2);
+  --donut-3: var(--series-3);
+  --donut-4: var(--series-4);
+  --donut-other: var(--series-other);
+
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.donut-chart__title {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.donut-chart__body {
+  display: grid;
+  grid-template-columns: minmax(140px, 200px) 1fr;
+  gap: 16px;
+  align-items: center;
+}
+
+@media (max-width: 520px) {
+  .donut-chart__body {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+
+  .donut-chart__legend {
+    justify-self: stretch;
+  }
+}
+
+.donut-chart__svg {
+  display: block;
+  width: 100%;
+  max-width: 200px;
+  height: auto;
+}
+
+.donut-chart__track {
+  fill: none;
+  stroke: var(--border);
+}
+
+/* The surface-coloured edge leaves a 2px gap between neighbouring parts. */
+.donut-chart__slice {
+  stroke: var(--surface);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  transition: opacity 0.15s ease;
+}
+
+.donut-chart__slice--1 {
+  fill: var(--donut-1);
+  background: var(--donut-1);
+}
+
+.donut-chart__slice--2 {
+  fill: var(--donut-2);
+  background: var(--donut-2);
+}
+
+.donut-chart__slice--3 {
+  fill: var(--donut-3);
+  background: var(--donut-3);
+}
+
+.donut-chart__slice--4 {
+  fill: var(--donut-4);
+  background: var(--donut-4);
+}
+
+.donut-chart__slice--0 {
+  fill: var(--donut-other);
+  background: var(--donut-other);
+}
+
+.donut-chart--focused path.donut-chart__slice:not(.donut-chart__slice--active) {
+  opacity: 0.35;
+}
+
+.donut-chart__centre-value {
+  font-size: 18px;
+  font-weight: 700;
+  fill: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.donut-chart__centre-label {
+  font-size: 12px;
+  fill: var(--muted);
+}
+
+.donut-chart__legend {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.donut-chart__key {
+  display: grid;
+  grid-template-columns: 12px 1fr auto 52px;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 6px;
+  border-radius: 6px;
+  outline: none;
+}
+
+.donut-chart__key--active {
+  background: var(--blue-100);
+}
+
+.donut-chart__key:focus-visible {
+  box-shadow: 0 0 0 2px var(--blue-500);
+}
+
+.donut-chart__swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.donut-chart__key-label {
+  color: var(--text);
+}
+
+.donut-chart__key-amount,
+.donut-chart__key-percent {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.donut-chart__key-percent {
+  color: var(--muted);
+}
+
+@media (forced-colors: active) {
+  .donut-chart__slice {
+    stroke: Canvas;
+  }
+
+  .donut-chart__key:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
+
+@media print {
+  .donut-chart--focused path.donut-chart__slice {
+    opacity: 1;
+  }
+
+  .donut-chart__key--active {
+    background: none;
+  }
+}

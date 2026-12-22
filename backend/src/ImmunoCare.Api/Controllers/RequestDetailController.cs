@@ -198,7 +198,8 @@ public sealed class RequestDetailController(IRequestDetails details, IRequestVie
     /// The Cost &amp; Coverage tab (medical-request-detail.md, section 17.3): the request's estimate snapshot, its split,
     /// breakdown and insights. Needs <c>medical-requests.view-cost</c>; without it the answer is 404, as if the tab didn't
     /// exist, and the refusal is logged as any other (route and permission, no id). Logged as the other tabs are
-    /// (decision 7). Read-only; every amount was worked out on the server.
+    /// (decision 7), and every answer also as <c>medical-request.cost-viewed</c> (Q-M3-1). Read-only; every amount was
+    /// worked out on the server.
     /// </summary>
     [HttpGet("{id:int}/cost-coverage")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -227,6 +228,14 @@ public sealed class RequestDetailController(IRequestDetails details, IRequestVie
             await RecordViewAsync(id, tab.CrewMemberId, "cost-coverage", cancellationToken);
         }
 
+        // Fail closed, on every answer (Q-M3-1): no amounts without a record that they were shown. The request only.
+        await accessLog.RecordAsync(
+            new AccessEntry(
+                AccessEvents.CostViewed,
+                SubjectType: SubjectTypes.CrewMember,
+                SubjectIds: [tab.CrewMemberId],
+                Detail: string.Create(CultureInfo.InvariantCulture, $"request {id}: cost")),
+            cancellationToken);
         return Ok(tab);
     }
 

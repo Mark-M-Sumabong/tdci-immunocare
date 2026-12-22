@@ -15,6 +15,14 @@
   --red-600: #dc2626;
   --purple-600: #7c3aed;
 
+  /* Chart series, in this order (categorical, never cycled): validated light on white, adjacent and ring-wrap pairs
+     (medical-request-cost-tab.md, section 8). Status colours stay reserved for states. */
+  --series-1: var(--blue-600);
+  --series-2: #f47230;
+  --series-3: var(--teal-500);
+  --series-4: #9a3412;
+  --series-other: #94a3b8;
+
   /* Surfaces and text */
   --bg: #eef2f8;
   --surface: #ffffff;

@@ -155,22 +155,36 @@ public sealed class CostCoverageEndpointTests(ApiFactory factory) : IClassFixtur
     }
 
     [Fact]
-    public async Task OpeningTheTab_IsLoggedOnce_AndNotAgainAfterThePageFrame()
+    public async Task OpeningTheTab_IsAViewOnceInTheWindow_AndACostViewEveryTime()
     {
         await using var alone = Host();
         var client = WithCost(alone);
         await Tab(client, PricedId);
         await Tab(client, PricedId);
 
-        var entry = Assert.Single(Log(alone).Entries);
-        Assert.Equal((AccessEvents.MedicalRequestViewed, $"request {PricedId}: cost-coverage"), (entry.Event, entry.Detail));
-        Assert.Equal([CrewMemberId], entry.SubjectIds!);
+        var entries = Log(alone).Entries;
+        Assert.Equal(
+            [(AccessEvents.MedicalRequestViewed, $"request {PricedId}: cost-coverage"), (AccessEvents.CostViewed, $"request {PricedId}: cost"), (AccessEvents.CostViewed, $"request {PricedId}: cost")],
+            entries.Select(e => (e.Event, e.Detail)));
+        Assert.All(entries, e => Assert.Equal([CrewMemberId], e.SubjectIds!));
 
+        // After the page frame: no second view, but the costs are still recorded.
         await using var afterFrame = Host();
         var viewer = WithCost(afterFrame);
         Assert.Equal(HttpStatusCode.OK, (await viewer.GetAsync($"{Base}/{PricedId}")).StatusCode);
         await Tab(viewer, PricedId);
-        Assert.Equal($"request {PricedId}: detail", Assert.Single(Log(afterFrame).Entries).Detail);
+        Assert.Equal([$"request {PricedId}: detail", $"request {PricedId}: cost"], Log(afterFrame).Entries.Select(e => e.Detail));
+    }
+
+    [Fact]
+    public async Task ARefusalOrAnEmptyNotFound_IsNeverACostView()
+    {
+        await using var host = Host();
+
+        await WithoutCost(host).GetAsync($"{Base}/{PricedId}/cost-coverage");
+        await WithCost(host).GetAsync($"{Base}/{DraftId}/cost-coverage");
+
+        Assert.DoesNotContain(Log(host).Entries, e => e.Event == AccessEvents.CostViewed);
     }
 
     [Fact]

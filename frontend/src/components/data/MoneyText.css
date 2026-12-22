@@ -1,0 +1,8 @@
+.money-text {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.money-text--empty {
+  color: var(--muted);
+}

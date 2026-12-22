@@ -77,6 +77,12 @@ public static class AccessEvents
     public const string ClinicalResultsRead = "medical-request.clinical-results-read";
 
     /// <summary>
+    /// The Cost &amp; Coverage tab was sent (medical-request-cost-tab.md, Q-M3-1); SubjectIds is the crew member. Logged on
+    /// every answer, whatever the view window, as costs are financial data. Detail names the request only, never an amount.
+    /// </summary>
+    public const string CostViewed = "medical-request.cost-viewed";
+
+    /// <summary>
     /// Recording or correcting results was refused by a rule (wrong status, unfinished tests). Detail names the
     /// request and the code, e.g. "request 1949: results refused, tests-unfinished"; never a result or a name.
     /// </summary>

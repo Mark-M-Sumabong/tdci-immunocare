@@ -12,16 +12,23 @@ export type Metric = {
   hint?: ReactNode
   /** Greys the value out, e.g. when there isn't enough data to show it. */
   muted?: boolean
+  /**
+   * Not known yet (e.g. the actual cost before clinic billing): the value is replaced by a greyed "—", hidden from
+   * screen readers, and the hint says why, e.g. "Available after clinic billing".
+   */
+  pending?: boolean
 }
 
 type MetricTileProps = Omit<Metric, 'id'> & { className?: string }
 
 /** A labelled figure: the value leads, the label names it and the hint qualifies it. */
-export function MetricTile({ label, value, hint, muted, className }: MetricTileProps) {
+export function MetricTile({ label, value, hint, muted, pending = false, className }: MetricTileProps) {
   return (
-    <div className={`metric-tile${className ? ` ${className}` : ''}`}>
+    <div className={`metric-tile${pending ? ' metric-tile--pending' : ''}${className ? ` ${className}` : ''}`}>
       <dt className="metric-tile__label">{label}</dt>
-      <dd className={`metric-tile__value${muted ? ' metric-tile__value--muted' : ''}`}>{value}</dd>
+      <dd className={`metric-tile__value${muted || pending ? ' metric-tile__value--muted' : ''}`}>
+        {pending ? <span aria-hidden="true">—</span> : value}
+      </dd>
       {hint ? <dd className="metric-tile__hint">{hint}</dd> : null}
     </div>
   )

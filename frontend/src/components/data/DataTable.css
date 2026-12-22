@@ -94,6 +94,16 @@
   text-align: center;
 }
 
+/* The footer row (e.g. totals): set apart by a heavier rule and weight. */
+.data-table__footer > * {
+  padding: 12px 14px;
+  border-top: 2px solid var(--border);
+  background: #f5f8fd;
+  font-weight: 700;
+  text-align: start;
+  vertical-align: top;
+}
+
 /* Cards on narrow screens: one card per row, each cell labelled by its header. */
 @media (max-width: 760px) {
   .data-table {
@@ -113,10 +123,46 @@
 
   .data-table__table,
   .data-table__table tbody,
+  .data-table__table tfoot,
   .data-table__row,
+  .data-table__footer,
   .data-table__table tbody th,
   .data-table__table tbody td {
     display: block;
+  }
+
+  /* The footer is one more card, its cells labelled like the rows'. */
+  .data-table__footer {
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: #f5f8fd;
+    box-shadow: var(--shadow);
+  }
+
+  .data-table__footer > * {
+    display: grid;
+    grid-template-columns: minmax(96px, 35%) 1fr;
+    gap: 10px;
+    padding: 6px 0;
+    border-top: 0;
+    background: none;
+  }
+
+  .data-table__footer > th {
+    display: block;
+  }
+
+  .data-table__footer > td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .data-table__footer > td:empty {
+    display: none;
   }
 
   .data-table__row {

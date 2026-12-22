@@ -50,6 +50,7 @@ const EVENT_LABELS: Record<string, string> = {
   'medical-request.examination-refused': 'Was refused an examination update',
   'medical-request.clinical-document-refused': 'Was refused a clinical document',
   'medical-request.clinical-results-read': 'Viewed clinical results',
+  'medical-request.cost-viewed': 'Viewed request costs',
   'medical-request.results-refused': 'Was refused a results change',
   'medical-request.closed-change-refused': 'Was refused a change to a closed request',
   'medical-request.finalize-refused': 'Was refused finalizing a request',

@@ -1,6 +1,6 @@
 # Medical Request: the Cost & Coverage tab
 
-**Status:** Module 0 approved 2026-12-21 with the recommended answers to Q1–Q8 and E1–E4. Module 1 (domain, calculations, `medical-requests.view-cost` and the tab gating) built 2026-12-21. Module 2 (tables, policy columns, snapshot writes, backfill, demo seed) built 2026-12-22. Module 3 (`GET .../cost-coverage`, the ViewCost gate, audit, the no-amounts-elsewhere check) built 2026-12-22; the frontend doesn't call it yet (Modules 4 and 5). See sections 6 and 7 for what Modules 2 and 3 decided. The contract summary is in section 17 of [medical-request-detail.md](medical-request-detail.md).
+**Status:** Module 0 approved 2026-12-21 with the recommended answers to Q1–Q8 and E1–E4. Module 1 (domain, calculations, `medical-requests.view-cost` and the tab gating) built 2026-12-21. Module 2 (tables, policy columns, snapshot writes, backfill, demo seed) built 2026-12-22. Module 3 (`GET .../cost-coverage`, the ViewCost gate, audit, the no-amounts-elsewhere check) built 2026-12-22. Module 4 (frontend building blocks: `MoneyText`, `DonutChart`, the pending tile, the table footer) built 2026-12-22; nothing on screen uses them until the tab (Module 5). See sections 6 to 8 for what Modules 2 to 4 decided. The contract summary is in section 17 of [medical-request-detail.md](medical-request-detail.md).
 
 The tab shows a request's estimated cost, its company coverage and crew share, the coverage policy and its limit, a cost breakdown and distribution, the cost approval and settlement steps, and rule-based insights. Part A (Modules 1–5) covers estimates and coverage. Part B (Modules 6–8: actual cost and settlement) is designed here but built only when approved after Part A.
 
@@ -302,7 +302,10 @@ A database failure rolls the action back (a test forces one on Approve). A clini
 - The controller writes the refusal to the access log as `access.denied` with the route and the missing permission and no request id, the same detail the 403 logging writes. So the log still shows the attempt, while the 404 matches the contract.
 - `[RequirePermission(ViewCost)]` was not used: it answers 403.
 
-**Audit (decision 7):** `medical-request.viewed`, detail `request {id}: cost-coverage`, unless the user viewed the request in the last 30 minutes, as on the SLA tab. If the entry can't be written, nothing is served.
+**Audit:**
+- `medical-request.viewed`, detail `request {id}: cost-coverage`, unless the user viewed the request in the last 30 minutes (decision 7), as on the SLA tab.
+- **Q-M3-1 (approved 2026-12-22):** every answer is also logged as `medical-request.cost-viewed`, detail `request {id}: cost`, whatever the window, as clinical results are. So the log always shows who saw amounts. The Audit page labels it "Viewed request costs".
+- If either entry can't be written, nothing is served.
 
 **No amounts elsewhere:** a database test prices a request (Partially Covered, 75%), approves it, and serializes the frame, Overview, Request Details (the printed summary), Documents, Process Tracking and SLA responses, for a viewer with and without ViewCost. None contains an amount, the limit, the policy name or a money field.
 
@@ -310,4 +313,45 @@ A database failure rolls the action back (a test forces one on Approve). A clini
 - Unit (`RequestDetailServiceTests`): refusal before any read, 404 cases, built from the snapshot with the benchmark, empty state.
 - Endpoint (`CostCoverageEndpointTests`, 8): every section, amounts as strings, the empty state, `visibleTabs`, 404 and the logged refusal without ViewCost, 403 without `medical-requests.view`, cross-client, draft and unknown, logging once and fail-closed.
 - Database (`CostCoverageTests`, 2 more): the tab from a real snapshot with no amount in any other response, and the reads scoped to the client.
+
+## 8. Module 4: what was built (2026-12-22)
+
+The building blocks of C12. Nothing on screen changes yet: the tab that uses them is Module 5.
+
+| Piece | What |
+|---|---|
+| `utils/money.ts` | `formatMoney({ amount, currency })` → "₱8,200.00"; `formatPercentText("83.3")` → "83.3%"; `percentTenths("83.3")` → 833, for drawing only |
+| `components/data/MoneyText` | An amount, or "—" (hidden from screen readers) for none; tabular figures |
+| `components/data/DonutChart` | The part-to-whole ring, its legend and a visually hidden table |
+| `components/data/donutGeometry.ts` | The ring's arcs from the server's shares |
+| `MetricTile` | `pending`: a greyed "—" and the caller's hint ("Available after clinic billing") |
+| `DataTable` | `footer`: a totals row by column id; on narrow screens, one more card |
+
+**No floating point for money (17.1).** `formatMoney` never turns an amount into a number. It checks the text (`-?digits.two digits`), groups the digits as text and asks `Intl.NumberFormat('en-PH')` only for the currency's symbol and where it goes, using a sample value. So "9999999999999999.99" keeps every digit. Text the API should never send (a malformed amount, an unknown currency) is shown as it came, with its code. The donut reads the server's shares as whole tenths of a percent, and only to size its arcs: nothing is added up or shown from them. The arcs are sized by the sum of the shares, so 99.9% or 100.1% after the server's rounding still closes the ring.
+
+**The donut (C12):**
+- It starts at twelve o'clock and runs clockwise, in the server's row order. Each part's colour comes from its place: four fixed slots, then a neutral grey (never cycled). A 0% part is listed but not drawn; a single part is the whole ring.
+- Pointing at a part, or focusing its legend entry, shows that part's amount and share in the centre and fades the others; otherwise the centre shows the total. Legend entries take keyboard focus.
+- A 2px surface-coloured edge separates neighbouring parts. A visually hidden table (item, amount, share, total) is the text alternative.
+- The donut was kept as approved (C12), although the charting guidance prefers a segmented bar for part-to-whole. It suits a glance at no more than four parts whose amounts are listed beside it, and doesn't ask anyone to compare close values.
+
+**Colours (new CSS variables `--series-1` to `--series-4`, `--series-other`, in `index.css`):**
+
+| Slot | Colour |
+|---|---|
+| 1 | `--blue-600` `#1d4ed8` |
+| 2 | orange `#f47230` |
+| 3 | `--teal-500` `#14b8a6` |
+| 4 | brown `#9a3412` |
+| after 4 | grey `#94a3b8` |
+
+- They were checked with a palette validator on the white surface for 2, 3 and 4 parts, **including the pair where the ring closes** (the last part next to the first). Every check passes: worst colour-blind separation ΔE 14.9, worst normal-vision ΔE 28.1 (targets 8 and 15).
+- Orange and teal are below 3:1 against white, so every part is named in the legend and the table, never by colour alone.
+- Purple, magenta and amber were rejected: purple is too close to blue for colour-blind readers, magenta too close to orange, and amber is the warning status colour.
+- The app has no dark theme, so only light was chosen.
+- More than four parts would need folding into "Other" on the server (the browser never adds amounts). The seed has four.
+
+**Tests:** `money.test.ts` (formatting, every digit kept, signs, what it refuses) and `donutGeometry.test.ts` (start and direction, the ring closing at 99.9% and 100.1%, the large-arc flag, 0% and single parts, fixed slots). Vitest has no DOM yet (hardening Q3), so the components were checked by rendering them to HTML and looking at wide and narrow screenshots.
+
+**Also in this module:** Q-M3-1 (section 7), approved on 2026-12-22: the `medical-request.cost-viewed` entry and its label "Viewed request costs" on the Audit page.
 
