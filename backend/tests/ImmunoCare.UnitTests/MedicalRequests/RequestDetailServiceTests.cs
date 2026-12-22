@@ -171,7 +171,7 @@ public sealed class RequestDetailServiceTests
         };
         var service = new RequestDetailService(
             store, new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(MedicalOfficer), new FakePermissions(Permissions.MedicalRequestsApprove),
-            new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking(), new FakeSla());
+            new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking(), new FakeSla(), new FakeCost());
 
         var tab = (await service.GetRequestDetailsAsync(1924, CancellationToken.None))!;
 
@@ -204,7 +204,7 @@ public sealed class RequestDetailServiceTests
         };
         var service = new RequestDetailService(
             new FakeStore(Data()), tabStore, new FakeCalendars(), new FakeUser(Requester),
-            new FakePermissions(Permissions.MedicalRequestsCreate, Permissions.MedicalRequestsVerifyDocuments), new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking(), new FakeSla());
+            new FakePermissions(Permissions.MedicalRequestsCreate, Permissions.MedicalRequestsVerifyDocuments), new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking(), new FakeSla(), new FakeCost());
 
         var current = (await service.GetDocumentsAsync(1924, history: false, CancellationToken.None))!;
         var withHistory = (await service.GetDocumentsAsync(1924, history: true, CancellationToken.None))!;
@@ -226,7 +226,7 @@ public sealed class RequestDetailServiceTests
     public async Task WithoutASignedInUser_NothingIsRead()
     {
         var store = new FakeStore(Data());
-        var service = new RequestDetailService(store, new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(null), new FakePermissions(), new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking(), new FakeSla());
+        var service = new RequestDetailService(store, new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(null), new FakePermissions(), new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking(), new FakeSla(), new FakeCost());
 
         Assert.Null(await service.GetAsync(1924, CancellationToken.None));
         Assert.False(store.Searched);
@@ -263,7 +263,7 @@ public sealed class RequestDetailServiceTests
             new(MedicalRequestStage.PendingApproval, MedicalRequestStage.Approved, approved, MedicalOfficer, "Fit to proceed."),
         ]));
         var service = new RequestDetailService(
-            store, new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(Requester), new FakePermissions(Permissions.MedicalRequestsCreate), new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking(), new FakeSla());
+            store, new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(Requester), new FakePermissions(Permissions.MedicalRequestsCreate), new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking(), new FakeSla(), new FakeCost());
 
         var overview = (await service.GetOverviewAsync(1924, CancellationToken.None))!;
 
@@ -279,7 +279,7 @@ public sealed class RequestDetailServiceTests
     {
         var store = new FakeStore(Data());
         var service = new RequestDetailService(
-            store, new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(Requester), new FakePermissions(Permissions.MedicalRequestsCreate), new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking(), new FakeSla());
+            store, new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(Requester), new FakePermissions(Permissions.MedicalRequestsCreate), new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking(), new FakeSla(), new FakeCost());
 
         await service.GetOverviewAsync(1924, CancellationToken.None);
 
@@ -315,7 +315,7 @@ public sealed class RequestDetailServiceTests
     {
         var store = new FakeStore(Data());
         var service = new RequestDetailService(
-            store, new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(MedicalOfficer), new FakePermissions(Permissions.MedicalRequestsApprove), new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking(), new FakeSla());
+            store, new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(MedicalOfficer), new FakePermissions(Permissions.MedicalRequestsApprove), new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking(), new FakeSla(), new FakeCost());
 
         await service.GetAsync(1924, CancellationToken.None);
 
@@ -376,7 +376,7 @@ public sealed class RequestDetailServiceTests
         };
         var service = new RequestDetailService(
             new FakeStore(Data()), new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(Requester), new FakePermissions(Permissions.MedicalRequestsCreate),
-            new FakeStorage(), new SchedulingSettings(), TimeProvider.System, tracking, new FakeSla());
+            new FakeStorage(), new SchedulingSettings(), TimeProvider.System, tracking, new FakeSla(), new FakeCost());
 
         var tab = (await service.GetProcessTrackingAsync(1924, CancellationToken.None))!;
 
@@ -390,7 +390,7 @@ public sealed class RequestDetailServiceTests
 
     private static RequestDetailService SlaService(RequestDetailData? data, FakeSla sla, params string[] permissions) =>
         new(new FakeStore(data), new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(Requester), new FakePermissions(permissions),
-            new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking(), sla);
+            new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking(), sla, new FakeCost());
 
     [Fact]
     public async Task TheSlaTab_WithoutTheAnalyticsPermission_NeverReadsTheCompanyFigures()
@@ -443,12 +443,93 @@ public sealed class RequestDetailServiceTests
         Assert.Null(await Service(null, Requester, Permissions.MedicalRequestsCreate).GetProcessTrackingAsync(1924, CancellationToken.None));
         var service = new RequestDetailService(
             new FakeStore(Data()), new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(Requester), new FakePermissions(Permissions.MedicalRequestsCreate),
-            new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking { Data = null }, new FakeSla());
+            new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking { Data = null }, new FakeSla(), new FakeCost());
         Assert.Null(await service.GetProcessTrackingAsync(1924, CancellationToken.None));
     }
 
+    // ---- Cost & Coverage (section 17.3) ----
+
+    private static RequestDetailService CostService(RequestDetailData? data, FakeCost cost, params string[] permissions) =>
+        new(new FakeStore(data), new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(Requester), new FakePermissions(permissions),
+            new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking(), new FakeSla(), cost);
+
+    [Fact]
+    public async Task TheCostTab_WithoutViewCost_IsRefused_BeforeTheRequestOrItsCostsAreRead()
+    {
+        var store = new FakeStore(Data());
+        var cost = new FakeCost();
+        var service = new RequestDetailService(
+            store, new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(Requester), new FakePermissions(Permissions.MedicalRequestsCreate),
+            new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking(), new FakeSla(), cost);
+
+        var outcome = await service.GetCostCoverageAsync(1924, CancellationToken.None);
+
+        Assert.Equal(CostCoverageOutcome.Refusal, outcome);
+        Assert.False(store.Searched);
+        Assert.False(cost.Read);
+    }
+
+    [Fact]
+    public async Task TheCostTab_IsNotFound_ForADraft_AnUnknownRequest_OrNoUser()
+    {
+        var cost = new FakeCost();
+        Assert.Null(await CostService(Data(MedicalRequestStage.Draft), cost, Permissions.MedicalRequestsCreate, Permissions.MedicalRequestsViewCost).GetCostCoverageAsync(1924, CancellationToken.None));
+        Assert.Null(await CostService(null, cost, Permissions.MedicalRequestsCreate, Permissions.MedicalRequestsViewCost).GetCostCoverageAsync(1924, CancellationToken.None));
+        Assert.False(cost.Read);
+
+        var anonymous = new RequestDetailService(
+            new FakeStore(Data()), new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(null), new FakePermissions(Permissions.MedicalRequestsViewCost),
+            new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking(), new FakeSla(), cost);
+        Assert.Null(await anonymous.GetCostCoverageAsync(1924, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task TheCostTab_IsBuiltFromTheStoredSnapshot_WithThePurposesBenchmark()
+    {
+        var cost = new FakeCost { Estimates = [Estimate()], Benchmark = new CostBenchmarkRange(7500m, 9000m) };
+
+        var outcome = await CostService(Data(), cost, Permissions.MedicalRequestsCreate, Permissions.MedicalRequestsViewCost)
+            .GetCostCoverageAsync(1924, CancellationToken.None);
+
+        var tab = outcome!.Tab!;
+        Assert.False(outcome.Refused);
+        Assert.Equal(CostTabSectionTypes.Default, tab.Sections.Select(s => s.Type));
+        Assert.All(tab.Sections, s => Assert.False(s.Error));
+        Assert.Equal(458, tab.CrewMemberId);
+        Assert.Equal((1924, 1, "PHP"), (cost.EstimatesFor, cost.BenchmarkFor!.Value.PurposeId, cost.BenchmarkFor.Value.Currency));
+        var overview = Assert.IsType<CostOverviewSection>(tab.Sections[0].Data);
+        Assert.Equal("7800.00", overview.Estimated.Amount);
+        var insights = Assert.IsType<CostInsightsSection>(tab.Sections[^1].Data);
+        Assert.Contains(insights.Items, i => i.Key == "within-benchmark");
+    }
+
+    [Fact]
+    public async Task TheCostTab_WithoutASnapshot_SendsEverySectionEmpty()
+    {
+        var outcome = await CostService(Data(), new FakeCost(), Permissions.MedicalRequestsCreate, Permissions.MedicalRequestsViewCost)
+            .GetCostCoverageAsync(1924, CancellationToken.None);
+
+        Assert.All(outcome!.Tab!.Sections, s => Assert.Null(s.Data));
+    }
+
+    private static MedicalRequestCostEstimate Estimate()
+    {
+        decimal[] prices = [6500m, 800m, 500m, 0m];
+        return new MedicalRequestCostEstimate
+        {
+            ClientId = 1, MedicalRequestId = 1924, Sequence = 1, Reason = CostEstimateReason.Submitted, TakenAt = Submitted, TakenBy = Requester,
+            PricedOn = new DateOnly(2026, 12, 7), ClinicId = 41, ClinicName = "HealthFirst Medical Center", PackageId = 1,
+            CoverageType = CoverageType.CompanyCovered, PolicyName = "Company Medical (PEME)", PolicyVersion = 1, LimitPerRequest = 10000m,
+            Total = 7800m, CompanyTotal = 7800m, CrewTotal = 0m,
+            Items = [.. prices.Select((price, i) => new MedicalRequestCostEstimateItem
+            {
+                ClientId = 1, Position = i + 1, ItemCode = $"ITEM-{i + 1}", ItemName = $"Item {i + 1}", Price = price, CompanyAmount = price, CrewAmount = 0m,
+            })],
+        };
+    }
+
     private static RequestDetailService Service(RequestDetailData? data, int userId, params string[] permissions) =>
-        new(new FakeStore(data), new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(userId), new FakePermissions(permissions), new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking(), new FakeSla());
+        new(new FakeStore(data), new FakeDocumentsTab(), new FakeCalendars(), new FakeUser(userId), new FakePermissions(permissions), new FakeStorage(), new SchedulingSettings(), TimeProvider.System, new FakeProcessTracking(), new FakeSla(), new FakeCost());
 
     private sealed class FakeStore(RequestDetailData? data) : IRequestDetailStore
     {
@@ -546,6 +627,31 @@ public sealed class RequestDetailServiceTests
 
         public Task<AverageFigure> OverallCycleAverageAsync(int purposeId, DateOnly fromMonth, DateOnly toMonth, CancellationToken cancellationToken) =>
             Task.FromResult(new AverageFigure(null, 0));
+    }
+
+    private sealed class FakeCost : ICostCoverageStore
+    {
+        public IReadOnlyList<MedicalRequestCostEstimate> Estimates { get; init; } = [];
+
+        public CostBenchmarkRange? Benchmark { get; init; }
+
+        public bool Read => EstimatesFor is not null || BenchmarkFor is not null;
+
+        public int? EstimatesFor { get; private set; }
+
+        public (int PurposeId, string Currency)? BenchmarkFor { get; private set; }
+
+        public Task<IReadOnlyList<MedicalRequestCostEstimate>> EstimatesAsync(int requestId, CancellationToken cancellationToken)
+        {
+            EstimatesFor = requestId;
+            return Task.FromResult(Estimates);
+        }
+
+        public Task<CostBenchmarkRange?> BenchmarkAsync(int purposeId, string currency, CancellationToken cancellationToken)
+        {
+            BenchmarkFor = (purposeId, currency);
+            return Task.FromResult(Benchmark);
+        }
     }
 
     private sealed class FakeDocumentsTab : IDocumentsTabStore

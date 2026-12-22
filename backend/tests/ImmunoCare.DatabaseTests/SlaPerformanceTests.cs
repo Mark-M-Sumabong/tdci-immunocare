@@ -220,7 +220,7 @@ public sealed class SlaPerformanceTests(TestDatabase database) : IAsyncLifetime
                 provider.GetRequiredService<IRequestDetailStore>(), provider.GetRequiredService<IDocumentsTabStore>(),
                 provider.GetRequiredService<IWorkingCalendars>(), provider.GetRequiredService<ICurrentUser>(),
                 new Granted(granted), provider.GetRequiredService<IFileStorage>(), new SchedulingSettings(), TimeProvider.System,
-                provider.GetRequiredService<IProcessTrackingStore>(), provider.GetRequiredService<ISlaPerformanceStore>());
+                provider.GetRequiredService<IProcessTrackingStore>(), provider.GetRequiredService<ISlaPerformanceStore>(), provider.GetRequiredService<ICostCoverageStore>());
 
             var tab = (await details.GetSlaAsync(id, CancellationToken.None))!;
 

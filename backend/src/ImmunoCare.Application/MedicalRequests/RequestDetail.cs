@@ -320,6 +320,13 @@ public interface IRequestDetails
     Task<SlaTabView?> GetSlaAsync(int requestId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// The Cost &amp; Coverage tab (medical-request-detail.md, section 17.3). A refusal, without reading the request, when
+    /// the viewer lacks <c>medical-requests.view-cost</c>; null when they can't open the request, it is a draft, or the
+    /// tab isn't in their visible tabs (404). Amounts come only from the stored snapshots, never worked out here (C2).
+    /// </summary>
+    Task<CostCoverageOutcome?> GetCostCoverageAsync(int requestId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// A document's file (decision 5, S6): an attachment included in a submitted request the viewer can open. Null
     /// otherwise (404). A clinical document without the permission is refused (M6). A draft's files are served by
     /// Step 4's endpoint.
@@ -337,7 +344,8 @@ public sealed class RequestDetailService(
     SchedulingSettings scheduling,
     TimeProvider clock,
     IProcessTrackingStore processTracking,
-    ISlaPerformanceStore slaPerformance) : IRequestDetails
+    ISlaPerformanceStore slaPerformance,
+    ICostCoverageStore costCoverage) : IRequestDetails
 {
     public async Task<RequestDetailOutcome?> GetAsync(int requestId, CancellationToken cancellationToken)
     {
@@ -477,6 +485,32 @@ public sealed class RequestDetailService(
 
         return SlaTabBuilder.Build(new SlaTabFacts(
             data, viewer, calendar, now, tracking.DraftCreatedAt, ProcessSnapshotJson.Read(tracking.SnapshotSteps), settings, medians, analytics));
+    }
+
+    public async Task<CostCoverageOutcome?> GetCostCoverageAsync(int requestId, CancellationToken cancellationToken)
+    {
+        if (currentUser.UserId is null)
+        {
+            return null;
+        }
+
+        // Checked first: without ViewCost nothing about the request is read, not even whether it exists (C6).
+        if (!permissions.Has(Permissions.MedicalRequestsViewCost))
+        {
+            return CostCoverageOutcome.Refusal;
+        }
+
+        if (await FindAsync(requestId, cancellationToken) is not var (data, viewer)
+            || data.Stage == MedicalRequestStage.Draft
+            || !RequestDetailTabs.Visible(viewer).Contains(RequestDetailTabs.CostCoverage))
+        {
+            return null;
+        }
+
+        var estimates = await costCoverage.EstimatesAsync(data.Id, cancellationToken);
+        var currency = (estimates.LastOrDefault(e => e.IsCurrent) ?? estimates.LastOrDefault())?.Currency ?? Currencies.Php;
+        var benchmark = await costCoverage.BenchmarkAsync(data.Purpose.Id, currency, cancellationToken);
+        return new CostCoverageOutcome(CostTabBuilder.Build(new CostTabFacts(data.Stage, estimates, benchmark, data.Crew.Id)), Refused: false);
     }
 
     public async Task<DocumentReadOutcome?> GetDocumentAsync(int requestId, int attachmentId, CancellationToken cancellationToken)

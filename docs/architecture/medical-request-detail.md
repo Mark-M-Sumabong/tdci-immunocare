@@ -2685,9 +2685,13 @@ Each is written in that action's own transaction.
 
 ### 17.3 `GET /api/medical-requests/{id}/cost-coverage`
 
-- **Access:** `[RequirePermission(ViewCost)]` plus the usual request access (decision 8, client filter).
+- **Access:** `medical-requests.view` (the controller's attribute), then ViewCost, then the usual request access (decision 8, client filter).
+  - ViewCost is checked by the service, not by `[RequirePermission]`: the attribute would answer 403, and this tab answers 404 (built 2026-12-22, Module 3).
 - **404** for a Draft, for a request the viewer can't open, and for a viewer without ViewCost (the tab isn't in `visibleTabs`).
-- **Audit:** one view per page load (decision 7), detail `request {id}: cost-coverage`. Denials are logged independently.
+  - Without ViewCost, nothing about the request is read, not even whether it exists.
+- **Audit:** one view per page load (decision 7), detail `request {id}: cost-coverage`.
+  - **Denials are logged independently:** a viewer without ViewCost gets an `access.denied` entry like any 403, with the route and the permission and no request id: `GET api/medical-requests/{id:int}/cost-coverage: needs medical-requests.view-cost`.
+  - A request that is a draft, another client's, or unknown answers 404 and isn't logged, as on the other tabs.
 
 ```json
 {
@@ -2736,7 +2740,7 @@ Each is written in that action's own transaction.
 (The example's breakdown shows two of its four rows.)
 
 - **Part A:** `actual`, `actualAsOf` and the last two tracker steps' details are null. One failing section is sent as `{ "type": "...", "error": true }`.
-- **With no snapshot:** sections carry `"data": null`, and the tab shows empty states.
+- **With no snapshot:** sections are sent without `data` (`{ "type": "costOverview" }`), and the tab shows empty states. An error section has no `data` either, but carries `"error": true`.
 
 ### 17.4 Part B endpoints (design only; built when approved)
 

@@ -1,6 +1,6 @@
 # Medical Request: the Cost & Coverage tab
 
-**Status:** Module 0 approved 2026-12-21 with the recommended answers to Q1–Q8 and E1–E4. Module 1 (domain, calculations, `medical-requests.view-cost` and the tab gating) built 2026-12-21. Module 2 (tables, policy columns, snapshot writes, backfill, demo seed) built 2026-12-22; nothing is served yet (Module 3 adds the endpoint). See section 6 for what Module 2 decided. The contract summary is in section 17 of [medical-request-detail.md](medical-request-detail.md).
+**Status:** Module 0 approved 2026-12-21 with the recommended answers to Q1–Q8 and E1–E4. Module 1 (domain, calculations, `medical-requests.view-cost` and the tab gating) built 2026-12-21. Module 2 (tables, policy columns, snapshot writes, backfill, demo seed) built 2026-12-22. Module 3 (`GET .../cost-coverage`, the ViewCost gate, audit, the no-amounts-elsewhere check) built 2026-12-22; the frontend doesn't call it yet (Modules 4 and 5). See sections 6 and 7 for what Modules 2 and 3 decided. The contract summary is in section 17 of [medical-request-detail.md](medical-request-detail.md).
 
 The tab shows a request's estimated cost, its company coverage and crew share, the coverage policy and its limit, a cost breakdown and distribution, the cost approval and settlement steps, and rule-based insights. Part A (Modules 1–5) covers estimates and coverage. Part B (Modules 6–8: actual cost and settlement) is designed here but built only when approved after Part A.
 
@@ -290,4 +290,24 @@ A database failure rolls the action back (a test forces one on Approve). A clini
 **Other decisions in Module 2:**
 - `ClinicPriceListItemInclusions` and `MedicalRequestCostEstimateItems` have audit fields, as every business table must (`DatabaseStandardsTests`).
 - E2 is now visible: Step 2's coverage default for PEME comes from the PEME policy (source `purpose`); every other purpose still uses the client default. `ServiceCoverageTests` was updated to say so.
+
+## 7. Module 3: what was built (2026-12-22)
+
+**`GET /api/medical-requests/{id}/cost-coverage`** (contract: section 17.3 of [medical-request-detail.md](medical-request-detail.md)):
+- `RequestDetailController.CostCoverage` calls `IRequestDetails.GetCostCoverageAsync`, which builds the tab with `CostTabBuilder` from the stored snapshots and the purpose's benchmark (`ICostCoverageStore`, read-only, untracked, scoped by the client filter). Nothing is priced on read: every amount is the snapshot's.
+- The benchmark is read in the current snapshot's currency; a range in another currency is ignored.
+
+**The ViewCost gate (C6):**
+- Checked in the service, first, so a viewer without it causes no read of the request or its costs. The answer is 404, as for a tab that doesn't exist.
+- The controller writes the refusal to the access log as `access.denied` with the route and the missing permission and no request id, the same detail the 403 logging writes. So the log still shows the attempt, while the 404 matches the contract.
+- `[RequirePermission(ViewCost)]` was not used: it answers 403.
+
+**Audit (decision 7):** `medical-request.viewed`, detail `request {id}: cost-coverage`, unless the user viewed the request in the last 30 minutes, as on the SLA tab. If the entry can't be written, nothing is served.
+
+**No amounts elsewhere:** a database test prices a request (Partially Covered, 75%), approves it, and serializes the frame, Overview, Request Details (the printed summary), Documents, Process Tracking and SLA responses, for a viewer with and without ViewCost. None contains an amount, the limit, the policy name or a money field.
+
+**Tests:**
+- Unit (`RequestDetailServiceTests`): refusal before any read, 404 cases, built from the snapshot with the benchmark, empty state.
+- Endpoint (`CostCoverageEndpointTests`, 8): every section, amounts as strings, the empty state, `visibleTabs`, 404 and the logged refusal without ViewCost, 403 without `medical-requests.view`, cross-client, draft and unknown, logging once and fail-closed.
+- Database (`CostCoverageTests`, 2 more): the tab from a real snapshot with no amount in any other response, and the reads scoped to the client.
 

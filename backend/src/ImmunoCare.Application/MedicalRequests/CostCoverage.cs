@@ -610,3 +610,23 @@ public interface ICostEstimateBackfill
 {
     Task<CostBackfillResult> RunAsync(CancellationToken cancellationToken);
 }
+
+/// <summary>Reads the Cost &amp; Coverage tab's data (Module 3). Scoped to the current client by the query filter.</summary>
+public interface ICostCoverageStore
+{
+    /// <summary>Every snapshot of the request with its rows, by sequence; untracked.</summary>
+    Task<IReadOnlyList<MedicalRequestCostEstimate>> EstimatesAsync(int requestId, CancellationToken cancellationToken);
+
+    /// <summary>The purpose's configured range in that currency (C5); null when none is set.</summary>
+    Task<CostBenchmarkRange?> BenchmarkAsync(int purposeId, string currency, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// What GET .../cost-coverage found (section 17.3). Not found is a null outcome; both outcomes answer 404, but a
+/// refusal (no <c>medical-requests.view-cost</c>) is also written to the access log.
+/// </summary>
+/// <param name="Tab">The tab; null when <paramref name="Refused"/>.</param>
+public sealed record CostCoverageOutcome(CostTabView? Tab, bool Refused)
+{
+    public static readonly CostCoverageOutcome Refusal = new(null, Refused: true);
+}

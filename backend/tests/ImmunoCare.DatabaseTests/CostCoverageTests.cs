@@ -1,9 +1,11 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Authentication;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Application.Storage;
 using ImmunoCare.Domain.Medical;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,7 +14,7 @@ using CostMigration = ImmunoCare.Infrastructure.Persistence.Migrations.CostCover
 namespace ImmunoCare.DatabaseTests;
 
 /// <summary>
-/// The Cost &amp; Coverage tab, Module 2 (medical-request-cost-tab.md, C1–C3, C3.1, C5, Q8, E2–E4): the demo seed, the
+/// The Cost &amp; Coverage tab, Modules 2 and 3 (medical-request-cost-tab.md, C1–C3, C3.1, C5, C6, Q8, E2–E4): the demo seed, the
 /// estimate written by Submit, Approve and a Reschedule to another clinic, as the API's runtime account; the tables'
 /// constraints; the backfill run twice; and an action rolled back when its estimate can't be written.
 /// </summary>
@@ -432,6 +434,79 @@ public sealed class CostCoverageTests(TestDatabase database) : IAsyncLifetime
                 WHERE column_name = 'Currency' AND data_type = 'character' AND character_maximum_length = 3
                   AND table_name IN ('ClinicPriceListItems', 'MedicalRequestCostEstimates', 'MedicalRequestCostEstimateItems', 'ClientCostBenchmarks', 'CoveragePolicies')
                 """));
+    }
+
+    // ---- The tab (Module 3, section 17.3) ----
+
+    private static RequestDetailService Details(IServiceProvider provider, params string[] granted) => new(
+        provider.GetRequiredService<IRequestDetailStore>(), provider.GetRequiredService<IDocumentsTabStore>(),
+        provider.GetRequiredService<IWorkingCalendars>(), provider.GetRequiredService<ICurrentUser>(),
+        new Granted(granted), provider.GetRequiredService<IFileStorage>(), new SchedulingSettings(), TimeProvider.System,
+        provider.GetRequiredService<IProcessTrackingStore>(), provider.GetRequiredService<ISlaPerformanceStore>(), provider.GetRequiredService<ICostCoverageStore>());
+
+    /// <summary>What only the cost tab may carry: the request's amounts, the policy's name and limit, and the money fields.</summary>
+    private static readonly string[] CostMarkers =
+        ["7800.00", "5850.00", "1950.00", "6500.00", "10000.00", "Company Medical (PEME)", "\"limitPerRequest\"", "\"amount\"", "\"companyTotal\""];
+
+    [DatabaseFact]
+    public async Task TheCostTab_IsTheStoredSnapshot_AndNoOtherTabCarriesAnAmount()
+    {
+        var id = await SubmittedRequestAsync(Wednesday(9), "PartiallyCovered", 75);
+        Assert.Equal(DecideOutcome.Decided, (await ApproveAsync(id)).Outcome);
+
+        await using var scope = Demo();
+        var provider = scope.ServiceProvider;
+        var withCost = Details(provider, Permissions.MedicalRequestsCreate, Permissions.MedicalRequestsViewCost, Permissions.MedicalRequestsViewSlaAnalytics);
+
+        var tab = (await withCost.GetCostCoverageAsync(id, CancellationToken.None))!.Tab!;
+        Assert.All(tab.Sections, s => Assert.False(s.Error));
+        var overview = Assert.IsType<CostOverviewSection>(tab.Sections[0].Data);
+        Assert.Equal(("7800.00", "5850.00", "1950.00", "75.0"), (overview.Estimated.Amount, overview.Company.Amount, overview.Crew.Amount, overview.CompanyPercent));
+        var coverage = Assert.IsType<CoverageDetailsSection>(tab.Sections[1].Data);
+        Assert.Equal(("Company Medical (PEME)", "10000.00", "4150.00", CoverageStatus.PartiallyCovered),
+            (coverage.Policy!.Name, coverage.LimitPerRequest!.Amount, coverage.RemainingLimit!.Amount, coverage.Status));
+        var breakdown = Assert.IsType<CostBreakdownSection>(tab.Sections[2].Data);
+        Assert.Equal(["4875.00", "600.00", "375.00", "0.00"], breakdown.Rows.Select(r => r.Company.Amount));
+        Assert.Contains(Assert.IsType<CostInsightsSection>(tab.Sections[^1].Data).Items, i => i.Key == "within-benchmark");
+
+        // Every other answer, for a viewer with and without ViewCost (C6): never an amount, limit or policy name.
+        foreach (var details in new[] { withCost, Details(provider, Permissions.MedicalRequestsCreate) })
+        {
+            object?[] others =
+            [
+                await details.GetAsync(id, CancellationToken.None),
+                await details.GetOverviewAsync(id, CancellationToken.None),
+                await details.GetRequestDetailsAsync(id, CancellationToken.None),
+                await details.GetDocumentsAsync(id, history: true, CancellationToken.None),
+                await details.GetProcessTrackingAsync(id, CancellationToken.None),
+                await details.GetSlaAsync(id, CancellationToken.None),
+            ];
+            Assert.All(others, Assert.NotNull);
+            var text = string.Join("\n", others.Select(o => JsonSerializer.Serialize(o, o!.GetType(), JsonSerializerOptions.Web)));
+            Assert.All(CostMarkers, marker => Assert.DoesNotContain(marker, text, StringComparison.Ordinal));
+        }
+
+        Assert.Equal(CostCoverageOutcome.Refusal, await Details(provider, Permissions.MedicalRequestsCreate).GetCostCoverageAsync(id, CancellationToken.None));
+    }
+
+    [DatabaseFact]
+    public async Task TheCostReads_AreScopedToTheCurrentClient()
+    {
+        var id = await SubmittedRequestAsync(Wednesday(10));
+        var purpose = pemePurposeId;
+
+        await using (var ours = Demo())
+        {
+            var store = ours.ServiceProvider.GetRequiredService<ICostCoverageStore>();
+            Assert.Single(await store.EstimatesAsync(id, CancellationToken.None));
+            Assert.Equal(new CostBenchmarkRange(7500m, 9000m), await store.BenchmarkAsync(purpose, Currencies.Php, CancellationToken.None));
+            Assert.Null(await store.BenchmarkAsync(purpose, "USD", CancellationToken.None));
+        }
+
+        await using var theirs = TestDatabase.Request(services, database.NewClientId);
+        var other = theirs.ServiceProvider.GetRequiredService<ICostCoverageStore>();
+        Assert.Empty(await other.EstimatesAsync(id, CancellationToken.None));
+        Assert.Null(await other.BenchmarkAsync(purpose, Currencies.Php, CancellationToken.None));
     }
 
     private sealed class Granted(params string[] permissions) : ICurrentPermissions

@@ -107,7 +107,7 @@ public sealed class ProcessTrackingTests(TestDatabase database) : IAsyncLifetime
             provider.GetRequiredService<IRequestDetailStore>(), provider.GetRequiredService<IDocumentsTabStore>(),
             provider.GetRequiredService<IWorkingCalendars>(), provider.GetRequiredService<ICurrentUser>(),
             new Granted(Permissions.MedicalRequestsView), provider.GetRequiredService<IFileStorage>(), new SchedulingSettings(), TimeProvider.System,
-            provider.GetRequiredService<IProcessTrackingStore>(), provider.GetRequiredService<ISlaPerformanceStore>());
+            provider.GetRequiredService<IProcessTrackingStore>(), provider.GetRequiredService<ISlaPerformanceStore>(), provider.GetRequiredService<ICostCoverageStore>());
         return (await details.GetProcessTrackingAsync(requestId, CancellationToken.None))!;
     }
 

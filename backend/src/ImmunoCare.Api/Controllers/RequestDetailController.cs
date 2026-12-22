@@ -195,6 +195,42 @@ public sealed class RequestDetailController(IRequestDetails details, IRequestVie
     }
 
     /// <summary>
+    /// The Cost &amp; Coverage tab (medical-request-detail.md, section 17.3): the request's estimate snapshot, its split,
+    /// breakdown and insights. Needs <c>medical-requests.view-cost</c>; without it the answer is 404, as if the tab didn't
+    /// exist, and the refusal is logged as any other (route and permission, no id). Logged as the other tabs are
+    /// (decision 7). Read-only; every amount was worked out on the server.
+    /// </summary>
+    [HttpGet("{id:int}/cost-coverage")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<CostTabView>> CostCoverage(int id, CancellationToken cancellationToken)
+    {
+        var outcome = await details.GetCostCoverageAsync(id, cancellationToken);
+        if (outcome is { Refused: true })
+        {
+            var route = (HttpContext.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "api/medical-requests/{id:int}/cost-coverage";
+            await accessLog.RecordAsync(
+                new AccessEntry(
+                    AccessEvents.AccessDenied,
+                    Detail: string.Create(CultureInfo.InvariantCulture, $"GET {route}: needs {Permissions.MedicalRequestsViewCost}")),
+                cancellationToken);
+            return RequestNotFound();
+        }
+
+        if (outcome?.Tab is not { } tab)
+        {
+            return RequestNotFound();
+        }
+
+        if (!await viewHistory.ViewedRecentlyAsync(id, ViewAuditWindow, cancellationToken))
+        {
+            await RecordViewAsync(id, tab.CrewMemberId, "cost-coverage", cancellationToken);
+        }
+
+        return Ok(tab);
+    }
+
+    /// <summary>
     /// An initial document's file (section 3.3), <c>inline</c> (the default) or as an <c>attachment</c>. Always logged
     /// first, never with the file name; if logging fails, nothing is served.
     /// </summary>
