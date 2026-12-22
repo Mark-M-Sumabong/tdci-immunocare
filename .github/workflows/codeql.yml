@@ -4,9 +4,9 @@ name: CodeQL
 # Security > Code scanning; free for public repositories.
 on:
   pull_request:
-    branches: [main, develop]
+    branches: [main]
   push:
-    branches: [main, develop]
+    branches: [main]
   schedule:
     - cron: '23 2 * * 1' # Mondays 02:23 UTC, so new queries also run on unchanged code
 

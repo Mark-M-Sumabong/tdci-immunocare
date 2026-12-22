@@ -2,9 +2,9 @@ name: ImmunoCare CI
 
 on:
   pull_request:
-    branches: [main, develop, 'feature/**']
+    branches: [main, 'feature/**']
   push:
-    branches: [main, develop]
+    branches: [main]
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}

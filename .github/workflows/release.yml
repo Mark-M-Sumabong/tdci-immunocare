@@ -1,0 +1,120 @@
+# Release: build the image once, publish it, deploy it to staging, and promote the same digest to production after
+# approval (docs/architecture/environments.md, D5 and Module 3). Starts only when CI has passed on a push to main in
+# this repository: never for a pull request or a fork.
+#
+# Until the cloud is chosen (environments.md Q1, Module 5) the deploy steps only record which digest they would
+# deploy; nothing is deployed anywhere.
+name: ImmunoCare release
+
+on:
+  workflow_run:
+    workflows: [ImmunoCare CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish image
+    if: >-
+      github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # push to ghcr.io with the workflow's own token; no other credentials
+    outputs:
+      image: ${{ steps.push.outputs.image }}
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - name: Check out the commit CI tested
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - name: Build
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/immunocare"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+          docker build \
+            --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.revision=${SHA}" \
+            --tag "$image:sha-${SHA}" .
+
+      - name: Push
+        id: push
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:sha-${SHA}"
+          # The digest is what staging and production deploy: a tag can move, a digest can't.
+          reference="$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:sha-${SHA}")"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+          echo "digest=${reference#*@}" >> "$GITHUB_OUTPUT"
+          docker logout ghcr.io
+          {
+            echo "### Image published"
+            echo "\`$reference\` (commit \`${SHA}\`)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  staging:
+    name: Deploy to staging
+    needs: publish
+    runs-on: ubuntu-latest
+    environment: staging
+    # One staging deploy at a time; a newer one waits instead of interrupting a rollout.
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    steps:
+      # TODO(environments Module 5): run --migrate as a one-off job with this image, roll out the digest, wait for
+      # /health/ready, then smoke-test. Until then this only records what would be deployed.
+      - name: Deploy (placeholder until the cloud is chosen)
+        env:
+          IMAGE: ${{ needs.publish.outputs.image }}
+          DIGEST: ${{ needs.publish.outputs.digest }}
+        run: |
+          echo "Staging would run $IMAGE@$DIGEST. No cloud is configured yet (environments.md Q1), so nothing was deployed."
+          echo "### Staging: not deployed (no cloud yet)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Would deploy \`$IMAGE@$DIGEST\`." >> "$GITHUB_STEP_SUMMARY"
+
+  production:
+    name: Deploy to production
+    needs: [publish, staging]
+    runs-on: ubuntu-latest
+    # Required reviewers are set on this environment in the repository settings (environments.md Q6).
+    environment: production
+    # One production deploy at a time. Only the newest release waits for approval: GitHub replaces an older pending
+    # one, so an approver always promotes the latest digest staging received. Staging is never blocked by it.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      # GitHub creates an environment without protection if it doesn't exist yet. This stops production until someone
+      # has set the required reviewers and then the environment variable APPROVAL_CONFIGURED=true.
+      - name: Check that production needs an approval
+        env:
+          APPROVAL_CONFIGURED: ${{ vars.APPROVAL_CONFIGURED }}
+        run: |
+          if [ "$APPROVAL_CONFIGURED" != "true" ]; then
+            echo "::error::The production environment has no confirmed approval rule. In Settings > Environments > production, add the required reviewers, then add the environment variable APPROVAL_CONFIGURED=true."
+            exit 1
+          fi
+
+      # TODO(environments Module 5): the same steps as staging, with production's settings and the SAME digest.
+      - name: Deploy (placeholder until the cloud is chosen)
+        env:
+          IMAGE: ${{ needs.publish.outputs.image }}
+          DIGEST: ${{ needs.publish.outputs.digest }}
+        run: |
+          echo "Production would run $IMAGE@$DIGEST, the digest staging received. No cloud is configured yet, so nothing was deployed."
+          echo "### Production: not deployed (no cloud yet)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Would deploy \`$IMAGE@$DIGEST\`." >> "$GITHUB_STEP_SUMMARY"

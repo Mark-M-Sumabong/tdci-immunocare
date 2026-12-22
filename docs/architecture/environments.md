@@ -1,6 +1,6 @@
 # Development, staging and production environments
 
-Status: Module 0 (design) approved 2026-12-22 with every recommendation in section 5. Module 1 done. **Module 2 built, awaiting review.**
+Status: Module 0 (design) approved 2026-12-22 with every recommendation in section 5. Modules 1 and 2 done. **Module 3 built, awaiting review.**
 
 This design covers production-readiness items P1-7 (deployment stages) and P1-8 (separate environments and a secret store). It also covers the open part of P1-1 (`AllowedHosts` per environment). See [production-readiness-review.md](production-readiness-review.md).
 
@@ -196,3 +196,30 @@ Modules 1, 2, 3 and 6 can be built now. Modules 4 and 5 wait for Q1.
 - The API tests run with keys in memory, as before.
 
 **Development.** The API now reads `DataProtectionKeys` from the local database. **The dev database needs `--migrate`** before signing in, and the readiness check reports the missing migration until then. In Development the keys are stored unencrypted, in the developer's own database.
+
+## 9. As built: Module 3 (image publishing and promotion)
+
+**`.github/workflows/release.yml` (new) has three jobs.**
+
+| Job | What it does |
+|---|---|
+| `publish` | Checks out the exact commit CI tested and builds the image with the `source` and `revision` labels. It pushes `ghcr.io/<owner>/immunocare:sha-<commit>` using the workflow's own `GITHUB_TOKEN` (`packages: write` on this job only). It outputs the **digest** |
+| `staging` | Environment `staging`. Deploys the digest. *Placeholder until Module 5:* it only records which digest it would deploy |
+| `production` | Environment `production`, after `staging`. Stops with an error until the environment variable `APPROVAL_CONFIGURED=true` is set (see below), then deploys **the same digest**. *Placeholder until Module 5* |
+
+**When it runs.** Only after `ImmunoCare CI` finishes **successfully** on a **push** to `main` in **this** repository. It never runs for a pull request or a fork. A fork's pull request can't reach the package-write token, even from a branch named `main`.
+
+**No new actions.** The workflow uses `docker` on the runner and `actions/checkout` at the SHA the other workflows already pin, so Dependabot updates them together.
+
+**Concurrency is per environment, not per workflow.**
+- Staging deploys one at a time, and a newer one waits instead of interrupting a rollout.
+- Production keeps only the newest release waiting for approval, so an approver always promotes the latest digest.
+- A release waiting for production approval never blocks staging.
+
+**The approval interlock.** GitHub creates an environment *without* protection the first time a workflow names it. A forgotten setting would therefore deploy to production without review. The `production` job refuses to run until someone has set the required reviewers and then the environment variable `APPROVAL_CONFIGURED=true`. Until then, every release ends with a red production job, which is deliberate. The owner's steps are in [development-workflow.md](../operations/development-workflow.md) under "Repository settings".
+
+**`develop` removed (Q7).** `ci.yml` and `codeql.yml` no longer trigger on `develop`. Pull requests into `main` and `feature/**` still run CI.
+
+**Image visibility.** The repository is public, and GHCR may make the first package public too. Set it to private in the package settings after the first release. The image holds no secrets (configuration comes only from the environment), so a public image doesn't expose credentials, but private matches the rest of the design.
+
+**Checks.** No YAML linter is available on this machine. The workflow was reviewed by hand, and its first run on `main` validates it.
