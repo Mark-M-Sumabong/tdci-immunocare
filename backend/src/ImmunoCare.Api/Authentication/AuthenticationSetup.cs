@@ -1,4 +1,5 @@
 using System.Security.Cryptography.X509Certificates;
+using ImmunoCare.Infrastructure.Persistence;
 using System.Threading.RateLimiting;
 using ImmunoCare.Api.Authorization;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -62,6 +63,14 @@ public static class AuthenticationSetup
                     return Task.CompletedTask;
                 };
             });
+
+        // The session cookie's keys: in the database, shared by every instance (environments.md, G2). The API tests have
+        // no database; Development keeps them unencrypted in the local database.
+        var environment = builder.Environment;
+        var keysInDatabase = !environment.IsEnvironment("Testing");
+        var encryptKeys = keysInDatabase && !environment.IsDevelopment();
+        services.AddImmunoCareDataProtection(
+            keysInDatabase, encryptKeys ? LoadCertificate(settings.EncryptionCertificate, "EncryptionCertificate") : null);
 
         services.AddOpenIddict()
             .AddServer(options =>

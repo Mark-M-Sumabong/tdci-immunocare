@@ -7,7 +7,7 @@ How ImmunoCare's database is set up and updated outside a developer's machine. B
 | Account | Used by | Can |
 |---|---|---|
 | `immunocare_owner` (migration owner) | The deployment step `--migrate`, once per release | Everything on its own tables: create, change and drop them |
-| `immunocare_runtime` (runtime) | The running API, all the time | Read and write data; only append to and read the log tables; read the migration history. **No** schema changes, no `TRUNCATE`, no changing or deleting log entries |
+| `immunocare_runtime` (runtime) | The running API, all the time | Read and write data; only append to and read the log tables and the Data Protection key ring (`DataProtectionKeys`); read the migration history. **No** schema changes, no `TRUNCATE`, no changing or deleting log entries or keys |
 
 If the API is ever compromised, the attacker gets the runtime account. It can't drop tables, change the schema or wipe the audit trail.
 
@@ -34,6 +34,20 @@ GRANT CONNECT ON DATABASE immunocare TO immunocare_owner, immunocare_runtime;
 ```
 
 Then store the two connection strings in the environment's secret store, never in the repository or the image. Add `SSL Mode=Require` in every environment except a developer's machine.
+
+Also set the pool and timeouts in the runtime connection string. The Npgsql defaults (100 connections per instance, no keep-alive) don't suit a managed server:
+
+| Keyword | Value | Why |
+|---|---|---|
+| `Maximum Pool Size` | Server's `max_connections` minus 10, divided by the most instances that can run at once (including a rollout's overlap). Example: 50 → `Maximum Pool Size=10` for 4 instances | Instances never exhaust the server together |
+| `Timeout` | `15` (seconds to open a connection) | Fails fast while the server fails over |
+| `Command Timeout` | `30` | No request waits on a stuck query for longer than the load balancer does |
+| `Keepalive` | `30` | Managed servers and their gateways drop idle connections after a few minutes; keep-alives notice it first |
+| `Connection Idle Lifetime` | `120` | Gives idle connections back before the gateway closes them |
+
+Example: `Host=…;Database=immunocare;Username=immunocare_runtime;Password=…;SSL Mode=Require;Maximum Pool Size=10;Timeout=15;Command Timeout=30;Keepalive=30;Connection Idle Lifetime=120`.
+
+There's no automatic retry of failed database commands: see [environments.md](../architecture/environments.md) §8.
 
 | Setting | Given to | Value |
 |---|---|---|

@@ -29,7 +29,8 @@ public sealed partial class DatabaseStandardsTests(ApiFactory factory) : IClassF
     /// <summary>
     /// ImmunoCare's own business tables. Two deliberate kinds of exception, both still with PascalCase names:
     /// <list type="bullet">
-    /// <item>The OpenIddict tables (OAuth applications, authorizations, tokens, scopes): their design belongs to the library.</item>
+    /// <item>The library tables: OpenIddict's (OAuth applications, authorizations, tokens, scopes) and DataProtectionKeys
+    /// (the ASP.NET Core Data Protection key ring, environments.md G2). Their design belongs to the library.</item>
     /// <item>The log tables (AuditLogs, AccessLogs): append-only records of changes and access. A log has no changes
     /// of its own (no audit fields), uses 64-bit keys for volume, and may hold rows without a client.</item>
     /// </list>
@@ -37,17 +38,19 @@ public sealed partial class DatabaseStandardsTests(ApiFactory factory) : IClassF
     private IReadOnlyList<IEntityType> EntityTypes() => AllEntityTypes().Where(e => !IsExempt(e)).ToList();
 
     private static bool IsExempt(IEntityType entity) =>
-        entity.ClrType.Namespace?.StartsWith("OpenIddict", StringComparison.Ordinal) == true || IsLog(entity);
+        entity.ClrType.Namespace?.StartsWith("OpenIddict", StringComparison.Ordinal) == true
+        || entity.ClrType == typeof(Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey)
+        || IsLog(entity);
 
     private static bool IsLog(IEntityType entity) => entity.ClrType.Namespace == typeof(AuditLog).Namespace;
 
     [Fact]
-    public void OnlyTheOpenIddictAndLogTablesAreExempt()
+    public void OnlyTheLibraryAndLogTablesAreExempt()
     {
         var exempt = AllEntityTypes().Except(EntityTypes()).Select(e => e.GetTableName()).Order().ToList();
 
         Assert.Equal(
-            ["AccessLogs", "AuditLogs", "OpenIddictApplications", "OpenIddictAuthorizations", "OpenIddictScopes", "OpenIddictTokens"],
+            ["AccessLogs", "AuditLogs", "DataProtectionKeys", "OpenIddictApplications", "OpenIddictAuthorizations", "OpenIddictScopes", "OpenIddictTokens"],
             exempt);
     }
 

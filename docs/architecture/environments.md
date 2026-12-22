@@ -1,6 +1,6 @@
 # Development, staging and production environments
 
-Status: Module 0 (design) approved 2026-12-22 with every recommendation in section 5. **Module 1 built, awaiting review.**
+Status: Module 0 (design) approved 2026-12-22 with every recommendation in section 5. Module 1 done. **Module 2 built, awaiting review.**
 
 This design covers production-readiness items P1-7 (deployment stages) and P1-8 (separate environments and a secret store). It also covers the open part of P1-1 (`AllowedHosts` per environment). See [production-readiness-review.md](production-readiness-review.md).
 
@@ -22,7 +22,7 @@ This design covers production-readiness items P1-7 (deployment stages) and P1-8 
 | # | Gap | Why it matters | Fix |
 |---|---|---|---|
 | G1 | **Attachments are stored only on the local disk** (`Attachments:Storage:Provider` supports `LocalDisk` only) | A container's disk is lost on every restart or redeploy, and two instances can't see each other's files. Clinical documents would be lost | Add an object-storage provider (S3 or Azure Blob). This needs a new package, so it **needs your approval and the cloud choice** (Q1, Q4) |
-| G2 | **Data Protection keys aren't persisted.** The sign-in session cookie (`LoginSession`) is protected by keys kept in the container's memory or disk | Every redeploy signs everyone out. With two or more instances, a cookie made by one instance is rejected by the others | Persist the keys to the database (EF Core key store, a Microsoft package; needs approval) and protect them with the existing encryption certificate (Q5) |
+| G2 | **Data Protection keys aren't persisted.** The sign-in session cookie (`LoginSession`) is protected by keys kept in the container's memory or disk | A sign-in in progress fails when a redeploy happens between the password form and the authorization step, and, with two or more instances, whenever those two requests reach different instances. (Correction in Module 2: tokens already issued are unaffected, because OpenIddict protects them with the encryption certificate, not Data Protection.) | Persist the keys to the database (EF Core key store, a Microsoft package; needs approval) and protect them with the existing encryption certificate (Q5) |
 | G3 | No Staging or Production settings files | Non-secret settings such as `AllowedHosts`, the issuer and the redirect URIs exist only in documentation | Add `appsettings.Staging.json` and `appsettings.Production.json` with non-secret values only (D3) |
 | G4 | The image is built but never published | There is nothing to deploy, and nothing to promote from staging to production | Publish to a registry, tagged with the commit SHA (D5) |
 | G5 | No database pool, timeout or retry settings | Managed PostgreSQL drops idle connections and fails over. Without retries, a failover becomes a burst of 500 errors | Set them in the connection string per environment, and decide on an EF retry policy (D7) |
@@ -166,3 +166,33 @@ Modules 1, 2, 3 and 6 can be built now. Modules 4 and 5 wait for Q1.
   - the shipped files plus the platform's settings pass.
 - **Docs.** [configuration.md](../operations/configuration.md) gains the two rows, §1.4 (the files in the image), the staging note and the upgrade note.
 - **Unchanged.** Development settings, the tests' configuration, CI and API behaviour stay as they were. The only behaviour change is the new start-up refusal in Staging and Production.
+
+## 8. As built: Module 2 (multi-instance safety)
+
+**G2: the Data Protection key ring is in the database.**
+- `Microsoft.AspNetCore.DataProtection.EntityFrameworkCore` 10.0.16 (approved, Q5) was added to Infrastructure.
+- `ImmunoCareDbContext` implements `IDataProtectionKeyContext`.
+- The migration `20261222132353_DataProtectionKeys` adds one table, with no data change.
+- `DataProtectionSetup.AddImmunoCareDataProtection` is called from `AuthenticationSetup` and works as follows:
+  - the application name `ImmunoCare` is fixed;
+  - the keys are stored in the database, except in the API tests, which have no database;
+  - outside Development, the keys are encrypted with the token encryption certificate (`ProtectKeysWithCertificate`). The same certificate is named for decryption, because a Linux container has no certificate store.
+- `DataProtectionKeys` is **append-only** for the runtime account, like the log tables. The library never updates or deletes a key (a revocation is a new row), and the rule stops a compromised API from removing keys.
+- What the session cookie needs is kept: one instance starts a sign-in, another finishes it, and a redeploy doesn't interrupt it.
+
+**Certificate rotation.** The keys are encrypted with the current encryption certificate. After a rotation the old keys can't be read, so the library makes a new key. The only effect is that sign-ins in progress at that moment start again. Tokens already issued are not affected, because OpenIddict reads them with the certificates it is given. The runbook (Module 6) will describe the rotation.
+
+**G5: database settings, as configuration, not code.**
+- Pool size depends on the server's `max_connections` and the number of instances, which only the environment knows. [database-accounts.md](../operations/database-accounts.md) §2 gives the values (`Maximum Pool Size`, `Timeout=15`, `Command Timeout=30`, `Keepalive=30`, `Connection Idle Lifetime=120`) and how to size the pool.
+- **No EF retry strategy (D7 resolved).** `EnableRetryOnFailure` refuses transactions the code opens itself unless every one is wrapped in the execution strategy. The code opens 13 such transactions in the stores, plus the change-history interceptor's own. Replaying a write after an unclear failure could also record an action or an audit entry twice.
+  - The safe behaviour is to fail the request with the usual 500, which shows the trace id. The user retries, and Npgsql drops broken connections from the pool by itself.
+  - Revisit this only if failovers prove frequent (Q-E2-1).
+
+**Tests.**
+- `DataProtectionTests`, with the runtime account:
+  - two instances share a payload, and so does a third "next release" instance;
+  - outside Development the stored keys are encrypted;
+  - the runtime account can add a key but not change or delete one.
+- The API tests run with keys in memory, as before.
+
+**Development.** The API now reads `DataProtectionKeys` from the local database. **The dev database needs `--migrate`** before signing in, and the readiness check reports the missing migration until then. In Development the keys are stored unencrypted, in the developer's own database.

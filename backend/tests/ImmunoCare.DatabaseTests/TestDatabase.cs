@@ -118,7 +118,7 @@ public sealed class TestDatabase : IAsyncLifetime
     }
 
     /// <summary>The application's services on the given connection (owner or runtime), as the API wires them.</summary>
-    public static ServiceProvider Services(string connectionString)
+    public static ServiceProvider Services(string connectionString, Action<IServiceCollection>? configure = null)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -128,7 +128,9 @@ public sealed class TestDatabase : IAsyncLifetime
                 ["Attachments:Storage:Provider"] = "InMemory",
             })
             .Build();
-        return new ServiceCollection().AddLogging().AddInfrastructure(configuration).BuildServiceProvider();
+        var services = new ServiceCollection().AddLogging().AddInfrastructure(configuration);
+        configure?.Invoke(services);
+        return services.BuildServiceProvider();
     }
 
     /// <summary>A scope acting for a client (and user), like one API request.</summary>

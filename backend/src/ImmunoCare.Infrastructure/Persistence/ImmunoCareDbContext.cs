@@ -10,6 +10,7 @@ using ImmunoCare.Domain.Medical;
 using ImmunoCare.Domain.Messaging;
 using ImmunoCare.Domain.Readiness;
 using ImmunoCare.Domain.Users;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace ImmunoCare.Infrastructure.Persistence;
@@ -20,11 +21,15 @@ namespace ImmunoCare.Infrastructure.Persistence;
 /// Naming follows the shared standard: quoted PascalCase tables and columns, integer keys.
 /// Every client-owned entity is filtered to <see cref="ICurrentClient"/> (none when unset).
 /// The OpenIddict tables (OAuth applications, authorizations, tokens, scopes) are added by
-/// <c>UseOpenIddict</c> and follow the library's own design.
+/// <c>UseOpenIddict</c> and follow the library's own design, as does <c>DataProtectionKeys</c>
+/// (the ASP.NET Core Data Protection key ring, shared by every instance: environments.md, G2).
 /// </summary>
 public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> options, ICurrentClient currentClient)
-    : DbContext(options)
+    : DbContext(options), IDataProtectionKeyContext
 {
+    /// <summary>The Data Protection key ring; written only by the Data Protection library, append-only for the runtime account.</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+
     public DbSet<Client> Clients => Set<Client>();
 
     public DbSet<ClientHoliday> ClientHolidays => Set<ClientHoliday>();
