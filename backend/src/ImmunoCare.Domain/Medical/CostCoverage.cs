@@ -71,10 +71,8 @@ public sealed class ClinicPriceListItem : AuditableEntity, IClientOwned
 }
 
 /// <summary>An inclusion a bundle covers (inclusions have no code, so by id).</summary>
-public sealed class ClinicPriceListItemInclusion : IClientOwned
+public sealed class ClinicPriceListItemInclusion : AuditableEntity, IClientOwned
 {
-    public int Id { get; set; }
-
     public int ClientId { get; set; }
 
     public int PriceListItemId { get; set; }
@@ -159,10 +157,8 @@ public sealed class MedicalRequestCostEstimate : AuditableEntity, IClientOwned
 }
 
 /// <summary>One row of an estimate: a priced item with its split (C4).</summary>
-public sealed class MedicalRequestCostEstimateItem : IClientOwned
+public sealed class MedicalRequestCostEstimateItem : AuditableEntity, IClientOwned
 {
-    public int Id { get; set; }
-
     public int ClientId { get; set; }
 
     public int EstimateId { get; set; }

@@ -129,6 +129,9 @@ internal sealed class SubmissionSession(
 
         // The change history (the request's update, the history and outbox inserts) is written in this same save.
         await db.SaveChangesAsync(cancellationToken);
+
+        // The first cost estimate (Cost & Coverage tab, C2). If it can't be written, nothing is committed.
+        await CostEstimates.WriteOnSubmitAsync(db, request, details.SubmittedAt, details.SubmittedBy, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         committed = true;
         return request.Version;

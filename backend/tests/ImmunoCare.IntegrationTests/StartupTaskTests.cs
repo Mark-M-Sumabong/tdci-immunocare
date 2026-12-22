@@ -21,7 +21,7 @@ public sealed class StartupTaskTests(ApiFactory factory) : IClassFixture<ApiFact
         var names = factory.Services.GetServices<IStartupTask>().Select(task => task.Name);
 
         // Roles first: sign-in needs them. The backfill last: it only fills report rows.
-        Assert.Equal(["standard roles", "OIDC client registration", "standard lookups", "SLA outcome backfill"], names);
+        Assert.Equal(["standard roles", "OIDC client registration", "standard lookups", "SLA outcome backfill", "Cost estimate backfill"], names);
     }
 
     [Fact]

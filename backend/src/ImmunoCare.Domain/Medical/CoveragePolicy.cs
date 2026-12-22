@@ -22,6 +22,30 @@ public sealed class CoveragePolicy : AuditableEntity, IClientOwned
 
     public bool IsActive { get; set; } = true;
 
+    public const int NameMaxLength = 200;
+
+    /// <summary>
+    /// The policy's name, e.g. "Company Medical (PEME)" (medical-request-cost-tab.md, C3). Rows from before the Cost
+    /// &amp; Coverage tab were named after their type by the migration (<see cref="DefaultName"/>).
+    /// </summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>1, 2, …: a change is a new row with the next version, and the old row is deactivated.</summary>
+    public int Version { get; set; } = 1;
+
+    /// <summary>The most the company pays per request; null for no limit. Never floating point.</summary>
+    public decimal? LimitPerRequest { get; set; }
+
+    public string Currency { get; set; } = Currencies.Php;
+
+    /// <summary>The name given to a policy that has none: its type in words.</summary>
+    public static string DefaultName(CoverageType type) => type switch
+    {
+        CoverageType.CompanyCovered => "Company Covered",
+        CoverageType.PartiallyCovered => "Partially Covered",
+        _ => "Self Pay",
+    };
+
     /// <summary>The policy that applies to a purpose: the purpose's own active policy, else the client's default, else none.</summary>
     public static CoveragePolicy? Resolve(IEnumerable<CoveragePolicy> clientPolicies, int purposeId)
     {

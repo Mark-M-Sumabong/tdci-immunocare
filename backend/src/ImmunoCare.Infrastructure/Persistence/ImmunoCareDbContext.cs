@@ -134,6 +134,17 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
     /// <summary>Each client's SLA performance settings (SLA tab, S12).</summary>
     public DbSet<ClientSlaSettings> ClientSlaSettings => Set<ClientSlaSettings>();
 
+    // The Cost & Coverage tab (medical-request-cost-tab.md).
+    public DbSet<ClinicPriceListItem> ClinicPriceListItems => Set<ClinicPriceListItem>();
+
+    public DbSet<ClinicPriceListItemInclusion> ClinicPriceListItemInclusions => Set<ClinicPriceListItemInclusion>();
+
+    public DbSet<MedicalRequestCostEstimate> MedicalRequestCostEstimates => Set<MedicalRequestCostEstimate>();
+
+    public DbSet<MedicalRequestCostEstimateItem> MedicalRequestCostEstimateItems => Set<MedicalRequestCostEstimateItem>();
+
+    public DbSet<ClientCostBenchmark> ClientCostBenchmarks => Set<ClientCostBenchmark>();
+
     /// <summary>Each edit of a request's details while it waits for approval (E5), append-only.</summary>
     public DbSet<MedicalRequestDetailEdit> MedicalRequestDetailEdits => Set<MedicalRequestDetailEdit>();
 

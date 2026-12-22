@@ -24,7 +24,8 @@ internal sealed class DemoDataSeeder(
     ChangeHistoryScope changeHistory,
     IStandardLookupSync standardLookups,
     IStandardServiceCoverageSync standardServiceCoverage,
-    IDemoClinicSeeder demoClinics) : IDemoDataSeeder
+    IDemoClinicSeeder demoClinics,
+    IDemoCostSeeder demoCosts) : IDemoDataSeeder
 {
     private const int RandomSeed = 20260625;
 
@@ -227,7 +228,12 @@ internal sealed class DemoDataSeeder(
         db.CrewDeployments.AddRange(deployments);
         // The demo client's coverage policy (fictional): company covered by default. The empty client has none,
         // like a real client whose policy hasn't been decided (docs/architecture/medical-request-draft.md, 11.10).
-        db.CoveragePolicies.Add(new CoveragePolicy { ClientId = demo.Id, CoverageType = CoverageType.CompanyCovered });
+        db.CoveragePolicies.Add(new CoveragePolicy
+        {
+            ClientId = demo.Id,
+            CoverageType = CoverageType.CompanyCovered,
+            Name = CoveragePolicy.DefaultName(CoverageType.CompanyCovered),
+        });
         // Both demo clients work on Manila time: the 2026 Philippine regular holidays (medical-request-detail.md, decision 2).
         var holidays = new[] { demo.Id, empty.Id }
             .SelectMany(clientId => PhilippineHolidays2026.Select(h => new ClientHoliday { ClientId = clientId, Date = h.Date, Name = h.Name }))
@@ -239,6 +245,10 @@ internal sealed class DemoDataSeeder(
         // Step 3's sample clinics: contact details, hours, services, accreditations and closures.
         db.ChangeTracker.AutoDetectChangesEnabled = true;
         await demoClinics.SeedAsync(cancellationToken);
+
+        // The Cost & Coverage tab's PEME policy, prices and benchmark (for business review). The start-up backfill
+        // prices the demo requests from them.
+        await demoCosts.SeedAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return new DemoSeedResult(true, new Dictionary<string, int>
@@ -253,7 +263,7 @@ internal sealed class DemoDataSeeder(
             ["ReadinessSnapshots"] = snapshots.Count,
             ["Vessels"] = vessels.Count,
             ["CrewDeployments"] = deployments.Count,
-            ["CoveragePolicies"] = 1,
+            ["CoveragePolicies"] = 2,
             ["ClientHolidays"] = holidays.Count,
         });
     }

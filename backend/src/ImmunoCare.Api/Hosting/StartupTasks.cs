@@ -120,7 +120,7 @@ internal static class StartupTasks
 {
     /// <summary>
     /// The start-up tasks, in the order they run. Roles first, because sign-in needs them; then the frontend's OIDC
-    /// client; then the standard lookups; then the SLA backfill, which only fills report rows.
+    /// client; then the standard lookups; then the SLA and cost backfills, which only fill rows the tabs read.
     /// </summary>
     public static IServiceCollection AddImmunoCareStartupTasks(this IServiceCollection services)
     {
@@ -128,6 +128,7 @@ internal static class StartupTasks
         services.AddSingleton<IStartupTask, SpaClientRegistration>();
         services.AddSingleton<IStartupTask, StandardLookupRegistration>();
         services.AddSingleton<IStartupTask, SlaOutcomeBackfillRegistration>();
+        services.AddSingleton<IStartupTask, CostEstimateBackfillRegistration>();
 
         services.AddSingleton<StartupTaskStatus>();
         services.AddHostedService<StartupTaskRunner>();

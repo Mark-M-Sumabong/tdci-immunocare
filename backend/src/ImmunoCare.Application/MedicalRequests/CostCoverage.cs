@@ -189,6 +189,27 @@ public static class CostEstimateBuilder
     }
 }
 
+/// <summary>Checks on a clinic's price list (C1), made wherever prices are written.</summary>
+public static class ClinicPriceLists
+{
+    /// <summary>
+    /// The item codes of a clinic whose versions overlap in time or repeat a version number. The database has no
+    /// exclusion constraint for this (it would need the btree_gist extension, as for clinic slots), so writers check.
+    /// </summary>
+    public static IReadOnlyList<string> Conflicts(IEnumerable<ClinicPriceListItem> items) =>
+    [
+        .. items.GroupBy(i => (i.ClinicId, i.ItemCode))
+            .Where(g =>
+            {
+                var versions = g.OrderBy(i => i.EffectiveFrom).ToList();
+                return versions.Select(i => i.Version).Distinct().Count() != versions.Count
+                    || versions.Zip(versions.Skip(1)).Any(pair => pair.First.EffectiveTo is not { } end || end > pair.Second.EffectiveFrom);
+            })
+            .Select(g => g.Key.ItemCode)
+            .Order(StringComparer.Ordinal),
+    ];
+}
+
 /// <summary>What an estimate snapshot is taken from.</summary>
 /// <param name="PricedOn">The date whose prices apply, on the client's calendar.</param>
 public sealed record CostEstimateInput(
@@ -215,13 +236,13 @@ public static class CostEstimateSnapshots
     public static MedicalRequestCostEstimate OnSubmit(CostEstimateInput input, MedicalRequestCostEstimate? current)
     {
         RefuseIfFrozen(current);
-        return Take(CostEstimateReason.Submitted, input, current, freeze: false);
+        return Take(CostEstimateReason.Submitted, input, current, frozenAt: null);
     }
 
     public static MedicalRequestCostEstimate OnApprove(CostEstimateInput input, MedicalRequestCostEstimate? current)
     {
         RefuseIfFrozen(current);
-        return Take(CostEstimateReason.Approved, input, current, freeze: true);
+        return Take(CostEstimateReason.Approved, input, current, frozenAt: input.At);
     }
 
     /// <summary>
@@ -242,12 +263,15 @@ public static class CostEstimateSnapshots
             CoverageOverriddenFromPolicy = current.CoverageOverriddenFromPolicy,
             Policy = new CostPolicyTerms(current.CoveragePolicyId, current.PolicyName, current.PolicyVersion, current.LimitPerRequest),
         };
-        return Take(CostEstimateReason.ClinicChanged, approved, current, freeze: current.FrozenAt is not null);
+        return Take(CostEstimateReason.ClinicChanged, approved, current, frozenAt: current.FrozenAt is null ? null : input.At);
     }
 
-    /// <summary>The start-up backfill's snapshot for a request from before this feature (Q8); frozen when it was approved.</summary>
-    public static MedicalRequestCostEstimate Backfilled(CostEstimateInput input, bool approved) =>
-        Take(CostEstimateReason.Backfilled, input, null, freeze: approved);
+    /// <summary>
+    /// The start-up backfill's snapshot for a request from before this feature (Q8): taken "at" its approval, or its
+    /// submission when it wasn't approved, and frozen at the approval. Its row's own creation time says when it was written.
+    /// </summary>
+    public static MedicalRequestCostEstimate Backfilled(CostEstimateInput input, DateTimeOffset? approvedAt) =>
+        Take(CostEstimateReason.Backfilled, input, null, frozenAt: approvedAt);
 
     private static void RefuseIfFrozen(MedicalRequestCostEstimate? current)
     {
@@ -257,7 +281,7 @@ public static class CostEstimateSnapshots
         }
     }
 
-    private static MedicalRequestCostEstimate Take(CostEstimateReason reason, CostEstimateInput input, MedicalRequestCostEstimate? current, bool freeze)
+    private static MedicalRequestCostEstimate Take(CostEstimateReason reason, CostEstimateInput input, MedicalRequestCostEstimate? current, DateTimeOffset? frozenAt)
     {
         var split = CostSplitCalculator.Split(
             [.. input.Lines.Lines.Select(l => l.Price)], input.CoverageType, input.CompanySharePercent, input.Policy.LimitPerRequest);
@@ -284,7 +308,7 @@ public static class CostEstimateSnapshots
             CompanyTotal = split.CompanyTotal,
             CrewTotal = split.CrewTotal,
             UnpricedCount = input.Lines.UnpricedCount,
-            FrozenAt = freeze ? input.At : null,
+            FrozenAt = frozenAt,
             IsCurrent = true,
             Items = [.. input.Lines.Lines.Select((line, i) => new MedicalRequestCostEstimateItem
             {
@@ -572,4 +596,17 @@ public static class CostTabBuilder
             new("settlement", later, null),
         ]);
     }
+}
+
+/// <param name="Added">Snapshots written.</param>
+/// <param name="WithoutPackage">Requests with nothing to price (no package): they keep the tab's empty state.</param>
+public sealed record CostBackfillResult(int Added, int WithoutPackage);
+
+/// <summary>
+/// Gives every submitted request with a package and no estimate its snapshot (Q8), with the same reads and calculation
+/// as the actions. Only adds what is missing, so running it again changes nothing.
+/// </summary>
+public interface ICostEstimateBackfill
+{
+    Task<CostBackfillResult> RunAsync(CancellationToken cancellationToken);
 }

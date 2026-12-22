@@ -97,6 +97,7 @@ public static class DependencyInjection
         services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
         services.AddScoped<IDemoDataSeeder, DemoDataSeeder>();
         services.AddScoped<IDemoClinicSeeder, DemoClinicSeeder>();
+        services.AddScoped<IDemoCostSeeder, DemoCostSeeder>();
         services.AddScoped<ClientCalendars>();
         services.AddScoped<IDashboardQueries, DashboardQueries>();
 
@@ -187,6 +188,7 @@ public static class DependencyInjection
         services.AddScoped<IProcessTrackingStore, ProcessTrackingStore>();
         services.AddScoped<ISlaPerformanceStore, SlaPerformanceStore>();
         services.AddScoped<ISlaOutcomeBackfill, SlaOutcomeBackfill>();
+        services.AddScoped<ICostEstimateBackfill, CostEstimateBackfill>();
 
         return services;
     }

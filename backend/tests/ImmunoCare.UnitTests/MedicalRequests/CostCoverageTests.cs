@@ -254,6 +254,28 @@ public sealed class CostCoverageTests
     }
 
     [Fact]
+    public void ABackfill_IsFrozenAtTheApproval_NotWhenItRuns()
+    {
+        var approved = CostEstimateSnapshots.Backfilled(Input(prices: [800m]), ApprovedAt);
+        var pending = CostEstimateSnapshots.Backfilled(Input(prices: [800m]), null);
+
+        Assert.Equal((CostEstimateReason.Backfilled, 1, ApprovedAt), (approved.Reason, approved.Sequence, approved.FrozenAt!.Value));
+        Assert.Null(pending.FrozenAt);
+        Assert.Throws<InvalidOperationException>(() => CostEstimateSnapshots.OnApprove(Input(prices: [1m]), approved));
+        Assert.Equal(CostEstimateReason.Approved, CostEstimateSnapshots.OnApprove(Input(prices: [1m]), pending).Reason);
+    }
+
+    [Fact]
+    public void APriceListsVersions_MayNotOverlap_OrRepeatANumber()
+    {
+        Assert.Empty(ClinicPriceLists.Conflicts([Item(1, "PE", 500m, 1, new(2026, 1, 1), to: Day, version: 1), Item(2, "PE", 650m, 1, Day, version: 2)]));
+        Assert.Equal(["PE"], ClinicPriceLists.Conflicts([Item(1, "PE", 500m, 1, new(2026, 1, 1), to: Day.AddDays(1)), Item(2, "PE", 650m, 1, Day, version: 2)]));
+        Assert.Equal(["PE"], ClinicPriceLists.Conflicts([Item(1, "PE", 500m, 1, new(2026, 1, 1)), Item(2, "PE", 650m, 1, Day, version: 2)]));
+        Assert.Equal(["PE"], ClinicPriceLists.Conflicts([Item(1, "PE", 500m, 1, new(2026, 1, 1), to: Day), Item(2, "PE", 650m, 1, Day)]));
+        Assert.Empty(ClinicPriceLists.Conflicts([Item(1, "PE", 500m, 1, Day), Item(2, "XRAY", 650m, 2, Day)]));
+    }
+
+    [Fact]
     public void NoClinic_IsIncomplete()
     {
         var estimate = CostEstimateSnapshots.OnSubmit(Input(clinic: null) with { Lines = CostEstimateLines.Empty }, null);

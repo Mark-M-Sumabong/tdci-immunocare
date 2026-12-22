@@ -810,6 +810,61 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ImmunoCare.Domain.Medical.ClientCostBenchmark", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .HasDefaultValue("PHP")
+                        .IsFixedLength();
+
+                    b.Property<decimal>("MaxAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("MinAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PurposeId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId", "PurposeId")
+                        .IsUnique();
+
+                    b.ToTable("ClientCostBenchmarks", t =>
+                        {
+                            t.HasCheckConstraint("CK_ClientCostBenchmarks_Currency", "\"Currency\" ~ '^[A-Z]{3}$'");
+
+                            t.HasCheckConstraint("CK_ClientCostBenchmarks_Range", "\"MinAmount\" >= 0 AND \"MaxAmount\" >= \"MinAmount\"");
+                        });
+                });
+
             modelBuilder.Entity("ImmunoCare.Domain.Medical.ClientSlaSettings", b =>
                 {
                     b.Property<int>("Id")
@@ -859,6 +914,146 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ImmunoCare.Domain.Medical.ClinicPriceListItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ClinicId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .HasDefaultValue("PHP")
+                        .IsFixedLength();
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("EffectiveTo")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("InclusionId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ItemCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("ItemName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PackageId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId", "InclusionId");
+
+                    b.HasIndex("ClientId", "PackageId");
+
+                    b.HasIndex("ClientId", "ClinicId", "ItemCode")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ClinicPriceListItems_OpenVersion")
+                        .HasFilter("\"EffectiveTo\" IS NULL");
+
+                    b.HasIndex("ClientId", "ClinicId", "PackageId");
+
+                    b.HasIndex("ClientId", "ClinicId", "ItemCode", "Version")
+                        .IsUnique();
+
+                    b.ToTable("ClinicPriceListItems", t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicPriceListItems_Currency", "\"Currency\" ~ '^[A-Z]{3}$'");
+
+                            t.HasCheckConstraint("CK_ClinicPriceListItems_Dates", "\"EffectiveTo\" IS NULL OR \"EffectiveTo\" > \"EffectiveFrom\"");
+
+                            t.HasCheckConstraint("CK_ClinicPriceListItems_Kind", "(\"Kind\" = 'Inclusion') = (\"InclusionId\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_ClinicPriceListItems_Price", "\"Price\" >= 0");
+
+                            t.HasCheckConstraint("CK_ClinicPriceListItems_Version", "\"Version\" >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("ImmunoCare.Domain.Medical.ClinicPriceListItemInclusion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("InclusionId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PriceListItemId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId", "InclusionId");
+
+                    b.HasIndex("ClientId", "PriceListItemId", "InclusionId")
+                        .IsUnique();
+
+                    b.ToTable("ClinicPriceListItemInclusions");
+                });
+
             modelBuilder.Entity("ImmunoCare.Domain.Medical.CoveragePolicy", b =>
                 {
                     b.Property<int>("Id")
@@ -884,8 +1079,20 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.Property<int?>("CreatedBy")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .HasDefaultValue("PHP")
+                        .IsFixedLength();
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
+
+                    b.Property<decimal?>("LimitPerRequest")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
 
                     b.Property<DateTimeOffset?>("ModifiedAt")
                         .HasColumnType("timestamp with time zone");
@@ -893,8 +1100,18 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.Property<int?>("ModifiedBy")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<int?>("PurposeId")
                         .HasColumnType("integer");
+
+                    b.Property<int>("Version")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
 
                     b.HasKey("Id");
 
@@ -911,6 +1128,14 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.ToTable("CoveragePolicies", t =>
                         {
                             t.HasCheckConstraint("CK_CoveragePolicies_CompanySharePercent", "(\"CoverageType\" = 'PartiallyCovered') = (\"CompanySharePercent\" IS NOT NULL) AND (\"CompanySharePercent\" IS NULL OR \"CompanySharePercent\" BETWEEN 1 AND 99)");
+
+                            t.HasCheckConstraint("CK_CoveragePolicies_Currency", "\"Currency\" ~ '^[A-Z]{3}$'");
+
+                            t.HasCheckConstraint("CK_CoveragePolicies_Limit", "\"LimitPerRequest\" IS NULL OR \"LimitPerRequest\" >= 0");
+
+                            t.HasCheckConstraint("CK_CoveragePolicies_Name", "length(btrim(\"Name\")) > 0");
+
+                            t.HasCheckConstraint("CK_CoveragePolicies_Version", "\"Version\" >= 1");
                         });
                 });
 
@@ -1873,6 +2098,222 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_MedicalRequestAttachments_SizeBytes", "\"SizeBytes\" BETWEEN 1 AND 10485760");
 
                             t.HasCheckConstraint("CK_MedicalRequestAttachments_Stage", "\"Stage\" IN ('request-creation', 'clinic-scheduling', 'medical-examination', 'results-clearance')");
+                        });
+                });
+
+            modelBuilder.Entity("ImmunoCare.Domain.Medical.MedicalRequestCostEstimate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ClinicId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ClinicName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int?>("CompanySharePercent")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("CompanyTotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<bool>("CoverageOverriddenFromPolicy")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("CoveragePolicyId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("CoverageType")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("CrewTotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .HasDefaultValue("PHP")
+                        .IsFixedLength();
+
+                    b.Property<DateTimeOffset?>("FrozenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsCurrent")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal?>("LimitPerRequest")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("MedicalRequestId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("PackageId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PolicyName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int?>("PolicyVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("PricedOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("TakenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("TakenBy")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("UnpricedCount")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId", "ClinicId");
+
+                    b.HasIndex("ClientId", "CoveragePolicyId");
+
+                    b.HasIndex("ClientId", "MedicalRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_MedicalRequestCostEstimates_Current")
+                        .HasFilter("\"IsCurrent\"");
+
+                    b.HasIndex("ClientId", "PackageId");
+
+                    b.HasIndex("ClientId", "MedicalRequestId", "Sequence")
+                        .IsUnique();
+
+                    b.ToTable("MedicalRequestCostEstimates", t =>
+                        {
+                            t.HasCheckConstraint("CK_MedicalRequestCostEstimates_CompanySharePercent", "(\"CoverageType\" IS NOT DISTINCT FROM 'PartiallyCovered') = (\"CompanySharePercent\" IS NOT NULL) AND (\"CompanySharePercent\" IS NULL OR \"CompanySharePercent\" BETWEEN 1 AND 99)");
+
+                            t.HasCheckConstraint("CK_MedicalRequestCostEstimates_Currency", "\"Currency\" ~ '^[A-Z]{3}$'");
+
+                            t.HasCheckConstraint("CK_MedicalRequestCostEstimates_Limit", "\"LimitPerRequest\" IS NULL OR \"LimitPerRequest\" >= 0");
+
+                            t.HasCheckConstraint("CK_MedicalRequestCostEstimates_Sequence", "\"Sequence\" >= 1");
+
+                            t.HasCheckConstraint("CK_MedicalRequestCostEstimates_Totals", "\"CompanyTotal\" >= 0 AND \"CrewTotal\" >= 0 AND \"Total\" = \"CompanyTotal\" + \"CrewTotal\"");
+
+                            t.HasCheckConstraint("CK_MedicalRequestCostEstimates_Unpriced", "\"UnpricedCount\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("ImmunoCare.Domain.Medical.MedicalRequestCostEstimateItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("CompanyAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("CrewAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("EstimateId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsConditional")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ItemCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("ItemName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int?>("PriceListItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("PriceListVersion")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId", "EstimateId", "Position")
+                        .IsUnique();
+
+                    b.ToTable("MedicalRequestCostEstimateItems", t =>
+                        {
+                            t.HasCheckConstraint("CK_MedicalRequestCostEstimateItems_Position", "\"Position\" >= 1");
+
+                            t.HasCheckConstraint("CK_MedicalRequestCostEstimateItems_Split", "\"CompanyAmount\" >= 0 AND \"CrewAmount\" >= 0 AND \"Price\" = \"CompanyAmount\" + \"CrewAmount\"");
                         });
                 });
 
@@ -4122,11 +4563,79 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("ImmunoCare.Domain.Medical.ClientCostBenchmark", b =>
+                {
+                    b.HasOne("ImmunoCare.Domain.Clients.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ImmunoCare.Domain.Medical.MedicalRequestPurpose", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "PurposeId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ImmunoCare.Domain.Medical.ClientSlaSettings", b =>
                 {
                     b.HasOne("ImmunoCare.Domain.Clients.Client", null)
                         .WithMany()
                         .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ImmunoCare.Domain.Medical.ClinicPriceListItem", b =>
+                {
+                    b.HasOne("ImmunoCare.Domain.Clients.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ImmunoCare.Domain.Clinics.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "ClinicId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ImmunoCare.Domain.Medical.MedicalPackageInclusion", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "InclusionId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ImmunoCare.Domain.Medical.MedicalPackage", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "PackageId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ImmunoCare.Domain.Medical.ClinicPriceListItemInclusion", b =>
+                {
+                    b.HasOne("ImmunoCare.Domain.Clients.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ImmunoCare.Domain.Medical.MedicalPackageInclusion", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "InclusionId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ImmunoCare.Domain.Medical.ClinicPriceListItem", null)
+                        .WithMany("CoveredInclusions")
+                        .HasForeignKey("ClientId", "PriceListItemId")
+                        .HasPrincipalKey("ClientId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -4404,6 +4913,56 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.Navigation("DocumentType");
 
                     b.Navigation("MedicalRequest");
+                });
+
+            modelBuilder.Entity("ImmunoCare.Domain.Medical.MedicalRequestCostEstimate", b =>
+                {
+                    b.HasOne("ImmunoCare.Domain.Clients.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ImmunoCare.Domain.Clinics.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "ClinicId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ImmunoCare.Domain.Medical.CoveragePolicy", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "CoveragePolicyId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ImmunoCare.Domain.Medical.MedicalRequest", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "MedicalRequestId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ImmunoCare.Domain.Medical.MedicalPackage", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "PackageId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("ImmunoCare.Domain.Medical.MedicalRequestCostEstimateItem", b =>
+                {
+                    b.HasOne("ImmunoCare.Domain.Clients.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ImmunoCare.Domain.Medical.MedicalRequestCostEstimate", null)
+                        .WithMany("Items")
+                        .HasForeignKey("ClientId", "EstimateId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ImmunoCare.Domain.Medical.MedicalRequestDetailEdit", b =>
@@ -4953,6 +5512,11 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.Navigation("ServiceTypes");
                 });
 
+            modelBuilder.Entity("ImmunoCare.Domain.Medical.ClinicPriceListItem", b =>
+                {
+                    b.Navigation("CoveredInclusions");
+                });
+
             modelBuilder.Entity("ImmunoCare.Domain.Medical.MedicalPackage", b =>
                 {
                     b.Navigation("Inclusions");
@@ -4977,6 +5541,11 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.Navigation("Services");
 
                     b.Navigation("StatusHistory");
+                });
+
+            modelBuilder.Entity("ImmunoCare.Domain.Medical.MedicalRequestCostEstimate", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("ImmunoCare.Domain.Medical.ProcessDefinition", b =>

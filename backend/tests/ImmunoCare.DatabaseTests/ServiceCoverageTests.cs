@@ -101,7 +101,7 @@ public sealed class ServiceCoverageTests(TestDatabase database) : IAsyncLifetime
     }
 
     [DatabaseFact]
-    public async Task OnlyTheDemoClient_HasACoveragePolicy()
+    public async Task OnlyTheDemoClient_HasCoveragePolicies()
     {
         Assert.Equal(1L, await database.ScalarAsync<long>(
             $"""SELECT count(*) FROM "CoveragePolicies" WHERE "ClientId" = {database.DemoClientId} AND "PurposeId" IS NULL AND "CoverageType" = 'CompanyCovered'"""));
@@ -109,9 +109,15 @@ public sealed class ServiceCoverageTests(TestDatabase database) : IAsyncLifetime
 
         await using var scope = Demo();
         var lookups = scope.ServiceProvider.GetRequiredService<IServiceCoverageLookups>();
-        var coverage = await lookups.GetCoverageDefaultAsync(crewMemberId, pemePurposeId, CancellationToken.None);
-        Assert.Equal(CoverageType.CompanyCovered, coverage!.CoverageType);
-        Assert.Equal("client", coverage.Source);
+
+        // PEME has its own policy since the Cost & Coverage seed (medical-request-cost-tab.md, E2): the same type, from
+        // the purpose. Every other purpose still takes the client default.
+        var peme = await lookups.GetCoverageDefaultAsync(crewMemberId, pemePurposeId, CancellationToken.None);
+        Assert.Equal((CoverageType.CompanyCovered, "purpose"), (peme!.CoverageType, peme.Source));
+        var otherPurpose = await database.ScalarAsync<int>(
+            $"""SELECT min("Id") FROM "MedicalRequestPurposes" WHERE "ClientId" = {database.DemoClientId} AND "Id" <> {pemePurposeId}""");
+        var other = await lookups.GetCoverageDefaultAsync(crewMemberId, otherPurpose, CancellationToken.None);
+        Assert.Equal((CoverageType.CompanyCovered, "client"), (other!.CoverageType, other.Source));
     }
 
     [DatabaseFact]

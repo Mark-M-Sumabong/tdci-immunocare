@@ -104,10 +104,15 @@ internal sealed class RequestDecisionSession(
         // The change history (the request's update, the history and outbox inserts) is written in this same save.
         await db.SaveChangesAsync(cancellationToken);
 
-        // A rejection ends the request: its SLA outcome (SLA tab, C1). If it can't be written, nothing is committed.
+        // A rejection ends the request: its SLA outcome (SLA tab, C1). An approval re-prices the cost estimate and
+        // freezes it (Cost & Coverage tab, C2). If either can't be written, nothing is committed.
         if (details.Decision == RequestDecision.Reject)
         {
             await SlaOutcomes.WriteAsync(db, request, details.DecidedAt, cancellationToken);
+        }
+        else
+        {
+            await CostEstimates.WriteOnApproveAsync(db, request, details.DecidedAt, details.DecidedBy, cancellationToken);
         }
 
         await transaction.CommitAsync(cancellationToken);

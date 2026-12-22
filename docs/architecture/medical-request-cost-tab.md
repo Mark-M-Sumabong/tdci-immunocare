@@ -1,6 +1,6 @@
 # Medical Request: the Cost & Coverage tab
 
-**Status:** Module 0 approved 2026-12-21 with the recommended answers to Q1–Q8 and E1–E4. Module 1 (domain, calculations, `medical-requests.view-cost` and the tab gating) built 2026-12-21; nothing is stored or served yet (Module 2 adds the tables, Module 3 the endpoint). The contract summary is in section 17 of [medical-request-detail.md](medical-request-detail.md).
+**Status:** Module 0 approved 2026-12-21 with the recommended answers to Q1–Q8 and E1–E4. Module 1 (domain, calculations, `medical-requests.view-cost` and the tab gating) built 2026-12-21. Module 2 (tables, policy columns, snapshot writes, backfill, demo seed) built 2026-12-22; nothing is served yet (Module 3 adds the endpoint). See section 6 for what Module 2 decided. The contract summary is in section 17 of [medical-request-detail.md](medical-request-detail.md).
 
 The tab shows a request's estimated cost, its company coverage and crew share, the coverage policy and its limit, a cost breakdown and distribution, the cost approval and settlement steps, and rule-based insights. Part A (Modules 1–5) covers estimates and coverage. Part B (Modules 6–8: actual cost and settlement) is designed here but built only when approved after Part A.
 
@@ -49,7 +49,7 @@ Extra items added at billing are Part B only (C10).
 - `Price` `numeric(18,2)` and `Currency` (`PHP`);
 - `EffectiveFrom` and `EffectiveTo` (dates on the client's calendar, `EffectiveTo` exclusive and nullable), and `Version` (1, 2, … per clinic and item code).
 
-A bundle lists the inclusions it covers in **`ClinicPriceListItemInclusions`**, which references the inclusion ids (inclusions have no code). Versions of one item code never overlap (a check in the store, and a database exclusion constraint). A price change is a new version from a date, and old versions are never edited.
+A bundle lists the inclusions it covers in **`ClinicPriceListItemInclusions`**, which references the inclusion ids (inclusions have no code). Versions of one item code never overlap: the writers check (`ClinicPriceLists.Conflicts`), and the database refuses a repeated version number and a second open version (`EffectiveTo` null). There is no exclusion constraint: it would need the `btree_gist` extension, which the project already declined for clinic slots (Module 2). A price change is a new version from a date, and old versions are never edited.
 
 **Which version applies:** the version whose range contains the snapshot's date, on the client's calendar.
 
@@ -262,3 +262,32 @@ No other tab changes, for any status.
 | 4 | Frontend building blocks (C12) |
 | 5 | The tab (estimates). **Then stop for the Part B decision** |
 | 6–8 | Part B, only when approved |
+
+## 6. Module 2: what was built (2026-12-22)
+
+**Migration `CostCoverage`** (additive only; the idempotent script was generated and reviewed):
+- `CoveragePolicies` gets `Name`, `Version` (default 1), `LimitPerRequest` `numeric(18,2)` (null: no limit) and `Currency` `char(3)` (default `PHP`). Existing rows are named after their type ("Company Covered") before the name check is added, so nothing changes for them (E4).
+- New tables: `ClinicPriceListItems`, `ClinicPriceListItemInclusions`, `MedicalRequestCostEstimates`, `MedicalRequestCostEstimateItems`, `ClientCostBenchmarks`. Every reference includes `ClientId`.
+- **Constraints:** money is never negative; an estimate's total is company + crew, and so is every row; at most one current estimate per request and one sequence number once; currency is three capital letters; a price-list version number is used once, and only one version per item code is open; an inclusion item has an inclusion and a bundle doesn't; benchmark min ≤ max.
+
+**Snapshot writes (C2, E3)**, in the action's own transaction, after its save:
+
+| Action | Writer | Pricing date |
+|---|---|---|
+| Submit | `CostEstimates.WriteOnSubmitAsync` in `SubmissionSession.CommitAsync` | The submission time, on the client's calendar |
+| Approve | `CostEstimates.WriteOnApproveAsync` in `RequestDecisionSession.CommitAsync` (Reject writes nothing) | The approval time |
+| Reschedule | `CostEstimates.WriteOnRescheduleAsync` in `RequestSchedulingSession.RescheduleAsync` (Confirm writes nothing) | The reschedule time; only when the clinic changed |
+
+A database failure rolls the action back (a test forces one on Approve). A clinic without prices, or a price list in more than one currency, gives an unpriced, incomplete estimate instead of blocking the action.
+
+**Backfill (Q8):** the start-up task `Cost estimate backfill` runs after the SLA backfill. It gives every non-draft request **with a package** and no estimate a `Backfilled` snapshot. It prices on the approval date and freezes it there, or on the submission date when the request wasn't approved. `TakenAt` is that moment; the row's `CreatedAt` says when the backfill wrote it. Running it again adds nothing.
+- **Requests without a package are skipped:** there is nothing to price. The bulk demo requests have none, so they show the tab's empty state (C8). The result counts them.
+
+**Demo seed (C3.1, C5), for business review:** `DemoCostSeeder` adds the PEME policy (Company Covered, limit ₱10,000.00), the HealthFirst and MetroHealth PEME price lists (four items each, from 2026-01-01, version 1) and the PEME benchmark (₱7,500.00–₱9,000.00). WellCare gets no prices (Q7).
+- A **new** database gets them from `--seed-demo-data`.
+- **A developer database seeded earlier** gets them from a new Development-only command, `dotnet run --project backend/src/ImmunoCare.Api -- --seed-demo-costs`. It applies the pending migrations, adds what is missing, removes the demo client's **empty backfilled** estimates (left by an API start before the seed) so they can be priced, and runs the backfill. It never touches an estimate an action took, and running it again changes nothing.
+
+**Other decisions in Module 2:**
+- `ClinicPriceListItemInclusions` and `MedicalRequestCostEstimateItems` have audit fields, as every business table must (`DatabaseStandardsTests`).
+- E2 is now visible: Step 2's coverage default for PEME comes from the PEME policy (source `purpose`); every other purpose still uses the client default. `ServiceCoverageTests` was updated to say so.
+

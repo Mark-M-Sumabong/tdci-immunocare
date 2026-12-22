@@ -18,10 +18,12 @@ var hostArguments = createUserAt >= 0 ? args[..createUserAt] : args;
 var checkDatabase = hostArguments.Contains(CheckDatabaseFlag);
 var seedDemoData = hostArguments.Contains(SeedDemoDataFlag);
 var seedDemoClinics = hostArguments.Contains(SeedDemoClinicsCommand.Flag);
+var seedDemoCosts = hostArguments.Contains(SeedDemoCostsCommand.Flag);
 var migrate = hostArguments.Contains(MigrateCommand.Flag);
 var builder = WebApplication.CreateBuilder(
     hostArguments.Where(arg =>
-        arg != CheckDatabaseFlag && arg != SeedDemoDataFlag && arg != SeedDemoClinicsCommand.Flag && arg != MigrateCommand.Flag).ToArray());
+        arg != CheckDatabaseFlag && arg != SeedDemoDataFlag && arg != SeedDemoClinicsCommand.Flag && arg != SeedDemoCostsCommand.Flag
+        && arg != MigrateCommand.Flag).ToArray());
 
 if (migrate)
 {
@@ -94,6 +96,19 @@ if (seedDemoClinics)
     }
 
     return await SeedDemoClinicsCommand.RunAsync(app.Services);
+}
+
+if (seedDemoCosts)
+{
+    // Made-up prices for business review must never reach a real database.
+    if (!app.Environment.IsDevelopment())
+    {
+        Console.Error.WriteLine(
+            $"{SeedDemoCostsCommand.Flag} only runs in the Development environment (current: {app.Environment.EnvironmentName}). Nothing was changed.");
+        return 1;
+    }
+
+    return await SeedDemoCostsCommand.RunAsync(app.Services);
 }
 
 if (createUserArguments is not null)

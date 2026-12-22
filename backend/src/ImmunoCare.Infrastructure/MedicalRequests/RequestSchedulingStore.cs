@@ -137,12 +137,18 @@ internal sealed class RequestSchedulingSession(
         db.RescheduleReasons.AsNoTracking().AnyAsync(r => r.Code == reasonCode && r.IsActive, cancellationToken);
 
     public Task<uint> ConfirmAsync(ScheduleConfirmation confirmation, OutboxEvent outbox, CancellationToken cancellationToken) =>
-        CommitAsync(() => request.ConfirmSchedule(confirmation), outbox, confirmation.ConfirmedAt, cancellationToken);
+        CommitAsync(() => request.ConfirmSchedule(confirmation), outbox, confirmation.ConfirmedAt, afterSave: null, cancellationToken);
 
     public Task<uint> RescheduleAsync(ScheduleChangeDetails change, int maxReschedules, OutboxEvent outbox, CancellationToken cancellationToken) =>
-        CommitAsync(() => request.Reschedule(change, maxReschedules), outbox, change.ChangedAt, cancellationToken);
+        CommitAsync(
+            () => request.Reschedule(change, maxReschedules),
+            outbox,
+            change.ChangedAt,
+            // A move to another clinic prices the estimate there (Cost & Coverage tab, C2); the same clinic changes nothing.
+            () => CostEstimates.WriteOnRescheduleAsync(db, request, change.ChangedAt, change.ChangedBy, cancellationToken),
+            cancellationToken);
 
-    private async Task<uint> CommitAsync(Action change, OutboxEvent outbox, DateTimeOffset at, CancellationToken cancellationToken)
+    private async Task<uint> CommitAsync(Action change, OutboxEvent outbox, DateTimeOffset at, Func<Task>? afterSave, CancellationToken cancellationToken)
     {
         // The row is locked, so the version can't have moved; the UPDATE still carries "WHERE xmin = version".
         db.Entry(request).Property(r => r.Version).OriginalValue = State.Version;
@@ -165,6 +171,12 @@ internal sealed class RequestSchedulingSession(
         {
             // Not reachable while the row lock is held; the unique index is the final guarantee.
             throw new InvalidOperationException("This idempotency key was already used on the request.", e);
+        }
+
+        // Writes that belong to the action, in its transaction: if one fails, nothing is committed.
+        if (afterSave is not null)
+        {
+            await afterSave();
         }
 
         await transaction.CommitAsync(cancellationToken);

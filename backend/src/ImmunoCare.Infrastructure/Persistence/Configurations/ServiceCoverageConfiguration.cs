@@ -106,9 +106,22 @@ internal sealed class CoveragePolicyConfiguration : IEntityTypeConfiguration<Cov
         builder.HasIndex(p => p.ClientId).IsUnique()
             .HasFilter("\"IsActive\" AND \"PurposeId\" IS NULL")
             .HasDatabaseName("IX_CoveragePolicies_ActiveClientDefault");
-        builder.ToTable(t => t.HasCheckConstraint(
-            "CK_CoveragePolicies_CompanySharePercent",
-            "(\"CoverageType\" = 'PartiallyCovered') = (\"CompanySharePercent\" IS NOT NULL) "
-            + "AND (\"CompanySharePercent\" IS NULL OR \"CompanySharePercent\" BETWEEN 1 AND 99)"));
+        // The Cost & Coverage tab's terms (medical-request-cost-tab.md, C3, E4): the migration names existing rows after
+        // their type, at version 1, with no limit, so nothing changes for them.
+        builder.Property(p => p.Name).HasMaxLength(CoveragePolicy.NameMaxLength);
+        builder.Property(p => p.Version).HasDefaultValue(1).HasSentinel(0);
+        builder.Property(p => p.LimitPerRequest).IsMoney();
+        builder.Property(p => p.Currency).IsCurrency();
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint(
+                "CK_CoveragePolicies_CompanySharePercent",
+                "(\"CoverageType\" = 'PartiallyCovered') = (\"CompanySharePercent\" IS NOT NULL) "
+                + "AND (\"CompanySharePercent\" IS NULL OR \"CompanySharePercent\" BETWEEN 1 AND 99)");
+            t.HasCheckConstraint("CK_CoveragePolicies_Name", "length(btrim(\"Name\")) > 0");
+            t.HasCheckConstraint("CK_CoveragePolicies_Version", "\"Version\" >= 1");
+            t.HasCheckConstraint("CK_CoveragePolicies_Limit", "\"LimitPerRequest\" IS NULL OR \"LimitPerRequest\" >= 0");
+            t.HasCheckConstraint("CK_CoveragePolicies_Currency", Money.CurrencyCheck());
+        });
     }
 }
