@@ -1,6 +1,6 @@
 # Development, staging and production environments
 
-Status: Module 0 (design) approved 2026-12-22 with every recommendation in section 5. Modules 1 and 2 done. **Module 3 built, awaiting review.**
+Status: Module 0 (design) approved 2026-12-22 with every recommendation in section 5. Modules 1–3 done. **Module 6 built, awaiting review.** Modules 4 and 5 wait for the cloud choice (Q1). Runbook: [deployment.md](../operations/deployment.md).
 
 This design covers production-readiness items P1-7 (deployment stages) and P1-8 (separate environments and a secret store). It also covers the open part of P1-1 (`AllowedHosts` per environment). See [production-readiness-review.md](production-readiness-review.md).
 
@@ -223,3 +223,20 @@ Modules 1, 2, 3 and 6 can be built now. Modules 4 and 5 wait for Q1.
 **Image visibility.** The repository is public, and GHCR may make the first package public too. Set it to private in the package settings after the first release. The image holds no secrets (configuration comes only from the environment), so a public image doesn't expose credentials, but private matches the rest of the design.
 
 **Checks.** No YAML linter is available on this machine. The workflow was reviewed by hand, and its first run on `main` validates it.
+
+## 10. As built: Module 6 (staging fixtures and runbook)
+
+**`--seed-staging-fixtures`** is handled by `SeedStagingFixturesCommand` (Api) and `StagingFixtures` (Infrastructure).
+- **D6 changed while building it.** The design planned new `STAGING-` records. Instead, the command reuses the developers' demo seed, which is already wholly fictional: companies named "(fictional)", made-up crew, requests, clinics, the PEME policy and prices. It creates **no sign-in accounts**. A second set of fake data would have added code and tests without making staging safer.
+- **Staging only.** Production, Testing and any other name are refused with "fictional records must never reach production". Development is pointed to the `--seed-demo-*` commands. The comparison ignores case, as ASP.NET Core's does.
+- **Runtime account, no migrations.** The command stops with exit code 1, writing nothing, if any migration is pending. The demo commands migrate first, but the runtime account isn't allowed to migrate, so the command doesn't.
+- **Runs once.** A database that already holds clients is left untouched.
+- After seeding, it runs the cost-estimate backfill, as the API does at start-up. The seeded requests have no package, so there is nothing to price, as on a fresh developer database. Requests created in staging are priced from the seeded policy and prices.
+
+**Tests** (`StagingFixturesTests`):
+- the environment rule;
+- on a new, empty database migrated by the owner, the **runtime account** seeds everything: every client is fictional, there are no users, and the prices and policy are present;
+- a second run changes nothing;
+- with a pending migration, nothing is written.
+
+**Runbook.** [deployment.md](../operations/deployment.md) covers: environments at a glance, setting up an environment, every release and what to check before approving production, rollback (application by digest, database forward only), certificate rotation and its effects (Q-E2-2), and what to do when the API won't start.

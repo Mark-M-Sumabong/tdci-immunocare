@@ -19,11 +19,12 @@ var checkDatabase = hostArguments.Contains(CheckDatabaseFlag);
 var seedDemoData = hostArguments.Contains(SeedDemoDataFlag);
 var seedDemoClinics = hostArguments.Contains(SeedDemoClinicsCommand.Flag);
 var seedDemoCosts = hostArguments.Contains(SeedDemoCostsCommand.Flag);
+var seedStagingFixtures = hostArguments.Contains(SeedStagingFixturesCommand.Flag);
 var migrate = hostArguments.Contains(MigrateCommand.Flag);
 var builder = WebApplication.CreateBuilder(
     hostArguments.Where(arg =>
         arg != CheckDatabaseFlag && arg != SeedDemoDataFlag && arg != SeedDemoClinicsCommand.Flag && arg != SeedDemoCostsCommand.Flag
-        && arg != MigrateCommand.Flag).ToArray());
+        && arg != SeedStagingFixturesCommand.Flag && arg != MigrateCommand.Flag).ToArray());
 
 if (migrate)
 {
@@ -109,6 +110,18 @@ if (seedDemoCosts)
     }
 
     return await SeedDemoCostsCommand.RunAsync(app.Services);
+}
+
+if (seedStagingFixtures)
+{
+    // Fictional records for staging only: Development has its own demo seeds, and production must never get them.
+    if (SeedStagingFixturesCommand.Refusal(app.Environment) is { } refusal)
+    {
+        Console.Error.WriteLine($"{refusal} Nothing was changed.");
+        return 1;
+    }
+
+    return await SeedStagingFixturesCommand.RunAsync(app.Services);
 }
 
 if (createUserArguments is not null)

@@ -6,7 +6,7 @@ Settings come from `appsettings.json`, then `appsettings.{Environment}.json`, th
 
 ## 1. What the API checks at start-up
 
-Before the API is built, `ConfigurationChecks` reads the settings below. If anything is wrong, the API stops with **one message listing every problem**. The message names each setting but never prints its value, because values can be secrets. The check runs for the web host and for the `--check-database`, `--seed-demo-data`, `--seed-demo-clinics`, `--seed-demo-costs` and `--create-user` commands, but not for `--migrate`, which needs only its connection string.
+Before the API is built, `ConfigurationChecks` reads the settings below. If anything is wrong, the API stops with **one message listing every problem**. The message names each setting but never prints its value, because values can be secrets. The check runs for the web host and for the `--check-database`, `--seed-demo-data`, `--seed-demo-clinics`, `--seed-demo-costs`, `--seed-staging-fixtures` and `--create-user` commands, but not for `--migrate`, which needs only its connection string.
 
 ### 1.1 Staging and production (any environment except Development and Testing)
 

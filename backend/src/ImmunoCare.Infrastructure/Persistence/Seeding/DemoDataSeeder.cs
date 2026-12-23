@@ -166,7 +166,7 @@ internal sealed class DemoDataSeeder(
 
     public async Task<DemoSeedResult> SeedAsync(CancellationToken cancellationToken)
     {
-        // Thousands of fictional rows: no change history entries for them (Development only).
+        // Thousands of fictional rows: no change history entries for them (Development, and the staging fixtures).
         changeHistory.Suppressed = true;
 
         // Clients are not client-owned, so this check sees every client regardless of the current one.
