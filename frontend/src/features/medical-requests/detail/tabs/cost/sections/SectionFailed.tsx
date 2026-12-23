@@ -1,10 +1,7 @@
+import { SectionFailed as SharedSectionFailed } from '../../../../../../components/feedback/SectionFailed.tsx'
 import { costText } from '../costText.ts'
 
-/** A section the server couldn't build: it says so, and the other sections still show. */
+/** A section the server couldn't build, with this tab's text (components/feedback/SectionFailed). */
 export function SectionFailed() {
-  return (
-    <p className="request-overview__error" role="alert">
-      {costText('sectionFailed')}
-    </p>
-  )
+  return <SharedSectionFailed message={costText('sectionFailed')} />
 }

@@ -7,5 +7,7 @@ export const appEn = {
     app: 'The app couldn’t be shown. Reload the page to continue; your saved work is kept on the server.',
     retry: 'Try again',
     reload: 'Reload page',
+    newVersion: 'This page couldn’t be loaded, usually because ImmunoCare was just updated. Reload the page to continue; your saved work is kept on the server.',
   },
+  loading: 'Loading the page…',
 }

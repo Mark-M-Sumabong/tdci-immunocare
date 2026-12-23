@@ -70,3 +70,8 @@ button {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* While a page's code downloads (PageLoading): keeps the space so the layout doesn't jump. */
+.page-loading {
+  min-height: 60vh;
+}

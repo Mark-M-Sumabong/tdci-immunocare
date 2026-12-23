@@ -177,6 +177,31 @@ Problems:
   - The goal is a first load under 300 KB of JavaScript. I'll measure before and after.
 - The date formatter that exists twice was found to differ only in style ("02:30 PM" vs "2:30 PM"). It's **not merged here**, because merging it would change what screens show (Q6).
 
+#### As built (Module 5)
+
+- **Refresh hook.** `src/hooks/useRefreshOnReturn.ts` exports the hook and its two constants: `FOCUS_DEBOUNCE_MS` (1 s) and `FOCUS_MIN_AGE_MS` (30 s). `useSla` and `useProcessTracking` now call it. Nothing else imported the constants.
+- **SectionFailed.**
+  - `components/feedback/SectionFailed.tsx` takes the message and renders the same `role="alert"` paragraph as before.
+  - Each tab keeps a one-line wrapper with its own text: Cost, Process Tracking, SLA and Documents. Documents says "Reload the page to try again", which the others don't, so the texts stay per tab.
+- **Lazy pages.**
+  - `App.tsx` loads these six pages with `lazy()`, inside the page `ErrorBoundary`: create, detail, My Requests, Approvals, Users & Roles, and Audit.
+  - While a page loads, a `Suspense` fallback shows `PageLoading`: an empty area with a screen-reader-only "Loading the page…".
+  - The dashboard stays in the main bundle, because it is the first screen.
+- **Failed chunk loads.**
+  - `isChunkLoadError` (with tests) recognises the browsers' "failed to fetch dynamically imported module" messages.
+  - For such an error the `ErrorBoundary` says that ImmunoCare was probably just updated, and offers "Reload page" at any scope.
+- **Measurements** (`npm run build`, JavaScript only):
+
+| | Main bundle, raw | Main bundle, gzip |
+|---|---|---|
+| Before | 820 KB (one file) | 220 KB |
+| After | 568 KB | 162 KB |
+
+  - The detail page (184 KB) and the other pages (8–24 KB each) now load only when they are first opened.
+  - **The 300 KB raw goal is not reachable** with the current libraries. Minified, react-dom alone is 260 KB, oidc-client-ts 70 KB and i18next 52 KB: about 380 KB (99 KB gzip) before any app code.
+  - The goal is therefore restated as **gzip size**: 162 KB now, against 220 KB before.
+  - The largest remaining app piece is the screen texts. All of them are in the main bundle; `detail.en.ts` alone is 51 KB of source (Q8).
+
 ## 3. Changes to existing behaviour (need approval)
 
 1. **The API answers before the start-up jobs finish.** `/health/ready` answers 503 until they do. In development, the first seconds after a start may show data from before the jobs ran. While the database is down or migrations are missing, the jobs wait and retry instead of failing once (built in Module 1).
@@ -195,6 +220,7 @@ Problems:
 | Q5 | Convert all 91 type files now? | **No: pilot on the SLA tab, then convert each area when it's next touched.** | A big-bang rewrite touches every screen, and its value is mostly in the drift check, which the pilot already proves. |
 | Q6 | Merge the two date formatters? | **Not in this module.** Decide the house style ("2:30 PM" or "02:30 PM") first, then merge in a small follow-up. | Merging changes what users see, so it's a product choice, not a refactor. |
 | Q7 | Keep the hand-written router? | **Yes.** | 98 lines, five routes, no bugs found. A router package is a new runtime dependency for no current gain. |
+| Q8 | Split the screen texts so each page loads its own (`detail.en.ts` with the detail page)? | **Not now; do it with the remaining i18n work (step 4).** | It would save about 45 KB raw (roughly 12 KB gzip) on first load, but it changes how every feature registers its texts, and a missing text would show a raw key. Step 4 touches those files anyway. |
 
 ## 5. Out of scope
 

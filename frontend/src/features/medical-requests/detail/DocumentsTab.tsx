@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import { Check, CircleAlert, ClipboardCheck, ClipboardList, FileText, ListTodo, RefreshCw, ShieldCheck, Upload, X } from 'lucide-react'
 import { Panel } from '../../../components/Panel.tsx'
+import { SectionFailed as SharedSectionFailed } from '../../../components/feedback/SectionFailed.tsx'
 import { StatusBadge, type StatusTone } from '../../../components/feedback/StatusBadge.tsx'
 import { SuccessBanner } from '../../../components/feedback/SuccessBanner.tsx'
 import '../../../components/files/DocumentTable.css'
@@ -349,11 +350,7 @@ function groupByStage(documents: UploadedDocument[], buttons: (document: Uploade
 }
 
 function SectionFailed() {
-  return (
-    <p className="request-overview__error" role="alert">
-      {docText('sectionFailed')}
-    </p>
-  )
+  return <SharedSectionFailed message={docText('sectionFailed')} />
 }
 
 function FailedPanel({ title }: { title: string }) {
