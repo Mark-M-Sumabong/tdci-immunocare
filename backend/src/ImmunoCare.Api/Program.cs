@@ -47,7 +47,7 @@ ConfigurationChecks.ThrowIfInvalid(builder.Configuration, builder.Environment);
 
 // Validation errors name fields as the JSON does (camelCase), so forms can show each error next to its field.
 builder.Services.AddControllers().UseJsonNamesInValidationErrors();
-builder.Services.AddOpenApi();
+builder.Services.AddImmunoCareOpenApi();
 
 // Every error response is RFC 9457 "problem details" JSON with a traceId to match the server log;
 // exception messages and stack traces never reach the client.
@@ -138,7 +138,9 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseSecurityHeaders();
 
-if (app.Environment.IsDevelopment())
+// The API description: for developers, and in Testing so a test can keep frontend/src/api/generated/openapi.json in
+// step with the code (platform-hardening.md, 2.4). Never mapped in staging or production.
+if (OpenApiSetup.IsMapped(app.Environment))
 {
     app.MapOpenApi().AllowAnonymous();
 }

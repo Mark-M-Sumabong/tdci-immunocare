@@ -1,121 +1,54 @@
-import type { IsoDate, MilestoneKey } from '../../../types/medicalRequest.ts'
-import type { DetailMilestoneState, SlaStatus } from '../../../types/requestDetail.ts'
+import type { ApiSchemas, ItemOf, Narrow } from '../../../../../api/apiTypes.ts'
+import type { MilestoneKey } from '../../../types/medicalRequest.ts'
+import type { DetailMilestoneState } from '../../../types/requestDetail.ts'
 import type { ProcessStepStatus } from '../processTracking/types.ts'
 
 // GET /api/medical-requests/{id}/sla (medical-request-detail.md, section 16.4; medical-request-sla-tab.md).
+// Built from the generated API types (platform-hardening.md, 2.4): only the fields the frontend knows more precisely
+// are narrowed, so a change to the API's payloads fails to compile here instead of breaking the tab at run time.
+
+type Api = ApiSchemas
 
 /** A step against its own target (S2): Process Tracking's milestone timing, or where the step stands. */
-export type StepTimeliness = 'OnTime' | 'Late' | 'InProgress' | 'NotStarted'
+export type StepTimeliness = NonNullable<ItemOf<Api['StepPerformanceSection']['rows']>['timeliness']>
 
 /** Risk of Delay (S3), for open requests with a running SLA only. */
-export type DelayRisk = 'Low' | 'Medium' | 'High'
+export type DelayRisk = NonNullable<Api['SlaRequestPerformanceSection']['risk']>
 
 /** The SLA's result, as the summary strip has it (S1): the same status, due date, elapsed and remaining. */
-export type SlaSummaryData = {
-  status: SlaStatus
-  targetWorkingDays: number
-  startedAt: string | null
-  /** The SLA's last working day; it ends at the end of that day on the client's clock. */
-  dueDate: IsoDate | null
-  elapsedDays: number | null
-  /** While the clock runs on an open request; null otherwise. */
-  remaining: { days: number; overdue: boolean } | null
-  /** When the recorded results stopped the clock (R6); null otherwise. */
-  stoppedAt: string | null
-}
+export type SlaSummaryData = Api['SlaSummarySection']
 
-export type SlaProgressStep = {
-  key: MilestoneKey
-  name: string
-  state: DetailMilestoneState
-  /** Completed steps and the current one (so far); null otherwise. */
-  durationDays: number | null
-  targetDays: number
-}
+export type SlaProgressStep = Narrow<ItemOf<Api['SlaProgressSection']['steps']>, { key: MilestoneKey; state: DetailMilestoneState }>
 
-export type SlaProgressData = {
-  elapsedDays: number | null
-  targetWorkingDays: number
-  /** Elapsed of the target, whole; above 100 once breached; null before the clock starts. */
-  percent: number | null
-  steps: SlaProgressStep[]
-}
+export type SlaProgressData = Narrow<Api['SlaProgressSection'], { steps: SlaProgressStep[] }>
 
-export type StepPerformanceRow = {
-  number: number
-  key: MilestoneKey
-  name: string
-  targetDays: number
-  /** So far for the step in progress; null when not reached or not recorded. */
-  actualDays: number | null
-  /** Duration − target, for completed steps; negative is faster. */
-  varianceDays: number | null
-  /** Null for the step where the request ended, a skipped step, or a time that isn't known. */
-  timeliness: StepTimeliness | null
-  status: ProcessStepStatus
-  inProgress: boolean
-  /** Reached, but a time predates the status history. */
-  notRecorded: boolean
-}
+export type StepPerformanceRow = Narrow<ItemOf<Api['StepPerformanceSection']['rows']>, { key: MilestoneKey; status: ProcessStepStatus }>
 
 export type StepPerformanceData = { rows: StepPerformanceRow[] }
 
 /** One insight (S7): a key under `medicalRequests.detail.sla.insights.*` with safe parameters (numbers, dates, step names). */
-export type SlaInsight = {
-  key: string
-  tone: 'success' | 'info' | 'warning' | 'danger'
-  params: Record<string, string>
-}
+export type SlaInsight = Narrow<ItemOf<Api['SlaInsightsSection']['items']>, { tone: 'success' | 'info' | 'warning' | 'danger' }>
 
 export type SlaInsightsData = { items: SlaInsight[] }
 
 export type SlaCountdownKind = 'running' | 'overdue' | 'closed' | 'not-started' | 'not-applicable'
 
-export type SlaCountdownData = {
-  kind: SlaCountdownKind
-  /** Running: left; overdue: past the due time; closed: Time Elapsed; otherwise null. */
-  days: number | null
-  dueDate: IsoDate | null
-  status: SlaStatus
-}
+export type SlaCountdownData = Narrow<Api['SlaCountdownSection'], { kind: SlaCountdownKind }>
 
-export type SlaRequestPerformanceData = {
-  status: SlaStatus
-  /** Null unless open with a running SLA, or when no delay is projected. */
-  projectedDelayDays: number | null
-  /** The projected stop's date on the client's clock; null unless open with a running SLA. */
-  projectedCompletion: IsoDate | null
-  risk: DelayRisk | null
-  /** The projection used the company's step medians rather than the targets. */
-  usesCompanyHistory: boolean
-}
+export type SlaRequestPerformanceData = Api['SlaRequestPerformanceSection']
 
 /** One month of the trend; `month` is `yyyy-MM`. Below the minimum sample the rate is null and the month is a gap. */
-export type SlaTrendMonth = { month: string; completed: number; compliancePercent: number | null; notEnoughData: boolean }
+export type SlaTrendMonth = ItemOf<Api['SlaTrendSection']['months']>
 
-export type SlaTrendData = { purpose: string; months: SlaTrendMonth[] }
+export type SlaTrendData = Api['SlaTrendSection']
 
-export type PerformanceMetricsYtdData = {
-  purpose: string
-  year: number
-  totalRequests: number
-  compliancePercent: number | null
-  averageCycleDays: number | null
-  onTime: number
-  delayed: number
-  delayedPercent: number | null
-  /** Fewer completed requests than the minimum: the rates and the average are null; counts are still sent. */
-  notEnoughData: boolean
-}
+/** Fewer completed requests than the minimum: the rates and the average are null; counts are still sent. */
+export type PerformanceMetricsYtdData = Api['PerformanceMetricsYtdSection']
 
-export type AverageFigure = { averageDays: number | null; sample: number; notEnoughData: boolean }
+export type AverageFigure = Api['RelatedPerformanceSection']['approval']
 
-export type RelatedPerformanceData = {
-  /** This request's own clinic; null when it has none. */
-  clinic: (AverageFigure & { name: string }) | null
-  approval: AverageFigure
-  overallCycle: AverageFigure & { purpose: string }
-}
+/** `clinic` is this request's own clinic; null when it has none. */
+export type RelatedPerformanceData = Api['RelatedPerformanceSection']
 
 export type SlaSectionData = {
   slaSummary: SlaSummaryData

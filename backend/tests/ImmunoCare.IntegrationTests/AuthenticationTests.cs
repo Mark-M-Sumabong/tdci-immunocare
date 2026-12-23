@@ -213,8 +213,10 @@ public sealed class AuthenticationTests(ApiFactory factory) : IClassFixture<ApiF
             .Order()
             .ToList();
 
+        // openapi/{documentName}.json: Development and Testing only (OpenApiSetup.IsMapped, platform-hardening.md §3 item 3).
         Assert.Equal(
-            ["api/auth/login", "api/health", "connect/authorize", "connect/endsession", "connect/token", "health/live", "health/ready"],
+            ["api/auth/login", "api/health", "connect/authorize", "connect/endsession", "connect/token", "health/live", "health/ready",
+             "openapi/{documentName}.json"],
             anonymous);
     }
 

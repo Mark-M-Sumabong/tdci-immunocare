@@ -113,6 +113,14 @@ jobs:
       - name: Check for vulnerable packages
         run: npm audit --audit-level=high
 
+      # Platform hardening, Module 4: the generated API types match the committed API description. (The backend's
+      # OpenApiDocumentTests checks the description against the code.) After an API change: run the backend tests with
+      # UPDATE_OPENAPI=true, then `npm run api:types`, and commit both files.
+      - name: Check the generated API types
+        run: |
+          npm run api:types
+          git diff --exit-code -- src/api/generated/ || { echo "::error::src/api/generated/schema.d.ts is out of date: run npm run api:types in frontend/ and commit it."; exit 1; }
+
       - name: Lint
         run: npm run lint
 

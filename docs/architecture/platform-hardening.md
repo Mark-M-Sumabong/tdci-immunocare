@@ -1,6 +1,6 @@
 # Platform hardening (step 2 of the 2026-12-21 architecture review)
 
-**Status:** Module 0 approved 2026-12-21 with the recommended answers (Q1 to Q7), including the two new dev dependencies (`vitest`, `openapi-typescript`). Module 1 (start-up tasks) built and committed 2026-12-21 (section 2.1). Module 2 (configuration checks) built and committed 2026-12-21 (section 2.2). Module 3 (Vitest) built 2026-12-21 (section 2.3).
+**Status:** Module 0 approved 2026-12-21 with the recommended answers (Q1 to Q7), including the two new dev dependencies (`vitest`, `openapi-typescript`). Module 1 (start-up tasks) built and committed 2026-12-21 (section 2.1). Module 2 (configuration checks) built and committed 2026-12-21 (section 2.2). Module 3 (Vitest) built 2026-12-21 (section 2.3). **Module 4 (generated API types) built 2026-12-23, awaiting review (section 2.4).**
 
 This is step 2 of the review in [production-readiness-review.md](production-readiness-review.md). It covers the rest of the planned Module 13b (P1-6 frontend tests, P1-8 production configuration), the `AllowedHosts` part of P1-1, and frontend debt found in the review. No screen changes what it shows, and no permissions or grants change.
 
@@ -130,6 +130,42 @@ Problems:
 - **Generating the types:** `openapi-typescript`, one new **dev** dependency with no runtime code (Q4), writes `frontend/src/api/generated/schema.d.ts`. `npm run api:types` regenerates it.
 - **Drift check:** CI fails when the committed description or types differ from what the code produces, so a backend change that breaks the frontend's types fails the pull request.
 - **Pilot:** the SLA tab's `types.ts` becomes aliases of the generated types. The other 90 files move over gradually as each area is touched (Q5); there is no big-bang rewrite.
+
+#### As built (Module 4)
+
+**The description.**
+- `OpenApiDocumentTests` (integration) compares `/openapi/v1.json` with `frontend/src/api/generated/openapi.json`. The comparison uses indented JSON with LF line endings, so it gives the same bytes on every machine. `UPDATE_OPENAPI=true` rewrites the file.
+- A second test checks that two reads give the same document.
+- `OpenApiSetup.IsMapped` serves the description in Development and Testing only, and a test pins that rule for Staging and Production.
+- The anonymous-endpoint review test lists `openapi/{documentName}.json` with that reason.
+
+**Three corrections to the default description** (`OpenApiSetup`). They change the description only, never the API's behaviour. All three were found while piloting:
+1. **Numbers are numbers.** ASP.NET Core describes every integer and decimal as "number or string", because it *accepts* numeric strings. The API always *sends* numbers, so the generated ids would have been `number | string`.
+2. **The tab payloads are described.** A section's `data` is an `object`, so no payload (`SlaSummarySection`, `CostOverviewSection` and the rest) appeared in the description at all.
+   - Every public `*Section` record in the Application layer is now added to the components, apart from the four wrappers that carry `object? Data`. They're found by convention, so a new tab is covered without any registration.
+   - A test samples one payload from every tab.
+3. **Nullable records stay nullable.** Schemas made outside an endpoint inline their nested records and drop `null` (`MoneyView? Actual` became a plain object). The C# nullability annotations restore it, per property and recursively. Endpoint schemas were already right (`oneOf: [null, $ref]`).
+
+**The types.**
+- `openapi-typescript` 7.13.0 is a dev dependency (approved in Module 0, Q4). `npm run api:types` writes `src/api/generated/schema.d.ts`.
+- **Peer-dependency conflict:** the package declares TypeScript `^5`, and the project uses 6.0. A scratch-folder run showed that it works with 6.0 (6,147 lines, compiling cleanly). An npm `overrides` entry, `"openapi-typescript": { "typescript": "$typescript" }`, scoped to this one package, lets it use the project's TypeScript. `--legacy-peer-deps` would have switched peer checks off for every package. The install adds 25 transitive packages, with 0 vulnerabilities.
+- `src/api/apiTypes.ts` provides:
+  - `ApiSchemas`;
+  - `Narrow<T, U>`, an API type with some fields narrowed (for example `kind: string` becoming a union of known values). It **fails to compile** when a narrowed field no longer exists or no longer fits the API's type;
+  - `ItemOf<T>`.
+
+**The pilot (Q5).**
+- The SLA tab's `types.ts` is built from the generated types. Only `key` (`MilestoneKey`), `state`, `status`, `tone` and the countdown `kind` are narrowed.
+- `StepTimeliness` and `DelayRisk` are derived from the API.
+- No component changed.
+- **Proof:** renaming `kind` in the generated file broke the build in two places (the type helper and the SLA mock data), and regenerating fixed it.
+
+**CI.**
+- The Backend job's tests fail when the committed description is stale.
+- A new Frontend step, *Check the generated API types*, regenerates `schema.d.ts` and fails on any difference.
+- After an API change, run the backend tests with `UPDATE_OPENAPI=true`, then `npm run api:types`, and commit both files.
+
+**Not done (by design, Q5).** The other tabs' type files move over when each area is next touched. The section wrappers' `data` stays `unknown` in the generated types; each tab's own union (`SlaSection`) still maps `type` to its payload.
 
 ### 2.5 Module 5: frontend clean-up
 

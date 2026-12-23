@@ -37,6 +37,7 @@ There is one long-lived branch, `main`. Merging to `main` deploys to staging, an
 | Workflow | Checks |
 |---|---|
 | `ci.yml` | Build, unit, integration and real-PostgreSQL tests; every model change has a migration; the idempotent migration script as an artifact; no known-vulnerable NuGet package (direct or transitive); `npm audit` at high; lint; frontend build; container build |
+| `ci.yml` (API types) | The committed API description (`frontend/src/api/generated/openapi.json`) matches the code, and `schema.d.ts` matches the description. After an API change: backend tests with `UPDATE_OPENAPI=true`, then `npm run api:types`; commit both ([platform-hardening.md](../architecture/platform-hardening.md) 2.4) |
 | `codeql.yml` | CodeQL `security-extended` for C# and TypeScript, on pull requests, pushes and weekly |
 | `release.yml` | Runs only after `ci.yml` passes on a push to `main` in this repository. It builds the image once and pushes `ghcr.io/<owner>/immunocare:sha-<commit>`. It then deploys that **digest** to `staging`, and the same digest to `production` after approval. Until the cloud is chosen, both deploy steps only record the digest ([environments.md](../architecture/environments.md) §9) |
 | `dependabot.yml` | Weekly grouped updates for NuGet, npm, GitHub Actions (pinned by commit SHA) and the Docker base images |
