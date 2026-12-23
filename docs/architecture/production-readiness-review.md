@@ -26,7 +26,7 @@
 | Error handling | ✅ Fixed | RFC 9457 problem JSON with traceId; no internal details leak (P0-6) |
 | Time zones | ✅ Fixed | Each client has its own time zone (P0-4) |
 | CI | 🟡 Partial | Build, test, lint, container image build; since 2026-12-21 vulnerable-package checks, CodeQL, Dependabot and SHA-pinned actions. Deployment stages and required checks on `main` still open |
-| Testing depth | 🟡 Partial | 138 backend tests, plus 17 against a real PostgreSQL 18 in CI (Module 13a), including client separation; no automated frontend tests yet (13b) |
+| Testing depth | 🟡 Partial | 138 backend tests, plus 17 against a real PostgreSQL 18 in CI (Module 13a), including client separation; no automated frontend tests yet (13b). **Update 2026-12-23:** frontend unit tests (Vitest) run in CI, and the API types are checked against the API's OpenAPI description ([platform-hardening.md](platform-hardening.md)). End-to-end tests are still open |
 | Frontend placeholders | 🟡 Partial | Real signed-in user since 10b; notification count and some buttons still placeholders |
 | Authentication and authorization | 🟡 Partial | Sign-in done (Modules 10a and 10b); roles and permissions enforced by the API (11a), menu by permission and Users & Roles screen (11b) |
 | Data privacy controls | 🟡 Partial | Change history and read-access logging built (Module 12a); encryption, retention and DPO sign-off still need decisions (P0-5) |
@@ -48,14 +48,14 @@
 
 | # | Finding | Action |
 |---|---|---|
-| P1-1 | **Hosting topology undefined.** The frontend reaches the API through the Vite dev proxy, which doesn't exist in production. | ✅ Mostly fixed (Module 9): the API serves the built frontend from one origin; HSTS, CSP and other security headers are on. Still open: restrict `AllowedHosts` (currently `*`) per environment, and choose the cloud. |
+| P1-1 | **Hosting topology undefined.** The frontend reaches the API through the Vite dev proxy, which doesn't exist in production. | ✅ Mostly fixed (Module 9): the API serves the built frontend from one origin; HSTS, CSP and other security headers are on. `AllowedHosts` and the token issuer are required and checked at start-up outside Development (platform hardening, Module 2). Still open: choose the cloud. |
 | P1-2 | **Health check is liveness only.** | ✅ Fixed (Module 9): `/health/live` and `/health/ready` (database). |
 | P1-3 | **No observability.** | 🟡 Module 9 added OpenTelemetry traces, metrics and logs (OTLP) and JSON console logs. Still open: choose the central store and set alerts on error rate and latency. |
 | P1-4 | **Monthly readiness snapshots are not created.** The trend chart and "vs. last month" figures depend on them. | Scheduled month-end job, per client and in the client's time zone, safe to rerun. |
 | P1-5 | **Source of truth for readiness is undefined.** `Readiness` and `AvailableForDeployment` are stored values, so a crew member could show "Ready" with an expired certificate. | Decide whether they are **calculated** from certificates and cases, or set manually under rules, before building data entry. Add optimistic concurrency (row version) for edits. |
-| P1-6 | **No tests against a real database.** Query filters, constraints and dashboard SQL were verified by hand. | Testcontainers PostgreSQL tests in CI, with an automated **client-separation test** as a must. Add frontend unit tests (Vitest) and a few end-to-end tests (Playwright). 🟡 Real-database tests done (Module 13a): 17 tests on PostgreSQL 18 in CI, without Docker (a service container), including client separation; frontend tests remain (13b). |
+| P1-6 | **No tests against a real database.** Query filters, constraints and dashboard SQL were verified by hand. | Testcontainers PostgreSQL tests in CI, with an automated **client-separation test** as a must. Add frontend unit tests (Vitest) and a few end-to-end tests (Playwright). 🟡 Real-database tests done (Module 13a): 17 tests on PostgreSQL 18 in CI, without Docker (a service container), including client separation; frontend tests remain (13b). 🟡 **Update 2026-12-23:** frontend unit tests (Vitest) in CI. End-to-end tests (Playwright) are still open. |
 | P1-7 | **CI is build and test only.** | Add dependency vulnerability scanning (Dependabot, `npm audit`, `dotnet list package --vulnerable`), CodeQL and secret scanning, a missing-migration check, a container build, and staging and production deployment stages. 🟡 Container build (Module 9) and missing-migration check (13a) done. Scanning done 2026-12-21: `dotnet list package --vulnerable` and `npm audit` in CI, CodeQL, Dependabot, actions pinned by SHA ([development-workflow.md](../operations/development-workflow.md)). Open: secret scanning and branch protection (repository settings), deployment stages once the cloud is chosen. |
-| P1-8 | **Production configuration.** | Validate required settings at startup; tune the database pool and timeouts; use a secret store (e.g. Azure Key Vault or AWS Secrets Manager); set up separate dev, staging and production environments. |
+| P1-8 | **Production configuration.** | Validate required settings at startup; tune the database pool and timeouts; use a secret store (e.g. Azure Key Vault or AWS Secrets Manager); set up separate dev, staging and production environments. 🟡 **Update 2026-12-23:** settings checked at start-up, listing every problem at once ([platform-hardening.md](platform-hardening.md), Module 2). Pool and timeouts are documented in [database-accounts.md](../operations/database-accounts.md). Staging and production settings, shared Data Protection keys, image promotion and the deployment runbook are done ([environments.md](environments.md)). Open: the secret store and the hosting, which wait for the cloud choice. |
 | P1-9 | **Frontend placeholders.** The "12" notification count is hard-coded ("Admin User" replaced by the real user in 10b). Search, the date range, filters and "View All" links do nothing. | Wire up or hide them before go-live. Add a React error boundary so one failing widget can't blank the page. 🟡 Error boundary done 2026-12-21 (app, page and request-detail tab levels); placeholders still open. |
 | P1-10 | **Product naming.** The panel is titled "ImmunoCare AI Insights" but uses fixed rules. The header shows the SYNAPSE brand although ImmunoCare is independent of Synapse. | Rename the panel or add a note (important in a medical context); confirm the branding. |
 
@@ -64,7 +64,7 @@
 | Item | Reason |
 |---|---|
 | Per-client dashboard caching (30–60 seconds) | About 15 queries per page load; cheap protection against refresh bursts |
-| Generate TypeScript types from the OpenAPI spec | Prevents the C# and TypeScript contracts drifting apart |
+| Generate TypeScript types from the OpenAPI spec | Prevents the C# and TypeScript contracts drifting apart. ✅ Done 2026-12-23 with a drift check in CI; the SLA tab is the pilot, and other areas move over when touched |
 | API versioning (`/api/v1`) | Safe changes once other systems integrate |
 | Treat warnings as errors in CI | Keeps the build clean |
 | Show "—" instead of "0.0%" compliance for a client without crew | Cosmetic |
@@ -92,7 +92,7 @@
 | Module 12a: Audit and access logging (backend) | Built (awaiting review): change history of every record, access log of sign-ins and of who saw which crew data, append-only log tables, read-only audit API (part of P0-5) |
 | Module 12b: Audit Log screen | Built (awaiting review): search the access log and the change history, "who saw crew member X" |
 | Module 13a: Database foundation | Built (awaiting review): P0-3, the real-database part of P1-6, the missing-migration check of P1-7 |
-| Module 13b: CI security and production configuration | The rest of P1-6 (frontend tests) and P1-7 (scanning), P1-8 |
+| Module 13b: CI security and production configuration | The rest of P1-6 (frontend tests) and P1-7 (scanning), P1-8. **Built 2026-12-21 to 23** as the platform hardening and environments work. Still open: end-to-end tests, secret scanning and branch protection (repository settings), and the secret store (waits for the cloud) |
 | Before go-live | P0-5 privacy sign-off, P1-1 hosting and backups, P1-4 month-end job, P1-9 and P1-10 cleanup |
 
 ## 8. Decisions needed from the dev lead or product owner

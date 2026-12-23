@@ -1,6 +1,6 @@
 # Platform hardening (step 2 of the 2026-12-21 architecture review)
 
-**Status:** Module 0 approved 2026-12-21 with the recommended answers (Q1 to Q7), including the two new dev dependencies (`vitest`, `openapi-typescript`). Module 1 (start-up tasks) built and committed 2026-12-21 (section 2.1). Module 2 (configuration checks) built and committed 2026-12-21 (section 2.2). Module 3 (Vitest) built 2026-12-21 (section 2.3). **Module 4 (generated API types) built 2026-12-23, awaiting review (section 2.4).**
+**Status:** Module 0 approved 2026-12-21 with the recommended answers (Q1 to Q7), including the two new dev dependencies (`vitest`, `openapi-typescript`). Module 1 (start-up tasks) built and committed 2026-12-21 (section 2.1). Module 2 (configuration checks) built and committed 2026-12-21 (section 2.2). Module 3 (Vitest) built 2026-12-21 (section 2.3). Module 4 (generated API types) built 2026-12-23 (section 2.4). Module 5 (frontend clean-up) built 2026-12-23 (section 2.5). Module 6 (verification) done 2026-12-23, browser check passed (section 2.6). **Platform hardening complete.**
 
 This is step 2 of the review in [production-readiness-review.md](production-readiness-review.md). It covers the rest of the planned Module 13b (P1-6 frontend tests, P1-8 production configuration), the `AllowedHosts` part of P1-1, and frontend debt found in the review. No screen changes what it shows, and no permissions or grants change.
 
@@ -201,6 +201,42 @@ Problems:
   - **The 300 KB raw goal is not reachable** with the current libraries. Minified, react-dom alone is 260 KB, oidc-client-ts 70 KB and i18next 52 KB: about 380 KB (99 KB gzip) before any app code.
   - The goal is therefore restated as **gzip size**: 162 KB now, against 220 KB before.
   - The largest remaining app piece is the screen texts. All of them are in the main bundle; `detail.en.ts` alone is 51 KB of source (Q8).
+
+### 2.6 Module 6: verification
+
+**Full test run, 2026-12-23, on commit `fb3c1c9`:**
+
+| Suite | Result |
+|---|---|
+| Backend unit tests | 1,393 passed |
+| Backend integration tests (including the OpenAPI drift check) | 480 passed |
+| Database tests (PostgreSQL 18) | 193 passed |
+| Frontend unit tests | 79 passed |
+| Type check, lint, production build | clean |
+| Generated API types (`npm run api:types`) | no difference |
+| `npm audit` and `dotnet list package --vulnerable` | none found |
+| CI, CodeQL and the release run on GitHub | passed. The release's production step fails by design until the `production` environment has approvers ([environments.md](environments.md) §9) |
+
+**Dev API:** `/health/live` and `/health/ready` answer 200, and `/openapi/v1.json` is served in Development.
+
+**Browser check (by the dev lead): passed 2026-12-23.**
+- the dashboard loads;
+- each lazy page opens with a brief loading state: create, request detail, My Requests, Approvals, Users & Roles, and Audit;
+- the SLA and Process Tracking tabs reload after the window has been away for more than 30 s;
+- nothing on screen differs from before.
+
+**Readiness review.** Each problem the survey found (section 1) is fixed, apart from those listed as still open:
+
+| Survey finding | Now |
+|---|---|
+| Start-up waits for the jobs; not safe with two instances; readiness doesn't know about them; the order is spread over two files | Fixed (Module 1) |
+| `AllowedHosts: *`; optional issuer; addresses not checked | Fixed (Module 2) |
+| No frontend tests | 79 unit tests in CI (Module 3). Component and end-to-end tests are still open |
+| Hand-written API types | Drift check in CI; SLA tab converted (Module 4). Other areas move over when touched (Q5) |
+| Duplicated refresh code and `SectionFailed` | Fixed (Module 5) |
+| One 784 KB bundle | First load 568 KB raw, 162 KB gzip (Module 5). Splitting the screen texts is deferred (Q8) |
+
+[production-readiness-review.md](production-readiness-review.md) has been updated for P1-1, P1-6, P1-8 and the P2 type generation.
 
 ## 3. Changes to existing behaviour (need approval)
 
