@@ -1,0 +1,361 @@
+using ImmunoCare.Domain.Auditing;
+using ImmunoCare.Domain.Common;
+
+namespace ImmunoCare.Domain.Communication;
+
+// The Notes & Communication tab's model (medical-request-audit-communication.md, B1). Bodies and note text are never
+// written to logs, the journal, outbox payloads or exception messages (B1).
+
+/// <summary>Who a thread is with (B1).</summary>
+public enum ThreadAudience
+{
+    InternalTeam,
+    Clinic,
+    Crew,
+    Approver,
+}
+
+/// <summary>A Clinical thread is visible only with view-clinical-documents (B3).</summary>
+public enum ThreadSensitivity
+{
+    Standard,
+    Clinical,
+}
+
+public enum ThreadStatus
+{
+    Open,
+    Closed,
+}
+
+/// <summary>A thread participant: an internal user, or an external contact with no login.</summary>
+public enum ParticipantKind
+{
+    User,
+    ClinicContact,
+    CrewMember,
+}
+
+public enum NoteItemKind
+{
+    KeyNote,
+    Action,
+    Decision,
+}
+
+public enum NotificationKind
+{
+    Mention,
+    ApproverNotified,
+    Broadcast,
+}
+
+/// <summary>A conversation about one request (table <c>CommunicationThreads</c>).</summary>
+public sealed class CommunicationThread : AuditableEntity, IClientOwned
+{
+    public const int SubjectMaxLength = 200;
+
+    public int ClientId { get; set; }
+
+    public int MedicalRequestId { get; set; }
+
+    public required string Subject { get; set; }
+
+    /// <summary>Set when the thread is created; never changed (B3).</summary>
+    public ThreadAudience Audience { get; set; }
+
+    /// <summary>Can only be raised, Standard to Clinical (B3): lowering it would expose history.</summary>
+    public ThreadSensitivity Sensitivity { get; set; }
+
+    public ThreadStatus Status { get; set; }
+
+    public DateTimeOffset? ClosedAt { get; set; }
+
+    public int? ClosedBy { get; set; }
+
+    /// <summary>The <c>Idempotency-Key</c> of the command that created it, unique per client: a retry finds this row.</summary>
+    public Guid? IdempotencyKey { get; set; }
+
+    /// <summary>The concurrency token (PostgreSQL's xmin).</summary>
+    public uint Version { get; set; }
+
+    /// <summary>Raises the sensitivity; false (nothing changes) for an attempt to lower it.</summary>
+    public bool ChangeSensitivity(ThreadSensitivity sensitivity)
+    {
+        if (sensitivity < Sensitivity)
+        {
+            return false;
+        }
+
+        Sensitivity = sensitivity;
+        return true;
+    }
+
+    public void Close(int by, DateTimeOffset at)
+    {
+        Status = ThreadStatus.Closed;
+        ClosedAt = at;
+        ClosedBy = by;
+    }
+
+    public void Reopen()
+    {
+        Status = ThreadStatus.Open;
+        ClosedAt = null;
+        ClosedBy = null;
+    }
+}
+
+/// <summary>
+/// One participant of a thread (table <c>CommunicationParticipants</c>): exactly one of <see cref="UserId"/> and
+/// <see cref="ContactId"/>, by <see cref="Kind"/>. Clinic contacts are <c>ClinicContacts</c> rows, crew are <c>CrewMembers</c>.
+/// </summary>
+public sealed class CommunicationParticipant : AuditableEntity, IClientOwned
+{
+    public int ClientId { get; set; }
+
+    public int ThreadId { get; set; }
+
+    public ParticipantKind Kind { get; set; }
+
+    public int? UserId { get; set; }
+
+    public int? ContactId { get; set; }
+
+    public static CommunicationParticipant ForUser(int clientId, int threadId, int userId) =>
+        new() { ClientId = clientId, ThreadId = threadId, Kind = ParticipantKind.User, UserId = userId };
+
+    public static CommunicationParticipant ForContact(int clientId, int threadId, ExternalContactKind kind, int contactId) =>
+        new()
+        {
+            ClientId = clientId,
+            ThreadId = threadId,
+            Kind = kind == ExternalContactKind.ClinicContact ? ParticipantKind.ClinicContact : ParticipantKind.CrewMember,
+            ContactId = contactId,
+        };
+}
+
+/// <summary>
+/// A message (table <c>CommunicationMessages</c>). <see cref="ActorUserId"/> is always the internal user who posted it;
+/// for a recorded message, the contact it is from is <see cref="OnBehalfOfKind"/> and <see cref="OnBehalfOfId"/>, and
+/// the actor is its recorder (B1).
+/// </summary>
+public sealed class CommunicationMessage : AuditableEntity, IClientOwned
+{
+    /// <summary>The source text's limit (B2).</summary>
+    public const int BodyMaxLength = 4000;
+
+    /// <summary>The author (or recorder) can edit for this long after posting (B4, Q10).</summary>
+    public static readonly TimeSpan EditWindow = TimeSpan.FromMinutes(15);
+
+    public int ClientId { get; set; }
+
+    public int ThreadId { get; set; }
+
+    /// <summary>The source text (B2); parsed again on every read. Never logged.</summary>
+    public required string Body { get; set; }
+
+    public int ActorUserId { get; set; }
+
+    public ExternalContactKind? OnBehalfOfKind { get; set; }
+
+    public int? OnBehalfOfId { get; set; }
+
+    public MessageSource Source { get; set; }
+
+    /// <summary>When a recorded message was received (by email, phone or in person); null for posted messages.</summary>
+    public DateTimeOffset? ReceivedAt { get; set; }
+
+    public DateTimeOffset PostedAt { get; set; }
+
+    public DateTimeOffset? EditedAt { get; set; }
+
+    public DateTimeOffset? RetractedAt { get; set; }
+
+    public int? RetractedBy { get; set; }
+
+    /// <summary>A Standard thread's body matched the clinical keyword list when posted or edited (B3). Never blocks.</summary>
+    public bool LooksClinical { get; set; }
+
+    /// <summary>The outbox row of an outgoing update (B6); its delivery status.</summary>
+    public int? OutboxMessageId { get; set; }
+
+    /// <summary>The <c>Idempotency-Key</c> of the command that created it, unique per client: a retry finds this row.</summary>
+    public Guid? IdempotencyKey { get; set; }
+
+    public uint Version { get; set; }
+
+    public bool IsRecorded => OnBehalfOfKind is not null;
+
+    public bool IsRetracted => RetractedAt is not null;
+
+    /// <summary>Only its author (or recorder), within <see cref="EditWindow"/> of posting, and not retracted (B4).</summary>
+    public bool CanEdit(int userId, DateTimeOffset now) =>
+        !IsRetracted && ActorUserId == userId && now - PostedAt <= EditWindow;
+
+    /// <summary>Its author (or recorder), at any time, once (B4).</summary>
+    public bool CanRetract(int userId) => !IsRetracted && ActorUserId == userId;
+
+    /// <summary>Replaces the body; the previous body is returned for the revisions table. Check <see cref="CanEdit"/> first.</summary>
+    public CommunicationMessageRevision Edit(string body, bool looksClinical, int by, DateTimeOffset at)
+    {
+        var revision = new CommunicationMessageRevision
+        {
+            ClientId = ClientId,
+            MessageId = Id,
+            Body = Body,
+            RevisedBy = by,
+            RevisedAt = at,
+        };
+        Body = body;
+        LooksClinical = looksClinical;
+        EditedAt = at;
+        return revision;
+    }
+
+    /// <summary>Marks it retracted; the body stays stored for audit, and reads no longer return it (B4).</summary>
+    public void Retract(int by, DateTimeOffset at)
+    {
+        RetractedAt = at;
+        RetractedBy = by;
+    }
+}
+
+/// <summary>A message's body before an edit (table <c>CommunicationMessageRevisions</c>, append-only).</summary>
+public sealed class CommunicationMessageRevision : AuditableEntity, IClientOwned
+{
+    public int ClientId { get; set; }
+
+    public int MessageId { get; set; }
+
+    public required string Body { get; set; }
+
+    public int RevisedBy { get; set; }
+
+    public DateTimeOffset RevisedAt { get; set; }
+}
+
+/// <summary>A file on a message: a <c>MedicalRequestAttachment</c> uploaded at the <c>communication</c> stage (B2).</summary>
+public sealed class CommunicationMessageAttachment : AuditableEntity, IClientOwned
+{
+    /// <summary>At most this many files on one message (B2).</summary>
+    public const int MaxPerMessage = 5;
+
+    public int ClientId { get; set; }
+
+    /// <summary>The thread's request: the database refuses a file of another request (B2).</summary>
+    public int MedicalRequestId { get; set; }
+
+    public int MessageId { get; set; }
+
+    public int AttachmentId { get; set; }
+}
+
+/// <summary>An eligible user mentioned in a message (B5).</summary>
+public sealed class CommunicationMention : AuditableEntity, IClientOwned
+{
+    public int ClientId { get; set; }
+
+    public int MessageId { get; set; }
+
+    public int UserId { get; set; }
+}
+
+/// <summary>A key note, action or decision of a request (table <c>CommunicationNoteItems</c>).</summary>
+public sealed class CommunicationNoteItem : AuditableEntity, IClientOwned
+{
+    public const int TextMaxLength = 1000;
+
+    public int ClientId { get; set; }
+
+    public int MedicalRequestId { get; set; }
+
+    public NoteItemKind Kind { get; set; }
+
+    /// <summary>Plain text in the message format (B2). Never logged.</summary>
+    public required string Text { get; set; }
+
+    /// <summary>The message it was made from, if any.</summary>
+    public int? SourceMessageId { get; set; }
+
+    /// <summary>
+    /// Clinical when made from a message in a Clinical thread (B3): such an item is absent for viewers without
+    /// view-clinical-documents, as the thread is. Like a thread's, it can only be raised.
+    /// </summary>
+    public ThreadSensitivity Sensitivity { get; set; }
+
+    /// <summary>Actions only.</summary>
+    public int? AssigneeUserId { get; set; }
+
+    /// <summary>Actions only.</summary>
+    public DateOnly? DueDate { get; set; }
+
+    public DateTimeOffset? DoneAt { get; set; }
+
+    public int? DoneBy { get; set; }
+
+    /// <summary>The <c>Idempotency-Key</c> of the command that created it, unique per client: a retry finds this row.</summary>
+    public Guid? IdempotencyKey { get; set; }
+
+    public uint Version { get; set; }
+
+    public bool IsDone => DoneAt is not null;
+
+    /// <summary>Marks an action done or not done; false (nothing changes) for a note or decision, which have no state.</summary>
+    public bool SetDone(bool done, int by, DateTimeOffset at)
+    {
+        if (Kind != NoteItemKind.Action)
+        {
+            return false;
+        }
+
+        DoneAt = done ? DoneAt ?? at : null;
+        DoneBy = done ? DoneBy ?? by : null;
+        return true;
+    }
+}
+
+/// <summary>How far one user has read a thread (table <c>CommunicationReads</c>): unread = newer messages by others.</summary>
+public sealed class CommunicationRead : AuditableEntity, IClientOwned
+{
+    public int ClientId { get; set; }
+
+    public int ThreadId { get; set; }
+
+    public int UserId { get; set; }
+
+    public int LastReadMessageId { get; set; }
+
+    public DateTimeOffset ReadAt { get; set; }
+
+    /// <summary>Moves the marker forward only: reading an older page never makes newer messages unread again.</summary>
+    public bool Advance(int messageId, DateTimeOffset at)
+    {
+        if (messageId <= LastReadMessageId)
+        {
+            return false;
+        }
+
+        LastReadMessageId = messageId;
+        ReadAt = at;
+        return true;
+    }
+}
+
+/// <summary>A notification for one user in the app (table <c>InAppNotifications</c>): mentions, Notify Approver, Broadcast.</summary>
+public sealed class InAppNotification : AuditableEntity, IClientOwned
+{
+    public int ClientId { get; set; }
+
+    public int UserId { get; set; }
+
+    public NotificationKind Kind { get; set; }
+
+    public int MedicalRequestId { get; set; }
+
+    public int? ThreadId { get; set; }
+
+    public int? MessageId { get; set; }
+
+    public DateTimeOffset? ReadAt { get; set; }
+}

@@ -101,7 +101,7 @@ internal static class FinalDocumentFacts
     /// <summary>The request's included attachments that aren't deleted, with their type's code, stage and whether they are linked to the results.</summary>
     public static async Task<IReadOnlyList<FinalDocumentState>> DocumentsAsync(ImmunoCareDbContext db, int requestId, CancellationToken cancellationToken) =>
         await db.MedicalRequestAttachments.AsNoTracking()
-            .Where(a => a.MedicalRequestId == requestId && a.IncludeInRequest && a.DeletedAt == null)
+            .Where(a => a.MedicalRequestId == requestId && a.IncludeInRequest && a.DeletedAt == null && a.Stage != DocumentStage.Communication)
             .Select(a => new FinalDocumentState(
                 a.Id,
                 a.DocumentType.Code,

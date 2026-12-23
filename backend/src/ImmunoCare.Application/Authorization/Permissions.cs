@@ -78,6 +78,36 @@ public static class Permissions
     /// </summary>
     public const string MedicalRequestsViewCost = "medical-requests.view-cost";
 
+    /// <summary>
+    /// See a request's Audit Trail tab: its activity journal, versions and the integrity result
+    /// (medical-request-audit-communication.md, A5). Replaces <see cref="AuditView"/> for the tab. Granted to no role, as above.
+    /// </summary>
+    public const string MedicalRequestsViewAuditTrail = "medical-requests.view-audit-trail";
+
+    /// <summary>
+    /// See who viewed and downloaded a request: the Audit Trail's access log and its Access rows (A5). Who looked at a
+    /// medical request is itself sensitive. Granted to no role, as above.
+    /// </summary>
+    public const string MedicalRequestsViewAccessLog = "medical-requests.view-access-log";
+
+    /// <summary>
+    /// See a request's Notes &amp; Communication tab: its threads, messages, notes and mentions
+    /// (medical-request-audit-communication.md, B8). Granted to no role, as above.
+    /// </summary>
+    public const string MedicalRequestsViewCommunication = "medical-requests.view-communication";
+
+    /// <summary>Start threads, post, and edit or retract one's own messages (B8). Granted to no role.</summary>
+    public const string MedicalRequestsPostMessage = "medical-requests.post-message";
+
+    /// <summary>Record a clinic contact's or crew member's message on their behalf (B8). Granted to no role.</summary>
+    public const string MedicalRequestsRecordExternalMessage = "medical-requests.record-external-message";
+
+    /// <summary>Create, edit and complete key notes, actions and decisions (B8). Granted to no role.</summary>
+    public const string MedicalRequestsManageNoteItems = "medical-requests.manage-note-items";
+
+    /// <summary>Send Update to Crew, Notify Approver and Broadcast to Team (B6, B8). Granted to no role.</summary>
+    public const string MedicalRequestsSendExternalUpdate = "medical-requests.send-external-update";
+
     public const string CrewRecordsView = "crew-records.view";
     public const string CrewRecordsEdit = "crew-records.edit";
 
@@ -97,6 +127,9 @@ public static class Permissions
     /// <summary>Settings &amp; Administration: the audit trail (changes) and the access log (sign-ins, reads).</summary>
     public const string AuditView = "audit.view";
 
+    /// <summary>Run the audit journal's integrity check on demand (medical-request-audit-communication.md, A4). Granted to no role.</summary>
+    public const string AuditVerifyIntegrity = "audit.verify-integrity";
+
     /// <summary>Every permission with a description for administrators, in menu order.</summary>
     public static readonly IReadOnlyList<PermissionInfo> All =
     [
@@ -115,6 +148,13 @@ public static class Permissions
         new(MedicalRequestsVerifyDocuments, "Medical Requests", "Verify or reject submitted documents"),
         new(MedicalRequestsViewSlaAnalytics, "Medical Requests", "View company SLA performance"),
         new(MedicalRequestsViewCost, "Medical Requests", "View request cost and coverage"),
+        new(MedicalRequestsViewAuditTrail, "Medical Requests", "View a request's audit trail"),
+        new(MedicalRequestsViewAccessLog, "Medical Requests", "View who viewed and downloaded a request"),
+        new(MedicalRequestsViewCommunication, "Medical Requests", "View a request's notes and communication"),
+        new(MedicalRequestsPostMessage, "Medical Requests", "Post messages about a request"),
+        new(MedicalRequestsRecordExternalMessage, "Medical Requests", "Record messages from clinics and crew"),
+        new(MedicalRequestsManageNoteItems, "Medical Requests", "Manage a request's notes, actions and decisions"),
+        new(MedicalRequestsSendExternalUpdate, "Medical Requests", "Send updates to crew, approvers and the team"),
         new(CrewRecordsView, "Crew Medical Records", "View crew medical records"),
         new(CrewRecordsEdit, "Crew Medical Records", "Edit crew medical records"),
         new(ClinicsView, "Clinic Management", "View clinics and contracts"),
@@ -125,6 +165,7 @@ public static class Permissions
         new(ReportsView, "Reports & Analytics", "View reports and analytics"),
         new(UsersManage, "Settings & Administration", "Manage users and their roles"),
         new(AuditView, "Settings & Administration", "View the audit trail and access log"),
+        new(AuditVerifyIntegrity, "Settings & Administration", "Verify the audit trail's integrity"),
     ];
 
     private static readonly HashSet<string> Codes = All.Select(p => p.Code).ToHashSet(StringComparer.Ordinal);

@@ -1,4 +1,5 @@
 using System.Globalization;
+using ImmunoCare.Application.Auditing;
 using ImmunoCare.Infrastructure.Context;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
@@ -23,6 +24,9 @@ internal sealed class CurrentUserMiddleware(RequestDelegate next)
         {
             requestContext.SetUser(userId);
             requestContext.SetClient(clientId);
+            // The request journal's channel (A1.1): from the token's OIDC client, never from a header.
+            var oidcClient = user.FindFirst(Claims.ClientId)?.Value ?? user.FindFirst(Claims.Private.Presenter)?.Value;
+            requestContext.SetChannel(EventChannels.Resolve(userId, oidcClient, SpaClientSettings.ClientId));
         }
 
         return next(context);

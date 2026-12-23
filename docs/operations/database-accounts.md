@@ -13,6 +13,8 @@ If the API is ever compromised, the attacker gets the runtime account. It can't 
 
 The runtime account's rights are set by `--migrate` itself, after every migration, so new tables are always covered and nobody has to remember a manual grant.
 
+The log tables are `AuditLogs`, `AccessLogs`, `MedicalRequestStatusHistory` and the request journal: `MedicalRequestEvents`, `MedicalRequestVersions` and `AuditIntegrityChecks`. Each also has an append-only trigger that refuses changes even from the owner. For the request journal, an operator can restore both protections without a deployment with [`sql/audit-append-only.sql`](sql/audit-append-only.sql). It re-creates or re-enables the triggers and takes UPDATE, DELETE and TRUNCATE away from the runtime role, and it is safe to run again.
+
 ## 2. One-time setup (database administrator)
 
 Run once per environment (staging, production) as the server administrator (on Azure or AWS, the admin login of the managed PostgreSQL):

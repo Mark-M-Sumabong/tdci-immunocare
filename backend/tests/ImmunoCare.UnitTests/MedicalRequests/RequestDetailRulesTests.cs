@@ -8,10 +8,10 @@ public sealed class RequestDetailRulesTests
 {
     private static readonly DateTimeOffset Submitted = new(2026, 12, 7, 1, 30, 0, TimeSpan.Zero);
 
-    private static readonly RequestViewerContext Creator = new(IsCreator: true, IsSubmitter: true, CanCreate: true, CanApprove: false, CanViewAudit: false);
-    private static readonly RequestViewerContext Approver = new(IsCreator: false, IsSubmitter: false, CanCreate: true, CanApprove: true, CanViewAudit: true);
-    private static readonly RequestViewerContext CreatorWhoApproves = new(IsCreator: true, IsSubmitter: true, CanCreate: true, CanApprove: true, CanViewAudit: false);
-    private static readonly RequestViewerContext CreatorWithoutCreate = new(IsCreator: true, IsSubmitter: true, CanCreate: false, CanApprove: false, CanViewAudit: false);
+    private static readonly RequestViewerContext Creator = new(IsCreator: true, IsSubmitter: true, CanCreate: true, CanApprove: false, CanViewAuditTrail: false);
+    private static readonly RequestViewerContext Approver = new(IsCreator: false, IsSubmitter: false, CanCreate: true, CanApprove: true, CanViewAuditTrail: true);
+    private static readonly RequestViewerContext CreatorWhoApproves = new(IsCreator: true, IsSubmitter: true, CanCreate: true, CanApprove: true, CanViewAuditTrail: false);
+    private static readonly RequestViewerContext CreatorWithoutCreate = new(IsCreator: true, IsSubmitter: true, CanCreate: false, CanApprove: false, CanViewAuditTrail: false);
 
     private static StatusChangeView Change(MedicalRequestStage from, MedicalRequestStage to, DateTimeOffset at, int? by = null) => new(from, to, at, by);
 
@@ -77,18 +77,29 @@ public sealed class RequestDetailRulesTests
     // ---- Tabs ----
 
     [Fact]
-    public void EveryTabButAuditTrailAndCost_IsVisibleToEveryone()
+    public void EveryTabButAuditTrailCostAndNotes_IsVisibleToEveryone()
     {
         Assert.Equal(
-            [RequestDetailTabs.Overview, RequestDetailTabs.RequestDetails, RequestDetailTabs.Documents, RequestDetailTabs.ProcessTracking, RequestDetailTabs.Sla, RequestDetailTabs.Notes],
+            [RequestDetailTabs.Overview, RequestDetailTabs.RequestDetails, RequestDetailTabs.Documents, RequestDetailTabs.ProcessTracking, RequestDetailTabs.Sla],
             RequestDetailTabs.Visible(Creator));
-        Assert.Equal(RequestDetailTabs.All.Where(tab => tab != RequestDetailTabs.CostCoverage), RequestDetailTabs.Visible(Approver));
+        Assert.Equal(RequestDetailTabs.All.Where(tab => tab is not RequestDetailTabs.CostCoverage and not RequestDetailTabs.Notes), RequestDetailTabs.Visible(Approver));
+    }
+
+    [Fact]
+    public void TheNotesTab_NeedsViewCommunication_AndChangesNoOtherTab()
+    {
+        Assert.Equal(
+            RequestDetailTabs.Visible(Creator).Append(RequestDetailTabs.Notes).Order(),
+            RequestDetailTabs.Visible(Creator with { CanViewCommunication = true }).Order());
+        Assert.Equal(
+            RequestDetailTabs.Visible(Approver).Append(RequestDetailTabs.Notes).Order(),
+            RequestDetailTabs.Visible(Approver with { CanViewCommunication = true }).Order());
     }
 
     [Fact]
     public void TheCostTab_NeedsViewCost_AndChangesNoOtherTab()
     {
-        Assert.Equal(RequestDetailTabs.All, RequestDetailTabs.Visible(Approver with { CanViewCost = true }));
+        Assert.Equal(RequestDetailTabs.All, RequestDetailTabs.Visible(Approver with { CanViewCost = true, CanViewCommunication = true }));
         Assert.Equal(
             RequestDetailTabs.Visible(Creator).Append(RequestDetailTabs.CostCoverage).Order(),
             RequestDetailTabs.Visible(Creator with { CanViewCost = true }).Order());

@@ -2,6 +2,7 @@ using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.Authentication;
 using ImmunoCare.Application.Authorization;
+using ImmunoCare.Application.Communication;
 using ImmunoCare.Application.Dashboard;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Application.Storage;
@@ -10,6 +11,7 @@ using ImmunoCare.Domain.Users;
 using ImmunoCare.Infrastructure.Auditing;
 using ImmunoCare.Infrastructure.Authentication;
 using ImmunoCare.Infrastructure.Authorization;
+using ImmunoCare.Infrastructure.Communication;
 using ImmunoCare.Infrastructure.Context;
 using ImmunoCare.Infrastructure.Dashboard;
 using ImmunoCare.Infrastructure.Persistence;
@@ -56,22 +58,33 @@ public static class DependencyInjection
         services.AddScoped<ICurrentClient>(sp => sp.GetRequiredService<RequestContext>());
         services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<RequestContext>());
         services.AddScoped<IRequestOrigin>(sp => sp.GetRequiredService<RequestContext>());
+        services.AddScoped<ICurrentChannel>(sp => sp.GetRequiredService<RequestContext>());
 
         services.AddScoped<AuditingInterceptor>();
         services.AddScoped<ChangeHistoryScope>();
         services.AddScoped<ChangeHistoryInterceptor>();
+        services.AddScoped<RequestJournal>();
+        services.AddScoped<IRequestJournal>(sp => sp.GetRequiredService<RequestJournal>());
+        services.AddScoped<RequestJournalInterceptor>();
         services.AddDbContext<ImmunoCareDbContext>((serviceProvider, options) =>
             options
                 .UseNpgsql(serviceProvider.GetRequiredService<NpgsqlDataSource>())
                 // In this order: audit fields first, then the change history records the final values.
                 .AddInterceptors(
                     serviceProvider.GetRequiredService<AuditingInterceptor>(),
-                    serviceProvider.GetRequiredService<ChangeHistoryInterceptor>())
+                    serviceProvider.GetRequiredService<ChangeHistoryInterceptor>(),
+                    // After the save, in its transaction: the request journal and versions (Module 2 of the audit trail).
+                    serviceProvider.GetRequiredService<RequestJournalInterceptor>())
                 .UseOpenIddict<int>());
 
         // Audit trail and access log (Module 12).
         services.AddScoped<IAccessLog, AccessLogWriter>();
         services.AddScoped<IAuditQueries, AuditQueries>();
+        services.AddScoped<IRequestJournalBackfill, RequestJournalBackfill>();
+        services.AddScoped<IRequestAuditStore, RequestAuditStore>();
+        services.AddScoped<IAuditIntegrityStore, AuditIntegrityStore>();
+        services.AddScoped<IAuditIntegrityVerifier, AuditIntegrityVerifier>();
+        services.AddScoped<IRequestAuditTrail, RequestAuditTrailService>();
 
         // OpenIddict keeps OAuth applications, authorizations and tokens in this database (integer keys).
         // The token server itself is configured in the Api.
@@ -169,6 +182,16 @@ public static class DependencyInjection
         services.AddScoped<IRequestDetails, RequestDetailService>();
         services.AddScoped<IWorkingCalendars, WorkingCalendars>();
         services.AddScoped<IRequestViewHistory, RequestViewHistory>();
+
+        // The Notes & Communication tab (medical-request-audit-communication.md, Part B). Outgoing updates are outbox
+        // rows only: Module 10 (the sender) is not built, so they stay "Queued".
+        services.AddScoped<CommunicationAccess>();
+        services.AddScoped<ICommunicationStore, CommunicationStore>();
+        services.AddScoped<ICommunicationReadStore, CommunicationReadStore>();
+        services.AddScoped<ICommunicationCommands, CommunicationService>();
+        services.AddScoped<ICommunicationQueries, CommunicationQueryService>();
+        services.AddScoped<ICommunicationFileStore, CommunicationFileStore>();
+        services.AddScoped<ICommunicationFiles, CommunicationFileService>();
 
         // The My Requests list (medical-request-list.md). The access log is written by the API (L8).
         services.AddScoped<IRequestListStore, RequestListStore>();

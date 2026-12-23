@@ -8,7 +8,7 @@ namespace ImmunoCare.Application.MedicalRequests;
 /// <param name="IsSubmitter">The viewer submitted it, or created it when older data has no submitter (can't approve it: four-eyes rule).</param>
 /// <param name="CanCreate">Holds <c>medical-requests.create</c>.</param>
 /// <param name="CanApprove">Holds <c>medical-requests.approve</c>.</param>
-/// <param name="CanViewAudit">Holds <c>audit.view</c>.</param>
+/// <param name="CanViewAuditTrail">Holds <c>medical-requests.view-audit-trail</c> (medical-request-audit-communication.md, A5): the Audit Trail tab.</param>
 /// <param name="CanSchedule">Holds <c>medical-requests.schedule</c> (S2).</param>
 /// <param name="CanUploadDocuments">Holds <c>medical-requests.upload-documents</c> (S2).</param>
 /// <param name="CanTrackExamination">Holds <c>medical-requests.track-examination</c> (M2).</param>
@@ -18,12 +18,13 @@ namespace ImmunoCare.Application.MedicalRequests;
 /// <param name="CanFinalize">Holds <c>medical-requests.finalize</c> (section 13, F8).</param>
 /// <param name="CanViewSlaAnalytics">Holds <c>medical-requests.view-sla-analytics</c> (medical-request-sla-tab.md, S9): the company figures on the SLA tab.</param>
 /// <param name="CanViewCost">Holds <c>medical-requests.view-cost</c> (medical-request-cost-tab.md, C6): the Cost &amp; Coverage tab.</param>
+/// <param name="CanViewAccessLog">Holds <c>medical-requests.view-access-log</c> (A5): the Audit Trail's access log and Access rows.</param>
 public sealed record RequestViewerContext(
     bool IsCreator,
     bool IsSubmitter,
     bool CanCreate,
     bool CanApprove,
-    bool CanViewAudit,
+    bool CanViewAuditTrail,
     bool CanSchedule = false,
     bool CanUploadDocuments = false,
     bool CanTrackExamination = false,
@@ -33,7 +34,9 @@ public sealed record RequestViewerContext(
     bool CanFinalize = false,
     bool CanVerifyDocuments = false,
     bool CanViewSlaAnalytics = false,
-    bool CanViewCost = false);
+    bool CanViewCost = false,
+    bool CanViewAccessLog = false,
+    bool CanViewCommunication = false);
 
 /// <summary>What the scheduling and examination actions depend on (S12, M13).</summary>
 /// <param name="Confirmed">A Scheduled request confirmed with Confirm Schedule (S10).</param>
@@ -237,13 +240,16 @@ public static class RequestDetailTabs
     public static readonly IReadOnlyList<string> All = [Overview, RequestDetails, Documents, ProcessTracking, Sla, CostCoverage, Notes, AuditTrail];
 
     /// <summary>
-    /// Everyone who can open the request sees every tab but two: Audit Trail also needs <c>audit.view</c>, and Cost &amp;
-    /// Coverage needs <c>medical-requests.view-cost</c> (medical-request-cost-tab.md, E1).
+    /// Everyone who can open the request sees every tab but three: Audit Trail also needs
+    /// <c>medical-requests.view-audit-trail</c> (medical-request-audit-communication.md, E1), Notes &amp; Communication
+    /// needs <c>medical-requests.view-communication</c> (E2), and Cost &amp; Coverage needs <c>medical-requests.view-cost</c>
+    /// (medical-request-cost-tab.md, E1).
     /// </summary>
     public static IReadOnlyList<string> Visible(RequestViewerContext viewer) =>
         All.Where(tab => tab switch
         {
-            AuditTrail => viewer.CanViewAudit,
+            AuditTrail => viewer.CanViewAuditTrail,
+            Notes => viewer.CanViewCommunication,
             CostCoverage => viewer.CanViewCost,
             _ => true,
         }).ToList();

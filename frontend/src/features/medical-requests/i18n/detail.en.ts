@@ -1,6 +1,8 @@
 import { processTrackingEn } from './processTracking.en.ts'
 import { slaTabEn } from './sla.en.ts'
 import { costTabEn } from './cost.en.ts'
+import { auditTabEn } from './audit.en.ts'
+import { communicationTabEn } from './communication.en.ts'
 
 /**
  * English texts of the Request Full Details page, under `medicalRequests.detail.*`
@@ -1114,4 +1116,8 @@ export const requestDetailEn = {
   processTracking: processTrackingEn,
   /** The Cost & Coverage tab (cost.en.ts). */
   cost: costTabEn,
+  /** The Audit Trail tab (audit.en.ts). */
+  audit: auditTabEn,
+  /** The Notes & Communication tab (communication.en.ts). */
+  communication: communicationTabEn,
 } as const

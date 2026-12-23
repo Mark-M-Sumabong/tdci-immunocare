@@ -21,11 +21,15 @@ export type DocumentViewer = {
   dialog: ReactNode
 }
 
+/** Where the viewer fetches a file from: the request's documents, or (Notes & Communication) a message's files. */
+export type DocumentContentSource = Pick<RequestDetailService, 'documentContent'>
+
 /**
  * View and Download for a request's documents, through the audited content endpoint: the preview's object URL and
- * request are released when it closes or the card unmounts. Shared by the documents list and the documents table.
+ * request are released when it closes or the card unmounts. Shared by the documents list and the documents table, and
+ * by a message's files (whose source reads them through their message).
  */
-export function useDocumentViewer(requestId: number, service: RequestDetailService): DocumentViewer {
+export function useDocumentViewer(requestId: number, service: DocumentContentSource): DocumentViewer {
   const text = (key: string, options?: Record<string, unknown>) => dt(`overview.documents.${key}`, options)
   const [preview, setPreview] = useState<Preview | null>(null)
   const [downloadError, setDownloadError] = useState<string | null>(null)

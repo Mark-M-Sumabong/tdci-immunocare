@@ -657,7 +657,7 @@ public sealed class DocumentReviewService(
 
     /// <summary>The viewer's clinical access, the one input <see cref="ClinicalAccess"/> needs here.</summary>
     private RequestViewerContext Viewer() => new(
-        IsCreator: false, IsSubmitter: false, CanCreate: false, CanApprove: false, CanViewAudit: false,
+        IsCreator: false, IsSubmitter: false, CanCreate: false, CanApprove: false, CanViewAuditTrail: false,
         CanViewClinicalDocuments: permissions.Has(Permissions.MedicalRequestsViewClinicalDocuments),
         CanViewClearance: permissions.Has(Permissions.MedicalRequestsViewClearance));
 

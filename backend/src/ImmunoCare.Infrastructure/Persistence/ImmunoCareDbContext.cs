@@ -3,6 +3,7 @@ using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Domain.Auditing;
 using ImmunoCare.Domain.Clients;
 using ImmunoCare.Domain.Clinics;
+using ImmunoCare.Domain.Communication;
 using ImmunoCare.Domain.Common;
 using ImmunoCare.Domain.Crew;
 using ImmunoCare.Domain.Deployments;
@@ -184,6 +185,33 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
 
     /// <summary>Access events (append-only; not client-filtered, readers select the client explicitly).</summary>
     public DbSet<AccessLog> AccessLogs => Set<AccessLog>();
+
+    public DbSet<MedicalRequestEvent> MedicalRequestEvents => Set<MedicalRequestEvent>();
+
+    public DbSet<MedicalRequestVersion> MedicalRequestVersions => Set<MedicalRequestVersion>();
+
+    public DbSet<AuditIntegrityCheck> AuditIntegrityChecks => Set<AuditIntegrityCheck>();
+
+    // The Notes & Communication tab (medical-request-audit-communication.md, B1).
+    public DbSet<ClinicContact> ClinicContacts => Set<ClinicContact>();
+
+    public DbSet<CommunicationThread> CommunicationThreads => Set<CommunicationThread>();
+
+    public DbSet<CommunicationParticipant> CommunicationParticipants => Set<CommunicationParticipant>();
+
+    public DbSet<CommunicationMessage> CommunicationMessages => Set<CommunicationMessage>();
+
+    public DbSet<CommunicationMessageRevision> CommunicationMessageRevisions => Set<CommunicationMessageRevision>();
+
+    public DbSet<CommunicationMessageAttachment> CommunicationMessageAttachments => Set<CommunicationMessageAttachment>();
+
+    public DbSet<CommunicationMention> CommunicationMentions => Set<CommunicationMention>();
+
+    public DbSet<CommunicationNoteItem> CommunicationNoteItems => Set<CommunicationNoteItem>();
+
+    public DbSet<CommunicationRead> CommunicationReads => Set<CommunicationRead>();
+
+    public DbSet<InAppNotification> InAppNotifications => Set<InAppNotification>();
 
     /// <summary>Read by the query filters each time a query runs.</summary>
     private int? CurrentClientId => currentClient.ClientId;

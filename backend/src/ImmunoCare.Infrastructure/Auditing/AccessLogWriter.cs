@@ -15,7 +15,8 @@ internal sealed class AccessLogWriter(
     TimeProvider clock,
     ICurrentUser currentUser,
     ICurrentClient currentClient,
-    IRequestOrigin origin) : IAccessLog
+    IRequestOrigin origin,
+    ICurrentChannel channel) : IAccessLog
 {
     // Without a known client (sign-out from the cookie alone), the user's own client is used.
     private const string InsertSql = """
@@ -27,14 +28,20 @@ internal sealed class AccessLogWriter(
 
     public async Task RecordAsync(AccessEntry entry, CancellationToken cancellationToken)
     {
+        var occurredAt = clock.GetUtcNow();
+        var clientId = entry.ClientId ?? currentClient.ClientId;
+        var userId = entry.UserId ?? currentUser.UserId;
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+
+        // A read of one medical request also goes in its journal (E5), atomically with the access entry.
+        await using var transaction = entry.Journal is null ? null : await connection.BeginTransactionAsync(cancellationToken);
         await connection.ExecuteAsync(new CommandDefinition(
             InsertSql,
             new
             {
-                OccurredAt = clock.GetUtcNow(),
-                ClientId = entry.ClientId ?? currentClient.ClientId,
-                UserId = entry.UserId ?? currentUser.UserId,
+                OccurredAt = occurredAt,
+                ClientId = clientId,
+                UserId = userId,
                 entry.Event,
                 entry.SubjectType,
                 SubjectIds = entry.SubjectIds?.Distinct().Order().ToArray(),
@@ -42,6 +49,18 @@ internal sealed class AccessLogWriter(
                 origin.IpAddress,
                 TraceId = Activity.Current?.TraceId.ToString(),
             },
+            transaction,
             cancellationToken: cancellationToken));
+
+        if (entry.Journal is not null && transaction is not null)
+        {
+            var journalClient = clientId ?? throw new InvalidOperationException("A request journal entry needs the client.");
+            await JournalRows.WriteAsync(
+                connection,
+                transaction,
+                [new PendingEvent(journalClient, entry.Journal, userId, occurredAt, channel.Channel, Backfilled: false)],
+                cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
     }
 }

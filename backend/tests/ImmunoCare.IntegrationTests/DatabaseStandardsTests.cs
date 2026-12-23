@@ -50,7 +50,7 @@ public sealed partial class DatabaseStandardsTests(ApiFactory factory) : IClassF
         var exempt = AllEntityTypes().Except(EntityTypes()).Select(e => e.GetTableName()).Order().ToList();
 
         Assert.Equal(
-            ["AccessLogs", "AuditLogs", "DataProtectionKeys", "OpenIddictApplications", "OpenIddictAuthorizations", "OpenIddictScopes", "OpenIddictTokens"],
+            ["AccessLogs", "AuditIntegrityChecks", "AuditLogs", "DataProtectionKeys", "MedicalRequestEvents", "MedicalRequestVersions", "OpenIddictApplications", "OpenIddictAuthorizations", "OpenIddictScopes", "OpenIddictTokens"],
             exempt);
     }
 
@@ -60,7 +60,8 @@ public sealed partial class DatabaseStandardsTests(ApiFactory factory) : IClassF
         // Entries must outlive the records they mention and never block a change; readers select the client explicitly.
         var logs = AllEntityTypes().Where(IsLog).ToList();
 
-        Assert.Equal(2, logs.Count);
+        // AuditLogs, AccessLogs, and the request journal's three tables (medical-request-audit-communication.md, A1, A4).
+        Assert.Equal(5, logs.Count);
         foreach (var entity in logs)
         {
             Assert.Empty(entity.GetForeignKeys());

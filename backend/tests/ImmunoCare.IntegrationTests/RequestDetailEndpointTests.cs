@@ -117,14 +117,20 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
     }
 
     [Fact]
-    public async Task AnApprover_OpensSomeoneElsesRequest_WithoutEdit_AndSeesTheAuditTab()
+    public async Task AnApprover_OpensSomeoneElsesRequest_WithoutEdit_AndSeesTheAuditTab_OnlyWithViewAuditTrail()
     {
         await using var host = Host();
 
         var body = await Body(await AsMedicalOfficer(host).GetAsync($"{Base}/{RequestId}"));
 
         Assert.Equal(["approve", "reject", "cancel"], Strings(body.GetProperty("allowedActions")));
-        Assert.Contains(RequestDetailTabs.AuditTrail, Strings(body.GetProperty("visibleTabs")));
+        // audit.view alone no longer shows the tab (medical-request-audit-communication.md, E1): it needs ViewAuditTrail.
+        Assert.DoesNotContain(RequestDetailTabs.AuditTrail, Strings(body.GetProperty("visibleTabs")));
+
+        var withAuditTrail = host.CreateClient().SignedInAs(
+            MedicalOfficer, Client, Permissions.MedicalRequestsView, Permissions.MedicalRequestsApprove, Permissions.MedicalRequestsViewAuditTrail);
+        var tabs = Strings((await Body(await withAuditTrail.GetAsync($"{Base}/{RequestId}"))).GetProperty("visibleTabs"));
+        Assert.Contains(RequestDetailTabs.AuditTrail, tabs);
     }
 
     [Fact]

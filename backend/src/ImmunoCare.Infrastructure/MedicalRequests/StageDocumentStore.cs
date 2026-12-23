@@ -25,7 +25,7 @@ internal sealed class StageDocumentStore(ImmunoCareDbContext db, ICurrentClient 
                 r.CrewMemberId,
                 r.Stage,
                 r.ScheduleConfirmedAt != null,
-                db.MedicalRequestAttachments.Count(a => a.MedicalRequestId == r.Id && a.DeletedAt == null),
+                db.MedicalRequestAttachments.Count(a => a.MedicalRequestId == r.Id && a.DeletedAt == null && a.Stage != DocumentStage.Communication),
                 r.CheckedInAt != null,
                 r.ResultsRecordedAt != null))
             .SingleOrDefaultAsync(cancellationToken);
@@ -76,7 +76,7 @@ internal sealed class StageDocumentStore(ImmunoCareDbContext db, ICurrentClient 
             return new StageStoreResult(StageStoreOutcome.DocumentsClosed, Status: request.Stage);
         }
 
-        var active = db.MedicalRequestAttachments.Where(a => a.MedicalRequestId == requestId && a.DeletedAt == null);
+        var active = db.MedicalRequestAttachments.Where(a => a.MedicalRequestId == requestId && a.DeletedAt == null && a.Stage != DocumentStage.Communication);
         if (await active.CountAsync(cancellationToken) >= maxFiles)
         {
             return new StageStoreResult(StageStoreOutcome.TooMany);

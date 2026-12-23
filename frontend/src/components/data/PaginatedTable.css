@@ -1,0 +1,24 @@
+.paginated-table {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.paginated-table__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.paginated-table__showing {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.paginated-table__footer .pager {
+  margin-top: 0;
+}

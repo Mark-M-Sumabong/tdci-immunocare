@@ -1,0 +1,687 @@
+/* The Notes & Communication tab: three columns on wide screens, two on medium, one on small. */
+
+.comm-tab {
+  display: grid;
+  gap: 12px;
+}
+
+.comm-columns {
+  display: grid;
+  grid-template-columns: minmax(240px, 280px) minmax(0, 1fr) minmax(260px, 320px);
+  gap: 12px;
+  align-items: start;
+}
+
+.comm-column {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+@media (max-width: 1200px) {
+  .comm-columns {
+    grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+  }
+
+  .comm-column--side {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    align-items: start;
+  }
+}
+
+@media (max-width: 760px) {
+  .comm-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.comm-panel {
+  min-width: 0;
+}
+
+.comm-status,
+.comm-hint,
+.comm-muted {
+  color: var(--muted);
+}
+
+.comm-status {
+  margin: 8px 0;
+}
+
+.comm-hint {
+  margin: 4px 0;
+  font-size: 13px;
+}
+
+.comm-muted {
+  font-size: 12px;
+}
+
+.comm-error {
+  margin: 6px 0;
+  color: var(--red-600);
+  font-size: 13px;
+}
+
+.comm-subtitle {
+  margin: 0;
+  font-size: 14px;
+}
+
+.comm-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--blue-600);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+}
+
+.comm-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.comm-icon-button:hover,
+.comm-icon-button:focus-visible {
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.comm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* Filters. */
+
+.comm-filters {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.comm-filters--compact {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.comm-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 10px;
+  text-align: left;
+}
+
+.comm-filter > span:first-of-type {
+  flex: 1;
+}
+
+.comm-filters--compact .comm-filter > span:first-of-type {
+  flex: none;
+}
+
+.comm-filter[aria-pressed='true'] {
+  border-color: var(--blue-500);
+  background: var(--blue-100);
+  color: var(--blue-600);
+  font-weight: 600;
+}
+
+.comm-filter--system {
+  margin-top: 6px;
+}
+
+.comm-count {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Thread list. */
+
+.comm-recent__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.comm-thread-list,
+.comm-messages,
+.comm-notes,
+.comm-mentions,
+.comm-system,
+.comm-plain-list,
+.comm-people {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.comm-thread-list {
+  display: grid;
+  gap: 6px;
+}
+
+.comm-thread-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.comm-thread-item:hover {
+  border-color: var(--blue-500);
+}
+
+.comm-thread-item--selected {
+  border-color: var(--blue-600);
+  box-shadow: inset 3px 0 0 var(--blue-600);
+}
+
+.comm-thread-item--unread .comm-thread-item__subject {
+  font-weight: 700;
+}
+
+.comm-thread-item__subject {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
+.comm-thread-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  grid-column: 1 / 2;
+}
+
+.comm-thread-item .unread-badge {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+/* Badges. */
+
+.comm-badge {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.6;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+.comm-badge--clinical {
+  border-color: var(--purple-600);
+  color: var(--purple-600);
+}
+
+.comm-badge--closed {
+  color: var(--muted);
+}
+
+.comm-badge--source {
+  border-color: var(--teal-500);
+  color: var(--navy-700);
+  cursor: help;
+}
+
+.comm-badge--queued {
+  border-color: var(--orange-500);
+  color: #92400e;
+}
+
+.comm-badge--sent {
+  border-color: var(--green-600);
+  color: var(--green-600);
+}
+
+.comm-badge--failed {
+  border-color: var(--red-600);
+  color: var(--red-600);
+}
+
+.comm-badge--keynote {
+  color: var(--blue-600);
+}
+
+.comm-badge--action {
+  color: #92400e;
+}
+
+.comm-badge--decision {
+  color: var(--green-600);
+}
+
+/* The open thread. */
+
+.comm-thread {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  min-height: 520px;
+}
+
+.comm-thread__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  padding: 12px 16px;
+}
+
+.comm-thread__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.comm-thread__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+}
+
+.comm-thread__messages {
+  overflow-y: auto;
+  max-height: 60vh;
+  padding: 12px 16px;
+}
+
+.comm-thread__messages:focus-visible {
+  outline: 2px solid var(--blue-500);
+  outline-offset: -2px;
+}
+
+.comm-thread__older {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.comm-messages {
+  display: grid;
+  gap: 10px;
+}
+
+.comm-message {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 10px 12px;
+}
+
+.comm-message--mine {
+  background: #f5f8ff;
+}
+
+.comm-message--pending {
+  opacity: 0.7;
+}
+
+.comm-message--focused {
+  outline: 2px solid var(--orange-500);
+  outline-offset: 2px;
+}
+
+.comm-message__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.comm-message__author {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.comm-message__role,
+.comm-message__time,
+.comm-message__edited {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.comm-message__menu {
+  position: relative;
+  margin-left: auto;
+}
+
+.comm-message__recorded {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.comm-message__retracted {
+  margin: 0;
+  color: var(--muted);
+  font-style: italic;
+}
+
+.comm-message__clinical {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 6px 0 0;
+  color: #92400e;
+  font-size: 12px;
+}
+
+.comm-message__files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.comm-menu {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  right: 0;
+  display: grid;
+  min-width: 200px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  padding: 4px;
+}
+
+.comm-menu__item {
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 10px;
+  text-align: left;
+}
+
+.comm-menu__item:hover,
+.comm-menu__item:focus-visible {
+  background: var(--blue-100);
+}
+
+.comm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 13px;
+  padding: 2px 4px 2px 8px;
+}
+
+.comm-chip__name {
+  overflow: hidden;
+  max-width: 220px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.comm-chip__meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Composer. */
+
+.comm-composer {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  padding: 12px 16px;
+}
+
+.comm-record {
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.comm-record__toggle,
+.comm-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.comm-record__toggle input,
+.comm-check input {
+  margin-top: 3px;
+}
+
+.comm-record__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* Dialog layout. */
+
+.comm-form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.comm-fieldset {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.comm-fieldset legend {
+  margin-bottom: 4px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.comm-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.comm-details {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.comm-details dt {
+  color: var(--muted);
+}
+
+.comm-details dd {
+  margin: 0;
+}
+
+/* Notes, mentions, options, system notifications. */
+
+.comm-notes,
+.comm-mentions,
+.comm-system {
+  display: grid;
+  gap: 8px;
+}
+
+.comm-note {
+  border: 1px solid var(--border);
+  border-left-width: 3px;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.comm-note--keynote {
+  border-left-color: var(--blue-600);
+}
+
+.comm-note--action {
+  border-left-color: var(--orange-500);
+}
+
+.comm-note--decision {
+  border-left-color: var(--green-600);
+}
+
+.comm-note--done .comm-note__text {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.comm-note__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.comm-note__head .comm-link {
+  margin-left: auto;
+}
+
+.comm-note__text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
+.comm-note__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.comm-mention {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 10px;
+  text-align: left;
+}
+
+.comm-mention--unread {
+  border-left: 3px solid var(--blue-600);
+  font-weight: 600;
+}
+
+.comm-options {
+  display: grid;
+  gap: 8px;
+}
+
+.comm-option {
+  justify-content: flex-start;
+}
+
+.comm-system__item {
+  display: grid;
+  gap: 2px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+  font-size: 13px;
+}
+
+.comm-system__label {
+  font-weight: 600;
+}
+
+@media print {
+  /* The printed log is what is on screen: the open thread whole, and the notes. Controls are left out. */
+  .comm-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .comm-column--threads,
+  .comm-tab button,
+  .comm-composer {
+    display: none;
+  }
+
+  .comm-thread__messages {
+    overflow: visible;
+    max-height: none;
+  }
+
+  .comm-tab .comm-link,
+  .comm-tab .comm-mention,
+  .comm-tab .comm-chip__name {
+    display: inline;
+  }
+}

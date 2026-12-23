@@ -1,0 +1,124 @@
+/* The Audit Trail tab (medical-request-detail.md, section 18). The columns are the Request Details tab's. */
+.audit-tab__subtitle {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.audit-tab__note,
+.audit-tab__muted {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.audit-tab__muted {
+  margin: 0;
+  font-size: 13px;
+}
+
+.audit-tab__trail .filter-bar {
+  margin-bottom: 12px;
+}
+
+.audit-tab__when {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.audit-tab__details {
+  overflow-wrap: anywhere;
+}
+
+/* A person: the name, with the roles they held at the time under it. */
+.audit-tab__person {
+  display: grid;
+  gap: 2px;
+}
+
+.audit-tab__person-name {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.audit-tab__person-role {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.audit-tab__failed {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+/* The rail's compact tables: four short columns in a narrow card. */
+.audit-tab__rail-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.audit-tab__rail-table th,
+.audit-tab__rail-table td {
+  padding: 7px 6px;
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.audit-tab__rail-table thead th {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.audit-tab__rail-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.audit-tab__version {
+  color: var(--navy-800);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.audit-tab__access {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.audit-tab__access-line {
+  display: grid;
+  gap: 2px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.audit-tab__access-line:last-child {
+  border-bottom: 0;
+}
+
+.audit-tab__access-what {
+  color: var(--text);
+}
+
+.audit-tab__access-when {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.audit-tab .pager {
+  margin-top: 10px;
+}
+
+@media print {
+  /* The rows on screen are what is printed: filters and paging are controls, not content. */
+  .audit-tab form[role='search'],
+  .audit-tab .pager,
+  .audit-tab button {
+    display: none;
+  }
+}

@@ -19,6 +19,22 @@ export const Permission = {
   ReportsView: 'reports.view',
   UsersManage: 'users.manage',
   AuditView: 'audit.view',
+  /** The Audit Trail tab's Access Log (medical-request-detail.md, section 18). */
+  MedicalRequestsViewAccessLog: 'medical-requests.view-access-log',
+  /** "Verify now" on the Audit Trail tab's integrity card (section 18.1). */
+  AuditVerifyIntegrity: 'audit.verify-integrity',
+  /** Clinical documents, and Clinical threads of the Notes & Communication tab (B3). */
+  MedicalRequestsViewClinicalDocuments: 'medical-requests.view-clinical-documents',
+  /** The Notes & Communication tab (medical-request-detail.md, section 19; B8). */
+  MedicalRequestsViewCommunication: 'medical-requests.view-communication',
+  /** New threads, posting, editing and retracting one's own messages. */
+  MedicalRequestsPostMessage: 'medical-requests.post-message',
+  /** Recording a message received from a clinic contact or the crew member. */
+  MedicalRequestsRecordExternalMessage: 'medical-requests.record-external-message',
+  /** Notes, actions and decisions. */
+  MedicalRequestsManageNoteItems: 'medical-requests.manage-note-items',
+  /** Send Update to Crew, Notify Approver, Broadcast to Team. */
+  MedicalRequestsSendExternalUpdate: 'medical-requests.send-external-update',
 } as const
 
 export type PermissionCode = (typeof Permission)[keyof typeof Permission]

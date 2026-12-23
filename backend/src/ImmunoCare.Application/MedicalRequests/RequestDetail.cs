@@ -551,12 +551,18 @@ public sealed class RequestDetailService(
             return null;
         }
 
+        return (data, ViewerFor(data, userId, permissions));
+    }
+
+    /// <summary>The viewer's flags for a request they may open; shared with the Audit Trail (RequestAuditTrailService).</summary>
+    internal static RequestViewerContext ViewerFor(RequestDetailData data, int userId, ICurrentPermissions permissions)
+    {
         var viewer = new RequestViewerContext(
             IsCreator: data.CreatedBy == userId,
             IsSubmitter: (data.SubmittedBy ?? data.CreatedBy) == userId,
             CanCreate: permissions.Has(Permissions.MedicalRequestsCreate),
-            CanApprove: canApprove,
-            CanViewAudit: permissions.Has(Permissions.AuditView),
+            CanApprove: permissions.Has(Permissions.MedicalRequestsApprove),
+            CanViewAuditTrail: permissions.Has(Permissions.MedicalRequestsViewAuditTrail),
             CanSchedule: permissions.Has(Permissions.MedicalRequestsSchedule),
             CanUploadDocuments: permissions.Has(Permissions.MedicalRequestsUploadDocuments),
             CanTrackExamination: permissions.Has(Permissions.MedicalRequestsTrackExamination),
@@ -566,8 +572,10 @@ public sealed class RequestDetailService(
             CanFinalize: permissions.Has(Permissions.MedicalRequestsFinalize),
             CanVerifyDocuments: permissions.Has(Permissions.MedicalRequestsVerifyDocuments),
             CanViewSlaAnalytics: permissions.Has(Permissions.MedicalRequestsViewSlaAnalytics),
-            CanViewCost: permissions.Has(Permissions.MedicalRequestsViewCost));
-        return (data, viewer);
+            CanViewCost: permissions.Has(Permissions.MedicalRequestsViewCost),
+            CanViewAccessLog: permissions.Has(Permissions.MedicalRequestsViewAccessLog),
+            CanViewCommunication: permissions.Has(Permissions.MedicalRequestsViewCommunication));
+        return viewer;
     }
 
     /// <summary>The users who made a change the Overview and the timeline name.</summary>

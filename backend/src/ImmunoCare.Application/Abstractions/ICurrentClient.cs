@@ -32,3 +32,12 @@ public interface ICurrentPermissions
 {
     bool Has(string permission);
 }
+
+/// <summary>
+/// The app the current call came through, for the request journal (medical-request-audit-communication.md, A1.1): from
+/// the signed-in token's OIDC client, never from a request header. System outside a signed-in web request.
+/// </summary>
+public interface ICurrentChannel
+{
+    ImmunoCare.Domain.Auditing.EventChannel Channel { get; }
+}

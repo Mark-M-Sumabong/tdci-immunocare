@@ -144,13 +144,18 @@ public static class AccessEvents
 /// <param name="SubjectType">Kind of records seen, e.g. "CrewMember".</param>
 /// <param name="SubjectIds">Ids of the records seen.</param>
 /// <param name="Detail">Short extra information; never personal data or secrets.</param>
+/// <param name="Journal">
+/// For a read of one medical request: its row in the request journal (medical-request-audit-communication.md, A1, E5),
+/// written with the access entry, in the same independent write.
+/// </param>
 public sealed record AccessEntry(
     string Event,
     int? UserId = null,
     int? ClientId = null,
     string? SubjectType = null,
     IReadOnlyCollection<int>? SubjectIds = null,
-    string? Detail = null);
+    string? Detail = null,
+    RequestEventDraft? Journal = null);
 
 /// <summary>
 /// Writes access events. Each call is written at once, outside any pending data change. When it fails the

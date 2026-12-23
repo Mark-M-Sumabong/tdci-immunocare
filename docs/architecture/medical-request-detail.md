@@ -2760,3 +2760,283 @@ Each carries the request `version` in the body and an `Idempotency-Key` header, 
 - **Out of scope for now:**
   - the per-crew yearly limit, `TODO(cost-yearly-limit)`;
   - finance integration, crew share collection, clinic invoicing, and price-list and policy admin screens.
+
+## 18. The Audit Trail tab (approved 2026-12-23; medical-request-audit-communication.md)
+
+The decisions (A1 to A7), the repository audit and the open questions are in [medical-request-audit-communication.md](medical-request-audit-communication.md). This section is the contract.
+
+- **The page** stays at `/medical-requests/{id}/audit-trail` (Q1).
+- **Access:**
+  - `medical-requests.view`, then **ViewAuditTrail** (`medical-requests.view-audit-trail`), then the usual request access (decision 8, client filter).
+  - Like Cost, the permission is checked by the service, so a missing permission answers **404** and the tab isn't in `visibleTabs`. It is still logged as `access.denied`.
+- Drafts answer 404.
+
+### 18.1 Endpoints
+
+| Endpoint | Permission | What |
+|---|---|---|
+| `GET /api/medical-requests/{id}/audit?category=&from=&to=&q=&page=&pageSize=` | ViewAuditTrail | The journal for this request, rendered for the viewer. `category` is one of the A2 categories. `from` and `to` are dates on the client's calendar. `pageSize` is 25 by default, at most 100. Newest first |
+| `GET /api/medical-requests/{id}/versions` | ViewAuditTrail | Every version, newest first |
+| `GET /api/medical-requests/{id}/access-log?page=` | **ViewAccessLog** (`medical-requests.view-access-log`) | Grouped per user, per day and per action; 10 groups per page |
+| `GET /api/audit/integrity` | ViewAuditTrail | The client's latest integrity check, and the number of records newer than it |
+| `POST /api/audit/integrity/verify` | **VerifyAuditIntegrity** (`audit.verify-integrity`) | Runs a check now; answers with the stored result. One check at a time per client (409 `check-running`) |
+| `GET /api/medical-requests/{id}/audit-report.pdf` | not built | `TODO(pdf)`: the footer prints the tab (A7) |
+
+**Audit of the audit:**
+- the audit list writes `access.audit-viewed` to the request's journal once per visit: the first read by this user in 30 minutes, decided by the server (the window the other tabs' views use), never by a flag the browser could leave out (Module 3);
+- the access log writes `access.access-log-viewed` the same way; versions are part of the tab and are logged, not journalled again;
+- a check is stored in `AuditIntegrityChecks` and written to `AccessLogs` with its outcome. It covers the whole client, so it isn't a request journal row.
+
+All are also written to `AccessLogs` as `audit.viewed`, on every read and before the answer (fail closed), as the Audit page's reads are today.
+
+**Answers:**
+- `400` for an unknown `category`, one this viewer can't filter by (Cost without ViewCost, Access without ViewAccessLog, Communication before Part B), or `from` after `to`.
+- `404` for a missing ViewAuditTrail (or ViewAccessLog on the access log), logged as `access.denied` with the route and the missing permission, never the request id.
+- The two integrity endpoints aren't about a request: without their permission they answer `403`, as other permission checks do.
+
+### 18.2 `GET .../audit`
+
+```json
+{
+  "items": [
+    {
+      "id": 5012,
+      "occurredAt": "2026-12-09T03:14:00Z",
+      "category": "Results",
+      "actionCode": "results.recorded",
+      "labelKey": "results.recorded",
+      "detailKey": "results.recorded.generic",
+      "params": {},
+      "performedBy": { "kind": "User", "name": "Ana Reyes", "roles": ["Clinic Coordinator"] },
+      "channel": "WebPortal",
+      "onBehalfOf": null,
+      "backfilled": false
+    }
+  ],
+  "page": 1, "pageSize": 25, "total": 41,
+  "categories": ["Request", "Approval", "Scheduling", "Examination", "Results", "Documents", "Communication", "Access", "System"]
+}
+```
+
+- **`categories`** lists only what this viewer may filter by:
+  - Cost needs ViewCost;
+  - Access needs ViewAccessLog;
+  - Communication is listed from Part B on.
+- **`params`** holds display values that are safe for this viewer only: names of clinics, document types and fields, reason labels, dates and counts. It is `{}` with a `.generic` key for Clinical rows the viewer can't read.
+- **Financial rows are absent** without ViewCost, and **Access rows** without ViewAccessLog; `total` counts only what is returned.
+- **`performedBy.kind`** is `User` or `System`; `roles` are the roles at the time of the action.
+- **`onBehalfOf`** is `{ "kind": "ClinicContact" | "CrewMember", "name": "…", "source": "Email" | "Phone" | "InPerson" }` (Part B).
+
+### 18.3 `GET .../versions`
+
+```json
+{ "items": [ { "version": "1.2", "changeKey": "rescheduled", "fields": ["clinic", "appointment"], "by": { "name": "…", "roles": ["…"] }, "at": "…", "backfilled": false } ] }
+```
+
+### 18.4 `GET .../access-log`
+
+```json
+{
+  "items": [ { "date": "2026-12-23", "user": { "name": "…", "roles": ["…"] }, "action": "View", "count": 3, "lastAt": "…" } ],
+  "page": 1, "total": 14,
+  "recordedFrom": "2026-12-23"
+}
+```
+
+- `action` is one of `View`, `Download`, `Create`, `Edit`, `Approve` or `Update`, mapped from the event codes.
+- `recordedFrom` is the date the journal started for this client (A1.2).
+
+### 18.5 `GET /api/audit/integrity`
+
+```json
+{ "enabled": true, "latest": { "outcome": "Verified", "checkedAt": "…", "recordsChecked": 18342, "headSeq": 18342, "failedSeq": null, "failureKind": null }, "newerRecords": 12 }
+```
+
+- `latest` is null before the first check.
+- `failureKind` is `Changed`, `Missing` or `OutOfOrder`.
+
+### 18.6 Models
+
+| Table | Holds |
+|---|---|
+| `MedicalRequestEvents` | The journal (A1): client, request, chain sequence, time, code, category, sensitivity, safe parameters, `SearchText`, actor and roles, channel, on behalf of, source, backfilled, previous hash, hash. Append-only |
+| `MedicalRequestVersions` | Request, major, minor, change key, field keys, actor, time, journal event. Append-only |
+| `AuditIntegrityChecks` | Client, started and finished, outcome, records checked, head sequence and hash, failed sequence and kind, run by. Append-only |
+
+### 18.7 Not added
+
+- A server-side audit report PDF (`TODO(pdf)`).
+- A scheduled integrity check (`TODO(audit-schedule)`).
+- Audit retention and archiving.
+- Masking clinical values in the existing change history (Q14, a separate story).
+
+## 19. The Notes & Communication tab (approved 2026-12-23; medical-request-audit-communication.md)
+
+The decisions (B1 to B10) are in [medical-request-audit-communication.md](medical-request-audit-communication.md).
+
+- **The page** stays at `/medical-requests/{id}/notes` (Q1). Its label becomes "Notes & Communication".
+- **Access:** `medical-requests.view`, then **ViewCommunication**, then request access. Without ViewCommunication every endpoint answers 404 and the tab isn't in `visibleTabs`; with it, a missing write permission answers 403. Both are logged as `access.denied`. Drafts answer 404.
+- **Closed requests** (Completed, Rejected, Cancelled) answer 409 `request-closed` to the commands B8 refuses.
+- **Writes** carry the thread's or the item's `version` (409 `stale` when it is out of date) and an `Idempotency-Key` header, as the other commands do.
+
+### 19.1 Endpoints
+
+| Endpoint | Permission | What |
+|---|---|---|
+| `GET /api/medical-requests/{id}/threads?audience=` | ViewCommunication | Threads the viewer can see, with unread counts per audience. Also returns `clinicalKeywords` and the System Notifications count |
+| `POST /api/medical-requests/{id}/threads` | PostMessage | Subject, audience, sensitivity, participants (user ids, clinic contact ids, crew), first message |
+| `PATCH /api/threads/{threadId}` | PostMessage | Rename, close or reopen, raise the sensitivity. The creator or Administrator only |
+| `GET /api/threads/{threadId}/messages?before=&after=&pageSize=` | ViewCommunication | Newest page first. `before` loads older messages; `after` is the poll (B7). `after` is an addition to the task's contract |
+| `POST /api/threads/{threadId}/messages` | PostMessage; RecordExternalMessage for recorded messages | `{ body, attachmentIds, recorded?: { contactKind, contactId, source, receivedAt } }` |
+| `PATCH /api/messages/{messageId}` | PostMessage | Edit within 15 minutes (B4); `{ body, version }` |
+| `POST /api/messages/{messageId}/retract` | PostMessage | The author or recorder; `{ version }` |
+| `POST /api/threads/{threadId}/read` | ViewCommunication | `{ lastMessageId }` |
+| `GET /api/medical-requests/{id}/note-items?kind=` | ViewCommunication | Notes, actions and decisions, with counts per kind |
+| `POST /api/medical-requests/{id}/note-items` | ManageNoteItems | `{ kind, text, sourceMessageId?, assigneeUserId?, dueDate? }` |
+| `PATCH /api/note-items/{itemId}` | ManageNoteItems | Text, assignee, due date, done or not done; `{ …, version }` |
+| `POST /api/medical-requests/{id}/updates/crew` | SendExternalUpdate | `{ body }`: posts to the Crew thread and queues `CrewUpdateRequested` |
+| `POST /api/medical-requests/{id}/notify-approver` | SendExternalUpdate | `{ body }`: posts to the Approver thread, notifies in-app, and queues `ApproverNotified` |
+| `POST /api/medical-requests/{id}/broadcast` | SendExternalUpdate | `{ body }`: posts to the Internal Team thread, notifies its participants, and queues `TeamBroadcast` |
+| `GET /api/medical-requests/{id}/mentionable-users?q=&threadId=&sensitivity=` | PostMessage | Eligible users for the `@` picker (B5): on the thread, or in a new thread of that sensitivity. An addition to the task's contract |
+| `GET /api/medical-requests/{id}/contacts` | PostMessage or RecordExternalMessage | The clinic's active contacts and the crew member, with `contactId`, for a Clinic or Crew thread or a recorded message. Added at Module 9 |
+| `POST /api/medical-requests/{id}/message-files` | PostMessage | Multipart `file` and `documentTypeId`: a file at stage `communication`, attachable by its uploader only. Added at Module 8 |
+| `GET /api/medical-requests/{id}/message-files/document-types` | PostMessage | The active document types the viewer may upload. Added at Module 8 |
+| `GET /api/messages/{messageId}/attachments/{attachmentId}/content?disposition=` | ViewCommunication | A message's file, through its message only; access-logged. Added at Module 8 |
+| `GET /api/medical-requests/{id}/system-notifications` | ViewCommunication | B9's journal rows, rendered as in the Audit Trail. Added at Module 8 |
+| `GET /api/me/notifications?requestId=` | ViewCommunication | The current user's mentions and notifications for the request, newest first |
+| `POST /api/me/notifications/{notificationId}/read` | ViewCommunication | An addition to the task's contract |
+| `GET /api/medical-requests/{id}/communication-log.pdf` | not built | `TODO(pdf)`: the footer prints the tab (B10) |
+
+### 19.2 Messages in responses
+
+```json
+{
+  "id": 731, "version": 2,
+  "author": { "kind": "ClinicContact", "name": "Maria Santos", "detail": "Clinic Coordinator", "contactId": 31 },
+  "recordedBy": { "kind": "User", "name": "Ana Reyes", "detail": "HR Officer", "userId": 7 },
+  "source": "Email", "receivedAt": "…", "postedAt": "…", "editedAt": null,
+  "retracted": false,
+  "body": { "blocks": [ { "type": "paragraph", "spans": [ { "type": "text", "text": "Results are " }, { "type": "bold", "children": [ { "type": "text", "text": "ready" } ] } ] } ] },
+  "attachments": [ { "id": 52, "fileName": "…", "contentType": "application/pdf", "sizeBytes": 20480, "documentType": "…" } ],
+  "looksClinical": false,
+  "delivery": null,
+  "mine": false, "editable": false
+}
+```
+
+- **`body.blocks`:** `paragraph` and `list` blocks (a list's `items` are arrays of spans). Spans are `text`, `bold` and `italic` (with `children`), `link` (`text` and `href`: https, http or mailto only) and `mention` (`text` and `userId`). It is never HTML (B2).
+- **People** (`author`, `recordedBy`, participants) are `{ kind, name, detail, userId?, contactId? }`. `kind` is `User`, `ClinicContact`, `CrewMember` or `System`.
+- **`mine`** says the viewer posted or recorded it: they may retract it while it isn't retracted. **`editable`** adds the 15-minute window (B4). These replace the planned `canRetract` and `canEdit`.
+- **A retracted message** comes with `"retracted": true` and **no body or attachments**.
+- **`delivery`** is `"Queued"` for an outgoing update (`"Sent"` or `"Failed"` only with Module 10).
+- **Attachments** download through `GET /api/messages/{messageId}/attachments/{attachmentId}/content`, which checks the thread's visibility and is audited. The documents endpoint leaves message files out.
+
+### 19.3 Visibility rules
+
+- **Clinical threads** without `view-clinical-documents` are **absent** everywhere: lists, counts, messages, notifications, note items sourced from them, and the System Notifications.
+- **Note items whose source message is in a hidden thread** are absent.
+- **Retracted bodies** are never returned.
+- **Never logged anywhere:** message bodies and note text. That covers logs, the journal (only ids and codes), outbox payloads, exceptions, and the change history (masked).
+
+### 19.4 Journal events (Communication category)
+
+`communication.thread-created`, `.thread-updated`, `.thread-read`, `.message-posted`, `.message-recorded`, `.message-edited`, `.message-retracted`, `.note-item-created`, `.note-item-updated` (completing an action is an update), `.crew-update-sent`, `.approver-notified`, `.team-broadcast`.
+
+- **Parameters:** ids, audience, source, contact kind, item kind, and counts (attachments, mentions). **Never text.**
+- **Sensitivity** is the thread's.
+
+### 19.5 Outbox events (payload version 1, ids only)
+
+| Type | Payload |
+|---|---|
+| `CrewUpdateRequested` | clientId, requestId, threadId, messageId, crewMemberId |
+| `ApproverNotified` | clientId, requestId, threadId, messageId, userIds |
+| `TeamBroadcast` | clientId, requestId, threadId, messageId, userIds |
+
+### 19.6 Not added
+
+- A clinic portal or crew app; they will call the same commands with their own channel (A1.1).
+- SMS.
+- Real-time sockets: the poll is used instead (B7).
+- The email sender (Module 10, Q11).
+- A server PDF.
+- The header's notification bell.
+
+## 20. The Audit Trail and Notes & Communication tabs: how they work (built 2026-12-23)
+
+Sections 18 and 19 are the contracts. This section explains the parts behind them. The decisions, module notes and tests are in [medical-request-audit-communication.md](medical-request-audit-communication.md).
+
+### 20.1 The tabs
+
+| Tab | Route | Shown with | Frontend |
+|---|---|---|---|
+| Audit Trail | `/medical-requests/{id}/audit-trail` | ViewAuditTrail | `detail/tabs/audit/` |
+| Notes & Communication | `/medical-requests/{id}/notes` | ViewCommunication | `detail/tabs/communication/`, shared pieces in `src/components/communication/` |
+
+- **Audit Trail:** the journal (filters by category, dates and text; 25 a page), Version History, the Access Log (ViewAccessLog only) and System Integrity (AuditVerifyIntegrity to run a check).
+- **Notes & Communication:** conversations by audience on the left, the open thread and composer in the middle, notes, mentions and the outgoing updates on the right; one column on small screens.
+- **Footer:** "Download Audit Trail (PDF)" and "Download Communication Log (PDF)" open the print dialog for what is on screen (`TODO(pdf)` for a server PDF).
+- **Permissions:** the eight new permissions (three audit, five communication) are granted to **no role**; Administrator holds them through `Permissions.All`.
+
+### 20.2 The journal: one row per thing that happened
+
+`MedicalRequestEvents` holds one row per action, per client, in the same transaction as the action. Each row has a code, a category, the thread's or document's sensitivity, safe parameters (ids, codes, counts, names of clinics and document types; never free text), the actor and their roles at the time, the channel, and who a recorded message came from.
+
+| Category | Codes (`{category}.{code}`) |
+|---|---|
+| Request | `request.submitted`, `.edited`, `.cancelled`, `.finalized` |
+| Approval | `approval.approved`, `.rejected` |
+| Scheduling | `schedule.confirmed`, `.rescheduled` |
+| Examination | `examination.checked-in`, `.progress` |
+| Results | `results.recorded`, `.corrected` |
+| Documents | `document.uploaded`, `.verified`, `.rejected`, `.replaced`, `.applicability-set` |
+| Cost | `cost.estimated` |
+| Communication | `communication.thread-created`, `.thread-updated`, `.thread-read`, `.message-posted`, `.message-recorded`, `.message-edited`, `.message-retracted`, `.note-item-created`, `.note-item-updated`, `.crew-update-sent`, `.approver-notified`, `.team-broadcast` |
+| Access | `access.request-viewed`, `.document-viewed`, `.document-downloaded`, `.clinical-documents-listed`, `.results-read`, `.cost-viewed`, `.audit-viewed`, `.access-log-viewed`, `.refused` |
+
+- **Texts live in the frontend** (`i18n/audit.en.ts`, `auditText.ts`): the server sends a label key, a detail key and parameters. A clinical row the viewer may not read arrives as `{code}.generic` with no parameters.
+- **History from before the journal** was backfilled from the existing tables and is labelled "From earlier history".
+
+### 20.3 Versions
+
+`MedicalRequestVersions` gives the request's data a version: **v1.0 at submission, +0.1 for each detail edit, schedule confirmation or reschedule** (v1.9 is followed by v1.10). Status changes and results are not versions; they are in the journal.
+
+### 20.4 The hash chain and the integrity check
+
+- Each journal row stores `Hash = SHA-256(the row's fields, length-prefixed, ‖ PrevHash)` and a gap-free `ChainSeq` per client.
+- **Verify now** walks the client's chain in batches, recomputes every hash, and reports the first changed, missing or out-of-order row. Each check is stored in `AuditIntegrityChecks`, and its head hash is written to the application log, so rewriting the whole chain inside the database is still detectable against the logs.
+- The UI says **tamper-evident**, never tamper-proof.
+
+### 20.5 Append-only protection and the operator script
+
+- `MedicalRequestEvents`, `MedicalRequestVersions` and `AuditIntegrityChecks` have a `PreventLogChange` trigger (no UPDATE or DELETE, owner included), and `--migrate` revokes UPDATE, DELETE and TRUNCATE from the runtime role. `CommunicationMessageRevisions` has the same trigger.
+- **For operators:** [`docs/operations/sql/audit-append-only.sql`](../operations/sql/audit-append-only.sql) re-creates a dropped trigger, re-enables a disabled one, and revokes the rights. It changes no data, grants nothing and is safe to run again. Run it as the migration account:
+
+  ```
+  psql "host=... dbname=immunocare user=immunocare_migrator" -v runtime_role=immunocare_runtime -f docs/operations/sql/audit-append-only.sql
+  ```
+
+### 20.6 The communication model
+
+- **Threads** belong to a request and have an audience (Internal Team, Clinic, Crew, Approver), a sensitivity (Standard, or Clinical, which can be raised but never lowered) and a status (Open, Closed).
+- **Participants** are users, or clinic contacts and the crew member, who have no login.
+- **Messages** are written by a user, or **recorded** by a user on behalf of a contact (Email, Phone or In person, with when it was received). Their own author may edit them for 15 minutes (earlier bodies are kept in `CommunicationMessageRevisions`) and retract them at any time; a retracted message keeps its author and time, never its text or files.
+- **Files** are request attachments in the `communication` stage: left out of the other tabs, read only through their message (`/api/messages/{id}/attachments/{fileId}/content`, audited), clinical document types only in Clinical threads, and refused when the same file is already on the request.
+- **Notes** are key notes, actions (assignee, due date, done) and decisions, made directly or from a message.
+- **Unread** counts come from each user's last read message per thread. **Notifications** (mentions, approver notices, broadcasts) are in-app; the header bell is not built.
+- **Refresh:** the open thread is polled every 30 seconds while it is open and the browser tab is visible, and on returning to the window.
+
+### 20.7 Sanitizing
+
+- Messages are written in a small format: `**bold**`, `*italic*`, `- ` lists, `[text](url)` links and `@[Name](user:id)` mentions.
+- **The server parses it into a tree** (paragraphs, lists, and spans of text, bold, italic, link and mention), never HTML. Only `https`, `http` and `mailto` links are kept; anything else stays text. A mention of someone who may not read the thread stays text.
+- **The browser renders the tree with React elements** (`RichTextView`): no `dangerouslySetInnerHTML`, links checked again and opened with `noopener noreferrer`. `<script>`, event attributes and `javascript:` links typed into a message are shown as text (checked in the browser, 2026-12-23).
+
+### 20.8 Visibility
+
+The rules are in section 19.3. In short: a Clinical thread, and everything from it, is absent without `view-clinical-documents`; reads answer 404 without ViewCommunication and 403 when a write permission is missing; another client's request is not found; cost stays behind ViewCost; and message text and note text are never written to logs, the journal, outbox payloads or the change history.
+
+### 20.9 Outgoing messages
+
+Send Update to Crew, Notify Approver and Broadcast to Team post in their thread and write an outbox event whose payload holds ids only (section 19.5). The message shows **Queued**: no sender exists (Module 10, the email sender, was not built), and SMS is out of scope.
+

@@ -43,7 +43,12 @@ internal sealed class DemoClinicSeeder(ImmunoCareDbContext db, TimeProvider cloc
                 StandardLookups.VaccinationCode, StandardLookups.DiagnosticCode,
             ],
             Accreditations: [("DOH", "Department of Health"), ("MARINA", "Maritime Industry Authority"), ("ISO-9001", "ISO 9001:2015")],
-            Closures: [(12, 25, "Christmas Day"), (12, 30, "Rizal Day"), (1, 1, "New Year's Day")]),
+            Closures: [(12, 25, "Christmas Day"), (12, 30, "Rizal Day"), (1, 1, "New Year's Day")],
+            Contacts:
+            [
+                new("Maria Santos", "Clinic Coordinator", "m.santos@healthfirst-medical.example", "+63 2 8555 0111"),
+                new("Dr. Paolo Reyes", "Examining Physician", "p.reyes@healthfirst-medical.example", null),
+            ]),
         new(
             "WellCare Family Medical Clinic",
             "Makati City",
@@ -68,7 +73,8 @@ internal sealed class DemoClinicSeeder(ImmunoCareDbContext db, TimeProvider cloc
                 StandardLookups.DiagnosticCode,
             ],
             Accreditations: [("DOH", "Department of Health")],
-            Closures: [(12, 25, "Christmas Day"), (1, 1, "New Year's Day")]),
+            Closures: [(12, 25, "Christmas Day"), (1, 1, "New Year's Day")],
+            Contacts: [new("Ana Villanueva", "Front Desk Supervisor", "a.villanueva@wellcare-family.example", "+63 2 8555 0212")]),
         new(
             "MetroHealth Diagnostic Center",
             "Parañaque City",
@@ -86,7 +92,8 @@ internal sealed class DemoClinicSeeder(ImmunoCareDbContext db, TimeProvider cloc
             ],
             ServiceTypeCodes: [StandardLookups.PemeCode, StandardLookups.PeriodicCode, StandardLookups.DiagnosticCode],
             Accreditations: [("DOH", "Department of Health"), ("MARINA", "Maritime Industry Authority")],
-            Closures: [(12, 25, "Christmas Day"), (1, 1, "New Year's Day")]),
+            Closures: [(12, 25, "Christmas Day"), (1, 1, "New Year's Day")],
+            Contacts: [new("Jose Bautista", "Bookings Officer", "j.bautista@metrohealth-diagnostic.example", "+63 2 8555 0313")]),
     ];
 
     public async Task<DemoClinicSeedResult> SeedAsync(CancellationToken cancellationToken)
@@ -142,6 +149,7 @@ internal sealed class DemoClinicSeeder(ImmunoCareDbContext db, TimeProvider cloc
             }
 
             await db.SaveChangesAsync(cancellationToken);
+            await SyncContactsAsync(sample, clinic, client.Id, cancellationToken);
             outcomes.Add(new DemoClinicSeedOutcome(sample.Name, change));
         }
 
@@ -205,6 +213,38 @@ internal sealed class DemoClinicSeeder(ImmunoCareDbContext db, TimeProvider cloc
             (c, s) => c.Reason = s.Reason);
     }
 
+    /// <summary>
+    /// E7: the clinic's sample contacts, by name. A contact no longer in the list is made inactive, never deleted: threads
+    /// may still name them.
+    /// </summary>
+    private async Task SyncContactsAsync(DemoClinic sample, Clinic clinic, int clientId, CancellationToken cancellationToken)
+    {
+        var contacts = await db.ClinicContacts.IgnoreQueryFilters()
+            .Where(c => c.ClientId == clientId && c.ClinicId == clinic.Id)
+            .ToListAsync(cancellationToken);
+        foreach (var wanted in sample.Contacts)
+        {
+            var contact = contacts.SingleOrDefault(c => c.Name == wanted.Name);
+            if (contact is null)
+            {
+                contact = new ClinicContact { ClientId = clientId, ClinicId = clinic.Id, Name = wanted.Name };
+                db.ClinicContacts.Add(contact);
+            }
+
+            contact.Title = wanted.Title;
+            contact.Email = wanted.Email;
+            contact.Phone = wanted.Phone;
+            contact.IsActive = true;
+        }
+
+        foreach (var gone in contacts.Where(c => sample.Contacts.All(w => w.Name != c.Name)))
+        {
+            gone.IsActive = false;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     /// <summary>Makes the rows match the wanted ones by key: updates kept rows, adds missing ones, removes the rest.</summary>
     private static void Sync<TRow, TWanted, TKey>(
         List<TRow> rows,
@@ -247,4 +287,8 @@ internal sealed record DemoClinic(
     IReadOnlyList<(DayOfWeek Day, OpeningInterval Interval)> Hours,
     IReadOnlyList<string> ServiceTypeCodes,
     IReadOnlyList<(string Code, string Name)> Accreditations,
-    IReadOnlyList<(int Month, int Day, string Reason)> Closures);
+    IReadOnlyList<(int Month, int Day, string Reason)> Closures,
+    IReadOnlyList<DemoClinicContact> Contacts);
+
+/// <summary>A sample clinic contact (E7). Fictional; e-mail domains use ".example".</summary>
+internal sealed record DemoClinicContact(string Name, string Title, string Email, string? Phone);

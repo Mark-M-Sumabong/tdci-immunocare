@@ -27,7 +27,7 @@ internal static class DocumentReviewReads
     /// <summary>The request's documents that aren't deleted, every stage, oldest first.</summary>
     public static async Task<IReadOnlyList<ReviewDocumentData>> DocumentsAsync(ImmunoCareDbContext db, int requestId, CancellationToken cancellationToken) =>
         await db.MedicalRequestAttachments.AsNoTracking()
-            .Where(a => a.MedicalRequestId == requestId && a.IncludeInRequest && a.DeletedAt == null)
+            .Where(a => a.MedicalRequestId == requestId && a.IncludeInRequest && a.DeletedAt == null && a.Stage != DocumentStage.Communication)
             .OrderBy(a => a.CreatedAt).ThenBy(a => a.Id)
             .Select(a => new ReviewDocumentData(
                 a.Id, a.OriginalFileName, a.DocumentTypeId, a.DocumentType.Name, a.ContentType, a.SizeBytes, a.Stage, a.DocumentType.Sensitivity,
@@ -131,7 +131,7 @@ internal sealed class DocumentReviewSession(ImmunoCareDbContext db, IDbContextTr
 
     public Task<ReviewAttachmentFacts?> AttachmentAsync(int attachmentId, CancellationToken cancellationToken) =>
         db.MedicalRequestAttachments.AsNoTracking()
-            .Where(a => a.Id == attachmentId && a.MedicalRequestId == state.Id && a.IncludeInRequest && a.DeletedAt == null)
+            .Where(a => a.Id == attachmentId && a.MedicalRequestId == state.Id && a.IncludeInRequest && a.DeletedAt == null && a.Stage != DocumentStage.Communication)
             .Select(a => new ReviewAttachmentFacts(
                 a.Id, a.DocumentTypeId, a.DocumentType.Sensitivity, a.Stage, a.CreatedBy, a.VerificationStatus,
                 db.MedicalRequestAttachments.Any(n => n.MedicalRequestId == a.MedicalRequestId && n.ReplacesAttachmentId == a.Id),
@@ -207,7 +207,7 @@ internal sealed class DocumentReviewSession(ImmunoCareDbContext db, IDbContextTr
         NewAttachment attachment, int? replaces, int by, DateTimeOffset at, Guid? idempotencyKey, int maxFiles, CancellationToken cancellationToken)
     {
         // The row lock is held, so the count and duplicate check can't change before the insert.
-        var active = db.MedicalRequestAttachments.Where(a => a.MedicalRequestId == state.Id && a.DeletedAt == null);
+        var active = db.MedicalRequestAttachments.Where(a => a.MedicalRequestId == state.Id && a.DeletedAt == null && a.Stage != DocumentStage.Communication);
         if (await active.CountAsync(cancellationToken) >= maxFiles)
         {
             return new ReviewUploadResult(ReviewUploadOutcome.TooMany);

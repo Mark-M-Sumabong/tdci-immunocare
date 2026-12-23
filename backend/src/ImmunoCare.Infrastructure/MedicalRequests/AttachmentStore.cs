@@ -27,7 +27,7 @@ internal sealed class AttachmentStore(ImmunoCareDbContext db, ICurrentClient cur
                 r.CrewMemberId,
                 r.Stage == MedicalRequestStage.Draft,
                 r.PackageId,
-                db.MedicalRequestAttachments.Count(a => a.MedicalRequestId == r.Id && a.DeletedAt == null)))
+                db.MedicalRequestAttachments.Count(a => a.MedicalRequestId == r.Id && a.DeletedAt == null && a.Stage != DocumentStage.Communication)))
             .SingleOrDefaultAsync(cancellationToken)!;
 
     // Step 4 offers and accepts Standard types only: the clinic's reports (M5) and the clearance certificate (R12) come later.
@@ -91,7 +91,7 @@ internal sealed class AttachmentStore(ImmunoCareDbContext db, ICurrentClient cur
             return new AttachmentStoreResult(AttachmentStoreOutcome.NotADraft);
         }
 
-        var active = db.MedicalRequestAttachments.Where(a => a.MedicalRequestId == draftId && a.DeletedAt == null);
+        var active = db.MedicalRequestAttachments.Where(a => a.MedicalRequestId == draftId && a.DeletedAt == null && a.Stage != DocumentStage.Communication);
         if (await active.CountAsync(cancellationToken) >= maxFiles)
         {
             return new AttachmentStoreResult(AttachmentStoreOutcome.TooMany);
@@ -262,7 +262,7 @@ internal sealed class AttachmentStore(ImmunoCareDbContext db, ICurrentClient cur
     private IQueryable<MedicalRequestAttachment> OwnAttachments()
     {
         var userId = currentUser.UserId;
-        return db.MedicalRequestAttachments.Where(a => userId != null && a.MedicalRequest.CreatedBy == userId);
+        return db.MedicalRequestAttachments.Where(a => userId != null && a.MedicalRequest.CreatedBy == userId && a.Stage != DocumentStage.Communication);
     }
 
     private static IQueryable<StoredAttachment> Stored(IQueryable<MedicalRequestAttachment> attachments) =>

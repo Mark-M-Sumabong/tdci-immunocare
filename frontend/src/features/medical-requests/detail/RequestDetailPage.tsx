@@ -35,6 +35,8 @@ import { EntitySummaryStrip, InitialsAvatar, type SummaryItem } from '../../../c
 import { PageHeader } from '../../../components/layout/PageHeader.tsx'
 import { HorizontalWorkflowTracker, type WorkflowStep } from '../../../components/navigation/HorizontalWorkflowTracker.tsx'
 import { RoutedTabs } from '../../../components/navigation/RoutedTabs.tsx'
+import { Permission, hasPermission } from '../../../auth/permissions.ts'
+import { useSession } from '../../../auth/sessionContext.ts'
 import { appPaths, navigate, type RequestOrigin } from '../../../routes/appRoute.ts'
 import { listAddress } from '../../../routes/listReturn.ts'
 import { formatDate, formatMoment } from '../create/format.ts'
@@ -77,6 +79,10 @@ import { useCostCoverage } from './tabs/cost/useCostCoverage.ts'
 import { SlaTab } from './tabs/sla/SlaTab.tsx'
 import { apiSlaService, type SlaService } from './tabs/sla/services/slaService.ts'
 import { useSla } from './tabs/sla/useSla.ts'
+import { AuditTrailTab } from './tabs/audit/AuditTrailTab.tsx'
+import { apiAuditServices, type AuditServices } from './tabs/audit/services/index.ts'
+import { NotesCommunicationTab } from './tabs/communication/NotesCommunicationTab.tsx'
+import { apiCommunicationServices, type CommunicationServices } from './tabs/communication/services/index.ts'
 import { RecordResultsDialog } from './RecordResultsDialog.tsx'
 import { RescheduleDialog } from './RescheduleDialog.tsx'
 import { UpdateProgressDialog } from './UpdateProgressDialog.tsx'
@@ -102,13 +108,17 @@ type RequestDetailPageProps = {
   slaService?: SlaService
   /** The Cost & Coverage tab's data; defaults to the real API. */
   costService?: CostService
+  /** The Audit Trail tab's data; defaults to the real API. */
+  auditServices?: AuditServices
+  /** The Notes & Communication tab's data; defaults to the real API. */
+  communicationServices?: CommunicationServices
 }
 
 /**
  * `/medical-requests/{id}[/{tab}]`: the Request Full Details page (docs/architecture/medical-request-detail.md).
  * The frame (header, summary, tracker, tabs) loads once per page load, since each load is access-logged; switching
- * tabs only changes the address. Overview, Request Details, Documents, Process Tracking, SLA & Performance and Cost & Coverage
- * have content so far.
+ * tabs only changes the address. Every tab has content: Overview, Request Details, Documents, Process Tracking,
+ * SLA & Performance, Cost & Coverage, Notes & Communication and Audit Trail.
  */
 export function RequestDetailPage({
   id,
@@ -120,7 +130,10 @@ export function RequestDetailPage({
   processTrackingService = apiProcessTrackingService,
   slaService = apiSlaService,
   costService = apiCostService,
+  auditServices = apiAuditServices,
+  communicationServices = apiCommunicationServices,
 }: RequestDetailPageProps) {
+  const { user } = useSession()
   const frame = useRequestFrame(id, service)
   const detail = frame.state.kind === 'loaded' && !isDraftReference(frame.state.value) ? frame.state.value : null
   const draftId = frame.state.kind === 'loaded' && isDraftReference(frame.state.value) ? frame.state.value.id : null
@@ -153,6 +166,9 @@ export function RequestDetailPage({
   const slaTab = useSla(id, detail !== null && activeTab === 'sla', slaService)
   // Cost & Coverage: only with medical-requests.view-cost (the server leaves the tab out otherwise); no reload on focus.
   const costTab = useCostCoverage(id, detail !== null && activeTab === 'cost-coverage', costService)
+  // Audit Trail: only with ViewAuditTrail (the server leaves the tab out otherwise). The tab loads its own data while it
+  // is open, so its filters come from the address each time; a reload after an action raises this key.
+  const [auditRefresh, setAuditRefresh] = useState(0)
   const [comingSoon, setComingSoon] = useState<RequestAction | null>(null)
   const [deciding, setDeciding] = useState<RequestDecision | null>(null)
   const [scheduling, setScheduling] = useState<SchedulingDialog | null>(null)
@@ -220,6 +236,7 @@ export function RequestDetailPage({
     processTracking.refresh()
     slaTab.refresh()
     costTab.refresh()
+    setAuditRefresh((key) => key + 1)
   }
   const finish = (next: Done) => {
     setDeciding(null)
@@ -377,6 +394,31 @@ export function RequestDetailPage({
               <SlaTab state={slaTab.state} onRetry={slaTab.retry} />
             ) : activeTab === 'cost-coverage' ? (
               <CostTab state={costTab.state} onRetry={costTab.retry} />
+            ) : activeTab === 'audit-trail' ? (
+              <AuditTrailTab
+                id={id}
+                services={auditServices}
+                permissions={{
+                  canViewAccessLog: hasPermission(user.permissions, Permission.MedicalRequestsViewAccessLog),
+                  canVerify: hasPermission(user.permissions, Permission.AuditVerifyIntegrity),
+                }}
+                refreshKey={auditRefresh}
+              />
+            ) : activeTab === 'notes' ? (
+              <NotesCommunicationTab
+                requestId={id}
+                services={communicationServices}
+                permissions={{
+                  canPost: hasPermission(user.permissions, Permission.MedicalRequestsPostMessage),
+                  canRecord: hasPermission(user.permissions, Permission.MedicalRequestsRecordExternalMessage),
+                  canManageNotes: hasPermission(user.permissions, Permission.MedicalRequestsManageNoteItems),
+                  canSendExternal: hasPermission(user.permissions, Permission.MedicalRequestsSendExternalUpdate),
+                  canViewClinical: hasPermission(user.permissions, Permission.MedicalRequestsViewClinicalDocuments),
+                }}
+                closed={detail.closed === true}
+                crewName={detail.crew.displayName}
+                me={{ userId: user.userId, name: user.displayName }}
+              />
             ) : (
               <Panel title={dt(`tabs.${activeTab}`)}>
                 <p className="request-detail__coming-soon">{dt('tabs.comingSoon')}</p>

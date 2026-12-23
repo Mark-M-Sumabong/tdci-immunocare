@@ -17,6 +17,10 @@
   background: currentcolor;
 }
 
+.ui-status-badge__icon {
+  display: inline-flex;
+}
+
 /* Text colours keep at least 4.5:1 contrast on their backgrounds. */
 .ui-status-badge--neutral {
   background: #e2e8f0;

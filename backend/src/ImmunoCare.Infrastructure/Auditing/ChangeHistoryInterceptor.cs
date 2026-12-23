@@ -32,9 +32,10 @@ internal sealed class ChangeHistoryInterceptor(
 {
     /// <summary>
     /// Columns never shown as values (shown as "(changed)"): secrets, and Step 4's file names and storage keys, which can reveal a person's medical
-    /// or identity documents (section 13.9).
+    /// or identity documents (section 13.9). And the Notes &amp; Communication tab's free text (medical-request-audit-communication.md, E6):
+    /// message bodies and their revisions, note item text, and thread subjects.
     /// </summary>
-    private static readonly HashSet<string> Masked = ["PasswordHash", "OriginalFileName", "StorageKey"];
+    private static readonly HashSet<string> Masked = ["PasswordHash", "OriginalFileName", "StorageKey", "Body", "Text", "Subject"];
 
     /// <summary>Kept in the row itself (OccurredAt, UserId), so not repeated in Changes.</summary>
     private static readonly HashSet<string> Bookkeeping =

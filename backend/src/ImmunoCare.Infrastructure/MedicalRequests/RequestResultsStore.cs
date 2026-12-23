@@ -80,7 +80,7 @@ internal sealed class RequestResultsStore(ImmunoCareDbContext db, ICurrentClient
     /// <summary>The request's attachments that can be final documents: included and not deleted, with their type's code.</summary>
     private async Task<IReadOnlyList<ResultDocumentState>> RequestDocumentsAsync(int requestId, CancellationToken cancellationToken) =>
         await db.MedicalRequestAttachments.AsNoTracking()
-            .Where(a => a.MedicalRequestId == requestId && a.IncludeInRequest && a.DeletedAt == null)
+            .Where(a => a.MedicalRequestId == requestId && a.IncludeInRequest && a.DeletedAt == null && a.Stage != DocumentStage.Communication)
             .Select(a => new ResultDocumentState(a.Id, a.DocumentType.Code))
             .ToListAsync(cancellationToken);
 }

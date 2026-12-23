@@ -99,7 +99,7 @@ internal sealed class SubmissionSession(
 
     public async Task<IReadOnlyList<int>> IncludedAttachmentIdsAsync(CancellationToken cancellationToken) =>
         await db.MedicalRequestAttachments.AsNoTracking()
-            .Where(a => a.MedicalRequestId == request.Id && a.DeletedAt == null && a.IncludeInRequest)
+            .Where(a => a.MedicalRequestId == request.Id && a.DeletedAt == null && a.IncludeInRequest && a.Stage != DocumentStage.Communication)
             .OrderBy(a => a.Id)
             .Select(a => a.Id)
             .ToListAsync(cancellationToken);

@@ -31,4 +31,8 @@ export const FOOTER_PDF_BUTTONS: Partial<Record<RequestTabId, FooterPdfButton>> 
   sla: { label: 'sla.footer.downloadReport', hint: 'sla.footer.downloadReportHint', run: printToPdf },
   // TODO(pdf): a server-side Cost Report replaces printing once approved (C11). The tab exists only with ViewCost.
   'cost-coverage': { label: 'cost.footer.downloadReport', hint: 'cost.footer.downloadReportHint', run: printToPdf },
+  // TODO(pdf): a server-side Audit Trail report (`GET /{id}/audit-report.pdf`) replaces printing once approved (A7).
+  'audit-trail': { label: 'audit.footer.downloadReport', hint: 'audit.footer.downloadReportHint', run: printToPdf },
+  // TODO(pdf): a server-side Communication Log replaces printing once approved. Only what the viewer sees is printed.
+  notes: { label: 'communication.footer.downloadLog', hint: 'communication.footer.downloadLogHint', run: printToPdf },
 }

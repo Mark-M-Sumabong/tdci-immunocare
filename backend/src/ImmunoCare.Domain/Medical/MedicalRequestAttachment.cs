@@ -153,4 +153,13 @@ public static class DocumentStage
     public const string ResultsClearance = "results-clearance";
 
     public static readonly IReadOnlyList<string> All = [RequestCreation, ClinicScheduling, MedicalExamination, ResultsClearance];
+
+    /// <summary>
+    /// Files attached to a Notes &amp; Communication message (medical-request-audit-communication.md, B1). Not a document
+    /// stage: such files belong to their message, so they are not in <see cref="All"/> and no document list shows them.
+    /// </summary>
+    public const string Communication = "communication";
+
+    /// <summary>Every value the <c>Stage</c> column may hold.</summary>
+    public static readonly IReadOnlyList<string> Stored = [.. All, Communication];
 }

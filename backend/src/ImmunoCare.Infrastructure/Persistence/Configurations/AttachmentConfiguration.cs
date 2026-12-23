@@ -117,7 +117,7 @@ internal sealed class MedicalRequestAttachmentConfiguration : IEntityTypeConfigu
                 + " AND (\"VerificationStatus\" IS DISTINCT FROM 'Verified' OR \"ReviewedAt\" IS NOT NULL OR \"VerificationBackfilled\")");
             t.HasCheckConstraint(
                 "CK_MedicalRequestAttachments_Stage",
-                $"\"Stage\" IN ({string.Join(", ", DocumentStage.All.Select(stage => $"'{stage}'"))})");
+                $"\"Stage\" IN ({string.Join(", ", DocumentStage.Stored.Select(stage => $"'{stage}'"))})");
         });
     }
 }

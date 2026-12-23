@@ -153,6 +153,8 @@ type RequestOptions = {
   timeoutMs?: number
   /** Extra request headers, e.g. a submission's Idempotency-Key. */
   headers?: Record<string, string>
+  /** The API path `path` is under; `/api/medical-requests` unless given (e.g. `/api/audit` for the integrity check). */
+  base?: string
 }
 
 /** Sends a request to the Create Medical Request API; throws ApiProblem for any answer that isn't 2xx. */
@@ -163,7 +165,7 @@ async function send(path: string, accept: string, options: RequestOptions): Prom
       params.set(key, String(value))
     }
   }
-  const url = `${MEDICAL_REQUESTS_BASE}${path}${params.size > 0 ? `?${params.toString()}` : ''}`
+  const url = `${options.base ?? MEDICAL_REQUESTS_BASE}${path}${params.size > 0 ? `?${params.toString()}` : ''}`
   const timeout = AbortSignal.timeout(options.timeoutMs ?? MEDICAL_REQUESTS_TIMEOUT_MS)
   const headers: Record<string, string> = { ...options.headers, Accept: accept }
   const isForm = options.body instanceof FormData
