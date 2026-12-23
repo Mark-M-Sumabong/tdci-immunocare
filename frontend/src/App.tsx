@@ -4,7 +4,6 @@ import { useSession } from './auth/sessionContext.ts'
 import { ErrorBoundary } from './components/feedback/ErrorBoundary.tsx'
 import { PageLoading } from './components/feedback/PageLoading.tsx'
 import { readDraftIdFromUrl } from './features/medical-requests/create/draftUrl.ts'
-import { SubmittedPage } from './features/medical-requests/submitted/SubmittedPage.tsx'
 import { AppShell } from './layouts/AppShell.tsx'
 import { canOpen, findNavLabel, startPage } from './layouts/navigation.ts'
 import { ComingSoonPage } from './pages/ComingSoonPage.tsx'
@@ -13,12 +12,16 @@ import { NoAccessPage } from './pages/NoAccessPage.tsx'
 import { appPaths, navigate as navigateTo, useAppRoute } from './routes/appRoute.ts'
 
 // Loaded the first time they are opened (platform-hardening.md, 2.5), so the first screen downloads only what it needs.
-// The dashboard, the submitted page and the small pages stay in the main bundle.
+// The dashboard and the small pages stay in the main bundle. The submitted page is loaded too: it shares the wizard's
+// panels, which would otherwise pull the create wizard into the main bundle (IM-234).
 const CreateMedicalRequestPage = lazy(() =>
   import('./features/medical-requests/create/CreateMedicalRequestPage.tsx').then((module) => ({ default: module.CreateMedicalRequestPage })),
 )
 const RequestDetailPage = lazy(() =>
   import('./features/medical-requests/detail/RequestDetailPage.tsx').then((module) => ({ default: module.RequestDetailPage })),
+)
+const SubmittedPage = lazy(() =>
+  import('./features/medical-requests/submitted/SubmittedPage.tsx').then((module) => ({ default: module.SubmittedPage })),
 )
 const MyRequestsPage = lazy(() => import('./features/medical-requests/list/MyRequestsPage.tsx').then((module) => ({ default: module.MyRequestsPage })))
 const ApprovalsPage = lazy(() => import('./features/medical-requests/list/ApprovalsPage.tsx').then((module) => ({ default: module.ApprovalsPage })))

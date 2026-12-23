@@ -184,7 +184,7 @@ Problems:
   - `components/feedback/SectionFailed.tsx` takes the message and renders the same `role="alert"` paragraph as before.
   - Each tab keeps a one-line wrapper with its own text: Cost, Process Tracking, SLA and Documents. Documents says "Reload the page to try again", which the others don't, so the texts stay per tab.
 - **Lazy pages.**
-  - `App.tsx` loads these six pages with `lazy()`, inside the page `ErrorBoundary`: create, detail, My Requests, Approvals, Users & Roles, and Audit.
+  - `App.tsx` loads these pages with `lazy()`, inside the page `ErrorBoundary`: create, detail, My Requests, Approvals, Users & Roles, and Audit (and, since IM-234, the submitted page).
   - While a page loads, a `Suspense` fallback shows `PageLoading`: an empty area with a screen-reader-only "Loading the page…".
   - The dashboard stays in the main bundle, because it is the first screen.
 - **Failed chunk loads.**
@@ -201,6 +201,11 @@ Problems:
   - **The 300 KB raw goal is not reachable** with the current libraries. Minified, react-dom alone is 260 KB, oidc-client-ts 70 KB and i18next 52 KB: about 380 KB (99 KB gzip) before any app code.
   - The goal is therefore restated as **gzip size**: 162 KB now, against 220 KB before.
   - The largest remaining app piece is the screen texts. All of them are in the main bundle; `detail.en.ts` alone is 51 KB of source (Q8).
+- **Library chunks (IM-234, 2026-12-24).** The Audit Trail and Communication tabs brought the main bundle to 588 KB and Vite's 500 KB warning back.
+  - The detail page was already loaded on demand (261 KB), so splitting its tabs would not have helped: the main bundle was mostly libraries.
+  - `vite.config.ts` puts the libraries in three chunks of their own: `vendor-react` (react, react-dom, scheduler; 189 KB), `vendor-auth` (oidc-client-ts, jwt-decode; 67 KB) and `vendor` (the rest; 87 KB). A release that changes only app code leaves them, and the browser's cached copies, unchanged.
+  - The submitted page is now loaded on demand too. It shares the create wizard's panels, which had pulled the wizard into the main bundle.
+  - Result: main bundle 145 KB (41 KB gzip); the first screen loads 488 KB in all (instead of 588 KB), and the warning is gone. The screen texts are still in the main bundle (Q8).
 
 ### 2.6 Module 6: verification
 
