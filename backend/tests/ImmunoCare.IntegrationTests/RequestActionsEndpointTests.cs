@@ -12,7 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ImmunoCare.IntegrationTests;
 
 /// <summary>
-/// Cancel and Edit's endpoints (medical-request-actions.md, section 3): the real service and permission claims over
+/// Cancel's endpoints (medical-request-actions.md, section 3): the real service and permission claims over
 /// an in-memory store, each outcome's answer, and the access log. Locking and saving are tested for real in the
 /// database tests.
 /// </summary>
@@ -32,7 +32,6 @@ public sealed class RequestActionsEndpointTests(ApiFactory factory) : IClassFixt
         factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.AddScoped<IRequestActionStore>(_ => world);
-            services.AddScoped<IWorkingCalendars>(_ => new ManilaCalendars());
         }));
 
     private static RecordingAccessLog Log(WebApplicationFactory<Program> host) => host.Services.GetRequiredService<RecordingAccessLog>();
@@ -55,14 +54,6 @@ public sealed class RequestActionsEndpointTests(ApiFactory factory) : IClassFixt
     }
 
     private static HttpRequestMessage Cancel(object body, string? key, int id = RequestId) => Send(HttpMethod.Post, "cancel", body, key, id);
-
-    private static HttpRequestMessage Edit(object body, string? key, int id = RequestId) => Send(HttpMethod.Put, "details", body, key, id);
-
-    private static DateOnly ManilaToday() =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Asia/Manila")).DateTime);
-
-    private static object Details(uint version = Version, string priority = "Urgent") =>
-        new { version, priority, targetCompletionDate = ManilaToday().AddDays(30).ToString("yyyy-MM-dd"), requestingUnitId = 4, deploymentId = 77, remarks = "Bring the old card." };
 
     private static string NewKey() => Guid.NewGuid().ToString();
 
@@ -130,12 +121,11 @@ public sealed class RequestActionsEndpointTests(ApiFactory factory) : IClassFixt
         var noKey = await Body(await client.SendAsync(Cancel(new { version = Version, reasonCode = "other" }, null)), HttpStatusCode.BadRequest);
         var noNote = await Body(await client.SendAsync(Cancel(new { version = Version, reasonCode = "other" }, NewKey())), HttpStatusCode.BadRequest);
         var unknown = await Body(await client.SendAsync(Cancel(new { version = Version, reasonCode = "bored" }, NewKey())), HttpStatusCode.BadRequest);
-        var empty = await Body(await client.SendAsync(Edit(new { }, NewKey())), HttpStatusCode.BadRequest);
+        var empty = await Body(await client.SendAsync(Cancel(new { }, NewKey())), HttpStatusCode.BadRequest);
 
         Assert.Equal(ActionCodes.IdempotencyKey, noKey.GetProperty("code").GetString());
         Assert.True(noNote.GetProperty("errors").TryGetProperty(ActionFields.Note, out _));
         Assert.True(unknown.GetProperty("errors").TryGetProperty(ActionFields.ReasonCode, out _));
-        Assert.True(empty.GetProperty("errors").TryGetProperty(MedicalRequestFields.Priority, out _));
         Assert.True(empty.GetProperty("errors").TryGetProperty(ActionFields.Version, out _));
         Assert.Empty(world.Cancelled);
     }
@@ -171,10 +161,8 @@ public sealed class RequestActionsEndpointTests(ApiFactory factory) : IClassFixt
         await using var host = Host();
 
         var cancel = await AsCreator(host).SendAsync(Cancel(new { version = Version, reasonCode = "other", note = "x" }, NewKey(), id: 9999));
-        var edit = await AsCreator(host).SendAsync(Edit(Details(), NewKey(), id: 9999));
 
         Assert.Equal(HttpStatusCode.NotFound, cancel.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, edit.StatusCode);
     }
 
     [Fact]
@@ -185,10 +173,10 @@ public sealed class RequestActionsEndpointTests(ApiFactory factory) : IClassFixt
 
         var stale = await Body(await client.SendAsync(Cancel(new { version = Version - 1, reasonCode = "duplicate-request" }, NewKey())), HttpStatusCode.Conflict);
         var key = NewKey();
-        await Body(await client.SendAsync(Edit(Details(), key)), HttpStatusCode.OK);
-        var reused = await Body(await client.SendAsync(Cancel(new { version = 42, reasonCode = "duplicate-request" }, key)), HttpStatusCode.Conflict);
+        world.UseKey(key, KeyUse.EditDetails);
+        var reused = await Body(await client.SendAsync(Cancel(new { version = Version, reasonCode = "duplicate-request" }, key)), HttpStatusCode.Conflict);
         world.SetStage(MedicalRequestStage.InProgress);
-        var started = await Body(await client.SendAsync(Cancel(new { version = 42, reasonCode = "duplicate-request" }, NewKey())), HttpStatusCode.Conflict);
+        var started = await Body(await client.SendAsync(Cancel(new { version = Version, reasonCode = "duplicate-request" }, NewKey())), HttpStatusCode.Conflict);
 
         Assert.Equal(ActionCodes.StaleVersion, stale.GetProperty("code").GetString());
         Assert.Equal(ActionCodes.IdempotencyKeyReused, reused.GetProperty("code").GetString());
@@ -197,118 +185,18 @@ public sealed class RequestActionsEndpointTests(ApiFactory factory) : IClassFixt
     }
 
     [Fact]
-    public async Task OnAClosedRequest_CancelAndEdit_Are409RequestClosed_AndEachIsLogged()
+    public async Task OnAClosedRequest_CancelIs409RequestClosed_AndLogged()
     {
         await using var host = Host();
         world.SetStage(MedicalRequestStage.Completed);
         var client = AsCreator(host);
 
         var cancel = await Body(await client.SendAsync(Cancel(new { version = Version, reasonCode = "duplicate-request" }, NewKey())), HttpStatusCode.Conflict);
-        var edit = await Body(await client.SendAsync(Edit(Details(), NewKey())), HttpStatusCode.Conflict);
 
         Assert.Equal((ClosedRequests.Code, "Completed"), (cancel.GetProperty("code").GetString(), cancel.GetProperty("status").GetString()));
-        Assert.Equal(ClosedRequests.Code, edit.GetProperty("code").GetString());
         Assert.Equal(
-            [(AccessEvents.ClosedChangeRefused, $"request {RequestId}: cancel refused, request-closed"), (AccessEvents.ClosedChangeRefused, $"request {RequestId}: edit refused, request-closed")],
+            [(AccessEvents.ClosedChangeRefused, $"request {RequestId}: cancel refused, request-closed")],
             Log(host).Entries.Select(e => (e.Event, e.Detail)));
-    }
-
-    // ---- Edit ----
-
-    [Fact]
-    public async Task TheCreator_Edits_AndGetsTheChangedFields_AlsoOnAReplay()
-    {
-        await using var host = Host();
-        var client = AsCreator(host);
-        var key = NewKey();
-
-        var body = await Body(await client.SendAsync(Edit(Details(), key)), HttpStatusCode.OK);
-        var replay = await client.SendAsync(Edit(Details(), key));
-
-        Assert.Equal((RequestId, "PendingApproval", 42u),
-            (body.GetProperty("id").GetInt32(), body.GetProperty("status").GetString(), body.GetProperty("version").GetUInt32()));
-        Assert.Equal(["priority", "remarks"], body.GetProperty("changedFields").EnumerateArray().Select(f => f.GetString()));
-        Assert.Equal(body.GetRawText(), (await Body(replay, HttpStatusCode.OK)).GetRawText());
-        Assert.Equal("true", Assert.Single(replay.Headers.GetValues("Idempotent-Replayed")));
-        Assert.Single(world.Edited);
-    }
-
-    [Fact]
-    public async Task AnApprover_CannotEdit_WithoutTheCreatePermission_ItIsTheFilters403()
-    {
-        await using var host = Host();
-
-        var response = await AsMedicalOfficer(host).SendAsync(Edit(Details(), NewKey()));
-
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal(AccessEvents.AccessDenied, Assert.Single(Log(host).Entries).Event);
-        Assert.False(world.Began);
-    }
-
-    [Fact]
-    public async Task SomeoneElseWhoCanCreate_Gets403_LoggedAsAccessDenied()
-    {
-        await using var host = Host();
-        world.CanOpen = true;
-        var other = host.CreateClient().SignedInAs(
-            MedicalOfficer, Client, Permissions.MedicalRequestsView, Permissions.MedicalRequestsCreate, Permissions.MedicalRequestsApprove);
-
-        var response = await other.SendAsync(Edit(Details(), NewKey()));
-
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal($"request {RequestId}: edit refused, not allowed", Assert.Single(Log(host).Entries).Detail);
-        Assert.Empty(world.Edited);
-    }
-
-    [Fact]
-    public async Task AnApprovedRequest_CannotBeEdited_ItIs409WrongStatus()
-    {
-        await using var host = Host();
-        world.SetStage(MedicalRequestStage.Approved);
-
-        var body = await Body(await AsCreator(host).SendAsync(Edit(Details(), NewKey())), HttpStatusCode.Conflict);
-
-        Assert.Equal((ActionCodes.WrongStatus, "Approved"), (body.GetProperty("code").GetString(), body.GetProperty("status").GetString()));
-    }
-
-    // ---- What the Edit dialog starts from ----
-
-    [Fact]
-    public async Task TheEditableDetails_AreTheCreators_WithPriorityAsText()
-    {
-        await using var host = Host();
-
-        var body = await Body(await AsCreator(host).GetAsync($"{Base}/{RequestId}/details"), HttpStatusCode.OK);
-
-        Assert.Equal((RequestId, Version, 458, "Standard", "2026-12-30", 4, 77, "Bring the old card."),
-            (body.GetProperty("id").GetInt32(), body.GetProperty("version").GetUInt32(), body.GetProperty("crewMemberId").GetInt32(),
-             body.GetProperty("priority").GetString(), body.GetProperty("targetCompletionDate").GetString(),
-             body.GetProperty("requestingUnitId").GetInt32(), body.GetProperty("deploymentId").GetInt32(), body.GetProperty("remarks").GetString()));
-        Assert.Empty(Log(host).Entries);
-    }
-
-    [Fact]
-    public async Task TheEditableDetails_AreRefused_AsTheEditIs()
-    {
-        await using var host = Host();
-        world.CanOpen = true;
-        var other = host.CreateClient().SignedInAs(
-            MedicalOfficer, Client, Permissions.MedicalRequestsView, Permissions.MedicalRequestsCreate, Permissions.MedicalRequestsApprove);
-
-        var forbidden = await other.GetAsync($"{Base}/{RequestId}/details");
-        var filtered = await AsMedicalOfficer(host).GetAsync($"{Base}/{RequestId}/details");
-        var missing = await AsCreator(host).GetAsync($"{Base}/9999/details");
-        world.SetStage(MedicalRequestStage.Cancelled);
-        var closed = await Body(await AsCreator(host).GetAsync($"{Base}/{RequestId}/details"), HttpStatusCode.Conflict);
-
-        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, filtered.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
-        Assert.Equal((ClosedRequests.Code, "Cancelled"), (closed.GetProperty("code").GetString(), closed.GetProperty("status").GetString()));
-        // The two 403s are logged; a read of a closed request isn't a refused change.
-        Assert.Equal(
-            [$"request {RequestId}: edit refused, not allowed", AccessEvents.AccessDenied],
-            Log(host).Entries.Select(e => e.Event == AccessEvents.AccessDenied && e.Detail is { } d && d.StartsWith("request") ? d : e.Event));
     }
 
     /// <summary>
@@ -317,7 +205,6 @@ public sealed class RequestActionsEndpointTests(ApiFactory factory) : IClassFixt
     /// </summary>
     private sealed class ActionWorld : IRequestActionStore, IRequestActionSession
     {
-        private static readonly IReadOnlyList<string> Changed = [MedicalRequestDetailEdit.Priority, MedicalRequestDetailEdit.Remarks];
         private readonly Dictionary<Guid, KeyUse> keys = [];
         private ActionState request = new(RequestId, MedicalRequestStage.PendingApproval, Version, Creator, Client, 458);
 
@@ -327,9 +214,9 @@ public sealed class RequestActionsEndpointTests(ApiFactory factory) : IClassFixt
 
         public List<RequestCancellation> Cancelled { get; } = [];
 
-        public List<RequestDetailsEdit> Edited { get; } = [];
-
         public ActionState State => request;
+
+        public void UseKey(string key, KeyUse use) => keys[Guid.Parse(key)] = use;
 
         public void SetStage(MedicalRequestStage stage) => request = request with { Stage = stage };
 
@@ -347,22 +234,11 @@ public sealed class RequestActionsEndpointTests(ApiFactory factory) : IClassFixt
         public Task<IReadOnlyList<CancelReasonView>> CancelReasonsAsync(CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<CancelReasonView>>([new("duplicate-request", "Duplicate request", false), new("other", "Other", true)]);
 
-        public Task<(ActionState State, EditableDetails Details)?> EditableDetailsAsync(
-            int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken) =>
-            Task.FromResult(Opens(requestId, viewerUserId, viewerCanApprove)
-                ? (request, new EditableDetails(RequestId, request.Version, 458, MedicalRequestPriority.Standard, new DateOnly(2026, 12, 30), 4, 77, "Bring the old card."))
-                : ((ActionState, EditableDetails)?)null);
-
         public Task<KeyUse?> KeyUseAsync(Guid idempotencyKey, CancellationToken cancellationToken) =>
             Task.FromResult(keys.TryGetValue(idempotencyKey, out var use) ? use : (KeyUse?)null);
 
         public Task<bool> CancelReasonActiveAsync(string code, CancellationToken cancellationToken) =>
             Task.FromResult(code is "duplicate-request" or "other");
-
-        public Task<IReadOnlyList<string>> EditedFieldsAsync(Guid idempotencyKey, CancellationToken cancellationToken) => Task.FromResult(Changed);
-
-        public Task<(bool UnitAvailable, bool DeploymentMatches)> CheckEditReferencesAsync(int requestingUnitId, int? deploymentId, CancellationToken cancellationToken) =>
-            Task.FromResult((true, true));
 
         public Task<uint> CommitCancelAsync(RequestCancellation cancellation, OutboxEvent outbox, CancellationToken cancellationToken)
         {
@@ -372,22 +248,6 @@ public sealed class RequestActionsEndpointTests(ApiFactory factory) : IClassFixt
             return Task.FromResult(request.Version);
         }
 
-        public Task<(uint Version, IReadOnlyList<string> ChangedFields)> CommitEditAsync(
-            RequestDetailsEdit edit, DateOnly clientToday, Func<IReadOnlyList<string>, OutboxEvent> outbox, CancellationToken cancellationToken)
-        {
-            Edited.Add(edit);
-            outbox(Changed);
-            keys[edit.IdempotencyKey] = KeyUse.EditDetails;
-            request = request with { Version = request.Version + 1 };
-            return Task.FromResult((request.Version, Changed));
-        }
-
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
-    }
-
-    private sealed class ManilaCalendars : IWorkingCalendars
-    {
-        public Task<WorkingCalendar> GetAsync(CancellationToken cancellationToken) =>
-            Task.FromResult(new WorkingCalendar(TimeZoneInfo.FindSystemTimeZoneById("Asia/Manila"), []));
     }
 }

@@ -945,6 +945,9 @@ public sealed class CommunicationServiceTests
         public Task<IReadOnlyDictionary<int, string>> UserNamesAsync(IReadOnlyCollection<int> userIds, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyDictionary<int, string>>(userIds.ToDictionary(id => id, id => $"User {id}"));
 
+        public Task<IReadOnlyDictionary<string, string?>> VersionRolesAsync(int requestId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<IReadOnlyDictionary<int, IReadOnlyList<string>>> UserRolesAsync(IReadOnlyCollection<int> userIds, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyDictionary<int, IReadOnlyList<string>>>(userIds.ToDictionary(id => id, _ => (IReadOnlyList<string>)["Coordinator"]));
 

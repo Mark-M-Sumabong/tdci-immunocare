@@ -765,6 +765,181 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/medical-requests/{id}/reschedule/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["ReschedulePreviewInput"];
+                    "text/json": null | components["schemas"]["ReschedulePreviewInput"];
+                    "application/*+json": null | components["schemas"]["ReschedulePreviewInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ReschedulePreviewView"];
+                        "application/json": components["schemas"]["ReschedulePreviewView"];
+                        "text/json": components["schemas"]["ReschedulePreviewView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medical-requests/{id}/reschedule/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    clinicId?: number;
+                    month?: string;
+                };
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RescheduleOptionsView"];
+                        "application/json": components["schemas"]["RescheduleOptionsView"];
+                        "text/json": components["schemas"]["RescheduleOptionsView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/change-requests/{changeRequestId}": {
         parameters: {
             query?: never;
@@ -5705,153 +5880,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/medical-requests/{id}/details": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["EditableDetails"];
-                        "application/json": components["schemas"]["EditableDetails"];
-                        "text/json": components["schemas"]["EditableDetails"];
-                    };
-                };
-                /** @description Forbidden */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ProblemDetails"];
-                        "application/json": components["schemas"]["ProblemDetails"];
-                        "text/json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Not Found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ProblemDetails"];
-                        "application/json": components["schemas"]["ProblemDetails"];
-                        "text/json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Conflict */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ProblemDetails"];
-                        "application/json": components["schemas"]["ProblemDetails"];
-                        "text/json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        put: {
-            parameters: {
-                query?: never;
-                header?: {
-                    "Idempotency-Key"?: string;
-                };
-                path: {
-                    id: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": null | components["schemas"]["EditDetailsInput"];
-                    "text/json": null | components["schemas"]["EditDetailsInput"];
-                    "application/*+json": null | components["schemas"]["EditDetailsInput"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["EditDetailsResponse"];
-                        "application/json": components["schemas"]["EditDetailsResponse"];
-                        "text/json": components["schemas"]["EditDetailsResponse"];
-                    };
-                };
-                /** @description Bad Request */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ProblemDetails"];
-                        "application/json": components["schemas"]["ProblemDetails"];
-                        "text/json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Forbidden */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ProblemDetails"];
-                        "application/json": components["schemas"]["ProblemDetails"];
-                        "text/json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Not Found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ProblemDetails"];
-                        "application/json": components["schemas"]["ProblemDetails"];
-                        "text/json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Conflict */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ProblemDetails"];
-                        "application/json": components["schemas"]["ProblemDetails"];
-                        "text/json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/medical-requests/{id}/approve": {
         parameters: {
             query?: never;
@@ -8534,22 +8562,6 @@ export interface components {
             /** Format: uint32 */
             version: number;
         };
-        EditableDetails: {
-            /** Format: int32 */
-            id: number;
-            /** Format: uint32 */
-            version: number;
-            /** Format: int32 */
-            crewMemberId: number;
-            priority: components["schemas"]["MedicalRequestPriority"];
-            /** Format: date */
-            targetCompletionDate: string;
-            /** Format: int32 */
-            requestingUnitId: number;
-            /** Format: int32 */
-            deploymentId: null | number;
-            remarks: null | string;
-        };
         EditCoverageSide: {
             coverageType: null | components["schemas"]["CoverageType"];
             /** Format: int32 */
@@ -8559,26 +8571,6 @@ export interface components {
         EditCoverageView: {
             before: components["schemas"]["EditCoverageSide"];
             after: components["schemas"]["EditCoverageSide"];
-        };
-        EditDetailsInput: {
-            /** Format: uint32 */
-            version: null | number;
-            priority: null | string;
-            /** Format: date */
-            targetCompletionDate: null | string;
-            /** Format: int32 */
-            requestingUnitId: null | number;
-            /** Format: int32 */
-            deploymentId: null | number;
-            remarks: null | string;
-        };
-        EditDetailsResponse: {
-            /** Format: int32 */
-            id: number;
-            status: components["schemas"]["MedicalRequestStage"];
-            /** Format: uint32 */
-            version: number;
-            changedFields: string[];
         };
         EditEstimateView: {
             total: components["schemas"]["MoneyView"];
@@ -8706,6 +8698,15 @@ export interface components {
             appointmentStartTime: string;
             timeZoneId: string;
         };
+        ImpactCheckView: {
+            key: string;
+            status: components["schemas"]["ImpactStatus"];
+            params: {
+                [key: string]: string;
+            };
+        };
+        /** @enum {unknown} */
+        ImpactStatus: "pass" | "warn" | "fail";
         InitialDocumentsSection: {
             documents: {
                 /** Format: int32 */
@@ -9438,6 +9439,16 @@ export interface components {
             documentType: components["schemas"]["DocumentTypeView"];
             attached: boolean;
         };
+        RescheduleEstimateSide: {
+            total: components["schemas"]["MoneyView"];
+            company: components["schemas"]["MoneyView"];
+            crew: components["schemas"]["MoneyView"];
+            incomplete: boolean;
+        };
+        RescheduleEstimateView: {
+            before: components["schemas"]["RescheduleEstimateSide"];
+            after: components["schemas"]["RescheduleEstimateSide"];
+        };
         RescheduleInput: {
             /** Format: uint32 */
             version: null | number;
@@ -9450,9 +9461,39 @@ export interface components {
             note: null | string;
             referenceNumber: null | string;
         };
+        RescheduleOptionsView: {
+            schedule: components["schemas"]["ScheduleOptionsView"];
+            /** Format: date */
+            earliestDate: string;
+        };
+        ReschedulePreviewInput: {
+            payload: null | components["schemas"]["JsonElement"];
+        };
+        ReschedulePreviewView: {
+            /** Format: int32 */
+            requestId: number;
+            status: components["schemas"]["MedicalRequestStage"];
+            /** Format: uint32 */
+            version: number;
+            current: components["schemas"]["RescheduleSlotView"];
+            new: components["schemas"]["RescheduleSlotView"];
+            checks: components["schemas"]["ImpactCheckView"][];
+            canSubmit: boolean;
+            needsReconfirmation: boolean;
+            changePending: boolean;
+            estimate: null | components["schemas"]["RescheduleEstimateView"];
+        };
         RescheduleReasonView: {
             code: string;
             name: string;
+        };
+        RescheduleSlotView: {
+            /** Format: int32 */
+            clinicId: number;
+            clinicName: null | string;
+            /** Format: date */
+            appointmentDate: string;
+            appointmentStartTime: string;
         };
         ResultCodeView: {
             code: string;

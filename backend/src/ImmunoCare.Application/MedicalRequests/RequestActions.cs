@@ -5,22 +5,13 @@ using ImmunoCare.Domain.Medical;
 
 namespace ImmunoCare.Application.MedicalRequests;
 
-// Cancel and Edit (docs/architecture/medical-request-actions.md): POST /api/medical-requests/{id}/cancel,
-// PUT /api/medical-requests/{id}/details and GET /api/medical-requests/{id}/cancel-reasons.
+// Cancel (docs/architecture/medical-request-actions.md): POST /api/medical-requests/{id}/cancel and
+// GET /api/medical-requests/{id}/cancel-reasons. Edit is a change request (Approvals/RequestEdits.cs).
 
 /// <summary>POST .../{id}/cancel as the browser sends it. The idempotency key is a header.</summary>
 /// <param name="ReasonCode">A <see cref="CancelReason"/> code of the client (C3).</param>
 /// <param name="Note">Optional, at most 500 characters; required with <c>other</c>. No medical details.</param>
 public sealed record CancelInput(uint? Version, string? ReasonCode, string? Note);
-
-/// <summary>PUT .../{id}/details as the browser sends it (E3): all five details, with the Step 1 form's names.</summary>
-public sealed record EditDetailsInput(
-    uint? Version,
-    string? Priority,
-    DateOnly? TargetCompletionDate,
-    int? RequestingUnitId,
-    int? DeploymentId,
-    string? Remarks);
 
 /// <summary>The commands' field keys besides the Step 1 ones (<see cref="MedicalRequestFields"/>).</summary>
 public static class ActionFields
@@ -40,12 +31,6 @@ public static class ActionCodes
     public const string IdempotencyKeyReused = DecisionCodes.IdempotencyKeyReused;
 }
 
-public enum RequestActionKind
-{
-    Cancel,
-    EditDetails,
-}
-
 public enum ActionOutcome
 {
     Done,
@@ -59,7 +44,7 @@ public enum ActionOutcome
     /// <summary>Not found, another client's, or a request the viewer can't open (decision 8).</summary>
     NotFound,
 
-    /// <summary>The viewer can open the request but may not do this to it (C2, E2).</summary>
+    /// <summary>The viewer can open the request but may not do this to it (C2).</summary>
     Forbidden,
 
     /// <summary>
@@ -76,31 +61,13 @@ public enum ActionOutcome
 
 /// <param name="Status">For <see cref="ActionOutcome.WrongStatus"/>: the request's current status.</param>
 /// <param name="Refusal">For <see cref="ActionOutcome.Forbidden"/>: the access log's detail, ids only.</param>
-/// <param name="ChangedFields">For an edit that was done: the fields it changed (empty when none did).</param>
-/// <param name="Details">For the Edit dialog's read: the values it starts from.</param>
 public sealed record RequestActionResult(
     ActionOutcome Outcome,
     DecisionResult? Result = null,
     IReadOnlyDictionary<string, string[]>? Errors = null,
     string? Code = null,
     MedicalRequestStage? Status = null,
-    string? Refusal = null,
-    IReadOnlyList<string>? ChangedFields = null,
-    EditableDetails? Details = null);
-
-/// <summary>
-/// GET .../{id}/details: the five details as they stand (E3), with the version to send back and the crew member whose
-/// deployments the dialog offers. Only for the creator, while Pending Approval.
-/// </summary>
-public sealed record EditableDetails(
-    int Id,
-    uint Version,
-    int CrewMemberId,
-    [property: System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<MedicalRequestPriority>))] MedicalRequestPriority Priority,
-    DateOnly TargetCompletionDate,
-    int RequestingUnitId,
-    int? DeploymentId,
-    string? Remarks);
+    string? Refusal = null);
 
 /// <summary>A cancel reason as the dialog offers it (C3).</summary>
 public sealed record CancelReasonView(string Code, string Name, bool RequiresNote);
@@ -134,7 +101,7 @@ internal static class ActionJson
 }
 
 /// <summary>
-/// Cancel and Edit's database work (Infrastructure). Scoped to the session's client by the query filter; visibility
+/// Cancel's database work (Infrastructure). Scoped to the session's client by the query filter; visibility
 /// follows decision 8: someone who can approve opens any submitted request, everyone opens their own.
 /// </summary>
 public interface IRequestActionStore
@@ -150,13 +117,9 @@ public interface IRequestActionStore
 
     /// <summary>The client's active cancel reasons, in display order.</summary>
     Task<IReadOnlyList<CancelReasonView>> CancelReasonsAsync(CancellationToken cancellationToken);
-
-    /// <summary>The request's details for the Edit dialog, without a lock; null when the viewer can't open it.</summary>
-    Task<(ActionState State, EditableDetails Details)?> EditableDetailsAsync(
-        int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken);
 }
 
-/// <summary>One Cancel or Edit transaction.</summary>
+/// <summary>One Cancel transaction.</summary>
 public interface IRequestActionSession : IAsyncDisposable
 {
     ActionState State { get; }
@@ -167,50 +130,27 @@ public interface IRequestActionSession : IAsyncDisposable
     /// <summary>Whether the code is one of the client's active cancel reasons.</summary>
     Task<bool> CancelReasonActiveAsync(string code, CancellationToken cancellationToken);
 
-    /// <summary>The fields an earlier edit with this key changed, for its replay.</summary>
-    Task<IReadOnlyList<string>> EditedFieldsAsync(Guid idempotencyKey, CancellationToken cancellationToken);
-
-    /// <summary>Whether the unit is active, and the deployment (when given) is the crew member's and not finished.</summary>
-    Task<(bool UnitAvailable, bool DeploymentMatches)> CheckEditReferencesAsync(
-        int requestingUnitId, int? deploymentId, CancellationToken cancellationToken);
-
     /// <summary>Applies <see cref="MedicalRequest.Cancel"/>, adds the outbox message, saves and commits. Returns the new version.</summary>
     Task<uint> CommitCancelAsync(RequestCancellation cancellation, OutboxEvent outbox, CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Applies <see cref="MedicalRequest.EditDetails"/>. When something changed, adds the outbox message the callback
-    /// builds from the changed fields, saves and commits; otherwise saves nothing. Returns the version and the fields.
-    /// </summary>
-    Task<(uint Version, IReadOnlyList<string> ChangedFields)> CommitEditAsync(
-        RequestDetailsEdit edit, DateOnly clientToday, Func<IReadOnlyList<string>, OutboxEvent> outbox, CancellationToken cancellationToken);
 }
 
-/// <summary>Cancel and Edit. Implemented by <see cref="RequestActionService"/>.</summary>
+/// <summary>Cancel. Implemented by <see cref="RequestActionService"/>.</summary>
 public interface IRequestActions
 {
     /// <param name="idempotencyKey">The <c>Idempotency-Key</c> header as sent (null when missing).</param>
     Task<RequestActionResult> CancelAsync(int requestId, CancelInput input, string? idempotencyKey, CancellationToken cancellationToken);
 
-    Task<RequestActionResult> EditDetailsAsync(int requestId, EditDetailsInput input, string? idempotencyKey, CancellationToken cancellationToken);
-
     /// <summary>The reasons the Cancel dialog offers; null when the viewer can't open the request.</summary>
     Task<IReadOnlyList<CancelReasonView>?> CancelReasonsAsync(int requestId, CancellationToken cancellationToken);
-
-    /// <summary>
-    /// What the Edit dialog starts from (<see cref="RequestActionResult.Details"/>), refused as the edit itself would be:
-    /// not found, not the creator, or not Pending Approval.
-    /// </summary>
-    Task<RequestActionResult> EditableDetailsAsync(int requestId, CancellationToken cancellationToken);
 }
 
 /// <summary>
-/// Cancels a request or edits its details in one transaction (medical-request-actions.md): row lock; then the key (a
+/// Cancels a request in one transaction (medical-request-actions.md): row lock; then the key (a
 /// replay answers the same again), who may, the status and the version; then the reasons or references; then the
 /// change with its history, the outbox message and the change history. Anything refused saves nothing.
 /// </summary>
 public sealed class RequestActionService(
     IRequestActionStore store,
-    IWorkingCalendars calendars,
     ICurrentUser currentUser,
     ICurrentPermissions permissions,
     TimeProvider clock) : IRequestActions
@@ -299,117 +239,6 @@ public sealed class RequestActionService(
         return new RequestActionResult(ActionOutcome.Done, new DecisionResult(state.Id, MedicalRequestStage.Cancelled, version));
     }
 
-    public async Task<RequestActionResult> EditDetailsAsync(int requestId, EditDetailsInput input, string? idempotencyKey, CancellationToken cancellationToken)
-    {
-        if (ParseKey(idempotencyKey) is not { } key)
-        {
-            return KeyMissing();
-        }
-
-        if (currentUser.UserId is not { } userId)
-        {
-            return new RequestActionResult(ActionOutcome.NotFound);
-        }
-
-        var calendar = await calendars.GetAsync(cancellationToken);
-        var now = clock.GetUtcNow();
-        var today = calendar.DateOf(now);
-        var errors = new FieldErrors();
-        RequireVersion(input.Version, errors);
-        var priority = MedicalRequestDraftValidator.ParseEnum<MedicalRequestPriority>(input.Priority);
-        if (priority is null)
-        {
-            errors.Add(MedicalRequestFields.Priority, MedicalRequestDraftValidator.ChoosePriority);
-        }
-
-        if (input.TargetCompletionDate is not { } target)
-        {
-            errors.Add(MedicalRequestFields.TargetCompletionDate, MedicalRequestDraftValidator.ChooseTargetDate);
-        }
-        else if (target < today)
-        {
-            errors.Add(MedicalRequestFields.TargetCompletionDate, MedicalRequestDraftValidator.TargetDateInPast);
-        }
-
-        if (input.RequestingUnitId is not > 0)
-        {
-            errors.Add(MedicalRequestFields.RequestingUnitId, MedicalRequestDraftValidator.ChooseRequestingUnit);
-        }
-
-        if (input.DeploymentId is <= 0)
-        {
-            errors.Add(MedicalRequestFields.DeploymentId, MedicalRequestDraftValidator.DeploymentMismatch);
-        }
-
-        var remarks = MedicalRequestText.Normalize(input.Remarks);
-        if (remarks?.Length > MedicalRequest.RemarksMaxLength)
-        {
-            errors.Add(MedicalRequestFields.Remarks, MedicalRequestDraftValidator.TooLong(MedicalRequest.RemarksMaxLength));
-        }
-
-        if (!errors.IsEmpty)
-        {
-            return Invalid(errors);
-        }
-
-        await using var session = await store.BeginAsync(requestId, userId, permissions.Has(Permissions.MedicalRequestsApprove), cancellationToken);
-        if (session is null)
-        {
-            return new RequestActionResult(ActionOutcome.NotFound);
-        }
-
-        var state = session.State;
-        if (await session.KeyUseAsync(key, cancellationToken) is { } used)
-        {
-            return used == KeyUse.EditDetails
-                ? new RequestActionResult(
-                    ActionOutcome.Replayed,
-                    new DecisionResult(state.Id, MedicalRequestStage.PendingApproval, state.Version),
-                    ChangedFields: await session.EditedFieldsAsync(key, cancellationToken))
-                : new RequestActionResult(ActionOutcome.KeyReused, Code: ActionCodes.IdempotencyKeyReused);
-        }
-
-        // E2: only the creator, who can create requests.
-        if (!IsCreator(state, userId))
-        {
-            return Forbidden(requestId, "edit");
-        }
-
-        if (Refused(state, state.Stage == MedicalRequestStage.PendingApproval) is { } refused)
-        {
-            return refused;
-        }
-
-        if (state.Version != input.Version)
-        {
-            return new RequestActionResult(ActionOutcome.StaleVersion, Code: ActionCodes.StaleVersion);
-        }
-
-        var (unitAvailable, deploymentMatches) = await session.CheckEditReferencesAsync(input.RequestingUnitId!.Value, input.DeploymentId, cancellationToken);
-        if (!unitAvailable)
-        {
-            errors.Add(MedicalRequestFields.RequestingUnitId, MedicalRequestDraftValidator.RequestingUnitUnavailable);
-        }
-
-        if (!deploymentMatches)
-        {
-            errors.Add(MedicalRequestFields.DeploymentId, MedicalRequestDraftValidator.DeploymentMismatch);
-        }
-
-        if (!errors.IsEmpty)
-        {
-            return Invalid(errors);
-        }
-
-        var edit = new RequestDetailsEdit(userId, now, priority!.Value, input.TargetCompletionDate!.Value, input.RequestingUnitId.Value, input.DeploymentId, remarks, key);
-        var (version, changed) = await session.CommitEditAsync(
-            edit,
-            today,
-            fields => new MedicalRequestEditedEvent(state.Id, state.ClientId, state.CrewMemberId, fields, userId, now).ToOutbox(),
-            cancellationToken);
-        return new RequestActionResult(ActionOutcome.Done, new DecisionResult(state.Id, MedicalRequestStage.PendingApproval, version), ChangedFields: changed);
-    }
-
     public async Task<IReadOnlyList<CancelReasonView>?> CancelReasonsAsync(int requestId, CancellationToken cancellationToken)
     {
         if (currentUser.UserId is not { } userId
@@ -419,24 +248,6 @@ public sealed class RequestActionService(
         }
 
         return await store.CancelReasonsAsync(cancellationToken);
-    }
-
-    public async Task<RequestActionResult> EditableDetailsAsync(int requestId, CancellationToken cancellationToken)
-    {
-        if (currentUser.UserId is not { } userId
-            || await store.EditableDetailsAsync(requestId, userId, permissions.Has(Permissions.MedicalRequestsApprove), cancellationToken)
-                is not var (state, details))
-        {
-            return new RequestActionResult(ActionOutcome.NotFound);
-        }
-
-        if (!IsCreator(state, userId))
-        {
-            return Forbidden(requestId, "edit");
-        }
-
-        return Refused(state, state.Stage == MedicalRequestStage.PendingApproval)
-               ?? new RequestActionResult(ActionOutcome.Done, Details: details);
     }
 
     private bool IsCreator(ActionState state, int userId) =>

@@ -84,6 +84,21 @@ internal sealed class RequestAuditStore(ImmunoCareDbContext db, ICurrentClient c
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyDictionary<string, string?>> VersionRolesAsync(int requestId, CancellationToken cancellationToken)
+    {
+        if (currentClient.ClientId is not { } clientId)
+        {
+            return new Dictionary<string, string?>();
+        }
+
+        return await (
+                from v in db.MedicalRequestVersions.AsNoTracking()
+                where v.ClientId == clientId && v.MedicalRequestId == requestId
+                join e in db.MedicalRequestEvents.AsNoTracking() on new { v.ClientId, SourceKey = (string?)v.SourceKey } equals new { e.ClientId, e.SourceKey }
+                select new { v.SourceKey, e.ActorRoles })
+            .ToDictionaryAsync(r => r.SourceKey, r => (string?)r.ActorRoles, cancellationToken);
+    }
+
     public async Task<IReadOnlyList<AccessLogRow>> ActorRowsAsync(int requestId, CancellationToken cancellationToken)
     {
         if (currentClient.ClientId is not { } clientId)
@@ -93,9 +108,9 @@ internal sealed class RequestAuditStore(ImmunoCareDbContext db, ICurrentClient c
 
         var rows = await db.MedicalRequestEvents.AsNoTracking()
             .Where(e => e.ClientId == clientId && e.MedicalRequestId == requestId && e.ActorUserId != null)
-            .Select(e => new { UserId = e.ActorUserId!.Value, e.OccurredAt, e.ActionCode, e.Category, e.Sensitivity })
+            .Select(e => new { UserId = e.ActorUserId!.Value, e.OccurredAt, e.ActionCode, e.Category, e.Sensitivity, e.ActorRoles })
             .ToListAsync(cancellationToken);
-        return rows.Select(r => new AccessLogRow(r.UserId, r.OccurredAt, r.ActionCode, r.Category, r.Sensitivity)).ToList();
+        return rows.Select(r => new AccessLogRow(r.UserId, r.OccurredAt, r.ActionCode, r.Category, r.Sensitivity, r.ActorRoles)).ToList();
     }
 
     public async Task<DateTimeOffset?> JournalStartedAsync(CancellationToken cancellationToken)

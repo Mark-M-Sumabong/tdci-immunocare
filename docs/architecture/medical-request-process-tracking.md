@@ -34,7 +34,7 @@ The tab at `/medical-requests/{id}/process-tracking`, on the Request Full Detail
 ### 1.2 What the data gives
 
 - **Times:** draft creation (`CreatedAt`), submission (`RequestedAt`), and each status change in the history (`ChangedAt`, `ChangedBy`). Requests from before the history have no times for their past steps (as on the Overview).
-- **People:** `ChangedBy` is a user id; the user's name and current roles can be read. **Roles have no history**, so a person's role is the one they hold now.
+- **People:** `ChangedBy` is a user id; the user's name and current roles can be read. A change's audit journal row holds the person's roles at the time, and the tab shows those; the roles they hold now are used only for a change without a journal row.
 - **The SLA** (decision 2) starts at approval and runs `SlaTargetWorkingDays` (per purpose, default 5) to the recording of the results (R6) or Completed.
 
 ## 2. Decisions (each with my recommendation)

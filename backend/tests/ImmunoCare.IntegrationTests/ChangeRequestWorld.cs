@@ -78,6 +78,15 @@ public sealed class ChangeRequestWorld
 
     public List<RequestEdit> AppliedEdits { get; } = [];
 
+    /// <summary>Request 100's appointment, its count, and the other requests' bookings (Reschedule).</summary>
+    public AppointmentSlot Held { get; set; } = new(5, new DateOnly(2027, 1, 12), new TimeOnly(9, 0));
+
+    public int RescheduleCount { get; set; }
+
+    public Dictionary<AppointmentSlot, int> Bookings { get; } = [];
+
+    public List<(ScheduleChangeDetails Change, OutboxEvent Outbox)> Moves { get; } = [];
+
     public void SetStage(MedicalRequestStage stage)
     {
         var index = Requests.FindIndex(r => r.Id == RequestId);

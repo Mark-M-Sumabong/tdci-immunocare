@@ -345,6 +345,10 @@ public sealed class ClinicSchedulingTests(TestDatabase database) : IAsyncLifetim
         Assert.Equal("23514", await TestDatabase.TryExecuteAsync(database.OwnerConnectionString,
             $"""UPDATE "MedicalRequests" SET "ScheduleReference" = 'REF-1' WHERE "Id" = {id}"""));
         Assert.Equal("23514", await TestDatabase.TryExecuteAsync(database.OwnerConnectionString,
+            $"""UPDATE "MedicalRequests" SET "RescheduleCount" = -1 WHERE "Id" = {id}"""));
+
+        // An appointment can be moved before it is confirmed (medical-request-actions.md, decision 8).
+        Assert.Null(await TestDatabase.TryExecuteAsync(database.OwnerConnectionString,
             $"""UPDATE "MedicalRequests" SET "RescheduleCount" = 1 WHERE "Id" = {id}"""));
         Assert.Equal("23514", await TestDatabase.TryExecuteAsync(database.OwnerConnectionString,
             $"""UPDATE "MedicalRequests" SET "ScheduleReference" = 'BAD REF', "ScheduleConfirmedAt" = now(), "ScheduleConfirmedBy" = {schedulerId} WHERE "Id" = {id}"""));

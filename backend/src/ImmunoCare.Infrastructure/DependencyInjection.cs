@@ -149,6 +149,11 @@ public static class DependencyInjection
             throw new InvalidOperationException($"{SchedulingSettings.Section}:MaxReschedules must be 0 or more.");
         }
 
+        if (schedulingSettings.MinRescheduleNoticeWorkingDays < 0)
+        {
+            throw new InvalidOperationException($"{SchedulingSettings.Section}:MinRescheduleNoticeWorkingDays must be 0 or more.");
+        }
+
         services.AddSingleton(schedulingSettings);
         services.AddScoped<IRequestSchedulingStore, RequestSchedulingStore>();
         services.AddScoped<IRequestScheduling, RequestSchedulingService>();
@@ -205,6 +210,10 @@ public static class DependencyInjection
         services.AddScoped<IRequestEditStore, RequestEditStore>();
         services.AddScoped<IChangeRequestKindHandler, EditChangeHandler>();
         services.AddScoped<IEditPreviews, EditPreviewService>();
+        services.AddScoped<IRequestRescheduleStore, RequestRescheduleStore>();
+        services.AddScoped<RescheduleImpact>();
+        services.AddScoped<IChangeRequestKindHandler, RescheduleChangeHandler>();
+        services.AddScoped<IReschedulePreviews, ReschedulePreviewService>();
 
         // The My Requests list (medical-request-list.md). The access log is written by the API (L8).
         services.AddScoped<IRequestListStore, RequestListStore>();

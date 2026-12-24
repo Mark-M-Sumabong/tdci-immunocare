@@ -50,6 +50,12 @@ public sealed partial class RequestActionApprovalTests
         Assert.Equal(0L, await CountAsync($"""SELECT count(*) FROM "ApprovalInstances" WHERE "MedicalRequestId" = {id}"""));
         Assert.Equal(0L, await CountAsync($"""SELECT count(*) FROM "MedicalRequestCostEstimates" WHERE "MedicalRequestId" = {id} AND "Reason" = 'CoverageChanged'"""));
 
+        // The edit history refuses changes, even from the owner.
+        Assert.Equal("42501", await TestDatabase.TryExecuteAsync(database.OwnerConnectionString,
+            $"""UPDATE "MedicalRequestDetailEdits" SET "ChangedFields" = 'remarks' WHERE "MedicalRequestId" = {id}"""));
+        Assert.Equal("42501", await TestDatabase.TryExecuteAsync(database.OwnerConnectionString,
+            $"""DELETE FROM "MedicalRequestDetailEdits" WHERE "MedicalRequestId" = {id}"""));
+
         // It was never a step in the process.
         await using var scope = Demo(database.DemoUserId);
         Assert.Empty((await scope.ServiceProvider.GetRequiredService<IProcessTrackingStore>().ReadAsync(id, CancellationToken.None))!.ChangeRequests!);

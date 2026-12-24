@@ -140,7 +140,10 @@ internal static class JournalProjection
 
     private static DateTimeOffset Utc(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
 
-    /// <summary>A status change's event; null for changes another history row already describes (ForReview: the results).</summary>
+    /// <summary>
+    /// A status change's event; null for changes another history row already describes (ForReview: the results; back to
+    /// Approved from Scheduled: the reschedule to another clinic).
+    /// </summary>
     private static RequestEventDraft? FromStatus(StatusRow s)
     {
         var to = Enum.Parse<MedicalRequestStage>(s.ToStatus);
@@ -148,7 +151,7 @@ internal static class JournalProjection
         return to switch
         {
             MedicalRequestStage.PendingApproval => RequestEventDraft.Of(s.MedicalRequestId, RequestEventCodes.RequestSubmitted, (EventParams.Number, s.SubmissionNumber)),
-            MedicalRequestStage.Approved => RequestEventDraft.Of(s.MedicalRequestId, RequestEventCodes.ApprovalApproved),
+            MedicalRequestStage.Approved when from != MedicalRequestStage.Scheduled => RequestEventDraft.Of(s.MedicalRequestId, RequestEventCodes.ApprovalApproved),
             MedicalRequestStage.Rejected => RequestEventDraft.Of(s.MedicalRequestId, RequestEventCodes.ApprovalRejected, (EventParams.HasReason, s.HasNote)),
             MedicalRequestStage.Cancelled => RequestEventDraft.Of(s.MedicalRequestId, RequestEventCodes.RequestCancelled, (EventParams.ReasonCode, s.CancelReasonCode)),
             MedicalRequestStage.Scheduled when from == MedicalRequestStage.Approved => RequestEventDraft.Of(
@@ -228,12 +231,14 @@ internal static class JournalProjection
                COALESCE(fs."FromStartTime", r."AppointmentStartTime")::interval AS "ConfirmedTime"
         FROM "MedicalRequestStatusHistory" x
         JOIN "MedicalRequests" r ON r."Id" = x."MedicalRequestId"
+        -- The slot a confirmation confirmed: the one the next reschedule moved from, or the present one.
         LEFT JOIN LATERAL (
             SELECT c."FromClinicId", c."FromDate", c."FromStartTime" FROM "MedicalRequestScheduleChanges" c
-            WHERE c."MedicalRequestId" = x."MedicalRequestId" ORDER BY c."ChangedAt", c."Id" LIMIT 1) fs ON TRUE
+            WHERE c."MedicalRequestId" = x."MedicalRequestId" AND c."ChangedAt" > x."ChangedAt" ORDER BY c."ChangedAt", c."Id" LIMIT 1) fs ON TRUE
         WHERE {where} AND {missing}
           -- Only the changes that make an event (FromStatus below), so a missing row is never selected again and again.
-          AND (x."ToStatus" IN ('PendingApproval', 'Approved', 'Rejected', 'Cancelled', 'InProgress', 'Completed')
+          AND (x."ToStatus" IN ('PendingApproval', 'Rejected', 'Cancelled', 'InProgress', 'Completed')
+               OR (x."ToStatus" = 'Approved' AND x."FromStatus" IS DISTINCT FROM 'Scheduled')
                OR (x."ToStatus" = 'Scheduled' AND x."FromStatus" = 'Approved'))
         ORDER BY x."Id" {limit}
         """;

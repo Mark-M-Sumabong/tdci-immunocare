@@ -9,8 +9,8 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 namespace ImmunoCare.Api.Controllers;
 
 /// <summary>
-/// Cancel and Edit (docs/architecture/medical-request-actions.md, section 3). Visibility follows decision 8 (anyone
-/// else gets 404). A change is audited in its transaction (status history, edit history and change history); a refused
+/// Cancel (docs/architecture/medical-request-actions.md, section 3). Visibility follows decision 8 (anyone
+/// else gets 404). A change is audited in its transaction (status history and change history); a refused
 /// attempt is written to the access log on its own (<c>access.denied</c> or <c>closed-change-refused</c>), so a rollback
 /// can't lose it. A missing permission is refused and logged by the filter.
 /// </summary>
@@ -47,56 +47,12 @@ public sealed class RequestActionsController(
         CancellationToken cancellationToken)
     {
         var result = await actions.CancelAsync(id, request ?? new CancelInput(null, null, null), idempotencyKey, cancellationToken);
-        return await AnswerAsync(id, "cancel", result, () => Ok(result.Result), cancellationToken);
+        return await AnswerAsync(id, result, cancellationToken);
     }
 
-    /// <summary>
-    /// What the Edit dialog starts from: the five details (E3), the version and the crew member. Refused as the edit is
-    /// (403 for anyone but the creator, logged; 409 once it isn't Pending Approval), so the dialog finds out on opening.
-    /// </summary>
-    [HttpGet("{id:int}/details")]
-    [RequirePermission(Permissions.MedicalRequestsCreate)]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<EditableDetails>> Details(int id, CancellationToken cancellationToken)
+    private async Task<ActionResult> AnswerAsync(int id, RequestActionResult result, CancellationToken cancellationToken)
     {
-        var result = await actions.EditableDetailsAsync(id, cancellationToken);
-        // A read changes nothing, so a closed request isn't logged as a refused change.
-        return await AnswerAsync(id, "edit", result, () => Ok(result.Details), cancellationToken, change: false);
-    }
-
-    /// <summary>
-    /// Edits the details of a request pending approval (E1–E5), by its creator. Answers the fields that changed (none
-    /// when the values were the same, and then nothing is saved).
-    /// </summary>
-    [HttpPut("{id:int}/details")]
-    [RequirePermission(Permissions.MedicalRequestsCreate)]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<EditDetailsResponse>> EditDetails(
-        int id,
-        EditDetailsInput? request,
-        [FromHeader(Name = SubmissionController.IdempotencyKeyHeader)] string? idempotencyKey,
-        CancellationToken cancellationToken)
-    {
-        var result = await actions.EditDetailsAsync(id, request ?? new EditDetailsInput(null, null, null, null, null, null), idempotencyKey, cancellationToken);
-        return await AnswerAsync(
-            id,
-            "edit",
-            result,
-            () => Ok(new EditDetailsResponse(result.Result!.Id, result.Result.Status, result.Result.Version, result.ChangedFields ?? [])),
-            cancellationToken);
-    }
-
-    private async Task<ActionResult> AnswerAsync(
-        int id, string command, RequestActionResult result, Func<ActionResult> done, CancellationToken cancellationToken, bool change = true)
-    {
-        if ((change ? ClosedRequestRefusals.EntryFor(id, command, result.Code) : null) is { } closed)
+        if (ClosedRequestRefusals.EntryFor(id, "cancel", result.Code) is { } closed)
         {
             await RecordRefusalAsync(closed, cancellationToken);
         }
@@ -108,10 +64,10 @@ public sealed class RequestActionsController(
         switch (result.Outcome)
         {
             case ActionOutcome.Done:
-                return done();
+                return Ok(result.Result);
             case ActionOutcome.Replayed:
                 Response.Headers[SubmissionController.ReplayedHeader] = "true";
-                return done();
+                return Ok(result.Result);
             case ActionOutcome.Invalid:
                 return Validation(result);
             case ActionOutcome.NotFound:
@@ -119,17 +75,13 @@ public sealed class RequestActionsController(
             case ActionOutcome.Forbidden:
                 return Problem(
                     title: "Forbidden",
-                    detail: command == "cancel"
-                        ? "Only the person who raised this request or an approver can cancel it."
-                        : "Only the person who raised this request can edit it.",
+                    detail: "Only the person who raised this request or an approver can cancel it.",
                     statusCode: StatusCodes.Status403Forbidden);
             case ActionOutcome.WrongStatus:
                 var problem = Coded(
                     StatusCodes.Status409Conflict,
                     result.Code == ClosedRequests.Code ? "Request closed" : "Not allowed now",
-                    command == "cancel"
-                        ? "This request can no longer be cancelled. Reload it to see its status."
-                        : "This request can no longer be edited. Reload it to see its status.",
+                    "This request can no longer be cancelled. Reload it to see its status.",
                     result.Code);
                 ((ProblemDetails)problem.Value!).Extensions["status"] = result.Status?.ToString();
                 return problem;
@@ -154,7 +106,7 @@ public sealed class RequestActionsController(
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            logger.LogError(e, "Could not record a refused cancel or edit in the access log.");
+            logger.LogError(e, "Could not record a refused cancel in the access log.");
         }
     }
 
@@ -185,10 +137,3 @@ public sealed class RequestActionsController(
         return new ObjectResult(problem) { StatusCode = StatusCodes.Status400BadRequest, ContentTypes = { "application/problem+json" } };
     }
 }
-
-/// <summary>The answer to an edit: the request's status and new version, and which fields changed (E5).</summary>
-public sealed record EditDetailsResponse(
-    int Id,
-    [property: System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<MedicalRequestStage>))] MedicalRequestStage Status,
-    uint Version,
-    IReadOnlyList<string> ChangedFields);

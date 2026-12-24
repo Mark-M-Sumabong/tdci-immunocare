@@ -15,19 +15,16 @@ using Npgsql;
 namespace ImmunoCare.DatabaseTests;
 
 /// <summary>
-/// Cancel and Edit, Module 2 (medical-request-actions.md): the services on a real PostgreSQL as the API's runtime
-/// account, the slot a cancellation releases, the append-only edit history, and the RequestActionsData migration run twice.
+/// Cancel, Module 2 (medical-request-actions.md): the services on a real PostgreSQL as the API's runtime
+/// account, the slot a cancellation releases, and the RequestActionsData migration run twice.
 /// </summary>
 [Collection(DatabaseCollection.Name)]
 public sealed class RequestActionsTests(TestDatabase database) : IAsyncLifetime
 {
     private ServiceProvider services = null!;
     private int crewMemberId;
-    private int deploymentId;
-    private int otherCrewDeploymentId;
     private int pemePurposeId;
     private int unitId;
-    private int otherUnitId;
     private int pemeServiceId;
     private int pemePackageId;
     private int healthFirstId;
@@ -40,14 +37,8 @@ public sealed class RequestActionsTests(TestDatabase database) : IAsyncLifetime
         var demo = database.DemoClientId;
         crewMemberId = await database.ScalarAsync<int>(
             $"""SELECT min("CrewMemberId") FROM "CrewDeployments" WHERE "ClientId" = {demo} AND "Status" = 'Planned'""");
-        deploymentId = await database.ScalarAsync<int>(
-            $"""SELECT min("Id") FROM "CrewDeployments" WHERE "CrewMemberId" = {crewMemberId} AND "Status" = 'Planned'""");
-        otherCrewDeploymentId = await database.ScalarAsync<int>(
-            $"""SELECT min("Id") FROM "CrewDeployments" WHERE "ClientId" = {demo} AND "CrewMemberId" <> {crewMemberId} AND "Status" = 'Planned'""");
         pemePurposeId = await database.ScalarAsync<int>($"""SELECT "Id" FROM "MedicalRequestPurposes" WHERE "ClientId" = {demo} AND "Code" = 'PEME'""");
         unitId = await database.ScalarAsync<int>($"""SELECT "Id" FROM "RequestingUnits" WHERE "ClientId" = {demo} AND "Code" = 'HR-MANNING'""");
-        otherUnitId = await database.ScalarAsync<int>(
-            $"""SELECT min("Id") FROM "RequestingUnits" WHERE "ClientId" = {demo} AND "IsActive" AND "Id" <> {unitId}""");
         pemeServiceId = await database.ScalarAsync<int>($"""SELECT "Id" FROM "MedicalServiceTypes" WHERE "ClientId" = {demo} AND "Code" = 'PEME'""");
         pemePackageId = await database.ScalarAsync<int>(
             $"""SELECT "Id" FROM "MedicalPackages" WHERE "ClientId" = {demo} AND "Code" = '{StandardServiceCoverage.SeafarerPemePackageCode}'""");
@@ -149,21 +140,13 @@ public sealed class RequestActionsTests(TestDatabase database) : IAsyncLifetime
 
     /// <summary>The creator (who can create) by default; the medical officer is given the approve permission.</summary>
     private static RequestActionService Actions(IServiceProvider provider, params string[] granted) => new(
-        provider.GetRequiredService<IRequestActionStore>(), provider.GetRequiredService<IWorkingCalendars>(),
-        provider.GetRequiredService<ICurrentUser>(), new Granted(granted), TimeProvider.System);
+        provider.GetRequiredService<IRequestActionStore>(), provider.GetRequiredService<ICurrentUser>(), new Granted(granted), TimeProvider.System);
 
     private async Task<RequestActionResult> CancelAsync(int id, uint version, string key, string code = "no-longer-required", string? note = null, int? userId = null, params string[] granted)
     {
         await using var scope = Demo(userId);
         return await Actions(scope.ServiceProvider, granted.Length == 0 ? [Permissions.MedicalRequestsCreate] : granted)
             .CancelAsync(id, new CancelInput(version, code, note), key, CancellationToken.None);
-    }
-
-    private async Task<RequestActionResult> EditAsync(int id, EditDetailsInput input, string key, int? userId = null, params string[] granted)
-    {
-        await using var scope = Demo(userId);
-        return await Actions(scope.ServiceProvider, granted.Length == 0 ? [Permissions.MedicalRequestsCreate] : granted)
-            .EditDetailsAsync(id, input, key, CancellationToken.None);
     }
 
     private async Task<int> BookingsAsync(DateOnly day)
@@ -218,10 +201,9 @@ public sealed class RequestActionsTests(TestDatabase database) : IAsyncLifetime
             Assert.Equal(OverviewLayouts.Cancelled, OverviewLayouts.For(data));
         }
 
-        // A double click answers the same; the key can't then edit, and the closed request refuses another cancel.
+        // A double click answers the same; and the closed request refuses another cancel.
         var replay = await CancelAsync(id, result.Result.Version, key);
         Assert.Equal((ActionOutcome.Replayed, MedicalRequestStage.Cancelled), (replay.Outcome, replay.Result!.Status));
-        Assert.Equal(ActionOutcome.KeyReused, (await EditAsync(id, new EditDetailsInput(result.Result.Version, "Urgent", Target, unitId, null, null), key)).Outcome);
         var again = await CancelAsync(id, result.Result.Version, NewKey());
         Assert.Equal((ActionOutcome.WrongStatus, ClosedRequests.Code), (again.Outcome, again.Code));
         Assert.Equal(1L, await database.ScalarAsync<long>($"""SELECT count(*) FROM "MedicalRequestStatusHistory" WHERE "MedicalRequestId" = {id} AND "ToStatus" = 'Cancelled'"""));
@@ -279,86 +261,6 @@ public sealed class RequestActionsTests(TestDatabase database) : IAsyncLifetime
             $"""UPDATE "MedicalRequests" SET "CancelReasonCode" = 'other' WHERE "Id" = {id}"""));
         Assert.Equal("23514", await TestDatabase.TryExecuteAsync(database.OwnerConnectionString,
             $"""UPDATE "MedicalRequests" SET "CancelReasonCode" = 'other', "CancelledBy" = {database.DemoUserId}, "CancelledAt" = now() WHERE "Id" = {id}"""));
-    }
-
-    // ---- Edit ----
-
-    [DatabaseFact]
-    public async Task AnEdit_SavesTheChangedFields_InAnAppendOnlyHistory_WithAnOutboxOfFieldNames()
-    {
-        var id = await SubmittedRequestAsync(Friday(4));
-        var key = NewKey();
-        var input = new EditDetailsInput(await VersionAsync(id), "Critical", Target.AddDays(-1), otherUnitId, deploymentId, "Bring the yellow card.");
-
-        var result = await EditAsync(id, input, key);
-
-        Assert.Equal(ActionOutcome.Done, result.Outcome);
-        Assert.Equal(["priority", "targetCompletionDate", "requestingUnitId", "deploymentId", "remarks"], result.ChangedFields);
-        Assert.Equal($"Critical {otherUnitId} {deploymentId} Bring the yellow card.", await database.ScalarAsync<string>($"""
-            SELECT "Priority" || ' ' || "RequestingUnitId" || ' ' || "DeploymentId" || ' ' || "Remarks" FROM "MedicalRequests" WHERE "Id" = {id}
-            """));
-        Assert.Equal($"priority,targetCompletionDate,requestingUnitId,deploymentId,remarks {database.DemoUserId} {key}", await database.ScalarAsync<string>($"""
-            SELECT "ChangedFields" || ' ' || "EditedBy" || ' ' || "IdempotencyKey"::text FROM "MedicalRequestDetailEdits" WHERE "MedicalRequestId" = {id}
-            """));
-        var payload = await database.ScalarAsync<string>($"""
-            SELECT "Payload"::text FROM "OutboxMessages" WHERE "Type" = 'MedicalRequestEdited' AND ("Payload" ->> 'requestId')::int = {id}
-            """);
-        Assert.Contains("\"remarks\"", payload, StringComparison.Ordinal);
-        Assert.DoesNotContain("yellow", payload, StringComparison.Ordinal);
-
-        // A replay answers the same and saves nothing more; the history refuses changes, even from the owner.
-        var replay = await EditAsync(id, input, key);
-        Assert.Equal((ActionOutcome.Replayed, result.Result!.Version), (replay.Outcome, replay.Result!.Version));
-        Assert.Equal(1L, await database.ScalarAsync<long>($"""SELECT count(*) FROM "MedicalRequestDetailEdits" WHERE "MedicalRequestId" = {id}"""));
-        Assert.Equal("42501", await TestDatabase.TryExecuteAsync(database.OwnerConnectionString,
-            $"""UPDATE "MedicalRequestDetailEdits" SET "ChangedFields" = 'remarks' WHERE "MedicalRequestId" = {id}"""));
-        Assert.Equal("42501", await TestDatabase.TryExecuteAsync(database.OwnerConnectionString,
-            $"""DELETE FROM "MedicalRequestDetailEdits" WHERE "MedicalRequestId" = {id}"""));
-    }
-
-    [DatabaseFact]
-    public async Task TheEditableDetails_SentBackUnchanged_LeaveNoTrace_AndTheVersionStays()
-    {
-        var id = await SubmittedRequestAsync(Friday(5));
-        var version = await VersionAsync(id);
-        RequestActionResult read;
-        await using (var scope = Demo())
-        {
-            read = await Actions(scope.ServiceProvider, Permissions.MedicalRequestsCreate).EditableDetailsAsync(id, CancellationToken.None);
-        }
-
-        // What the dialog starts from, sent back as it is.
-        var details = read.Details!;
-        Assert.Equal(new EditableDetails(id, version, crewMemberId, MedicalRequestPriority.Standard, Target, unitId, null, null), details);
-        var result = await EditAsync(
-            id,
-            new EditDetailsInput(details.Version, details.Priority.ToString(), details.TargetCompletionDate, details.RequestingUnitId, details.DeploymentId, details.Remarks),
-            NewKey());
-
-        Assert.Equal(ActionOutcome.Done, result.Outcome);
-        Assert.Empty(result.ChangedFields!);
-        Assert.Equal(version, await VersionAsync(id));
-        Assert.Equal(0L, await database.ScalarAsync<long>($"""SELECT count(*) FROM "MedicalRequestDetailEdits" WHERE "MedicalRequestId" = {id}"""));
-        Assert.Equal(0L, await database.ScalarAsync<long>($"""
-            SELECT count(*) FROM "OutboxMessages" WHERE "Type" = 'MedicalRequestEdited' AND ("Payload" ->> 'requestId')::int = {id}
-            """));
-    }
-
-    [DatabaseFact]
-    public async Task AnEdit_RefusesAnotherCrewMembersDeployment_AnApprover_AndAnApprovedRequest()
-    {
-        var id = await SubmittedRequestAsync(Friday(6));
-        var version = await VersionAsync(id);
-
-        var mismatch = await EditAsync(id, new EditDetailsInput(version, "Standard", Target, unitId, otherCrewDeploymentId, null), NewKey());
-        var approver = await EditAsync(id, new EditDetailsInput(version, "Urgent", Target, unitId, null, null), NewKey(), medicalOfficerId, Permissions.MedicalRequestsApprove);
-        await ApproveAsync(id);
-        var approved = await EditAsync(id, new EditDetailsInput(await VersionAsync(id), "Urgent", Target, unitId, null, null), NewKey());
-
-        Assert.Equal([MedicalRequestDraftValidator.DeploymentMismatch], mismatch.Errors![MedicalRequestFields.DeploymentId]);
-        Assert.Equal(ActionOutcome.Forbidden, approver.Outcome);
-        Assert.Equal((ActionOutcome.WrongStatus, ActionCodes.WrongStatus), (approved.Outcome, approved.Code));
-        Assert.Equal(0L, await database.ScalarAsync<long>($"""SELECT count(*) FROM "MedicalRequestDetailEdits" WHERE "MedicalRequestId" = {id}"""));
     }
 
     // ---- Reasons ----

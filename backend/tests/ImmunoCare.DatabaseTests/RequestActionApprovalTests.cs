@@ -117,7 +117,7 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
         var provider = scope.ServiceProvider;
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var created = await provider.GetRequiredService<IMedicalRequestDrafts>().CreateAsync(
-            new MedicalRequestDraftInput("MedicalService", null, crewMemberId, pemePurposeId, null, "Urgent", unitId, today.AddDays(2800), null),
+            new MedicalRequestDraftInput("MedicalService", null, crewMemberId, pemePurposeId, null, "Urgent", unitId, today.AddDays(3500), null),
             CancellationToken.None);
         Assert.Equal(DraftSaveOutcome.Saved, created.Outcome);
         var coverage = await provider.GetRequiredService<IServiceCoverageDrafts>().UpdateAsync(

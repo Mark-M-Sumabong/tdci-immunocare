@@ -350,6 +350,8 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
         (MedicalRequestStage.Approved, MedicalRequestStage.Scheduled),
         (MedicalRequestStage.Approved, MedicalRequestStage.Cancelled),
         (MedicalRequestStage.Scheduled, MedicalRequestStage.InProgress),
+        // A move to another clinic, which must confirm the new schedule (request actions, X-4).
+        (MedicalRequestStage.Scheduled, MedicalRequestStage.Approved),
         (MedicalRequestStage.Scheduled, MedicalRequestStage.Cancelled),
         (MedicalRequestStage.InProgress, MedicalRequestStage.ForReview),
         (MedicalRequestStage.ForReview, MedicalRequestStage.Completed),
@@ -468,71 +470,6 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
         CancelledAt = cancellation.CancelledAt;
         CancelledBy = cancellation.CancelledBy;
         CancelReasonCode = cancellation.ReasonCode;
-    }
-
-    /// <summary>
-    /// Changes the details that don't decide the rest of the request (medical-request-actions.md, E3) while it waits
-    /// for approval, by its creator: priority, target date, requesting unit, deployment and remarks. The stage, number
-    /// and submission stay. Returns the changed fields' names (empty when nothing changed, and then nothing is
-    /// written); otherwise one <see cref="MedicalRequestDetailEdit"/> row is added. The application has already
-    /// checked the unit and deployment against the client's data.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">The request isn't waiting for approval, or the editor didn't create it.</exception>
-    /// <exception cref="ArgumentException">A detail is missing, unknown, too long or in the past.</exception>
-    public IReadOnlyList<string> EditDetails(RequestDetailsEdit edit, DateOnly clientToday)
-    {
-        if (Stage != MedicalRequestStage.PendingApproval)
-        {
-            throw new InvalidOperationException($"Request {RequestNumber} is {Stage}; only a request waiting for approval can be edited.");
-        }
-
-        if (edit.EditedBy <= 0 || edit.IdempotencyKey == Guid.Empty)
-        {
-            throw new ArgumentException("The edit needs who made it and an idempotency key.", nameof(edit));
-        }
-
-        if (CreatedBy != edit.EditedBy)
-        {
-            throw new InvalidOperationException($"Request {RequestNumber} can be edited only by the person who created it.");
-        }
-
-        var remarks = MedicalRequestText.Normalize(edit.Remarks);
-        if (!Enum.IsDefined(edit.Priority) || edit.RequestingUnitId <= 0 || edit.DeploymentId <= 0 || remarks?.Length > RemarksMaxLength)
-        {
-            throw new ArgumentException("A detail is missing, unknown or too long.", nameof(edit));
-        }
-
-        if (edit.TargetCompletionDate < clientToday)
-        {
-            throw new ArgumentException("The target completion date is in the past.", nameof(edit));
-        }
-
-        var changed = new List<string>(5);
-        if (Priority != edit.Priority) changed.Add(MedicalRequestDetailEdit.Priority);
-        if (TargetCompletionDate != edit.TargetCompletionDate) changed.Add(MedicalRequestDetailEdit.TargetCompletionDate);
-        if (RequestingUnitId != edit.RequestingUnitId) changed.Add(MedicalRequestDetailEdit.RequestingUnitId);
-        if (DeploymentId != edit.DeploymentId) changed.Add(MedicalRequestDetailEdit.DeploymentId);
-        if (Remarks != remarks) changed.Add(MedicalRequestDetailEdit.Remarks);
-        if (changed.Count == 0)
-        {
-            return changed;
-        }
-
-        Priority = edit.Priority;
-        TargetCompletionDate = edit.TargetCompletionDate;
-        RequestingUnitId = edit.RequestingUnitId;
-        DeploymentId = edit.DeploymentId;
-        Remarks = remarks;
-        DetailEdits.Add(new MedicalRequestDetailEdit
-        {
-            ClientId = ClientId,
-            MedicalRequestId = Id,
-            ChangedFields = string.Join(',', changed),
-            EditedBy = edit.EditedBy,
-            EditedAt = edit.EditedAt,
-            IdempotencyKey = edit.IdempotencyKey,
-        });
-        return changed;
     }
 
     /// <summary>The statuses whose requests an edit can change (Part 2, decision 5): from submission until the check-in.</summary>
@@ -694,10 +631,33 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
     /// <exception cref="ArgumentException">A detail is missing or malformed, or the slot is the same.</exception>
     public void Reschedule(ScheduleChangeDetails change, int maxReschedules)
     {
-        if (!IsScheduleConfirmed || ClinicId is not { } fromClinic || AppointmentDate is not { } fromDate
-            || AppointmentStartTime is not { } fromTime || AppointmentTimeZoneId is not { } fromZone)
+        if (!IsScheduleConfirmed)
         {
             throw new InvalidOperationException($"Request {RequestNumber} has no confirmed appointment to reschedule.");
+        }
+
+        var reference = MedicalRequestText.Normalize(change.ReferenceNumber);
+        if (reference is not null && !ScheduleReferenceNumber.IsValid(reference))
+        {
+            throw new ArgumentException("The clinic's reference number is malformed.", nameof(change));
+        }
+
+        if (reference is null && change.ClinicId != ClinicId)
+        {
+            throw new ArgumentException("A new clinic needs its reference number.", nameof(change));
+        }
+
+        MoveTo(change, maxReschedules);
+        ScheduleReference = reference ?? ScheduleReference;
+    }
+
+    /// <summary>The slot, the count and the change's row: what every reschedule does.</summary>
+    private void MoveTo(ScheduleChangeDetails change, int maxReschedules)
+    {
+        if (ClinicId is not { } fromClinic || AppointmentDate is not { } fromDate
+            || AppointmentStartTime is not { } fromTime || AppointmentTimeZoneId is not { } fromZone)
+        {
+            throw new InvalidOperationException($"Request {RequestNumber} has no appointment to reschedule.");
         }
 
         if (RescheduleCount >= maxReschedules)
@@ -705,22 +665,11 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
             throw new InvalidOperationException($"Request {RequestNumber} has been rescheduled {RescheduleCount} times, the most allowed.");
         }
 
-        var reference = MedicalRequestText.Normalize(change.ReferenceNumber);
         var note = MedicalRequestText.Normalize(change.Note);
         if (change.ClinicId <= 0 || change.ChangedBy <= 0 || change.IdempotencyKey == Guid.Empty
             || string.IsNullOrWhiteSpace(change.TimeZoneId) || string.IsNullOrWhiteSpace(change.ReasonCode))
         {
             throw new ArgumentException("The reschedule needs a clinic, its time zone, a reason, who made it and an idempotency key.", nameof(change));
-        }
-
-        if (reference is not null && !ScheduleReferenceNumber.IsValid(reference))
-        {
-            throw new ArgumentException("The clinic's reference number is malformed.", nameof(change));
-        }
-
-        if (reference is null && change.ClinicId != fromClinic)
-        {
-            throw new ArgumentException("A new clinic needs its reference number.", nameof(change));
         }
 
         if (note?.Length > MedicalRequestScheduleChange.NoteMaxLength)
@@ -756,8 +705,44 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
         AppointmentDate = change.AppointmentDate;
         AppointmentStartTime = change.AppointmentStartTime;
         AppointmentTimeZoneId = change.TimeZoneId;
-        ScheduleReference = reference ?? ScheduleReference;
         RescheduleCount++;
+    }
+
+    /// <summary>The statuses a reschedule request can move the appointment in (request actions, decision 7): until check-in.</summary>
+    public static bool CanMoveAppointment(MedicalRequestStage stage) => stage is MedicalRequestStage.Approved or MedicalRequestStage.Scheduled;
+
+    /// <summary>
+    /// Applies an approved reschedule request (request actions, decision 8): the slot changes, the count goes up and one
+    /// <see cref="MedicalRequestScheduleChange"/> records the old and the new slot. The clinic told of a new date keeps
+    /// its confirmation and reference. Another clinic hasn't confirmed anything, so a Clinic Scheduled request goes back
+    /// to Approved, without the confirmation or the procedures it set up. The application has already checked who may, the
+    /// reason and the slot.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The request has no appointment to move, or the limit is reached.</exception>
+    /// <exception cref="ArgumentException">A detail is missing or malformed, or the slot is the same.</exception>
+    public void MoveAppointment(ScheduleChangeDetails change, int maxReschedules)
+    {
+        if (Stage != MedicalRequestStage.Approved && !IsScheduleConfirmed)
+        {
+            throw new InvalidOperationException($"Request {RequestNumber} is {Stage}; its appointment can't be moved.");
+        }
+
+        if (change.ReferenceNumber is not null)
+        {
+            throw new ArgumentException("The clinic's reference comes with its confirmation.", nameof(change));
+        }
+
+        var anotherClinic = change.ClinicId != ClinicId;
+        MoveTo(change, maxReschedules);
+        if (anotherClinic && Stage == MedicalRequestStage.Scheduled)
+        {
+            ScheduleReference = null;
+            ScheduleConfirmedAt = null;
+            ScheduleConfirmedBy = null;
+            ScheduleConfirmationDocumentId = null;
+            Procedures.Clear();
+            TransitionTo(MedicalRequestStage.Approved, change.ChangedAt, change.ChangedBy, note: null, change.IdempotencyKey);
+        }
     }
 
     /// <summary>Whether the crew member's check-in was recorded with <see cref="CheckIn"/> (M11).</summary>
@@ -1234,17 +1219,6 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
 
 /// <summary>A cancellation (medical-request-actions.md, C3): who, when, a <see cref="CancelReason"/> code and an optional note.</summary>
 public sealed record RequestCancellation(int CancelledBy, DateTimeOffset CancelledAt, string ReasonCode, string? Note, Guid IdempotencyKey);
-
-/// <summary>The details an edit sets (E3), already checked against the client's data. All five are sent; unchanged ones are kept.</summary>
-public sealed record RequestDetailsEdit(
-    int EditedBy,
-    DateTimeOffset EditedAt,
-    MedicalRequestPriority Priority,
-    DateOnly TargetCompletionDate,
-    int RequestingUnitId,
-    int? DeploymentId,
-    string? Remarks,
-    Guid IdempotencyKey);
 
 /// <summary>The values an Edit change request leaves the request with (Part 2, decision 5); unchanged ones are sent as they are.</summary>
 /// <param name="EditedBy">Who applied it: the editor, or the final approver of a material change.</param>

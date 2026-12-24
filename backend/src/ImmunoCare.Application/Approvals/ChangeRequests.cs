@@ -95,6 +95,9 @@ public static class ChangeRequestCodes
 
     /// <summary>At the final approval: the request has moved on, and the change no longer fits it.</summary>
     public const string CannotApply = "cannot-apply";
+
+    /// <summary>A reschedule of a request that has no appointment, or an unconfirmed one from before confirmations.</summary>
+    public const string NoAppointment = "no-appointment";
 }
 
 public static class ChangeRequestFields

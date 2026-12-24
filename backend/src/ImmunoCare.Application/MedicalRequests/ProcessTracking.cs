@@ -19,7 +19,7 @@ public sealed record ProcessTrackingData(DateTimeOffset DraftCreatedAt, string? 
 /// <summary>Everything the tab is built from.</summary>
 /// <param name="Shared">The Overview's facts (request, viewer, calendar, clock, names, approver roles).</param>
 /// <param name="Steps">The snapshot's steps; null uses <see cref="StandardProcessDefinition.Steps"/>.</param>
-/// <param name="UserRoles">The current role names of the people the tab names (D4).</param>
+/// <param name="UserRoles">The current role names of the people the tab names (D4), for changes without a role snapshot.</param>
 /// <param name="ChangeRequests">The request's change requests, shown as <c>subEvent</c> rows under their step (actions X-8).</param>
 public sealed record ProcessTrackingFacts(
     OverviewFacts Shared,
@@ -318,7 +318,7 @@ public sealed record WorkflowProgressSection(int Completed, int Total, int Perce
 /// <summary>Who is (or was) responsible for a row (D4).</summary>
 public static class OwnerKinds
 {
-    /// <summary>The person who did it, with their current roles (the requesting unit for Request Created).</summary>
+    /// <summary>The person who did it, with their roles then (the requesting unit for Request Created).</summary>
     public const string Person = "person";
 
     /// <summary>The snapshot's responsible role.</summary>
@@ -522,11 +522,11 @@ public static class ProcessTrackingBuilder
         /// <summary>The change that rejected or cancelled the request; null while it is open, or without history.</summary>
         public StatusChangeView? EndedChange { get; }
 
-        /// <summary>D4: who completed the step, with their current roles; Request Created shows the requesting unit.</summary>
+        /// <summary>D4: who completed the step, with their roles then; Request Created shows the requesting unit.</summary>
         public ProcessOwnerView CompletedOwner(ResolvedStep s)
         {
             var reachedAt = RequestMilestones.All[s.Number - 1].ReachedAt;
-            var change = Data.History.Where(h => h.ToStatus == reachedAt).MinBy(h => h.ChangedAt);
+            var change = RequestWorkflow.Standing(Data.History).Where(h => h.ToStatus == reachedAt).MinBy(h => h.ChangedAt);
             var isCreated = s.Step.Key == RequestMilestones.Created;
             if (change is null && !isCreated)
             {
@@ -539,7 +539,7 @@ public static class ProcessTrackingBuilder
             }
 
             var userId = change?.ChangedBy ?? Data.SubmittedBy ?? Data.CreatedBy;
-            return Person(userId, isCreated ? Data.RequestingUnit : null);
+            return Person(userId, isCreated ? Data.RequestingUnit : change?.ActorRoles);
         }
 
         /// <summary>Who rejected or cancelled the request.</summary>
@@ -547,7 +547,7 @@ public static class ProcessTrackingBuilder
         {
             null => new ProcessOwnerView(OwnerKinds.Unknown, null, null),
             { ChangedBy: null } => new ProcessOwnerView(OwnerKinds.System, null, null),
-            { ChangedBy: var by } => Person(by, null),
+            { ChangedBy: var by, ActorRoles: var roles } => Person(by, roles),
         };
 
         private ProcessOwnerView Person(int? userId, string? role)

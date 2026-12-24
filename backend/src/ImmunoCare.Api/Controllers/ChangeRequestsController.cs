@@ -3,6 +3,7 @@ using ImmunoCare.Api.Authorization;
 using ImmunoCare.Application.Approvals;
 using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.Authorization;
+using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Domain.Approvals;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
@@ -35,6 +36,7 @@ public sealed class ChangeRequestsController(
     IChangeRequestCommands commands,
     IChangeRequestQueries queries,
     IEditPreviews previews,
+    IReschedulePreviews reschedules,
     IAccessLog accessLog,
     ILogger<ChangeRequestsController> logger) : ChangeRequestAnswers(accessLog, logger)
 {
@@ -90,6 +92,32 @@ public sealed class ChangeRequestsController(
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<EditOptionsView>> EditOptions(int id, CancellationToken cancellationToken) =>
         await AnswerAsync(await previews.OptionsAsync(id, cancellationToken), "edit options", cancellationToken);
+
+    /// <summary>
+    /// The impact check of a new slot, without saving anything (decision 9): each line passes, warns or fails, and a
+    /// failed one stops the submission. For another clinic, with <c>medical-requests.view-cost</c>, the estimate there.
+    /// Refused as the reschedule request itself would be.
+    /// </summary>
+    [HttpPost("medical-requests/{id:int}/reschedule/preview")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ReschedulePreviewView>> PreviewReschedule(int id, ReschedulePreviewInput? input, CancellationToken cancellationToken) =>
+        await AnswerAsync(await reschedules.PreviewAsync(id, input ?? new ReschedulePreviewInput(null), cancellationToken), "reschedule preview", cancellationToken);
+
+    /// <summary>The Reschedule form's calendar, clinics and reasons. Refused as the reschedule request itself would be.</summary>
+    /// <param name="clinicId">The clinic whose calendar is shown; the request's own when left out.</param>
+    /// <param name="month"><c>yyyy-MM</c>; the appointment's month, or the current one, when left out.</param>
+    [HttpGet("medical-requests/{id:int}/reschedule/options")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<RescheduleOptionsView>> RescheduleOptions(int id, [FromQuery] int? clinicId, [FromQuery] string? month, CancellationToken cancellationToken) =>
+        await AnswerAsync(await reschedules.OptionsAsync(id, clinicId, month, cancellationToken), "reschedule options", cancellationToken);
 
     /// <summary>A change request with its approval progress, files and what the viewer may do.</summary>
     [HttpGet("change-requests/{changeRequestId:int}")]
@@ -239,6 +267,8 @@ public abstract class ChangeRequestAnswers(IAccessLog accessLog, ILogger logger)
         [ChangeRequestCodes.RequestClosed] = ("Request closed", "This request is closed."),
         [ChangeRequestCodes.WrongStatus] = ("Not allowed now", "This request's status no longer allows this change. Reload it to see its status."),
         [ChangeRequestCodes.CannotApply] = ("Can't be applied", "The request has changed and this no longer fits it. Reject it, or ask the requester to withdraw it."),
+        [ChangeRequestCodes.NoAppointment] = ("No appointment", "This request has no appointment to move."),
+        [SchedulingCodes.SlotTaken] = ("Slot taken", "This appointment is no longer available. Reject the request, or ask the requester to withdraw it and choose another."),
         [ChangeRequestCodes.NotDraft] = ("Already submitted", "Only a draft can be changed or submitted."),
         [ChangeRequestCodes.NotPending] = ("Already decided", "This change request can no longer be withdrawn."),
         [ChangeRequestCodes.DraftExists] = ("Draft exists", "You already have a draft of this kind for this request."),
@@ -282,6 +312,12 @@ public abstract class ChangeRequestAnswers(IAccessLog accessLog, ILogger logger)
                 if (result.RequestId is { } requestId && ClosedRequestRefusals.EntryFor(requestId, command, result.Code) is { } closed)
                 {
                     await TryRecordAsync(closed, cancellationToken);
+                }
+                else if (result is { RequestId: { } slotRequestId, Code: SchedulingCodes.SlotTaken })
+                {
+                    await TryRecordAsync(
+                        new AccessEntry(AccessEvents.ScheduleRefused, Detail: string.Create(CultureInfo.InvariantCulture, $"request {slotRequestId}: {command} refused, {result.Code}")),
+                        cancellationToken);
                 }
 
                 var (title, detail) = Conflicts.GetValueOrDefault(result.Code ?? string.Empty, ("Conflict", "This can't be done now. Reload and try again."));

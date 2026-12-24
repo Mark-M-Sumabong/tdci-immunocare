@@ -5,7 +5,7 @@ namespace ImmunoCare.Domain.Medical;
 /// <summary>
 /// One applied edit of a request's details (table <c>MedicalRequestDetailEdits</c>, medical-request-actions.md, E5 and
 /// Part 2, decision 5): which fields changed, who and when, and an idempotency key. The values before and after are in
-/// the change history. Written by <see cref="MedicalRequest.EditDetails"/> and <see cref="MedicalRequest.ApplyEdit"/>
+/// the change history. Written by <see cref="MedicalRequest.ApplyEdit"/>
 /// in the same save; append-only. An edit that changes nothing writes no row.
 /// </summary>
 public sealed class MedicalRequestDetailEdit : AuditableEntity, IClientOwned

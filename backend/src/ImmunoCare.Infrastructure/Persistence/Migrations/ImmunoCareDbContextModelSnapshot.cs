@@ -3330,7 +3330,7 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_MedicalRequests_Results", "(\"ResultsRecordedAt\" IS NULL) = (\"ResultsRecordedBy\" IS NULL) AND (\"ResultsRecordedAt\" IS NULL) = (\"MedicalResult\" IS NULL) AND (\"ResultsRecordedAt\" IS NULL) = (\"Clearance\" IS NULL) AND (\"ResultsRecordedAt\" IS NULL) = (\"ResultsReleasedAt\" IS NULL) AND (\"ResultsRecordedAt\" IS NULL OR \"CheckedInAt\" IS NOT NULL) AND (\"ResultsRecordedAt\" IS NULL OR \"Stage\" IN ('ForReview', 'Completed')) AND (\"ResultsReleasedAt\" IS NULL OR \"ResultsReleasedAt\" <= \"ResultsRecordedAt\")");
 
-                            t.HasCheckConstraint("CK_MedicalRequests_ScheduleConfirmation", "(\"ScheduleConfirmedAt\" IS NULL) = (\"ScheduleReference\" IS NULL) AND (\"ScheduleConfirmedAt\" IS NULL) = (\"ScheduleConfirmedBy\" IS NULL) AND (\"ScheduleConfirmedAt\" IS NULL OR \"AppointmentDate\" IS NOT NULL) AND (\"ScheduleConfirmationDocumentId\" IS NULL OR \"ScheduleConfirmedAt\" IS NOT NULL) AND (\"RescheduleCount\" = 0 OR \"ScheduleConfirmedAt\" IS NOT NULL) AND \"RescheduleCount\" >= 0");
+                            t.HasCheckConstraint("CK_MedicalRequests_ScheduleConfirmation", "(\"ScheduleConfirmedAt\" IS NULL) = (\"ScheduleReference\" IS NULL) AND (\"ScheduleConfirmedAt\" IS NULL) = (\"ScheduleConfirmedBy\" IS NULL) AND (\"ScheduleConfirmedAt\" IS NULL OR \"AppointmentDate\" IS NOT NULL) AND (\"ScheduleConfirmationDocumentId\" IS NULL OR \"ScheduleConfirmedAt\" IS NOT NULL) AND \"RescheduleCount\" >= 0");
 
                             t.HasCheckConstraint("CK_MedicalRequests_ScheduleReference", "\"ScheduleReference\" IS NULL OR \"ScheduleReference\" ~ '^[A-Za-z0-9/_.-]{1,50}$'");
 

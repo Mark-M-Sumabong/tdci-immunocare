@@ -171,6 +171,62 @@ public sealed class ScheduleDomainTests
     }
 
     [Fact]
+    public void MoveAppointment_AtTheSameClinic_KeepsTheConfirmation()
+    {
+        var request = Confirmed();
+
+        request.MoveAppointment(Change(), maxReschedules: 3);
+
+        Assert.True(request.IsScheduleConfirmed);
+        Assert.Equal(("WC-PEME-2026-10402", 4, 1, Requested.AddDays(1)), (request.ScheduleReference, request.Procedures.Count, request.RescheduleCount, request.AppointmentDate!.Value));
+        Assert.Equal(Requested, Assert.Single(request.ScheduleChanges).FromDate);
+    }
+
+    [Fact]
+    public void MoveAppointment_ToAnotherClinic_GoesBackToApproved_UntilThatClinicConfirms()
+    {
+        var request = Confirmed();
+
+        request.MoveAppointment(Change(clinicId: 9), maxReschedules: 3);
+
+        Assert.Equal((MedicalRequestStage.Approved, false, 9, 1), (request.Stage, request.IsScheduleConfirmed, request.ClinicId!.Value, request.RescheduleCount));
+        Assert.Null(request.ScheduleReference);
+        Assert.Null(request.ScheduleConfirmedAt);
+        Assert.Null(request.ScheduleConfirmedBy);
+        Assert.Null(request.ScheduleConfirmationDocumentId);
+        Assert.Empty(request.Procedures);
+        Assert.Equal((MedicalRequestStage.Scheduled, MedicalRequestStage.Approved), (request.StatusHistory.Last().FromStatus!.Value, request.StatusHistory.Last().ToStatus));
+
+        request.ConfirmSchedule(Confirmation(reference: "HF-1"));
+
+        Assert.Equal(("HF-1", 4), (request.ScheduleReference, request.Procedures.Count));
+    }
+
+    [Fact]
+    public void MoveAppointment_BeforeTheConfirmation_StaysApproved_AndCounts()
+    {
+        var request = Approved();
+        var history = request.StatusHistory.Count;
+
+        request.MoveAppointment(Change(clinicId: 9), maxReschedules: 3);
+
+        Assert.Equal((MedicalRequestStage.Approved, history, 1), (request.Stage, request.StatusHistory.Count, request.RescheduleCount));
+    }
+
+    [Fact]
+    public void MoveAppointment_IsRefusedAfterCheckIn_AtTheLimit_WithoutAnAppointment_OrToTheSameSlot()
+    {
+        var checkedIn = Confirmed();
+        checkedIn.CheckIn(new CheckInDetails(At, Scheduler, At, Guid.NewGuid()));
+
+        Assert.Throws<InvalidOperationException>(() => checkedIn.MoveAppointment(Change(), maxReschedules: 3));
+        Assert.Throws<InvalidOperationException>(() => Confirmed().MoveAppointment(Change(), maxReschedules: 0));
+        Assert.Throws<InvalidOperationException>(() => Approved(clinicId: null).MoveAppointment(Change(), maxReschedules: 3));
+        Assert.Throws<ArgumentException>(() => Confirmed().MoveAppointment(Change(date: Requested, time: TenFifteen), maxReschedules: 3));
+        Assert.Throws<ArgumentException>(() => Confirmed().MoveAppointment(Change(reference: "HF-1"), maxReschedules: 3));
+    }
+
+    [Fact]
     public void Reschedule_AtTheSameClinic_KeepsTheReferenceWhenNoneIsGiven()
     {
         var request = Confirmed();

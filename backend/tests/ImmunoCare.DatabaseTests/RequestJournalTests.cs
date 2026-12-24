@@ -1,11 +1,15 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using ImmunoCare.Application.Abstractions;
+using ImmunoCare.Application.Approvals;
 using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.Authentication;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Auditing;
+using ImmunoCare.Domain.Medical;
 using ImmunoCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -39,7 +43,9 @@ public sealed class RequestJournalTests(TestDatabase database) : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        services = TestDatabase.Services(database.RuntimeConnectionString);
+        services = TestDatabase.Services(
+            database.RuntimeConnectionString,
+            s => s.AddSingleton<ICurrentPermissions>(new Granted(Permissions.MedicalRequestsView, Permissions.MedicalRequestsCreate)));
         var demo = database.DemoClientId;
         crewMemberId = await database.ScalarAsync<int>($"""SELECT min("Id") FROM "CrewMembers" WHERE "ClientId" = {demo} AND "IsActive" """);
         pemePurposeId = await database.ScalarAsync<int>($"""SELECT "Id" FROM "MedicalRequestPurposes" WHERE "ClientId" = {demo} AND "Code" = 'PEME'""");
@@ -136,12 +142,13 @@ public sealed class RequestJournalTests(TestDatabase database) : IAsyncLifetime
             Assert.Equal(SubmitOutcome.Submitted, submitted.Outcome);
             id = created.Saved.Id;
 
-            var edited = await new RequestActionService(
-                    provider.GetRequiredService<IRequestActionStore>(), provider.GetRequiredService<IWorkingCalendars>(),
-                    provider.GetRequiredService<ICurrentUser>(), new Granted(Permissions.MedicalRequestsCreate), TimeProvider.System)
-                .EditDetailsAsync(id, new EditDetailsInput(await VersionAsync(id), "Critical", ManilaToday().AddDays(1599), otherUnitId, null, null),
-                    NewKey(), CancellationToken.None);
-            Assert.Equal(ActionOutcome.Done, edited.Outcome);
+            var edited = await provider.GetRequiredService<IChangeRequestCommands>().CreateAsync(
+                id,
+                new CreateChangeRequestInput(
+                    "Edit", JsonSerializer.SerializeToElement(new { priority = "Critical", requestingUnitId = otherUnitId }), null, null, true, await VersionAsync(id)),
+                NewKey(),
+                CancellationToken.None);
+            Assert.Equal(ChangeRequestStatus.Applied, edited.Value!.Status);
         }
 
         await using (var scope = Demo(medicalOfficerId))
@@ -225,6 +232,29 @@ public sealed class RequestJournalTests(TestDatabase database) : IAsyncLifetime
         await BackfillAsync();
         Assert.Equal(before, await database.ScalarAsync<long>($"""SELECT count(*) FROM "MedicalRequestEvents" WHERE "MedicalRequestId" = {id}"""));
         Assert.Equal("1.0:submitted:L,1.1:edited:L,1.2:schedule-confirmed:L,1.3:rescheduled:L", await VersionsAsync(id));
+    }
+
+    [DatabaseFact]
+    public async Task ARoleGivenLater_ChangesNoPastAction_InTheVersionsAccessLogOrProcessTracking()
+    {
+        var id = await RescheduledRequestAsync(Tuesday(7));
+        Assert.Null(await TestDatabase.TryExecuteAsync(database.OwnerConnectionString, $"""
+            INSERT INTO "UserRoles" ("ClientId", "UserId", "RoleId", "CreatedAt")
+            SELECT {database.DemoClientId}, {medicalOfficerId}, "Id", now() FROM "Roles" WHERE "ClientId" = {database.DemoClientId} AND "Code" = '{SystemRoles.HrManager}'
+            """));
+
+        await using var scope = Demo(medicalOfficerId);
+        var audit = scope.ServiceProvider.GetRequiredService<IRequestAuditStore>();
+        Assert.Equal(["HR Manager", "Medical Officer"], (await audit.UserRolesAsync([medicalOfficerId], CancellationToken.None))[medicalOfficerId]);
+
+        var versions = await audit.VersionsAsync(id, CancellationToken.None);
+        var roles = await audit.VersionRolesAsync(id, CancellationToken.None);
+        Assert.Equal(versions.Select(v => v.SourceKey).Order(), roles.Keys.Order());
+        Assert.All(versions.Where(v => v.ActorUserId == medicalOfficerId), v => Assert.Equal("Medical Officer", roles[v.SourceKey]));
+        Assert.All((await audit.ActorRowsAsync(id, CancellationToken.None)).Where(r => r.UserId == medicalOfficerId), r => Assert.Equal("Medical Officer", r.Roles));
+
+        var data = (await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>().FindAsync(id, medicalOfficerId, true, CancellationToken.None))!;
+        Assert.Equal("Medical Officer", data.History.Single(h => h.ToStatus == MedicalRequestStage.Approved).ActorRoles);
     }
 
     [DatabaseFact]

@@ -71,6 +71,12 @@ public sealed class SchedulingSettings
 
     /// <summary>The most times a confirmed appointment may be moved (S5).</summary>
     public int MaxReschedules { get; init; } = DefaultMaxReschedules;
+
+    /// <summary>
+    /// A reschedule request's new date is at least this many working days after today (request actions, decision 7).
+    /// TODO(business-review): 1 is the mockup's "at least 1 business day".
+    /// </summary>
+    public int MinRescheduleNoticeWorkingDays { get; init; } = 1;
 }
 
 public enum ScheduleCommand

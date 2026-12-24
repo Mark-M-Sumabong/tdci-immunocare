@@ -179,6 +179,13 @@ public static class SlaProjectionCalculator
         }
 
         var usesHistory = false;
+        decimal Expected(ProcessStep step)
+        {
+            var (days, median) = ExpectedDays(step, medians, settings);
+            usesHistory |= median;
+            return days;
+        }
+
         var left = 0m;
         foreach (var step in timeline.UntilSlaStop)
         {
@@ -201,18 +208,25 @@ public static class SlaProjectionCalculator
             ? DelayRisk.High
             : sla.Status == SlaStatus.AtRisk || slack < settings.RiskSlackDays ? DelayRisk.Medium : DelayRisk.Low;
         return new SlaProjection(stop, left, delay > 0m ? delay : null, slack, risk, usesHistory);
+    }
 
-        decimal Expected(ProcessStep step)
-        {
-            var median = medians.FirstOrDefault(m => m.StepKey == step.Key);
-            if (median is not null && median.Sample >= settings.MedianMinimumSamples)
-            {
-                usesHistory = true;
-                return median.MedianDays;
-            }
+    /// <summary>
+    /// When the SLA would stop if the crew member is examined at <paramref name="examinationAt"/>: that time and the
+    /// steps that follow it, whatever is left to do before (request actions, decision 9).
+    /// </summary>
+    public static DateTimeOffset StopAfterExamination(
+        SlaStepTimeline timeline, IReadOnlyList<StepMedian> medians, SlaPerformanceSettings settings, WorkingCalendar calendar, DateTimeOffset examinationAt) =>
+        calendar.AddWorkingTime(
+            examinationAt,
+            timeline.UntilSlaStop
+                .SkipWhile(s => s.Step.Step.Key != RequestMilestones.MedicalExamination).Skip(1)
+                .Sum(s => ExpectedDays(s.Step.Step, medians, settings).Days));
 
-            return step.TargetWorkingDays;
-        }
+    /// <summary>The company's median once it has enough samples, else the step's target.</summary>
+    private static (decimal Days, bool FromHistory) ExpectedDays(ProcessStep step, IReadOnlyList<StepMedian> medians, SlaPerformanceSettings settings)
+    {
+        var median = medians.FirstOrDefault(m => m.StepKey == step.Key);
+        return median is not null && median.Sample >= settings.MedianMinimumSamples ? (median.MedianDays, true) : (step.TargetWorkingDays, false);
     }
 }
 

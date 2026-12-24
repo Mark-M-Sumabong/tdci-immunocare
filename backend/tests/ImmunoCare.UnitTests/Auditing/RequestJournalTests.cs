@@ -232,8 +232,8 @@ public sealed class RequestJournalTests
         var day1 = new DateTimeOffset(2026, 12, 22, 23, 0, 0, TimeSpan.Zero); // 23 Dec in Manila
         AccessLogRow[] rows =
         [
-            new(5, day1, RequestEventCodes.AccessRequestViewed, RequestEventCategory.Access, EventSensitivity.Standard),
-            new(5, day1.AddHours(1), RequestEventCodes.AccessResultsRead, RequestEventCategory.Access, EventSensitivity.Clinical),
+            new(5, day1, RequestEventCodes.AccessRequestViewed, RequestEventCategory.Access, EventSensitivity.Standard, "Viewer"),
+            new(5, day1.AddHours(1), RequestEventCodes.AccessResultsRead, RequestEventCategory.Access, EventSensitivity.Clinical, "Medical Officer"),
             new(5, day1.AddHours(2), RequestEventCodes.AccessDocumentDownloaded, RequestEventCategory.Access, EventSensitivity.Standard),
             new(6, day1, RequestEventCodes.ApprovalApproved, RequestEventCategory.Approval, EventSensitivity.Standard),
             new(5, day1.AddDays(-1), RequestEventCodes.AccessRequestViewed, RequestEventCategory.Access, EventSensitivity.Standard),
@@ -250,6 +250,7 @@ public sealed class RequestJournalTests
                 (new DateOnly(2026, 12, 22), 5, AccessAction.View, 1),
             ],
             groups.Select(g => (g.Date, g.UserId, g.Action, g.Count)));
+        Assert.Equal("Medical Officer", groups[1].Roles); // as of the last of them
     }
 
     // ---- Queries ----

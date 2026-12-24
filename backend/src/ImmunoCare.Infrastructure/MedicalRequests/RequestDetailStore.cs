@@ -71,7 +71,13 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
         var history = await db.MedicalRequestStatusHistory.AsNoTracking()
             .Where(h => h.MedicalRequestId == requestId)
             .OrderBy(h => h.ChangedAt).ThenBy(h => h.Id)
-            .Select(h => new StatusChangeView(h.FromStatus, h.ToStatus, h.ChangedAt, h.ChangedBy, h.Note))
+            .Select(h => new StatusChangeView(
+                h.FromStatus, h.ToStatus, h.ChangedAt, h.ChangedBy, h.Note,
+                // The journal has no client filter, so the client is named here. The key is JournalProjection.Key's.
+                db.MedicalRequestEvents
+                    .Where(e => e.ClientId == h.ClientId && e.SourceKey == "status:" + h.Id.ToString())
+                    .Select(e => e.ActorRoles)
+                    .FirstOrDefault()))
             .ToListAsync(cancellationToken);
 
         var request = row.Request;

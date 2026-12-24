@@ -573,6 +573,9 @@ internal sealed class WorldAudit(CommunicationWorld world, ICurrentClient curren
     public Task<IReadOnlyDictionary<int, string>> UserNamesAsync(IReadOnlyCollection<int> userIds, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyDictionary<int, string>>(userIds.Where(world.People.ContainsKey).ToDictionary(id => id, world.Name));
 
+    public Task<IReadOnlyDictionary<string, string?>> VersionRolesAsync(int requestId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<string, string?>>(new Dictionary<string, string?>());
+
     public Task<IReadOnlyDictionary<int, IReadOnlyList<string>>> UserRolesAsync(IReadOnlyCollection<int> userIds, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyDictionary<int, IReadOnlyList<string>>>(
             userIds.Where(world.People.ContainsKey).ToDictionary(id => id, id => (IReadOnlyList<string>)[world.People[id].Role]));

@@ -6,12 +6,14 @@ namespace ImmunoCare.Application.MedicalRequests;
 /// <summary>One stored status transition, as the workflow reads it.</summary>
 /// <param name="ChangedBy">The user who made the change; null for system changes and when not read.</param>
 /// <param name="Note">The note, or a rejection's reason; null when there is none or it wasn't read.</param>
+/// <param name="ActorRoles">That user's roles then (the journal's snapshot); null without a journal row or when not read.</param>
 public sealed record StatusChangeView(
     MedicalRequestStage? FromStatus,
     MedicalRequestStage ToStatus,
     DateTimeOffset ChangedAt,
     int? ChangedBy = null,
-    string? Note = null);
+    string? Note = null,
+    string? ActorRoles = null);
 
 /// <summary>A workflow milestone: completed once the request has reached <see cref="ReachedAt"/>.</summary>
 /// <param name="Key">The browser's text key, e.g. <c>clinic-scheduled</c>. Never rename one.</param>
@@ -73,6 +75,22 @@ public sealed record WorkflowMilestone(string Key, MilestoneState State, DateTim
 /// <summary>Builds a request's milestones from its status and status history.</summary>
 public static class RequestWorkflow
 {
+    /// <summary>
+    /// The history that still stands. A move to another clinic takes a request back from Clinic Scheduled to Approved
+    /// (request actions, X-4): the confirmation before it no longer counts, and the way back isn't an approval. Everything
+    /// that asks when a milestone was reached, or by whom, asks this; the full history is for the Audit Trail.
+    /// </summary>
+    public static IReadOnlyList<StatusChangeView> Standing(IReadOnlyList<StatusChangeView> history)
+    {
+        var undoneAt = history.Where(WentBack).Select(h => (DateTimeOffset?)h.ChangedAt).Max();
+        return undoneAt is null
+            ? history
+            : [.. history.Where(h => !WentBack(h) && !(h.ToStatus == MedicalRequestStage.Scheduled && h.ChangedAt <= undoneAt))];
+    }
+
+    private static bool WentBack(StatusChangeView change) =>
+        change is { FromStatus: MedicalRequestStage.Scheduled, ToStatus: MedicalRequestStage.Approved };
+
     /// <param name="stage">The request's current status.</param>
     /// <param name="submittedAt"><c>RequestedAt</c>: the "created" time for requests that predate the status history.</param>
     /// <param name="history">The stored status changes, in any order.</param>
@@ -83,6 +101,8 @@ public static class RequestWorkflow
         IReadOnlyList<StatusChangeView> history,
         DateOnly? appointmentDate = null)
     {
+        history = Standing(history);
+
         // The furthest milestone reached: the current stage's, or one in the history (a cancelled or rejected request
         // keeps the milestones it completed before it ended).
         var reached = history.Select(h => RequestMilestones.Rank(h.ToStatus)).Append(RequestMilestones.Rank(stage)).Max();

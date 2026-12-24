@@ -112,6 +112,8 @@ Changing those means cancelling and creating a new request. The Edit dialog says
 
 ### `GET /api/medical-requests/{id}/details`
 
+*Removed on 2026-12-24 (Part 2, X-2): editing goes through the Edit change request. Kept here as Part 1's record.*
+
 *Added in Module 5:* what the Edit dialog starts from, since the page doesn't carry the unit, the deployment or the remarks.
 
 - **200:** `{ "id", "version", "crewMemberId", "priority", "targetCompletionDate", "requestingUnitId", "deploymentId", "remarks" }`.
@@ -119,6 +121,8 @@ Changing those means cancelling and creating a new request. The Edit dialog says
 - **Refusals:** as the edit's: 403 for anyone but the creator (logged as `access.denied`), 404, and 409 `wrong-status` or `request-closed` with the status. A closed request isn't logged as a refused change, because a read changes nothing.
 
 ### `PUT /api/medical-requests/{id}/details`
+
+*Removed on 2026-12-24 (Part 2, X-2): editing goes through the Edit change request. Kept here as Part 1's record.*
 
 ```json
 { "version": 12, "priority": "Urgent", "targetCompletionDate": "2026-12-28", "requestingUnitId": 4, "deploymentId": 77, "remarks": "…" }
@@ -774,5 +778,23 @@ Pure code with unit tests. Nothing is stored or served yet; A2 adds the tables, 
 - **After submitting:** the banner, the requested changes with their reason, the approval progress and the Next Action. An edit applied at once reads "applied", not "approved and applied", and isn't on the timeline.
 - **Updated Documents:** the Documents tab's own dialog for Attach and Replace. Files are saved at once and don't wait for the approval.
 - **Change Log:** the Audit Trail's version list, only for holders of ViewAuditTrail.
-- **Removed (X-2):** Part 1's Edit dialog with its texts and client code. `GET` and `PUT .../details` still exist in the API but nothing calls them.
+- **Removed (X-2):** Part 1's Edit dialog with its texts and client code. `GET` and `PUT .../details` were removed from the API with Module C1.
 - **Tests:** counts are unit 1,777, integration 546, database 221 and frontend 162; type check, lint and build pass. In a browser, the form, preview, checks and confirmation ran against the real API for a pending and an approved request. Drafts, withdrawing and a retry after no answer were checked with made-up answers. With the user’s approval, two edits were then submitted to the real API: a priority change on IMC-REQ-2026-001934, applied at once as v1.1, and a coverage change on IMC-REQ-2026-001929, approved by a second user with the HR Manager role and applied. The Cost tab then showed the new split, the change log v1.1 and the Audit Trail the approval. The Cost tab’s note on changed coverage no longer says it happened at creation, since an edit can change it too. Not yet checked in a browser: an upload from this page. The API and database tests cover the approval.
+
+### Module C1: Reschedule, backend (2026-12-24)
+
+- **Two small changes first:** Part 1's unused `GET` and `PUT .../details` are gone (X-2), and the version list, Access Log and Process Tracking show the role a person held at the time, from the journal, not the one they hold now.
+- **One way in:** `POST .../change-requests` with kind `Reschedule` and payload `{ clinicId?, appointmentDate, appointmentStartTime }`. It needs `medical-requests.request-reschedule`, from Approved or a confirmed Clinic Scheduled. It always waits for approval. A note is required with the reason `other`.
+- **The impact check** (`ImmunoCare.Application/Approvals/RequestReschedules.cs`): decision 9's six checks, always all of them, as `{ key, status: pass | warn | fail, params }`. The browser has the texts, so there is no `messageKey`.
+  - The submission runs the same check as the preview. A failed one answers 400 with its key in the field `impact`. An unknown clinic, one that isn't offered, or one without the services is an error on `clinicId` instead.
+  - `notice` uses `Scheduling:MinRescheduleNoticeWorkingDays`, 1 by default, marked for review.
+  - `sla-impact` counts from the new appointment: the steps after the examination, each with the company's median or its target (as the SLA tab's projection), against the due date.
+- **Preview:** `POST medical-requests/{id}/reschedule/preview`. It saves nothing. The estimate before and after is given only for another clinic and with ViewCost.
+- **Options:** `GET medical-requests/{id}/reschedule/options?clinicId=&month=`: the calendar, clinics and reasons of `schedule/options`, for Approved requests too and without `medical-requests.schedule`, with the first date the notice allows.
+- **Applying** (`MedicalRequest.MoveAppointment`), in the final approval's transaction: the slot lock, the bookings counted again, then the move, the schedule history, the outbox row and the version.
+  - A slot that is full, closed or past answers the approver 409 `slot-taken`; anything else that no longer fits answers `cannot-apply`. Nothing is saved, and the change can be rejected or withdrawn.
+  - The notice isn't checked again: it protects the clinic from late requests, and by then the approver has decided.
+  - Another clinic (X-4): the confirmation and its procedures are cleared, a Clinic Scheduled request returns to Approved, and the estimate is priced again. That way back isn't an approval: the timeline, Process Tracking, the Overview's approver and the journal keep the real one.
+- **Migration `RescheduleChangeRequests`:** `CK_MedicalRequests_ScheduleConfirmation` no longer ties the reschedule count to a confirmation; no data changes. The idempotent script was generated and reviewed.
+- **Left for C2:** `allowedActions.reschedule`, and the removal of `POST .../reschedule` and its dialog (X-3). Until then that command can still move an appointment at once, even while a change waits; the approval then checks everything again.
+- **Tests:** every check at its limits, the payload and the domain move (unit); submitting, approving, the preview, the options, refusals and who sees amounts (endpoint); the slot freed and taken, another clinic and its new confirmation, two approvals racing for the last place, a check-in while a change waits, and the migration down and up (database). Counts: unit 1,802, integration 553, database 225, frontend 162. Release build, type check, lint and frontend build pass. Not checked in a browser: there is no page before C2.

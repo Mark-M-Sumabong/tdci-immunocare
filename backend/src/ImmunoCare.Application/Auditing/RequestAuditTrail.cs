@@ -162,10 +162,13 @@ public static class RequestVersions
 }
 
 /// <summary>One journal row as the access log rail groups it.</summary>
-public sealed record AccessLogRow(int UserId, DateTimeOffset OccurredAt, string ActionCode, RequestEventCategory Category, EventSensitivity Sensitivity);
+/// <param name="Roles">The row's role snapshot (<see cref="MedicalRequestEvent.ActorRoles"/>).</param>
+public sealed record AccessLogRow(
+    int UserId, DateTimeOffset OccurredAt, string ActionCode, RequestEventCategory Category, EventSensitivity Sensitivity, string? Roles = null);
 
 /// <summary>One line of the access log rail: a user's actions of one kind on one day (A6).</summary>
-public sealed record AccessLogGroup(DateOnly Date, int UserId, AccessAction Action, int Count, DateTimeOffset LastAt);
+/// <param name="Roles">The user's roles at the last of them.</param>
+public sealed record AccessLogGroup(DateOnly Date, int UserId, AccessAction Action, int Count, DateTimeOffset LastAt, string? Roles = null);
 
 /// <summary>The access log rail's grouping (A5, A6): per user, per day on the client's calendar and per action; newest first.</summary>
 public static class AccessLogGrouping
@@ -179,7 +182,11 @@ public static class AccessLogGrouping
                 Date: DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(item.row.OccurredAt, zone).DateTime),
                 item.row.UserId,
                 item.definition!.Action))
-            .Select(group => new AccessLogGroup(group.Key.Date, group.Key.UserId, group.Key.Action, group.Count(), group.Max(item => item.row.OccurredAt)))
+            .Select(group =>
+            {
+                var last = group.MaxBy(item => item.row.OccurredAt).row;
+                return new AccessLogGroup(group.Key.Date, group.Key.UserId, group.Key.Action, group.Count(), last.OccurredAt, last.Roles);
+            })
             .OrderByDescending(group => group.Date)
             .ThenByDescending(group => group.LastAt)
             .ThenBy(group => group.UserId)
@@ -297,7 +304,13 @@ public interface IRequestAuditStore
     /// <summary>Display names of users (first and last name).</summary>
     Task<IReadOnlyDictionary<int, string>> UserNamesAsync(IReadOnlyCollection<int> userIds, CancellationToken cancellationToken);
 
-    /// <summary>The current role names of users, for versions (which store no role snapshot).</summary>
+    /// <summary>
+    /// The role snapshots of the versions' journal rows, by source key (a version and its journal row share one); a version
+    /// without a journal row is left out.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, string?>> VersionRolesAsync(int requestId, CancellationToken cancellationToken);
+
+    /// <summary>The current role names of users, for what has no role snapshot.</summary>
     Task<IReadOnlyDictionary<int, IReadOnlyList<string>>> UserRolesAsync(IReadOnlyCollection<int> userIds, CancellationToken cancellationToken);
 
     /// <summary>
@@ -480,14 +493,19 @@ public sealed class RequestAuditTrailService(
         var versions = await store.VersionsAsync(requestId, cancellationToken);
         var userIds = versions.Where(v => v.ActorUserId is not null).Select(v => v.ActorUserId!.Value).Distinct().ToList();
         var names = await store.UserNamesAsync(userIds, cancellationToken);
-        var roles = await store.UserRolesAsync(userIds, cancellationToken);
+        var then = await store.VersionRolesAsync(requestId, cancellationToken);
+        var now = await store.UserRolesAsync(
+            versions.Where(v => v.ActorUserId is not null && !then.ContainsKey(v.SourceKey)).Select(v => v.ActorUserId!.Value).Distinct().ToList(),
+            cancellationToken);
         var items = versions
             .Select(v => new VersionView(
                 RequestVersions.Format(v.Major, v.Minor),
                 v.ChangeKey,
                 v.Fields.Split(',', StringSplitOptions.RemoveEmptyEntries),
                 v.ActorUserId is { } id
-                    ? new PerformerView("User", names.GetValueOrDefault(id), roles.GetValueOrDefault(id) ?? [])
+                    ? new PerformerView(
+                        "User", names.GetValueOrDefault(id),
+                        then.TryGetValue(v.SourceKey, out var snapshot) ? SplitRoles(snapshot) : now.GetValueOrDefault(id) ?? [])
                     : PerformerView.System,
                 v.OccurredAt,
                 v.Backfilled))
@@ -518,12 +536,11 @@ public sealed class RequestAuditTrailService(
         var pageGroups = groups.Skip((page - 1) * AccessLogPageSize).Take(AccessLogPageSize).ToList();
         var userIds = pageGroups.Select(g => g.UserId).Distinct().ToList();
         var names = await store.UserNamesAsync(userIds, cancellationToken);
-        var roles = await store.UserRolesAsync(userIds, cancellationToken);
         var started = await store.JournalStartedAsync(cancellationToken);
         var items = pageGroups
             .Select(g => new AccessLogGroupView(
                 g.Date,
-                new PerformerView("User", names.GetValueOrDefault(g.UserId), roles.GetValueOrDefault(g.UserId) ?? []),
+                new PerformerView("User", names.GetValueOrDefault(g.UserId), SplitRoles(g.Roles)),
                 g.Action.ToString(),
                 g.Count,
                 g.LastAt))

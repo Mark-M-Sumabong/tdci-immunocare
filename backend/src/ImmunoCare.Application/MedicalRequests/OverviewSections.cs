@@ -633,7 +633,7 @@ public static class OverviewBuilder
     }
 
     private static StatusChangeView? LastChange(RequestDetailData data, MedicalRequestStage to) =>
-        data.History.LastOrDefault(h => h.ToStatus == to);
+        RequestWorkflow.Standing(data.History).LastOrDefault(h => h.ToStatus == to);
 
     private static string? Name(OverviewFacts facts, StatusChangeView? change) =>
         change?.ChangedBy is { } user && facts.UserNames.TryGetValue(user, out var name) ? name : null;

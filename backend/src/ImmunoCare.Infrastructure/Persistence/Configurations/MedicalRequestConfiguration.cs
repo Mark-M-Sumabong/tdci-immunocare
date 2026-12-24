@@ -152,14 +152,13 @@ internal sealed class MedicalRequestConfiguration : IEntityTypeConfiguration<Med
                 + "AND (\"AppointmentDate\" IS NULL OR \"ClinicId\" IS NOT NULL) "
                 + "AND (\"AppointmentDate\" IS NOT NULL OR NOT \"ScheduleWarningsAcknowledged\")");
             // The clinic's confirmation (S3): reference, time and person together, with an appointment; a reference
-            // in the agreed format; reschedules only after a confirmation.
+            // in the agreed format. A reschedule can come before the confirmation, or clear it (request actions, decision 8).
             t.HasCheckConstraint(
                 "CK_MedicalRequests_ScheduleConfirmation",
                 "(\"ScheduleConfirmedAt\" IS NULL) = (\"ScheduleReference\" IS NULL) "
                 + "AND (\"ScheduleConfirmedAt\" IS NULL) = (\"ScheduleConfirmedBy\" IS NULL) "
                 + "AND (\"ScheduleConfirmedAt\" IS NULL OR \"AppointmentDate\" IS NOT NULL) "
                 + "AND (\"ScheduleConfirmationDocumentId\" IS NULL OR \"ScheduleConfirmedAt\" IS NOT NULL) "
-                + "AND (\"RescheduleCount\" = 0 OR \"ScheduleConfirmedAt\" IS NOT NULL) "
                 + "AND \"RescheduleCount\" >= 0");
             // The results (R4, R5, R11): recorded all together, only after a check-in; a request without them
             // (older data) has none of them.

@@ -49,7 +49,7 @@ The page at `/medical-requests/{id}`: a header, a crew and request summary strip
 
 The task's suggested names (`ClinicScheduled`, `InExamination`, `ResultsUploaded`, `Cleared`) map onto the existing `Scheduled`, `InProgress`, `ForReview` and `Completed`. Renaming those would change stored data and the dashboard for no gain, so only the labels change.
 
-**Transitions:** Draft → PendingApproval (submission). PendingApproval → Approved, Rejected or Cancelled. Approved → Scheduled or Cancelled. Scheduled → InProgress or Cancelled. Then InProgress → ForReview → Completed, as today. Only submission is built here; the approval workflow is out of scope.
+**Transitions:** Draft → PendingApproval (submission). PendingApproval → Approved, Rejected or Cancelled. Approved → Scheduled or Cancelled. Scheduled → InProgress or Cancelled, or back to Approved when an approved reschedule moves it to another clinic (medical-request-actions.md, X-4). Then InProgress → ForReview → Completed, as today. Only submission is built here; the approval workflow is out of scope.
 
 **What happens to `Requested`:** the migration changes every stored `Requested` to `PendingApproval`, both on requests and in the status history (`FromStatus`, `ToStatus`), and the enum member is removed. This affects the demo requests and the requests submitted while testing Step 5. The alternative is to keep `Requested` and only show it as "Pending Approval", but the stored name would then mean something different from what it says.
 

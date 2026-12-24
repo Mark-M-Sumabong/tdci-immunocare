@@ -255,10 +255,12 @@ public sealed class AuditTrailEndpointTests(ApiFactory factory) : IClassFixture<
         var items = (await Json(Auditor(host), $"{Base}/{RequestId}/versions")).GetProperty("items");
 
         Assert.Equal(["1.1", "1.0"], items.EnumerateArray().Select(v => v.GetProperty("version").GetString()));
-        Assert.Equal(("edited", "priority,targetCompletionDate", "Ana Reyes", "Requester"),
+        // The roles at the time of the change (its journal row); the current ones only for a version without one.
+        Assert.Equal(("edited", "priority,targetCompletionDate", "Ana Reyes", "Crewing Officer"),
             (items[0].GetProperty("changeKey").GetString(), string.Join(',', items[0].GetProperty("fields").EnumerateArray().Select(f => f.GetString())),
                 items[0].GetProperty("by").GetProperty("name").GetString(), items[0].GetProperty("by").GetProperty("roles")[0].GetString()));
         Assert.Empty(items[1].GetProperty("fields").EnumerateArray());
+        Assert.Equal("Requester", items[1].GetProperty("by").GetProperty("roles")[0].GetString());
     }
 
     [Fact]
@@ -453,6 +455,9 @@ public sealed class AuditTrailEndpointTests(ApiFactory factory) : IClassFixture<
             Task.FromResult<IReadOnlyDictionary<int, string>>(
                 new Dictionary<int, string> { [Requester] = "Ana Reyes", [Approver] = "Ben Cruz", [Doctor] = "Dr. Lim" }
                     .Where(p => userIds.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value));
+
+        public Task<IReadOnlyDictionary<string, string?>> VersionRolesAsync(int requestId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyDictionary<string, string?>>(new Dictionary<string, string?> { ["edit:1"] = "Crewing Officer" });
 
         public Task<IReadOnlyDictionary<int, IReadOnlyList<string>>> UserRolesAsync(IReadOnlyCollection<int> userIds, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyDictionary<int, IReadOnlyList<string>>>(new Dictionary<int, IReadOnlyList<string>>

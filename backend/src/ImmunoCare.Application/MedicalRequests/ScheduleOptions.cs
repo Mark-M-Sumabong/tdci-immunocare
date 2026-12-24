@@ -108,6 +108,12 @@ public interface IScheduleOptions
     /// <param name="clinicId">Null: the request's clinic.</param>
     /// <param name="month"><c>yyyy-MM</c>; null: the month of the request's appointment, else the current month.</param>
     Task<ScheduleOptionsResult> GetAsync(int requestId, int? clinicId, string? month, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The same for a reschedule request, which can also move an appointment the clinic hasn't confirmed. The caller has
+    /// already checked that the user may open the request and ask for one, and its status.
+    /// </summary>
+    Task<ScheduleOptionsResult> ForRescheduleAsync(int requestId, int? clinicId, string? month, CancellationToken cancellationToken);
 }
 
 public sealed class ScheduleOptionsService(
@@ -141,6 +147,22 @@ public sealed class ScheduleOptionsService(
             return new ScheduleOptionsResult(ScheduleOptionsOutcome.Forbidden);
         }
 
+        return await LoadAsync(
+            requestId, clinicId, month,
+            () => store.GetRequestAsync(requestId, userId, permissions.Has(Permissions.MedicalRequestsApprove), cancellationToken),
+            forRequest: false, cancellationToken);
+    }
+
+    public Task<ScheduleOptionsResult> ForRescheduleAsync(int requestId, int? clinicId, string? month, CancellationToken cancellationToken) =>
+        currentUser.UserId is { } userId
+            ? LoadAsync(
+                requestId, clinicId, month, () => store.GetRequestAsync(requestId, userId, viewerCanApprove: true, cancellationToken), forRequest: true, cancellationToken)
+            : Task.FromResult(new ScheduleOptionsResult(ScheduleOptionsOutcome.NotFound));
+
+    /// <param name="forRequest">For a reschedule request: an Approved request's appointment can move to another clinic too.</param>
+    private async Task<ScheduleOptionsResult> LoadAsync(
+        int requestId, int? clinicId, string? month, Func<Task<ScheduleOptionsRequest?>> load, bool forRequest, CancellationToken cancellationToken)
+    {
         var errors = new FieldErrors();
         DateOnly? firstOfMonth = null;
         if (month is not null)
@@ -162,13 +184,14 @@ public sealed class ScheduleOptionsService(
             return Invalid(errors);
         }
 
-        var request = await store.GetRequestAsync(requestId, userId, permissions.Has(Permissions.MedicalRequestsApprove), cancellationToken);
+        var request = await load();
         if (request is null)
         {
             return new ScheduleOptionsResult(ScheduleOptionsOutcome.NotFound);
         }
 
-        var rescheduling = request is { Stage: MedicalRequestStage.Scheduled, ScheduleConfirmed: true };
+        var rescheduling = request is { Stage: MedicalRequestStage.Scheduled, ScheduleConfirmed: true }
+            || (forRequest && request.Stage == MedicalRequestStage.Approved);
         if (request.Stage != MedicalRequestStage.Approved && !rescheduling)
         {
             return new ScheduleOptionsResult(ScheduleOptionsOutcome.WrongStatus, Code: NotSchedulable, Status: request.Stage);

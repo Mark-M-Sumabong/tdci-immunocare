@@ -32,6 +32,29 @@ public sealed class RequestTimelineTests
             Items(timeline));
     }
 
+    /// <summary>X-4: a move to another clinic undoes the confirmation, keeps the approval, and the next confirmation counts.</summary>
+    [Fact]
+    public void AMoveToAnotherClinic_UndoesClinicScheduled_UntilItIsConfirmedAgain()
+    {
+        List<StatusChangeView> history =
+        [
+            Change(MedicalRequestStage.Draft, MedicalRequestStage.PendingApproval, Submitted),
+            Change(MedicalRequestStage.PendingApproval, MedicalRequestStage.Approved, Confirmed),
+            Change(MedicalRequestStage.Approved, MedicalRequestStage.Scheduled, Confirmed.AddHours(2)),
+            Change(MedicalRequestStage.Scheduled, MedicalRequestStage.Approved, Confirmed.AddHours(3)),
+        ];
+
+        var moved = Items(RequestTimeline.Build(MedicalRequestStage.Approved, Submitted, history));
+        Assert.Equal(
+            [("approved", TimelineState.Completed, Confirmed), ("clinic-scheduled", TimelineState.Current, null), ("medical-examination", TimelineState.Upcoming, null)],
+            moved[1..4]);
+        Assert.Equal(MilestoneState.Stopped, RequestWorkflow.Build(MedicalRequestStage.Cancelled, Submitted, history)[2].State);
+
+        history.Add(Change(MedicalRequestStage.Approved, MedicalRequestStage.Scheduled, Confirmed.AddHours(5)));
+        var again = Items(RequestTimeline.Build(MedicalRequestStage.Scheduled, Submitted, history));
+        Assert.Equal([("approved", TimelineState.Completed, Confirmed), ("clinic-scheduled", TimelineState.Completed, Confirmed.AddHours(5))], again[1..3]);
+    }
+
     [Fact]
     public void TheMilestones_FollowTheConfig()
     {
