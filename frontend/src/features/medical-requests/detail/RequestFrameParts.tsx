@@ -9,6 +9,7 @@ import {
   Hourglass,
   ListChecks,
   Pencil,
+  RotateCcw,
   Send,
   Ship,
   Stethoscope,
@@ -76,6 +77,7 @@ const ACTION_ICONS: Record<RequestAction, typeof Pencil> = {
   'upload-document': Upload,
   escalate: TriangleAlert,
   cancel: XCircle,
+  reopen: RotateCcw,
 }
 
 type HeaderActionsProps = {
@@ -89,7 +91,8 @@ type HeaderActionsProps = {
  * The viewer's allowed actions, in a fixed order (section 9.2, A4). Approve, Reject, Confirm Schedule, Check In,
  * Update Progress and Upload Document open their dialogs.
  * Record Results & Clearance and Finalize & Release open their dialogs too.
- * Edit, Reschedule and Escalate open their action pages; Cancel its dialog, until its page ships (medical-request-actions.md, X-9).
+ * Edit, Reschedule and Escalate open their action pages, and so does Cancel once the request is approved; before that,
+ * Cancel opens its dialog (medical-request-actions.md, X-9). Reopen opens its dialog.
  */
 export function HeaderActions({ actions, current, onSelect }: HeaderActionsProps) {
   const ordered = REQUEST_ACTION_ORDER.filter((action) => action === current || actions.includes(action))

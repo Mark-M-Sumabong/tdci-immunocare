@@ -260,3 +260,23 @@
   border-color: var(--red-600);
   background: var(--red-600);
 }
+
+.cancel-form__charges {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cancel-form__charges input {
+  flex: none;
+  margin: 3px 0 0;
+}
+
+.cancel-form__nobody {
+  color: #92400e;
+  font-size: 12px;
+  font-weight: 600;
+}

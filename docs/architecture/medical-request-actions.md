@@ -1,6 +1,6 @@
 # Medical requests: request actions
 
-**Part 2 (sections 8 to 13), 2026-12-24:** Edit, Reschedule, Escalate, Cancel and Reopen with an approval engine. Module 0 (audit, decisions and contract) **approved 2026-12-24** with every recommendation (Q1 to Q8 yes). Modules A1 (domain and application), A2 (tables, seed, endpoints, migration) and A3 (frontend foundation) built 2026-12-24 (section 14): Part A is complete. Parts B (Edit), C (Reschedule) and D (Escalate) followed the same day. Module E1 (Cancel and Reopen, backend) too; its pages are E2. Part 1 (sections 1 to 7) is the earlier, simpler Cancel and Edit, built 2026-12-10 to 2026-12-14; Part 2 replaces parts of it, listed in section 9.
+**Part 2 (sections 8 to 13), 2026-12-24:** Edit, Reschedule, Escalate, Cancel and Reopen with an approval engine. Module 0 (audit, decisions and contract) **approved 2026-12-24** with every recommendation (Q1 to Q8 yes). Modules A1 (domain and application), A2 (tables, seed, endpoints, migration) and A3 (frontend foundation) built 2026-12-24 (section 14): Part A is complete. Parts B (Edit), C (Reschedule) and D (Escalate) followed the same day. Part E (Cancel and Reopen: E1 backend, E2 pages) too. Part 1 (sections 1 to 7) is the earlier, simpler Cancel and Edit, built 2026-12-10 to 2026-12-14; Part 2 replaces parts of it, listed in section 9.
 
 ---
 
@@ -565,8 +565,8 @@ Submitting with any `fail` is refused (400 with the failed keys).
 | `medical-requests.request-reschedule` | Request a Reschedule | Medical Officer, Crewing Officer (since 2026-12-24) |
 | `medical-requests.escalate` | Escalate Request | Medical Officer, Crewing Officer (since 2026-12-24) |
 | `medical-requests.resolve-escalation` | Resolve Escalation (also needs to be a recipient) | Team Lead, HR Manager, Operations Head (since 2026-12-24) |
-| `medical-requests.cancel` | Cancel Request (after approval) | no role |
-| `medical-requests.reopen` | Reopen Request | no role |
+| `medical-requests.cancel` | Cancel Request (after approval) | Medical Officer, Crewing Officer (since 2026-12-24) |
+| `medical-requests.reopen` | Reopen Request | Medical Officer, Crewing Officer (since 2026-12-24) |
 | `medical-requests.withdraw-change-request` | Withdraw someone else's change request (your own you can always withdraw) | no role |
 
 - Approving or acknowledging a step needs no permission of its own: the step's role (or name), plus `medical-requests.view`.
@@ -861,8 +861,21 @@ Pure code with unit tests. Nothing is stored or served yet; A2 adds the tables, 
 - **Reasons:** `medical-reason-generic` ("Medical reason") joins the cancel reasons. It needs a note, in Part 1's dialog too. `GET change-reasons/cancellation` and `/reopen` serve both lists; the four reopen reasons are proposals, marked for review.
 - **Reopen** (`ReopenChangeRequests.cs`): `POST medical-requests/{id}/reopen`, or the kind `Reopen` without a payload. It needs `medical-requests.reopen` and `medical-requests.create`, because the copy is the requester's own draft. The limit (`Reopen:WithinDays`, 30 calendar days) is checked when it is asked for, not at the approval. 409 `reopen-expired` or `already-reopened` otherwise. A request cancelled before cancellations were recorded has no date, so it can't be reopened.
 - **The copy** keeps the target date, or gets the day of the approval when that date has passed. It belongs to the requester; the change history shows the approver as who added it.
-- **Links:** the request detail has `reopenedFrom` and `reopenedAs`, each with `canOpen`. `allowedActions` has `reopen`. The current page ignores all three until E2.
-- **Left for E2:** the page still uses Part 1's immediate Cancel, so the `cancel` action keeps Part 1's rule and `POST .../cancel` still answers for Approved and Clinic Scheduled. E2 switches both to Pending Approval only, together with the page. **Until then an approval can be bypassed there.**
-- **Permissions:** the reschedule permission went to the Medical Officer and the Crewing Officer (approved). No role has the cancel or reopen permission yet.
+- **Links:** the request detail has `reopenedFrom` and `reopenedAs`, each with `canOpen`. `allowedActions` has `reopen`. The page uses them since E2.
+- **Left for E2, done there:** the `cancel` action and `POST .../cancel` switched to Pending Approval only, together with the page.
+- **Permissions:** the reschedule permission went to the Medical Officer and the Crewing Officer (approved). The cancel and reopen permissions followed in E2.
 - **Migration** `RequestReopen`: `MedicalRequests.ReopenedFromId`, unique, so a request has one copy. Down also removes the reopen reasons, which older code can't read. The reasons come from the start-up sync.
 - **Tests:** the statuses, the impact in each, the dates, the note rules and the copy (unit); the preview, the refusals, the approval, a rejection at Level 2, a check-in while it waits, the closed-request guard, and reopening within and after the limit (endpoint); the released slot, SLA outcome, outbox, journal and escalation, the copy with its owner and links, and the migration down and up (database). Counts: unit 1,859, integration 575, database 239, frontend 190. Release build, type check, lint and frontend build pass. Not checked in a browser: there is no page before E2.
+
+### Module E2: the Cancel page and Reopen (2026-12-24)
+
+- **Cancel page** (`actions/cancel/`): from Approved on, Cancel Request opens `/medical-requests/{id}/cancel` with the details, the five impact lines, the approval steps and the request's files. A confirmation comes before submitting. In Pending Approval, Cancel stays Part 1's immediate dialog.
+- **The approval can no longer be bypassed:** `POST .../cancel` answers only in Pending Approval, and 409 `wrong-status` after that. `MedicalRequest.CanCancel` holds the rule; later stages need an approved cancellation. The `cancel` action follows the same split.
+- **Permissions:** `medical-requests.cancel` and `medical-requests.reopen` went to the Medical Officer and the Crewing Officer (approved).
+- **Impact after submitting:** the change request view has an optional `impact`. While it waits, it is worked out now, so approvers see today's facts; once applied, from the status before and the finish date. It is left out after a rejection or withdrawal.
+- **A cancelled request** keeps its Cancel page, linked from the Overview's Cancellation Details: the summary, Next Action "Request Cancellation Completed", and the footer with Back, Reopen Request (when allowed), Download Cancellation Summary (PDF) and Print. One cancelled at once has no change request, so it shows Part 1's record without impact or approval steps.
+- **Reopen** is a dialog, on the request page and the Cancel page. Its approval shows on the Cancel page, and `pendingChange` is `Reopen` while it waits, so an approver is led there. Afterwards both requests link to each other.
+- **PDF:** the button opens the print dialog (decision 17, `TODO(pdf)`).
+- **For business review:** the 30 days to reopen and the four reopen reasons.
+- **Not built:** the header bell, so approvers still learn of a cancellation only by opening the request. It comes next.
+- **Tests:** unit 1,861, integration 575, database 239, frontend 195. Release build, type check, lint and frontend build pass. In a browser, as a Medical Officer, against the real API: the form and its preview on an approved request, a request waiting for approval, and one cancelled earlier. Submitting, waiting, applied and reopened were checked with made-up answers; the real path is covered by the endpoint and database tests. No request was cancelled or reopened in the development database.

@@ -264,7 +264,7 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
         var body = await Body(await client.GetAsync($"{Base}/{ApprovedId}/overview"));
 
         Assert.Equal(812u, frame.GetProperty("version").GetUInt32());
-        Assert.Equal(["cancel"], Strings(frame.GetProperty("allowedActions")));
+        Assert.Empty(Strings(frame.GetProperty("allowedActions")));
         Assert.Equal(OverviewLayouts.Approved, body.GetProperty("layout").GetString());
         Assert.Equal(
             OverviewLayouts.Sections[OverviewLayouts.Approved],
@@ -293,14 +293,14 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
         await using var host = Host();
         var scheduler = host.CreateClient().SignedInAs(
             Requester, Client, Permissions.MedicalRequestsView, Permissions.MedicalRequestsCreate,
-            Permissions.MedicalRequestsRequestReschedule, Permissions.MedicalRequestsUploadDocuments);
+            Permissions.MedicalRequestsRequestReschedule, Permissions.MedicalRequestsUploadDocuments, Permissions.MedicalRequestsCancel);
 
         var frame = await Body(await scheduler.GetAsync($"{Base}/{ScheduledId}"));
         var body = await Body(await scheduler.GetAsync($"{Base}/{ScheduledId}/overview"));
         var plain = await Body(await AsRequester(host).GetAsync($"{Base}/{ScheduledId}"));
 
         Assert.Equal(["reschedule", "upload-document", "cancel"], Strings(frame.GetProperty("allowedActions")));
-        Assert.Equal(["cancel"], Strings(plain.GetProperty("allowedActions")));
+        Assert.Empty(Strings(plain.GetProperty("allowedActions")));
         Assert.Equal(OverviewLayouts.Scheduled, body.GetProperty("layout").GetString());
         Assert.Equal(
             OverviewLayouts.Sections[OverviewLayouts.Scheduled],

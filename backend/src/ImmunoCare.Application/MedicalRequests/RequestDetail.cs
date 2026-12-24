@@ -243,7 +243,7 @@ public sealed record OutcomeView(
 /// <param name="ExpectedOn">An expected date for a milestone not reached yet; never shown as done.</param>
 public sealed record MilestoneView(string Key, MilestoneState State, DateTimeOffset? ActualAt, DateOnly? ExpectedOn);
 
-/// <param name="PendingChange">The Edit, Reschedule or Cancellation waiting for approval, to link to its page; left out without one.</param>
+/// <param name="PendingChange">The Edit, Reschedule, Cancellation or Reopen waiting for approval, to link to its page; left out without one.</param>
 /// <param name="EscalationLevel">The open escalation's level, for the "Escalated (L2)" badge; left out without one.</param>
 /// <param name="ReopenedFrom">The cancelled request it was copied from; left out for every other request.</param>
 /// <param name="ReopenedAs">For a cancelled request, its copy; left out without one.</param>
@@ -603,7 +603,8 @@ public sealed class RequestDetailService(
             CanEdit: permissions.Has(Permissions.MedicalRequestsEdit),
             CanRequestReschedule: permissions.Has(Permissions.MedicalRequestsRequestReschedule),
             CanEscalate: permissions.Has(Permissions.MedicalRequestsEscalate),
-            CanReopen: permissions.Has(Permissions.MedicalRequestsReopen));
+            CanReopen: permissions.Has(Permissions.MedicalRequestsReopen),
+            CanCancel: permissions.Has(Permissions.MedicalRequestsCancel));
         return viewer;
     }
 
@@ -665,7 +666,8 @@ public static class RequestDetailBuilder
             data.Results is { } results && ClearanceAccess.CanSeeOutcome(viewer) ? new OutcomeView(results.MedicalResult, results.Clearance) : null,
             Closed: MedicalRequest.IsClosed(data.Stage),
             Finalized: data.Finalization is not null,
-            PendingChange: data.PendingChange,
+            // A closed request takes only a reopening, so the two never meet.
+            PendingChange: data.PendingChange ?? (data.ReopenPending ? ChangeRequestKind.Reopen : null),
             EscalationLevel: data.EscalationLevel,
             ReopenedFrom: data.ReopenedFrom,
             ReopenedAs: data.ReopenedAs);

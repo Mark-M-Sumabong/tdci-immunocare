@@ -292,6 +292,33 @@ public sealed class CancellationChangeHandler(IRequestCancellationStore store, I
             target.RequestId, new RequestCancellation(by, at, reason, changeRequest.ReasonText, Guid.NewGuid(), Approved: true), outbox, cancellationToken);
         return ApplyResult.Applied(JsonSerializer.Serialize(new { stage = target.Stage.ToString() }));
     }
+
+    /// <summary>
+    /// The impact analysis for whoever opens it: now while it waits, or as it was when it was applied. None once it was
+    /// rejected or withdrawn, or while the request is past the statuses that can be cancelled.
+    /// </summary>
+    public async Task<IReadOnlyList<ImpactCheckView>?> ImpactAsync(ChangeRequest changeRequest, CancellationToken cancellationToken)
+    {
+        if (changeRequest.Status is not (ChangeRequestStatus.PendingApproval or ChangeRequestStatus.Applied)
+            || await store.FindAsync(changeRequest.MedicalRequestId, cancellationToken) is not { } request)
+        {
+            return null;
+        }
+
+        var calendar = await calendars.GetAsync(cancellationToken);
+        if (changeRequest is { Status: ChangeRequestStatus.Applied, Before: { } before, FinishedAt: { } appliedAt })
+        {
+            return CancellationRules.Impact(request with { Stage = StageBefore(before) }, calendar.DateOf(appliedAt));
+        }
+
+        return AllowsStage(request.Stage) ? CancellationRules.Impact(request, calendar.DateOf(clock.GetUtcNow())) : null;
+    }
+
+    private static MedicalRequestStage StageBefore(string before)
+    {
+        using var document = JsonDocument.Parse(before);
+        return Enum.Parse<MedicalRequestStage>(document.RootElement.GetProperty("stage").GetString()!);
+    }
 }
 
 /// <summary>One step of the approval a cancellation would start.</summary>

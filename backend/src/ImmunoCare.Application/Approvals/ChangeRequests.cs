@@ -197,6 +197,10 @@ public interface IChangeRequestKindHandler
     /// <summary>The fields it changes, for the change request's page; none for a kind whose payload speaks for itself.</summary>
     Task<IReadOnlyList<ChangeRequestFieldView>> DescribeAsync(ChangeRequest changeRequest, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<ChangeRequestFieldView>>([]);
+
+    /// <summary>What it affects, for its approvers; null for a kind that shows it only while asking.</summary>
+    Task<IReadOnlyList<ImpactCheckView>?> ImpactAsync(ChangeRequest changeRequest, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<ImpactCheckView>?>(null);
 }
 
 /// <summary>The change request commands' database work (Infrastructure, Module A2): one unit of work for the session's client.</summary>

@@ -79,8 +79,16 @@ export type EscalationEvent = ApiSchemas['EscalationEventView']
 /** A submitted escalation: who has it, by when they must answer, and what happened. */
 export type Escalation = ApiSchemas['EscalationView']
 
-/** What a change request asks for, by kind. */
-export type ChangeRequestPayload = EditPayload | ReschedulePayload | EscalationPayload
+// ---- Cancel and Reopen ----
+
+/** Always the entire request. `effectiveDate` is recorded; the cancellation applies once its last step is done. */
+export type CancellationPayload = { scope: 'entire'; effectiveDate: string | null; chargesAcknowledged: boolean }
+/** The impact analysis, the dates allowed and the approval it would start (`POST .../cancel/preview`). */
+export type CancellationPreview = ApiSchemas['CancellationPreviewView']
+export type CancellationStep = ApiSchemas['CancellationStepView']
+
+/** What a change request asks for, by kind. Reopen has none. */
+export type ChangeRequestPayload = EditPayload | ReschedulePayload | EscalationPayload | CancellationPayload
 
 export type CreateChangeRequest = Omit<ApiSchemas['CreateChangeRequestInput'], 'kind' | 'payload'> & {
   kind: ChangeRequestKind

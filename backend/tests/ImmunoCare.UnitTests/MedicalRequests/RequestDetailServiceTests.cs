@@ -2,6 +2,7 @@ using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Application.Storage;
+using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Medical;
 
 namespace ImmunoCare.UnitTests.MedicalRequests;
@@ -66,6 +67,7 @@ public sealed class RequestDetailServiceTests
         Assert.Empty(Offered(cancelled, viewer with { CanReopen = false }, 1));
         Assert.Empty(Offered(cancelled, viewer with { CanCreate = false }, 1));
         Assert.Empty(Offered(cancelled with { ReopenPending = true }, viewer, 1));
+        Assert.Equal(ChangeRequestKind.Reopen, RequestDetailBuilder.Detail(cancelled with { ReopenPending = true }, viewer, Calendar, Submitted.AddDays(2)).PendingChange);
         Assert.Empty(Offered(cancelled with { ReopenedAs = new RequestLinkView(8, "MR-1", true) }, viewer, 1));
         Assert.Empty(Offered(cancelled with { Cancellation = null }, viewer, 1));
     }

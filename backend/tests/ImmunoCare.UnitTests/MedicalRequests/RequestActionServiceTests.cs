@@ -51,7 +51,7 @@ public sealed class RequestActionServiceTests
     [Fact]
     public async Task Cancel_CommitsTheCancellation_WithAnOutboxEventOfIdsAndCodes()
     {
-        var (service, store) = Service(State(MedicalRequestStage.Scheduled));
+        var (service, store) = Service(State());
 
         var result = await service.CancelAsync(RequestId, Cancel(code: "other", note: "  Crew change, see the roster. "), KeyText, CancellationToken.None);
 
@@ -61,7 +61,7 @@ public sealed class RequestActionServiceTests
         var outbox = store.Cancelled.Value.Outbox;
         Assert.Equal((MedicalRequestCancelledEvent.Type, 1), (outbox.Type, outbox.PayloadVersion));
         Assert.Equal(
-            new MedicalRequestCancelledEvent(RequestId, 3, 458, "Scheduled", "other", Creator, Now),
+            new MedicalRequestCancelledEvent(RequestId, 3, 458, "PendingApproval", "other", Creator, Now),
             JsonSerializer.Deserialize<MedicalRequestCancelledEvent>(outbox.Payload, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
         Assert.DoesNotContain("roster", outbox.Payload);
     }
@@ -69,7 +69,7 @@ public sealed class RequestActionServiceTests
     [Fact]
     public async Task AnApprover_CancelsSomeoneElsesRequest()
     {
-        var (service, store) = Service(State(MedicalRequestStage.Approved), userId: Approver, canCreate: false, canApprove: true);
+        var (service, store) = Service(State(), userId: Approver, canCreate: false, canApprove: true);
 
         var result = await service.CancelAsync(RequestId, Cancel(), KeyText, CancellationToken.None);
 
@@ -141,9 +141,11 @@ public sealed class RequestActionServiceTests
 
     [Theory]
     [InlineData(MedicalRequestStage.Draft)]
+    [InlineData(MedicalRequestStage.Approved)]
+    [InlineData(MedicalRequestStage.Scheduled)]
     [InlineData(MedicalRequestStage.InProgress)]
     [InlineData(MedicalRequestStage.ForReview)]
-    public async Task ARequestPastTheCancellableStages_IsWrongStatus(MedicalRequestStage stage)
+    public async Task ARequestPastItsApproval_IsWrongStatus(MedicalRequestStage stage)
     {
         var (service, store) = Service(State(stage));
 

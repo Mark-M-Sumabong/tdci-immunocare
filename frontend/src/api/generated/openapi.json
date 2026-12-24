@@ -14693,6 +14693,15 @@
                 "$ref": "#/components/schemas/EscalationView"
               }
             ]
+          },
+          "impact": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ImpactCheckView"
+            }
           }
         }
       },

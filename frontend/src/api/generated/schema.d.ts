@@ -8579,6 +8579,7 @@ export interface components {
             attachments: components["schemas"]["ChangeRequestFileView"][];
             allowedActions: string[];
             escalation?: null | components["schemas"]["EscalationView"];
+            impact?: null | components["schemas"]["ImpactCheckView"][];
         };
         CheckInInput: {
             /** Format: uint32 */

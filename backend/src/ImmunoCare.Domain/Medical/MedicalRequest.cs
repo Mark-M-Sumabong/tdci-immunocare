@@ -464,18 +464,16 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
         Decide(MedicalRequestStage.Rejected, rejectedBy, rejectedAt, text, idempotencyKey);
     }
 
-    /// <summary>The stages a submitted request can be cancelled from (C1): before the examination starts.</summary>
-    public static bool CanCancel(MedicalRequestStage stage) =>
-        stage is MedicalRequestStage.PendingApproval or MedicalRequestStage.Approved or MedicalRequestStage.Scheduled;
+    /// <summary>The stage a submitted request can be cancelled from at once (Part 2, decision 13): while it waits for approval.</summary>
+    public static bool CanCancel(MedicalRequestStage stage) => stage == MedicalRequestStage.PendingApproval;
 
     /// <summary>The stages a cancellation that needs an approval can be asked for in (Part 2, decision 13): from the approval until the results.</summary>
     public static bool CanCancelWithApproval(MedicalRequestStage stage) =>
         stage is MedicalRequestStage.Approved or MedicalRequestStage.Scheduled or MedicalRequestStage.InProgress;
 
     /// <summary>
-    /// Cancels the request (medical-request-actions.md, C4): Pending Approval, Approved, Scheduled or, with an approval
-    /// and a note, In Progress → Cancelled, with
-    /// who, when and the reason code on the request and a history entry holding the note and the idempotency key. The
+    /// Cancels the request (medical-request-actions.md, C4): Pending Approval or, with an approval, Approved, Scheduled
+    /// and (with a note) In Progress → Cancelled, with who, when and the reason code on the request and a history entry holding the note and the idempotency key. The
     /// clinic slot is released because a cancelled request no longer holds one (<see cref="HoldsSlot"/>). The
     /// application has already checked the permission, the reason and the version; these checks make an invalid
     /// cancellation impossible even if it didn't.

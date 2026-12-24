@@ -52,7 +52,7 @@ export function RequestDocumentsCard({ title, note = at('edit.documents.note'), 
         canUpload ? (
           <button
             type="button"
-            className="button button--small"
+            className="button button--small print-hidden"
             onClick={() => setMode(uploadMode(requirements, detail.allowedActions.includes('upload-document')))}
           >
             <Upload size={14} aria-hidden="true" />
@@ -82,7 +82,7 @@ export function RequestDocumentsCard({ title, note = at('edit.documents.note'), 
                   {document.allowedActions.includes('view') ? (
                     <button
                       type="button"
-                      className="button button--small"
+                      className="button button--small print-hidden"
                       aria-label={at('documents.viewNamed', { name: document.fileName })}
                       onClick={() => viewer.view(document)}
                     >
@@ -93,7 +93,7 @@ export function RequestDocumentsCard({ title, note = at('edit.documents.note'), 
                   {document.allowedActions.includes('download') ? (
                     <button
                       type="button"
-                      className="button button--small"
+                      className="button button--small print-hidden"
                       aria-label={at('documents.downloadNamed', { name: document.fileName })}
                       onClick={() => void viewer.download(document)}
                     >
@@ -104,7 +104,7 @@ export function RequestDocumentsCard({ title, note = at('edit.documents.note'), 
                   {document.allowedActions.includes('replace') ? (
                     <button
                       type="button"
-                      className="button button--small"
+                      className="button button--small print-hidden"
                       aria-label={docText('rowActions.replaceNamed', { name: document.fileName })}
                       onClick={() => setMode({ kind: 'replace', document })}
                     >

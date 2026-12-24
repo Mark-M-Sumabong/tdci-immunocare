@@ -208,9 +208,9 @@ public sealed class ClinicScheduledOverviewTests
 
     [Theory]
     [InlineData(MedicalRequestStage.PendingApproval, false, "approve,reject,cancel")]
-    [InlineData(MedicalRequestStage.Approved, false, "confirmschedule,reschedule,uploaddocument,cancel")]
-    [InlineData(MedicalRequestStage.Scheduled, true, "reschedule,uploaddocument,cancel")]
-    [InlineData(MedicalRequestStage.Scheduled, false, "cancel")]
+    [InlineData(MedicalRequestStage.Approved, false, "confirmschedule,reschedule,uploaddocument")]
+    [InlineData(MedicalRequestStage.Scheduled, true, "reschedule,uploaddocument")]
+    [InlineData(MedicalRequestStage.Scheduled, false, "")]
     [InlineData(MedicalRequestStage.InProgress, true, "")]
     [InlineData(MedicalRequestStage.Rejected, false, "")]
     [InlineData(MedicalRequestStage.Cancelled, true, "")]
@@ -219,14 +219,14 @@ public sealed class ClinicScheduledOverviewTests
 
     [Fact]
     public void TheRequester_WhoMaySchedule_GetsTheSameSchedulingActions_ButStillNoEditAfterApproval() =>
-        Assert.Equal("confirmschedule,uploaddocument,cancel",
+        Assert.Equal("confirmschedule,uploaddocument",
             ActionNames(RequestActionPolicy.Allowed(MedicalRequestStage.Approved, AsRequesterWhoSchedules, Facts(false))));
 
     [Fact]
     public void WithoutThePermissions_TheSchedulingActionsAreNeverOffered()
     {
-        Assert.Equal("cancel", ActionNames(RequestActionPolicy.Allowed(MedicalRequestStage.Approved, AsApprover, Facts(false))));
-        Assert.Equal("cancel", ActionNames(RequestActionPolicy.Allowed(MedicalRequestStage.Scheduled, AsApprover, Facts())));
+        Assert.Empty(RequestActionPolicy.Allowed(MedicalRequestStage.Approved, AsApprover, Facts(false)));
+        Assert.Empty(RequestActionPolicy.Allowed(MedicalRequestStage.Scheduled, AsApprover, Facts()));
     }
 
     [Fact]
@@ -269,7 +269,7 @@ public sealed class ClinicScheduledOverviewTests
     {
         var detail = RequestDetailBuilder.Detail(Confirmed(), AsScheduler, Calendar, Now);
 
-        Assert.Equal([RequestAction.Reschedule, RequestAction.UploadDocument, RequestAction.Cancel], detail.AllowedActions);
+        Assert.Equal([RequestAction.Reschedule, RequestAction.UploadDocument], detail.AllowedActions);
     }
 
     private static string ActionNames(IEnumerable<RequestAction> actions) => string.Join(',', actions.Select(a => a.ToString().ToLowerInvariant()));

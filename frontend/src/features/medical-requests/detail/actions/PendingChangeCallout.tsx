@@ -27,12 +27,10 @@ export function PendingChangeCallout({ requestId, kind, level, from }: PendingCh
         title={escalation ? at('pendingChange.escalated', { level }) : at('banner.status.PendingApproval', { kind: at(`kinds.${kind}`) })}
       >
         <p>{at(escalation ? 'pendingChange.escalatedText' : 'pendingChange.text')}</p>
-        {page ? (
-          <button type="button" className="button button--small" onClick={() => navigate(appPaths.requestAction(requestId, page, from))}>
-            {at(escalation ? 'pendingChange.openEscalation' : 'pendingChange.open')}
-            <ArrowRight size={14} aria-hidden="true" />
-          </button>
-        ) : null}
+        <button type="button" className="button button--small" onClick={() => navigate(appPaths.requestAction(requestId, page, from))}>
+          {at(escalation ? 'pendingChange.openEscalation' : 'pendingChange.open')}
+          <ArrowRight size={14} aria-hidden="true" />
+        </button>
       </InfoCallout>
     </div>
   )

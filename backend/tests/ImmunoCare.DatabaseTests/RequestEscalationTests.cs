@@ -149,7 +149,7 @@ public sealed partial class RequestActionApprovalTests
     [DatabaseFact]
     public async Task ACancelledRequest_TakesItsOpenEscalationWithIt()
     {
-        var id = await ApprovedRequestAsync(31);
+        var id = await SubmittedRequestAsync(31);
         var escalation = await EscalatedRequestAsync(id);
 
         await using (var scope = Demo(database.DemoUserId))

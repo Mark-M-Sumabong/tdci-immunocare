@@ -19,8 +19,8 @@ public sealed class RequestDetailRulesTests
 
     [Theory]
     [InlineData(MedicalRequestStage.PendingApproval, "edit,cancel")]
-    [InlineData(MedicalRequestStage.Approved, "cancel")]
-    [InlineData(MedicalRequestStage.Scheduled, "cancel")]
+    [InlineData(MedicalRequestStage.Approved, "")]
+    [InlineData(MedicalRequestStage.Scheduled, "")]
     [InlineData(MedicalRequestStage.InProgress, "")]
     [InlineData(MedicalRequestStage.ForReview, "")]
     [InlineData(MedicalRequestStage.Completed, "")]
@@ -32,13 +32,13 @@ public sealed class RequestDetailRulesTests
 
     [Theory]
     [InlineData(MedicalRequestStage.PendingApproval, "approve,reject,cancel")]
-    [InlineData(MedicalRequestStage.Approved, "cancel")]
-    [InlineData(MedicalRequestStage.Scheduled, "cancel")]
+    [InlineData(MedicalRequestStage.Approved, "")]
+    [InlineData(MedicalRequestStage.Scheduled, "")]
     [InlineData(MedicalRequestStage.ForReview, "")]
     [InlineData(MedicalRequestStage.Completed, "")]
     [InlineData(MedicalRequestStage.Rejected, "")]
     [InlineData(MedicalRequestStage.Cancelled, "")]
-    public void AnApprover_MayDecideWhilePending_AndCancel_ButNeverEditsSomeoneElsesRequest(MedicalRequestStage stage, string expected) =>
+    public void AnApprover_MayDecideOrCancelWhilePending_ButNeverEditsSomeoneElsesRequest(MedicalRequestStage stage, string expected) =>
         Assert.Equal(expected, Names(RequestActionPolicy.Allowed(stage, Approver)));
 
     /// <summary>Request actions, Part 2, decision 5: the edit permission counts from the approval to the check-in, whoever created it.</summary>
@@ -101,6 +101,14 @@ public sealed class RequestDetailRulesTests
         foreach (var stage in Enum.GetValues<MedicalRequestStage>())
         {
             Assert.Equal(MedicalRequest.CanCancel(stage), RequestActionPolicy.Allowed(stage, Approver).Contains(RequestAction.Cancel));
+        }
+
+        // Once approved it is asked for, with its own permission and nothing else waiting (Part 2, decision 13).
+        var requester = CreatorWithoutCreate with { CanCancel = true };
+        foreach (var stage in Enum.GetValues<MedicalRequestStage>())
+        {
+            Assert.Equal(MedicalRequest.CanCancelWithApproval(stage), RequestActionPolicy.Allowed(stage, requester).Contains(RequestAction.Cancel));
+            Assert.DoesNotContain(RequestAction.Cancel, RequestActionPolicy.Allowed(stage, requester, RequestSchedulingFacts.None with { ChangePending = true }));
         }
     }
 

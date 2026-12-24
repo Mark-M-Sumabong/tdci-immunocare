@@ -1,6 +1,7 @@
 import { requestJson } from '../../services/http.ts'
 import type {
   AcknowledgementSource,
+  CancellationPreview,
   ChangeReasons,
   ChangeRequest,
   ChangeRequestChange,
@@ -19,7 +20,7 @@ import type {
 
 const API_BASE = '/api'
 
-export type ChangeReasonSet = 'edit' | 'reschedule' | 'escalation' | 'rejection'
+export type ChangeReasonSet = 'edit' | 'reschedule' | 'escalation' | 'cancellation' | 'reopen' | 'rejection'
 
 /**
  * Change requests and the approval of their steps (medical-request-actions.md, section 11). Failures reject with
@@ -41,6 +42,10 @@ export interface ChangeRequestService {
   previewReschedule(requestId: number, payload: ReschedulePayload, signal?: AbortSignal): Promise<ReschedulePreview>
   /** Every level's recipients and deadline, and the SLA and risk impact. Saves nothing; refused as escalating would be. */
   previewEscalation(requestId: number, signal?: AbortSignal): Promise<EscalationPreview>
+  /** What cancelling would affect, the dates allowed, and who would approve it. Saves nothing; refused as cancelling would be. */
+  previewCancellation(requestId: number, signal?: AbortSignal): Promise<CancellationPreview>
+  /** Asks to reopen a cancelled request; `version` is the request's. Once approved, a new draft copy is made. */
+  reopen(requestId: number, input: { reasonCode: string | null; reasonText: string | null; version: number }, idempotencyKey: string): Promise<ChangeRequestChange>
   /** The current recipient's commands on an open escalation; `version` is the change request's. */
   acknowledgeEscalation(changeRequestId: number, version: number, idempotencyKey: string): Promise<ChangeRequestChange>
   addEscalationNote(changeRequestId: number, input: { version: number; text: string | null }, idempotencyKey: string): Promise<ChangeRequestChange>
@@ -100,6 +105,15 @@ export const apiChangeRequestService: ChangeRequestService = {
     requestJson<ReschedulePreview>(`/medical-requests/${requestId}/reschedule/preview`, { base: API_BASE, method: 'POST', body: { payload }, signal }),
   previewEscalation: (requestId, signal) =>
     requestJson<EscalationPreview>(`/medical-requests/${requestId}/escalate/preview`, { base: API_BASE, method: 'POST', signal }),
+  previewCancellation: (requestId, signal) =>
+    requestJson<CancellationPreview>(`/medical-requests/${requestId}/cancel/preview`, { base: API_BASE, method: 'POST', signal }),
+  reopen: (requestId, input, idempotencyKey) =>
+    requestJson<ChangeRequestChange>(`/medical-requests/${requestId}/reopen`, {
+      base: API_BASE,
+      method: 'POST',
+      body: input,
+      headers: { 'Idempotency-Key': idempotencyKey },
+    }),
   acknowledgeEscalation: (id, version, key) => escalation(id, 'acknowledge', { version }, key),
   addEscalationNote: (id, input, key) => escalation(id, 'notes', input, key),
   resolveEscalation: (id, input, key) => escalation(id, 'resolve', input, key),

@@ -31,6 +31,8 @@ type ActionPageLayoutProps = {
   rail?: ReactNode
   /** The form's own buttons, opposite Back to Request. */
   footer?: ReactNode
+  /** The request is finished here: the footer goes back to the list instead. The breadcrumb still leads to the request. */
+  backToList?: boolean
   children: ReactNode
 }
 
@@ -39,16 +41,18 @@ type ActionPageLayoutProps = {
  * highlighted, the crew summary, the workflow tracker, the content with its right rail, and Back to Request. There is
  * no tab bar here. The header shows only the actions that have a page; the others stay on the request page.
  */
-export function ActionPageLayout({ requestId, action, from, detail, dirty = false, rail, footer, children }: ActionPageLayoutProps) {
+export function ActionPageLayout({ requestId, action, from, detail, dirty = false, rail, footer, backToList = false, children }: ActionPageLayoutProps) {
   const unsavedDialog = useUnsavedChanges(dirty)
   const requestPath = appPaths.request(requestId, from)
   const title = at(`pages.${action}.title`)
   const Icon = ICONS[action]
 
+  const listPath = listAddress(from === 'approvals' ? 'approvals' : 'my-requests')
+
   const select = (next: RequestAction) => {
-    if (next !== action) {
-      // An action still in its dialog is opened from the request page.
-      const page = pageOf(next)
+    if (detail && next !== action) {
+      // An action with a dialog is opened from the request page.
+      const page = pageOf(next, detail.status)
       navigate(page ? appPaths.requestAction(requestId, page, from) : requestPath)
     }
   }
@@ -60,8 +64,8 @@ export function ActionPageLayout({ requestId, action, from, detail, dirty = fals
         icon={<Icon size={22} />}
         breadcrumbs={[
           from === 'approvals'
-            ? { id: 'approvals', label: dt('breadcrumbs.approvals'), href: listAddress('approvals') }
-            : { id: 'my-requests', label: dt('breadcrumbs.myRequests'), href: listAddress('my-requests') },
+            ? { id: 'approvals', label: dt('breadcrumbs.approvals'), href: listPath }
+            : { id: 'my-requests', label: dt('breadcrumbs.myRequests'), href: listPath },
           { id: 'request', label: dt('breadcrumbs.current'), href: requestPath },
           { id: 'action', label: title },
         ]}
@@ -81,9 +85,9 @@ export function ActionPageLayout({ requestId, action, from, detail, dirty = fals
         ) : null}
       </div>
       <footer className="request-detail__footer print-hidden">
-        <button type="button" className="button" onClick={() => navigate(requestPath)}>
+        <button type="button" className="button" onClick={() => navigate(backToList ? listPath : requestPath)}>
           <ArrowLeft size={16} aria-hidden="true" />
-          {at('back')}
+          {backToList ? at(from === 'approvals' ? 'backToApprovals' : 'backToMyRequests') : at('back')}
         </button>
         {footer}
       </footer>

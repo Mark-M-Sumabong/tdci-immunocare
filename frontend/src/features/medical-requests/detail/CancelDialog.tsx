@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { FormDialog } from '../../../components/FormDialog.tsx'
-import { InfoCallout } from '../../../components/feedback/InfoCallout.tsx'
 import { SelectField } from '../../../components/form/SelectField.tsx'
 import { TextareaWithCounter } from '../../../components/form/TextareaWithCounter.tsx'
 import { ApiProblem, describeProblem } from '../services/http.ts'
 import type { RequestDetailService } from '../services/requestDetailService.ts'
-import type { MedicalRequestStatus } from '../types/medicalRequest.ts'
 import type { CancelReason, DecisionResult } from '../types/requestDetail.ts'
 import { dt } from './detailText.ts'
 
@@ -15,8 +13,6 @@ export const CANCEL_NOTE_MAX = 500
 type CancelDialogProps = {
   requestId: number
   requestNumber: string
-  /** The frame's status: a Scheduled request gets the clinic warning (C5). */
-  status: MedicalRequestStatus
   /** The frame's version; updated when the page reloads after a conflict. */
   version: number
   service: RequestDetailService
@@ -66,9 +62,9 @@ function classify(error: unknown): Outcome {
     case 'not-found':
       return outcome(text('problems.notFound'))
     case 'conflict':
-      // request-closed, wrong-status (the examination started), stale-version, or the key used for something else.
+      // request-closed, wrong-status (approved meanwhile), stale-version, or the key used for something else.
       return outcome(
-        text(error.code === 'request-closed' ? 'problems.closed' : error.code === 'wrong-status' ? 'problems.started' : 'problems.changed'),
+        text(error.code === 'request-closed' ? 'problems.closed' : error.code === 'wrong-status' ? 'problems.approved' : 'problems.changed'),
         { changed: true },
       )
     default:
@@ -79,12 +75,12 @@ function classify(error: unknown): Outcome {
 }
 
 /**
- * Cancel (medical-request-actions.md, C1–C6). A reason is required, and a note with "Other". One Idempotency-Key per
+ * Cancel while the request waits for approval (medical-request-actions.md, C1–C6); after that, its page asks for the
+ * cancellation. A reason is required, and a note with "Other". One Idempotency-Key per
  * attempt, reused when the last attempt got no answer, so a retry never cancels twice. The note is seen by everyone
- * who can open the request, so the field warns against medical details. A Scheduled request warns that the clinic
- * has to be told (C5): TODO(clinic-integration).
+ * who can open the request, so the field warns against medical details.
  */
-export function CancelDialog({ requestId, requestNumber, status, version, service, onClose, onCancelled, onChanged }: CancelDialogProps) {
+export function CancelDialog({ requestId, requestNumber, version, service, onClose, onCancelled, onChanged }: CancelDialogProps) {
   const [reasons, setReasons] = useState<ReasonsState>({ kind: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [reasonCode, setReasonCode] = useState('')
@@ -167,11 +163,6 @@ export function CancelDialog({ requestId, requestNumber, status, version, servic
       tone="danger"
       submitDisabled={reasons.kind !== 'loaded'}
     >
-      {status === 'Scheduled' ? (
-        <InfoCallout tone="warning" title={text('scheduledTitle')}>
-          <p>{text('scheduledMessage')}</p>
-        </InfoCallout>
-      ) : null}
       <SelectField
         label={text('reason')}
         name="reasonCode"

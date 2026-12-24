@@ -47,6 +47,8 @@ Every client gets these four roles. They are created automatically, and at every
 | `medical-requests.approve` | ✓ | ✓ | | |
 | `medical-requests.escalate` | ✓ | ✓ | ✓ | |
 | `medical-requests.request-reschedule` | ✓ | ✓ | ✓ | |
+| `medical-requests.cancel` | ✓ | ✓ | ✓ | |
+| `medical-requests.reopen` | ✓ | ✓ | ✓ | |
 | `crew-records.view` | ✓ | ✓ | | |
 | `crew-records.edit` | ✓ | ✓ | | |
 | `clinics.view` | ✓ | ✓ | ✓ | |

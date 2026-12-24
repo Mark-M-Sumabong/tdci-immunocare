@@ -96,6 +96,9 @@ export function nextStep(changeRequest: Pick<ChangeRequest, 'kind' | 'status' | 
         ? text('yourResolution', tone ?? 'accent', params)
         : text(changeRequest.status, tone ?? 'info', params)
   }
+  if (changeRequest.status === 'Applied' && (changeRequest.kind === 'Cancellation' || changeRequest.kind === 'Reopen')) {
+    return text(changeRequest.kind === 'Cancellation' ? 'cancelled' : 'reopened', 'info')
+  }
   if (changeRequest.status !== 'PendingApproval') {
     return text(changeRequest.status, changeRequest.status === 'Rejected' ? 'danger' : 'info')
   }

@@ -37,6 +37,7 @@ public static class SystemRoles
             [
                 DashboardView,
                 MedicalRequestsView, MedicalRequestsCreate, MedicalRequestsApprove, MedicalRequestsEscalate, MedicalRequestsRequestReschedule,
+                MedicalRequestsCancel, MedicalRequestsReopen,
                 CrewRecordsView, CrewRecordsEdit,
                 ClinicsView,
                 PemeView, PemeManage,
@@ -50,6 +51,7 @@ public static class SystemRoles
             [
                 DashboardView,
                 MedicalRequestsView, MedicalRequestsCreate, MedicalRequestsEscalate, MedicalRequestsRequestReschedule,
+                MedicalRequestsCancel, MedicalRequestsReopen,
                 ClinicsView,
                 PemeView,
                 WorkforceView,

@@ -8,21 +8,34 @@ import { useSession } from '../../../../auth/sessionContext.ts'
 import { appPaths, navigate, type RequestActionPageId, type RequestOrigin } from '../../../../routes/appRoute.ts'
 import { apiRequestDetailService, type RequestDetailService } from '../../services/requestDetailService.ts'
 import { isDraftReference } from '../../types/requestDetail.ts'
+import { formatMoment } from '../../create/format.ts'
 import { dt } from '../detailText.ts'
+import { CancellationDetailsCard } from '../OverviewTab.tsx'
 import { NextActionCard, TimelineCard } from '../sharedCards.tsx'
+import { usePrintTime } from '../usePrintTime.ts'
 import { useRequestFrame, useRequestOverview, type Loaded } from '../useRequestDetail.ts'
 import { ActionPageLayout } from './ActionPageLayout.tsx'
 import { ApprovalProgress } from './ApprovalProgress.tsx'
 import { ChangeLogCard } from './ChangeLogCard.tsx'
 import { ChangeRequestStatusBanner } from './ChangeRequestStatusBanner.tsx'
 import { ConfirmCommandDialog } from './ConfirmCommandDialog.tsx'
+import { ImpactChecklist } from './ImpactChecklist.tsx'
 import { NotifyCrewButton } from './NotifyCrewButton.tsx'
 import { RelatedDocumentsCard } from './RelatedDocumentsCard.tsx'
 import { RequestDocumentsCard } from './RequestDocumentsCard.tsx'
 import { RequestedChangesCard } from './RequestedChangesCard.tsx'
-import { ACTION_KINDS } from './actionPages.ts'
+import { ACTION_KINDS, pageOf } from './actionPages.ts'
 import { at, isOpen, nextStep, subEventItem, subEventParent } from './actionText.ts'
 import { apiChangeRequestService, type ChangeRequestService } from './changeRequestService.ts'
+import { CancelFooter } from './cancel/CancelFooter.tsx'
+import { CancelForm } from './cancel/CancelForm.tsx'
+import { CancellationCard } from './cancel/CancellationCard.tsx'
+import { CancellationSummaryFooter } from './cancel/CancellationSummaryFooter.tsx'
+import { ReopenDialog } from './cancel/ReopenDialog.tsx'
+import { ReopenLinks } from './cancel/ReopenLinks.tsx'
+import { ReopenSection } from './cancel/ReopenSection.tsx'
+import { cancellationImpact } from './cancel/cancellationForm.ts'
+import { useCancelRequest } from './cancel/useCancelRequest.ts'
 import { EditFooter } from './edit/EditFooter.tsx'
 import { EditRequestForm } from './edit/EditRequestForm.tsx'
 import { useEditRequest } from './edit/useEditRequest.ts'
@@ -34,14 +47,17 @@ import { RescheduleFooter } from './reschedule/RescheduleFooter.tsx'
 import { RescheduleForm } from './reschedule/RescheduleForm.tsx'
 import { crewMessage } from './reschedule/rescheduleForm.ts'
 import { useReschedule } from './reschedule/useReschedule.ts'
-import type { ChangeRequest, StepDecision } from './types.ts'
+import type { StepDecision } from './types.ts'
 import { useChangeReasons, useChangeRequest, useRejectionReasons } from './useChangeRequest.ts'
 
 /** What just happened on the page, for its banner. */
-type Done = StepDecision | EscalationDone | 'withdraw' | 'updated' | 'submitted' | 'draft' | 'crewNotified' | 'escalated' | 'escalationWithdrawn'
+type Done = StepDecision | EscalationDone | 'withdraw' | 'updated' | 'submitted' | 'draft' | 'crewNotified' | 'escalated' | 'escalationWithdrawn' | 'reopenRequested'
 
 /** The reason list each page's change request uses. */
-const REASON_SETS = { edit: 'edit', reschedule: 'reschedule', escalate: 'escalation', cancel: null } as const
+const REASON_SETS = { edit: 'edit', reschedule: 'reschedule', escalate: 'escalation', cancel: 'cancellation' } as const
+
+/** Every cancelled request ends the same way, also one cancelled at once, without a change request. */
+const CANCELLATION_APPLIED = { kind: 'Cancellation', status: 'Applied', approval: null } as const
 
 type RequestActionPageProps = {
   id: number
@@ -56,9 +72,9 @@ type RequestActionPageProps = {
 
 /**
  * `/medical-requests/{id}/edit`, `/reschedule`, `/escalate` and `/cancel` (medical-request-actions.md, Part 2). Before
- * submitting: the action's form (Part E adds Cancel's, and until then a note that the page isn't ready). After: where the
- * change stands, its approval or the escalation with the viewer's own buttons, and its files, for its author and for
- * whoever acts on it.
+ * submitting: the action's form. After: where the change stands, its approval or the escalation with the viewer's own
+ * buttons, and its files, for its author and for whoever acts on it. A cancelled request keeps its Cancel page, with its
+ * summary and its reopening.
  */
 export function RequestActionPage({
   id,
@@ -87,11 +103,17 @@ export function RequestActionPage({
   // The last escalation is finished and shown; this opens the form for a new one.
   const [escalatingAgain, setEscalatingAgain] = useState(false)
   const [withdrawing, setWithdrawing] = useState(false)
+  const [reopening, setReopening] = useState(false)
+  const cancelled = action === 'cancel' && detail?.status === 'Cancelled'
+  const loadedReopen = useChangeRequest(id, 'Reopen', cancelled, changeRequestService)
+  const reopen = cancelled && loadedReopen.state.kind === 'loaded' ? loadedReopen.state.value : null
+  const printedAt = usePrintTime()
 
   const reload = () => {
     frame.refresh()
     overview.refresh()
     loadedChange.refresh()
+    loadedReopen.refresh()
   }
   const finish = (what: Done) => {
     setDone({ what, at: Date.now() })
@@ -101,9 +123,10 @@ export function RequestActionPage({
 
   const submitted = changeRequest && isOpen(changeRequest.status) ? changeRequest : null
   // The form is open: nothing waits for approval, and the viewer may do this now.
-  const open = loadedChange.state.kind === 'loaded' && !submitted && detail !== null && detail.allowedActions.includes(action)
+  const open = loadedChange.state.kind === 'loaded' && !submitted && detail !== null && detail.allowedActions.includes(action) && pageOf(action, detail.status) !== null
   const editing = open && action === 'edit'
   const rescheduling = open && action === 'reschedule'
+  const cancelling = open && action === 'cancel'
   // A finished escalation stays readable, with its resolution, until its viewer starts a new one.
   const ended = action === 'escalate' && (changeRequest?.status === 'Resolved' || changeRequest?.status === 'Closed')
   const escalating = open && action === 'escalate' && (!ended || escalatingAgain)
@@ -124,11 +147,23 @@ export function RequestActionPage({
     onDone: finish,
     onChanged: reload,
   })
+  const cancel = useCancelRequest({
+    requestId: id,
+    version: detail?.version ?? null,
+    enabled: cancelling,
+    service: changeRequestService,
+    onDone: finish,
+    onChanged: reload,
+  })
   // Beside an open form, a finished change shows only when it has just finished here, or was rejected and may be sent again.
   const showing = done !== null && done.what !== 'draft' && done.what !== 'crewNotified'
-  const shown = !(editing || rescheduling || escalating) || showing || changeRequest?.status === 'Rejected' ? changeRequest : null
+  const shown = !(editing || rescheduling || escalating || cancelling) || showing || changeRequest?.status === 'Rejected' ? changeRequest : null
   const reasonSet = REASON_SETS[action]
-  const changeReasons = useChangeReasons(reasonSet ?? 'edit', reasonSet !== null && ((shown?.changes.length ?? 0) > 0 || Boolean(shown?.escalation)), changeRequestService)
+  const changeReasons = useChangeReasons(
+    reasonSet,
+    (shown?.changes.length ?? 0) > 0 || Boolean(shown?.escalation) || shown?.kind === 'Cancellation',
+    changeRequestService,
+  )
   const reasonNames = changeReasons.state.kind === 'loaded' ? changeReasons.state.value : []
 
   if (!detail) {
@@ -149,6 +184,9 @@ export function RequestActionPage({
     !detail.closed && detail.visibleTabs.includes('notes') && hasPermission(user.permissions, Permission.MedicalRequestsSendExternalUpdate)
   const canReschedule = detail.allowedActions.includes('reschedule')
   const canEscalate = detail.allowedActions.includes('escalate')
+  const cancellationRecord = cancelled ? sections.flatMap((section) => (section.type === 'cancellationDetails' ? [section.data] : []))[0] : undefined
+  // Once a request is cancelled, its reopening comes next, then the cancellation itself.
+  const nextChange = submitted ?? (reopen && (isOpen(reopen.status) || reopen.status === 'Applied') ? reopen : cancelled ? CANCELLATION_APPLIED : null)
   const canWithdrawEscalation = submitted?.kind === 'Escalation' && submitted.allowedActions.includes('withdraw')
 
   return (
@@ -157,7 +195,8 @@ export function RequestActionPage({
       action={action}
       from={from}
       detail={detail}
-      dirty={(editing && edit.dirty) || (rescheduling && reschedule.dirty) || (escalating && escalate.dirty)}
+      dirty={(editing && edit.dirty) || (rescheduling && reschedule.dirty) || (escalating && escalate.dirty) || (cancelling && cancel.dirty)}
+      backToList={cancelled}
       footer={
         editing ? (
           <EditFooter edit={edit} />
@@ -172,6 +211,12 @@ export function RequestActionPage({
           <div className="request-detail__footer-actions">
             <EscalateFooter escalate={escalate} />
           </div>
+        ) : cancelling ? (
+          <div className="request-detail__footer-actions">
+            <CancelFooter cancel={cancel} />
+          </div>
+        ) : cancelled || submitted?.kind === 'Cancellation' ? (
+          <CancellationSummaryFooter onReopen={detail.allowedActions.includes('reopen') ? () => setReopening(true) : undefined} />
         ) : canWithdrawEscalation ? (
           <button type="button" className="button request-detail__action--danger" onClick={() => setWithdrawing(true)}>
             <Undo2 size={16} aria-hidden="true" />
@@ -205,7 +250,7 @@ export function RequestActionPage({
           ) : overview.state.kind === 'loaded' ? null : (
             <LoadProblem loaded={overview} />
           )}
-          {submitted ? <ChangeNextAction changeRequest={submitted} /> : nextAction ? <NextActionCard nextAction={nextAction} actions={[]} onAction={() => {}} /> : null}
+          {nextChange ? <ChangeNextAction changeRequest={nextChange} /> : nextAction ? <NextActionCard nextAction={nextAction} actions={[]} onAction={() => {}} /> : null}
           {action === 'edit' && detail.visibleTabs.includes('audit-trail') ? <ChangeLogCard requestId={id} version={detail.version} /> : null}
         </>
       }
@@ -214,7 +259,13 @@ export function RequestActionPage({
         <LoadProblem loaded={loadedChange} />
       ) : (
         <>
+          {action === 'cancel' ? <p className="print-only request-detail__printed">{dt('printed', { time: formatMoment(printedAt) })}</p> : null}
           {done ? <SuccessBanner key={done.at} title={at(`done.${done.what}`)} /> : null}
+          {cancelled ? <ReopenLinks detail={detail} from={from} /> : null}
+          {cancelled && loadedReopen.state.kind === 'error' ? <LoadProblem loaded={loadedReopen} /> : null}
+          {reopen ? (
+            <ReopenSection changeRequest={reopen} service={changeRequestService} onDecided={finish} onWithdrawn={() => finish('withdraw')} onChanged={reload} />
+          ) : null}
           {shown ? (
             <ChangeRequestStatusBanner
               changeRequest={shown}
@@ -223,9 +274,16 @@ export function RequestActionPage({
               onChanged={reload}
             />
           ) : null}
-          {shown && shown.changes.length > 0 && reasonSet ? (
+          {shown && shown.changes.length > 0 ? (
             <RequestedChangesCard changeRequest={shown} reasons={reasonNames} />
           ) : null}
+          {shown?.kind === 'Cancellation' ? (
+            <CancellationCard changeRequest={shown} reasons={reasonNames} />
+          ) : cancellationRecord ? (
+            // Cancelled at once, before its approval: there is no change request.
+            <CancellationDetailsCard cancellation={cancellationRecord} />
+          ) : null}
+          {shown?.impact ? <ImpactChecklist title={at('cancel.impactTitle')} checks={cancellationImpact(shown.impact)} /> : null}
           {shown?.escalation && !escalating ? (
             <EscalationView
               detail={detail}
@@ -247,6 +305,7 @@ export function RequestActionPage({
           ) : null}
           {shown?.approval ? (
             <ApprovalProgress
+              title={shown.kind === 'Cancellation' ? at('cancel.workflow.title') : undefined}
               approval={shown.approval}
               reasons={reasons.state.kind === 'loaded' ? reasons.state.value : null}
               reasonsError={reasons.state.kind === 'error' ? reasons.state.message : null}
@@ -258,6 +317,9 @@ export function RequestActionPage({
           {shown && shown.attachments.length > 0 ? (
             // TODO(change-request-files): View, Download and upload come with their endpoints, in the first part that attaches files.
             <RelatedDocumentsCard requestId={id} files={shown.attachments} />
+          ) : null}
+          {(submitted?.kind === 'Cancellation' || cancelled) && detail.visibleTabs.includes('documents') ? (
+            <RequestDocumentsCard title={at('documents.title')} note={at('cancel.documents.note')} detail={detail} service={service} onChanged={reload} />
           ) : null}
           {editing ? (
             edit.source ? (
@@ -308,16 +370,44 @@ export function RequestActionPage({
             ) : (
               <LoadProblem loaded={escalate.loaded} />
             )
-          ) : submitted || ended ? null : detail.allowedActions.includes(action) ? (
-            // TODO(actions): Cancel's form, in Part E.
-            <InfoCallout title={at('notReady.title')}>
-              <p>{at('notReady.text')}</p>
+          ) : cancelling ? (
+            cancel.source ? (
+              <>
+                <CancelForm cancel={cancel} />
+                {detail.visibleTabs.includes('documents') ? (
+                  <RequestDocumentsCard title={at('documents.title')} note={at('cancel.documents.note')} detail={detail} service={service} onChanged={reload} />
+                ) : null}
+              </>
+            ) : (
+              <LoadProblem loaded={cancel.loaded} />
+            )
+          ) : submitted || ended || cancelled ? null : detail.allowedActions.includes(action) ? (
+            // Only Cancel, while the request waits for approval: it is immediate, in its dialog on the request page.
+            <InfoCallout title={at('cancel.immediate.title')}>
+              <p>{at('cancel.immediate.text')}</p>
+              <button type="button" className="button button--small" onClick={() => navigate(appPaths.request(id, from))}>
+                {at('cancel.immediate.open')}
+              </button>
             </InfoCallout>
           ) : changeRequest ? null : (
             <InfoCallout title={at('notAvailable.title')}>
               <p>{at('notAvailable.text')}</p>
             </InfoCallout>
           )}
+          {reopening ? (
+            <ReopenDialog
+              requestId={id}
+              requestNumber={detail.requestNumber}
+              version={detail.version}
+              service={changeRequestService}
+              onClose={() => setReopening(false)}
+              onDone={() => {
+                setReopening(false)
+                finish('reopenRequested')
+              }}
+              onChanged={reload}
+            />
+          ) : null}
           {withdrawing && changeRequest ? (
             <ConfirmCommandDialog
               texts="escalate.withdraw"
@@ -338,7 +428,7 @@ export function RequestActionPage({
 }
 
 /** The Next Action card while a change request is open. */
-function ChangeNextAction({ changeRequest }: { changeRequest: ChangeRequest }) {
+function ChangeNextAction({ changeRequest }: { changeRequest: Parameters<typeof nextStep>[0] }) {
   const next = nextStep(changeRequest)
   return (
     <ActionCard

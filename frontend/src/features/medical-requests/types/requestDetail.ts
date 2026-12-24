@@ -42,6 +42,7 @@ export type RequestAction =
   | 'upload-document'
   | 'escalate'
   | 'cancel'
+  | 'reopen'
 
 /** The header's order (section 9.2, A4; S12; M13; R10; F11). */
 export const REQUEST_ACTION_ORDER: readonly RequestAction[] = [
@@ -57,6 +58,7 @@ export const REQUEST_ACTION_ORDER: readonly RequestAction[] = [
   'upload-document',
   'escalate',
   'cancel',
+  'reopen',
 ]
 
 /** The Clinic Scheduled stage's actions, each with its dialog (section 10). */
@@ -131,11 +133,16 @@ export type RequestDetail = {
   closed?: true
   /** Completed through Finalize & Release (F10); older Completed requests don't have it. Absent otherwise. */
   finalized?: true
-  /** An Edit, Reschedule or Cancellation waiting for approval, to link to its page. Absent otherwise. */
+  /** An Edit, Reschedule, Cancellation or Reopen waiting for approval, to link to its page. Absent otherwise. */
   pendingChange?: ChangeRequestKind
   /** The level of its open escalation. Absent when none is open. */
   escalationLevel?: number
+  /** The cancelled request this one was copied from, and the copy a cancelled one was reopened as. Absent otherwise. */
+  reopenedFrom?: RequestLink
+  reopenedAs?: RequestLink
 }
+
+export type RequestLink = { id: number; number: string; canOpen: boolean }
 
 // ---- Results & Clearance (section 12) ----
 

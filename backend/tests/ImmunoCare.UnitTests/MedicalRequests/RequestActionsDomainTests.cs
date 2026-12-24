@@ -52,11 +52,12 @@ public sealed class RequestActionsDomainTests
     }
 
     [Fact]
-    public void AnApprovedRequest_CanBeCancelled_ByAnApprover()
+    public void AnApprovedRequest_IsCancelled_OnlyWithAnApproval()
     {
         var request = Approved();
 
-        request.Cancel(Cancellation(by: Approver));
+        Assert.Throws<InvalidOperationException>(() => request.Cancel(Cancellation(by: Approver)));
+        request.Cancel(Cancellation(by: Approver) with { Approved = true });
 
         Assert.Equal((MedicalRequestStage.Cancelled, Approver), (request.Stage, request.CancelledBy!.Value));
         Assert.Equal(MedicalRequestStage.Approved, request.StatusHistory.Last().FromStatus);
@@ -64,15 +65,15 @@ public sealed class RequestActionsDomainTests
 
     [Theory]
     [InlineData(MedicalRequestStage.PendingApproval, true)]
-    [InlineData(MedicalRequestStage.Approved, true)]
-    [InlineData(MedicalRequestStage.Scheduled, true)]
+    [InlineData(MedicalRequestStage.Approved, false)]
+    [InlineData(MedicalRequestStage.Scheduled, false)]
     [InlineData(MedicalRequestStage.Draft, false)]
     [InlineData(MedicalRequestStage.InProgress, false)]
     [InlineData(MedicalRequestStage.ForReview, false)]
     [InlineData(MedicalRequestStage.Completed, false)]
     [InlineData(MedicalRequestStage.Rejected, false)]
     [InlineData(MedicalRequestStage.Cancelled, false)]
-    public void OnlyARequestBeforeTheExamination_CanBeCancelled(MedicalRequestStage stage, bool cancellable)
+    public void OnlyARequestWaitingForApproval_IsCancelledAtOnce(MedicalRequestStage stage, bool cancellable)
     {
         Assert.Equal(cancellable, MedicalRequest.CanCancel(stage));
         // Every stage it allows is one the transitions allow.

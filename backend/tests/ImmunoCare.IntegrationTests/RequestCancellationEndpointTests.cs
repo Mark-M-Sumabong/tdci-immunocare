@@ -113,6 +113,9 @@ public sealed partial class ChangeRequestEndpointTests
         var applied = await Json(await ApproveCancellation(host, change.GetProperty("approvalInstanceId").GetInt32(), change.GetProperty("approvalVersion").GetUInt32()));
 
         Assert.Equal("Applied", applied.GetProperty("status").GetString());
+        var shown = await Json(await As(host, Requester).GetAsync($"/api/change-requests/{change.GetProperty("changeRequestId").GetInt32()}"));
+        Assert.Equal("2026-12-28", shown.GetProperty("payload").GetProperty("effectiveDate").GetString());
+        Assert.Equal(["pass", "warn", "warn", "pass", "pass"], shown.GetProperty("impact").EnumerateArray().Select(c => c.GetProperty("status").GetString()));
         var (cancellation, outbox) = Assert.Single(host.World.Cancellations);
         Assert.Equal((true, ClinicCoordinator, "deployment-changed"), (cancellation.Approved, cancellation.CancelledBy, cancellation.ReasonCode));
         Assert.Equal(("MedicalRequestCancelled", "InProgress"), (outbox.Type, JsonDocument.Parse(outbox.Payload).RootElement.GetProperty("fromStatus").GetString()));
@@ -136,13 +139,19 @@ public sealed partial class ChangeRequestEndpointTests
     public async Task ARejectionAtLevel2_LeavesTheRequestUntouched()
     {
         await using var host = Start();
-        var (_, instanceId, version) = await SubmitAsync(host);
+        var (changeId, instanceId, version) = await SubmitAsync(host);
+
+        // The approver sees what it affects, without the permission the preview needs.
+        var waiting = await Json(await As(host, HrManager).GetAsync($"/api/change-requests/{changeId}"));
+        Assert.Equal(5, waiting.GetProperty("impact").GetArrayLength());
         var first = await Json(await Decide(host, HrManager, instanceId, 1, "approve", new { version }));
 
         var rejected = await Json(await Decide(host, ManningManager, instanceId, 2, "reject",
             new { version = first.GetProperty("approvalVersion").GetUInt32(), reasonCode = "information-missing" }));
 
         Assert.Equal("Rejected", rejected.GetProperty("status").GetString());
+        var shown = await Json(await As(host, Requester).GetAsync($"/api/change-requests/{changeId}"));
+        Assert.False(shown.TryGetProperty("impact", out _));
         Assert.Empty(host.World.Cancellations);
         Assert.Equal(MedicalRequestStage.Scheduled, host.World.Requests.Single(r => r.Id == RequestId).Stage);
     }

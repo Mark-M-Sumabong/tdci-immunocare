@@ -23,6 +23,7 @@ namespace ImmunoCare.Application.MedicalRequests;
 /// <param name="CanRequestReschedule">Holds <c>medical-requests.request-reschedule</c> (the same, decision 7): asking for a reschedule.</param>
 /// <param name="CanEscalate">Holds <c>medical-requests.escalate</c> (the same, decision 11).</param>
 /// <param name="CanReopen">Holds <c>medical-requests.reopen</c> (the same, decision 16).</param>
+/// <param name="CanCancel">Holds <c>medical-requests.cancel</c> (the same, decision 13): asking to cancel once approved.</param>
 public sealed record RequestViewerContext(
     bool IsCreator,
     bool IsSubmitter,
@@ -44,7 +45,8 @@ public sealed record RequestViewerContext(
     bool CanEdit = false,
     bool CanRequestReschedule = false,
     bool CanEscalate = false,
-    bool CanReopen = false);
+    bool CanReopen = false,
+    bool CanCancel = false);
 
 /// <summary>What the scheduling and examination actions depend on (S12, M13).</summary>
 /// <param name="Confirmed">A Scheduled request confirmed with Confirm Schedule (S10).</param>
@@ -133,7 +135,6 @@ public static class RequestActionPolicy
         MedicalRequestStage stage, RequestViewerContext viewer, RequestSchedulingFacts? scheduling = null)
     {
         scheduling ??= RequestSchedulingFacts.None;
-        var owner = viewer.IsCreator && viewer.CanCreate;
         var actions = new List<RequestAction>(8);
 
         if (CanEdit(stage, viewer, scheduling))
@@ -188,8 +189,7 @@ public static class RequestActionPolicy
             actions.Add(RequestAction.Escalate);
         }
 
-        // C1 and C2: until the examination starts, by the creator or an approver.
-        if (MedicalRequest.CanCancel(stage) && (owner || viewer.CanApprove))
+        if (CanCancel(stage, viewer, scheduling))
         {
             actions.Add(RequestAction.Cancel);
         }
@@ -211,6 +211,16 @@ public static class RequestActionPolicy
         MedicalRequest.CanEdit(stage)
         && !scheduling.ChangePending
         && (stage == MedicalRequestStage.PendingApproval ? viewer.IsCreator && viewer.CanCreate : viewer.CanEdit);
+
+    /// <summary>
+    /// Cancel (medical-request-actions.md, Part 2, decision 13): at once while the request waits for approval, by its
+    /// creator or an approver; after that asked for and approved, by whoever holds the cancel permission, until the
+    /// results. Not while another change waits for approval.
+    /// </summary>
+    public static bool CanCancel(MedicalRequestStage stage, RequestViewerContext viewer, RequestSchedulingFacts scheduling) =>
+        MedicalRequest.CanCancel(stage)
+            ? (viewer.IsCreator && viewer.CanCreate) || viewer.CanApprove
+            : MedicalRequest.CanCancelWithApproval(stage) && viewer.CanCancel && !scheduling.ChangePending;
 
     /// <summary>Approve or reject: pending approval, an approver, and not the submitter (the four-eyes rule).</summary>
     public static bool CanDecide(MedicalRequestStage stage, RequestViewerContext viewer) =>

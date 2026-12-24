@@ -68,13 +68,15 @@ type OverviewTabProps = {
   onAction: (action: RequestAction) => void
   /** Opens Create Medical Request, for a follow-up (R12); left out where the wizard can't be opened. */
   onCreateRequest?: () => void
+  /** Opens the Cancel page, which keeps a cancelled request's summary. */
+  onOpenCancellation?: () => void
 }
 
 /**
  * The Overview tab (medical-request-detail.md, sections 3.2 and 9): the status's layout, one card per section, in
  * the API's order, everything as the API worked it out.
  */
-export function OverviewTab({ requestId, state, onRetry, service, actions, onAction, onCreateRequest }: OverviewTabProps) {
+export function OverviewTab({ requestId, state, onRetry, service, actions, onAction, onCreateRequest, onOpenCancellation }: OverviewTabProps) {
   if (state.kind === 'loading') {
     return (
       <p className="request-detail__status" role="status">
@@ -121,19 +123,20 @@ export function OverviewTab({ requestId, state, onRetry, service, actions, onAct
           actions={actions}
           onAction={onAction}
           onCreateRequest={onCreateRequest}
+          onOpenCancellation={onOpenCancellation}
         />
       ))}
     </div>
   )
 }
 
-type SectionCardProps = Pick<OverviewTabProps, 'requestId' | 'service' | 'actions' | 'onAction' | 'onCreateRequest'> & {
+type SectionCardProps = Pick<OverviewTabProps, 'requestId' | 'service' | 'actions' | 'onAction' | 'onCreateRequest' | 'onOpenCancellation'> & {
   section: OverviewSection
   documents: ReadableStageDocument[]
 }
 
 /** The section registry: each section type and its card. */
-function SectionCard({ section, documents, requestId, service, actions, onAction, onCreateRequest }: SectionCardProps) {
+function SectionCard({ section, documents, requestId, service, actions, onAction, onCreateRequest, onOpenCancellation }: SectionCardProps) {
   switch (section.type) {
     case 'creationDetails':
       return <CreationDetailsCard creation={section.data} />
@@ -174,7 +177,7 @@ function SectionCard({ section, documents, requestId, service, actions, onAction
     case 'rejectionDetails':
       return <RejectionDetailsCard rejection={section.data} />
     case 'cancellationDetails':
-      return <CancellationDetailsCard cancellation={section.data} />
+      return <CancellationDetailsCard cancellation={section.data} onOpen={onOpenCancellation} />
     case 'clinicScheduleDetails':
       return <ClinicScheduleDetailsCard schedule={section.data} />
     case 'scheduledProcedures':
@@ -459,7 +462,7 @@ function SlaTurnaroundCard({ sla }: { sla: SlaTurnaround }) {
 }
 
 /** Who cancelled the request, when, from which status and why (medical-request-actions.md, C6). */
-function CancellationDetailsCard({ cancellation }: { cancellation: CancellationDetails }) {
+export function CancellationDetailsCard({ cancellation, onOpen }: { cancellation: CancellationDetails; onOpen?: () => void }) {
   const text = (key: string) => dt(`overview.cancellation.${key}`)
   return (
     <KeyValueCard
@@ -472,6 +475,13 @@ function CancellationDetailsCard({ cancellation }: { cancellation: CancellationD
         { id: 'reason', label: text('reason'), value: cancellation.reason },
         { id: 'note', label: text('note'), value: cancellation.note },
       ]}
+      footer={
+        onOpen ? (
+          <button type="button" className="button button--small print-hidden" onClick={onOpen}>
+            {text('open')}
+          </button>
+        ) : undefined
+      }
     />
   )
 }

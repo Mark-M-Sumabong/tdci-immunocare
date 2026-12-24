@@ -42,16 +42,20 @@ const summary = (id: number, status: ChangeRequestStatus) => ({ id, status }) as
 const approval = (active: ApprovalStep) => ({ instanceId: 5, version: 1, status: 'Pending' as const, currentLevel: active.level, steps: [active] })
 
 describe('header buttons', () => {
-  it('keeps the shipped dialogs until each page ships (X-9)', () => {
-    expect(pageOf('escalate')).toBe('escalate')
-    expect(pageOf('edit')).toBe('edit')
-    expect(pageOf('reschedule')).toBe('reschedule')
-    for (const action of ['cancel', 'approve', 'finalize'] as const) {
-      expect(pageOf(action)).toBeNull()
+  it('opens a page or a dialog; Cancel by its status (X-9, decision 13)', () => {
+    for (const action of ['edit', 'reschedule', 'escalate'] as const) {
+      expect(pageOf(action, 'PendingApproval')).toBe(action)
+    }
+    for (const action of ['approve', 'finalize', 'reopen'] as const) {
+      expect(pageOf(action, 'Approved')).toBeNull()
+    }
+    expect(pageOf('cancel', 'PendingApproval')).toBeNull()
+    for (const status of ['Approved', 'Scheduled', 'InProgress'] as const) {
+      expect(pageOf('cancel', status)).toBe('cancel')
     }
     expect(ACTION_KINDS.escalate).toBe('Escalation')
     expect(pageOfKind('Cancellation')).toBe('cancel')
-    expect(pageOfKind('Reopen')).toBeNull()
+    expect(pageOfKind('Reopen')).toBe('cancel')
   })
 })
 

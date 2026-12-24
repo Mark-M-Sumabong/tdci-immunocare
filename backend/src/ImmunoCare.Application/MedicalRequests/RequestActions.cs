@@ -6,7 +6,8 @@ using ImmunoCare.Domain.Medical;
 namespace ImmunoCare.Application.MedicalRequests;
 
 // Cancel (docs/architecture/medical-request-actions.md): POST /api/medical-requests/{id}/cancel and
-// GET /api/medical-requests/{id}/cancel-reasons. Edit is a change request (Approvals/RequestEdits.cs).
+// GET /api/medical-requests/{id}/cancel-reasons, while the request waits for approval. After that a cancellation is a
+// change request too (Approvals/CancellationChangeRequests.cs), and this answers wrong-status. Edit is a change request (Approvals/RequestEdits.cs).
 
 /// <summary>POST .../{id}/cancel as the browser sends it. The idempotency key is a header.</summary>
 /// <param name="ReasonCode">A <see cref="CancelReason"/> code of the client (C3).</param>

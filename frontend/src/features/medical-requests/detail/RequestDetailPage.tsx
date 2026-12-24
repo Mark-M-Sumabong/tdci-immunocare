@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { flushSync } from 'react-dom'
 import { ArrowLeft, CircleAlert, Download, FileText, Printer } from 'lucide-react'
 import { Panel } from '../../../components/Panel.tsx'
 import { ErrorBoundary } from '../../../components/feedback/ErrorBoundary.tsx'
@@ -34,6 +33,9 @@ import { DocumentsTab } from './DocumentsTab.tsx'
 import { FinalizeDialog } from './FinalizeDialog.tsx'
 import { pageOf } from './actions/actionPages.ts'
 import { PendingChangeCallout } from './actions/PendingChangeCallout.tsx'
+import { ReopenDialog } from './actions/cancel/ReopenDialog.tsx'
+import { ReopenLinks } from './actions/cancel/ReopenLinks.tsx'
+import { at } from './actions/actionText.ts'
 import { dt } from './detailText.ts'
 import { FOOTER_PDF_BUTTONS } from './footerPdf.ts'
 import { OverviewTab } from './OverviewTab.tsx'
@@ -57,6 +59,7 @@ import { RecordResultsDialog } from './RecordResultsDialog.tsx'
 import { UpdateProgressDialog } from './UpdateProgressDialog.tsx'
 import { UploadDocumentDialog } from './UploadDocumentDialog.tsx'
 import { useDocumentsTab, useRequestDetailsTab, useRequestFrame, useRequestOverview } from './useRequestDetail.ts'
+import { usePrintTime } from './usePrintTime.ts'
 import './RequestDetailPage.css'
 
 type RequestDetailPageProps = {
@@ -144,16 +147,17 @@ export function RequestDetailPage({
   const [recording, setRecording] = useState(false)
   const [finalizing, setFinalizing] = useState(false)
   const [cancelling, setCancelling] = useState(false)
+  const [reopening, setReopening] = useState(false)
   // Upload Document opened from the Finalize dialog's checklist: the type to choose, and Finalize opens again after.
   const [uploadFor, setUploadFor] = useState<string | null>(null)
   const [done, setDone] = useState<Done | null>(null)
 
-  // Edit, Reschedule, Escalate and Cancel open their page once their part has shipped (medical-request-actions.md, X-9);
-  // every other action, and those until then, opens its dialog. Check In, Update
+  // Edit, Reschedule, Escalate and, once approved, Cancel open their page (medical-request-actions.md, X-9); every other
+  // action opens its dialog. Check In, Update
   // Progress and Record Results need the Overview's schedule, procedures or documents, so from another tab they open
   // the Overview first and the dialog once it has loaded.
   const selectAction = (action: RequestAction) => {
-    const page = pageOf(action)
+    const page = detail ? pageOf(action, detail.status) : null
     if (page) {
       navigate(appPaths.requestAction(id, page, from))
       return
@@ -184,6 +188,9 @@ export function RequestDetailPage({
       case 'cancel':
         setCancelling(true)
         break
+      case 'reopen':
+        setReopening(true)
+        break
       case 'finalize':
         // Needs the Overview's Valid Until for the summary, as Record Results needs its documents.
         if (activeTab !== 'overview') {
@@ -212,6 +219,7 @@ export function RequestDetailPage({
     setRecording(false)
     setFinalizing(false)
     setCancelling(false)
+    setReopening(false)
     setUploadFor(null)
     setDone(next)
     reload()
@@ -310,6 +318,7 @@ export function RequestDetailPage({
             </div>
           ) : null}
           <RequestSummary detail={detail} />
+          <ReopenLinks detail={detail} from={from} />
           {detail.pendingChange ? <PendingChangeCallout requestId={id} kind={detail.pendingChange} from={from} /> : null}
           {detail.escalationLevel ? <PendingChangeCallout requestId={id} kind="Escalation" level={detail.escalationLevel} from={from} /> : null}
           <RoutedTabs
@@ -330,6 +339,7 @@ export function RequestDetailPage({
                 actions={detail.allowedActions}
                 onAction={selectAction}
                 onCreateRequest={onCreateRequest}
+                onOpenCancellation={() => navigate(appPaths.requestAction(id, 'cancel', from))}
               />
             ) : activeTab === 'request-details' ? (
               <RequestDetailsTab
@@ -537,11 +547,21 @@ export function RequestDetailPage({
         <CancelDialog
           requestId={id}
           requestNumber={detail.requestNumber}
-          status={detail.status}
           version={detail.version}
           service={service}
           onClose={() => setCancelling(false)}
           onCancelled={() => finish({ kind: 'cancelled' })}
+          onChanged={reload}
+        />
+      ) : null}
+
+      {reopening && detail ? (
+        <ReopenDialog
+          requestId={id}
+          requestNumber={detail.requestNumber}
+          version={detail.version}
+          onClose={() => setReopening(false)}
+          onDone={() => finish({ kind: 'reopenRequested' })}
           onChanged={reload}
         />
       ) : null}
@@ -553,7 +573,7 @@ type SchedulingDialog = Extract<RequestAction, 'confirm-schedule' | 'upload-docu
 
 /** What the last dialog did, for the success banner. */
 type Done =
-  | { kind: 'approved' | 'rejected' | 'confirmed' | 'checkedIn' | 'progressUpdated' | 'resultsRecorded' | 'cancelled' }
+  | { kind: 'approved' | 'rejected' | 'confirmed' | 'checkedIn' | 'progressUpdated' | 'resultsRecorded' | 'cancelled' | 'reopenRequested' }
   | { kind: 'uploaded'; document: StageDocumentUploaded }
   | { kind: 'finalized'; team: string }
 
@@ -564,6 +584,8 @@ function doneText(done: Done, part: 'title' | 'message'): string {
       return dt(`decision.done.${done.kind}.${part}`)
     case 'cancelled':
       return dt(`cancelRequest.done.${part}`)
+    case 'reopenRequested':
+      return at(`reopen.done.${part}`)
     case 'uploaded':
       return dt(`scheduling.done.uploaded.${part}`, { name: done.document.fileName })
     case 'finalized':
@@ -571,18 +593,4 @@ function doneText(done: Done, part: 'title' | 'message'): string {
     default:
       return dt(`scheduling.done.${done.kind}.${part}`)
   }
-}
-
-/**
- * When the page was printed, for the printed copy's note: updated just before the browser lays out the page for
- * printing (flushSync, so the new time is rendered before the print snapshot).
- */
-function usePrintTime(): string {
-  const [printedAt, setPrintedAt] = useState(() => new Date().toISOString())
-  useEffect(() => {
-    const update = () => flushSync(() => setPrintedAt(new Date().toISOString()))
-    window.addEventListener('beforeprint', update)
-    return () => window.removeEventListener('beforeprint', update)
-  }, [])
-  return printedAt
 }

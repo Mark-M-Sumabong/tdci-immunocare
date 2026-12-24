@@ -44,6 +44,7 @@ export const requestDetailEn = {
     'upload-document': 'Upload Document',
     escalate: 'Escalate',
     cancel: 'Cancel Request',
+    reopen: 'Reopen Request',
   },
   summary: {
     label: 'Request summary',
@@ -430,6 +431,7 @@ export const requestDetailEn = {
       cancelledFrom: 'Cancelled From',
       reason: 'Reason',
       note: 'Note',
+      open: 'View Cancellation Summary',
     },
     anApprover: 'an authorized approver',
   },
@@ -527,8 +529,6 @@ export const requestDetailEn = {
     note: 'Note',
     noteRequired: 'Say why the request is cancelled.',
     warning: 'Don’t include medical details in the note. Everyone who can open this request sees it.',
-    scheduledTitle: 'The clinic has confirmed this appointment',
-    scheduledMessage: 'Tell the clinic that the appointment is cancelled. ImmunoCare can’t notify the clinic yet.',
     keep: 'Keep request',
     submit: 'Cancel request',
     busy: 'Cancelling…',
@@ -542,7 +542,7 @@ export const requestDetailEn = {
       forbidden: 'Only the person who raised this request or an approver can cancel it.',
       notFound: 'This request is no longer available.',
       closed: 'This request is already closed. The page now shows its latest state.',
-      started: 'The examination has started, so this request can no longer be cancelled. The page now shows its latest state.',
+      approved: 'This request is no longer waiting for approval, so cancelling it has to be approved. The page now shows its latest state; choose Cancel Request again.',
       changed: 'This request was changed by someone else. The page now shows its latest state; check it before cancelling.',
     },
     done: {

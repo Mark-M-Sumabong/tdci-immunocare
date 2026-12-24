@@ -123,18 +123,6 @@ public sealed class RequestActionsTests(TestDatabase database) : IAsyncLifetime
         return created.Saved.Id;
     }
 
-    private async Task ApproveAsync(int id)
-    {
-        await database.VerifyDocumentsAsync(id, medicalOfficerId);
-        await using var scope = Demo(medicalOfficerId);
-        var provider = scope.ServiceProvider;
-        var decided = await new RequestDecisionService(
-                provider.GetRequiredService<IRequestDecisionStore>(), provider.GetRequiredService<ICurrentUser>(),
-                new Granted(Permissions.MedicalRequestsApprove), TimeProvider.System)
-            .ApproveAsync(id, new ApproveInput(await VersionAsync(id), null), NewKey(), CancellationToken.None);
-        Assert.Equal(DecideOutcome.Decided, decided.Outcome);
-    }
-
     private async Task<uint> VersionAsync(int id) =>
         (uint)await database.ScalarAsync<long>($"""SELECT xmin::text::bigint FROM "MedicalRequests" WHERE "Id" = {id}""");
 
@@ -164,7 +152,6 @@ public sealed class RequestActionsTests(TestDatabase database) : IAsyncLifetime
     {
         var day = Friday(1);
         var id = await SubmittedRequestAsync(day);
-        await ApproveAsync(id);
         Assert.Equal(1, await BookingsAsync(day));
         var key = NewKey();
 
@@ -175,7 +162,7 @@ public sealed class RequestActionsTests(TestDatabase database) : IAsyncLifetime
         Assert.Equal($"Cancelled other {database.DemoUserId}", await database.ScalarAsync<string>($"""
             SELECT "Stage" || ' ' || "CancelReasonCode" || ' ' || "CancelledBy" FROM "MedicalRequests" WHERE "Id" = {id} AND "CancelledAt" IS NOT NULL
             """));
-        Assert.Equal($"Approved>Cancelled Crew member resigned before joining. {key}", await database.ScalarAsync<string>($"""
+        Assert.Equal($"PendingApproval>Cancelled Crew member resigned before joining. {key}", await database.ScalarAsync<string>($"""
             SELECT "FromStatus" || '>' || "ToStatus" || ' ' || "Note" || ' ' || "IdempotencyKey"::text
             FROM "MedicalRequestStatusHistory" WHERE "MedicalRequestId" = {id} AND "ToStatus" = 'Cancelled'
             """));

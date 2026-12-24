@@ -56,6 +56,7 @@ public sealed record ChangeRequestFileView(int AttachmentId, string FileName, st
 /// <c>resolve</c> and <c>escalate-further</c>.
 /// </param>
 /// <param name="Escalation">Only for a submitted escalation.</param>
+/// <param name="Impact">Only for a cancellation that waits or was applied: its impact analysis, for its approvers.</param>
 public sealed record ChangeRequestView(
     int Id,
     int RequestId,
@@ -77,7 +78,8 @@ public sealed record ChangeRequestView(
     ApprovalProgressView? Approval,
     IReadOnlyList<ChangeRequestFileView> Attachments,
     IReadOnlyList<string> AllowedActions,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] EscalationView? Escalation = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] EscalationView? Escalation = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ImpactCheckView>? Impact = null);
 
 public sealed record ChangeReasonView(string Code, string Name, bool RequiresNote);
 
@@ -282,6 +284,7 @@ public sealed class ChangeRequestQueryService(
             allowed.Add(ChangeRequestActions.Withdraw);
         }
 
+        var handler = handlers.FirstOrDefault(h => h.Kind == changeRequest.Kind);
         return new ChangeRequestView(
             changeRequest.Id,
             changeRequest.MedicalRequestId,
@@ -290,7 +293,7 @@ public sealed class ChangeRequestQueryService(
             changeRequest.PayloadVersion,
             Parse(changeRequest.Payload)!.Value,
             Parse(changeRequest.Before),
-            handlers.FirstOrDefault(h => h.Kind == changeRequest.Kind) is { } handler ? await handler.DescribeAsync(changeRequest, cancellationToken) : [],
+            handler is null ? [] : await handler.DescribeAsync(changeRequest, cancellationToken),
             changeRequest.ReasonCode,
             changeRequest.ReasonText,
             changeRequest.CreatedAt,
@@ -303,7 +306,8 @@ public sealed class ChangeRequestQueryService(
             approval,
             await store.AttachmentsAsync(changeRequest.Id, cancellationToken),
             allowed,
-            escalation);
+            escalation,
+            handler is null ? null : await handler.ImpactAsync(changeRequest, cancellationToken));
     }
 
     /// <summary>The escalation's own part, adding to <paramref name="allowed"/> what its recipient may do.</summary>

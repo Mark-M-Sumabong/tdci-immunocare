@@ -9,6 +9,8 @@ import type { ChangeRequestService } from './changeRequestService.ts'
 import type { ApprovalProgressData, ApprovalStep, ChangeReason, StepDecision } from './types.ts'
 
 type ApprovalProgressProps = {
+  /** The page's own title for it; "Approval Progress" by default. */
+  title?: string
   approval: ApprovalProgressData
   /** The rejection reasons: names for a rejected step, choices for Reject. Null while loading or when they failed. */
   reasons: readonly ChangeReason[] | null
@@ -55,11 +57,11 @@ const columns = (reasons: readonly ChangeReason[] | null): DataColumn<ApprovalSt
  * viewer's own step gets its buttons: Approve and Reject, or Acknowledge and Reject for the clinic's confirmation. The
  * server says whose step it is (`canDecide`) and checks it again.
  */
-export function ApprovalProgress({ approval, reasons, reasonsError, service, onDecided, onChanged }: ApprovalProgressProps) {
+export function ApprovalProgress({ title = at('approval.title'), approval, reasons, reasonsError, service, onDecided, onChanged }: ApprovalProgressProps) {
   const [deciding, setDeciding] = useState<{ decision: StepDecision; step: ApprovalStep } | null>(null)
   const mine = approval.steps.find((step) => step.canDecide)
   return (
-    <Panel title={at('approval.title')} icon={<ListChecks size={18} aria-hidden="true" />}>
+    <Panel title={title} icon={<ListChecks size={18} aria-hidden="true" />}>
       <DataTable rows={approval.steps} columns={columns(reasons)} rowKey={(step) => step.level} caption={at('approval.caption')} />
       {mine ? (
         <div className="approval-progress__decide print-hidden" role="group" aria-label={at('approval.actions')}>

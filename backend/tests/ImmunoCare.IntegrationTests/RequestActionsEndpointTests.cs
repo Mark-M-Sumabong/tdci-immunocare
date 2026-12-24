@@ -166,7 +166,7 @@ public sealed class RequestActionsEndpointTests(ApiFactory factory) : IClassFixt
     }
 
     [Fact]
-    public async Task AStaleVersion_AReusedKey_AndAStartedExamination_Are409()
+    public async Task AStaleVersion_AReusedKey_AndAnApprovedRequest_Are409()
     {
         await using var host = Host();
         var client = AsCreator(host);
@@ -175,12 +175,12 @@ public sealed class RequestActionsEndpointTests(ApiFactory factory) : IClassFixt
         var key = NewKey();
         world.UseKey(key, KeyUse.EditDetails);
         var reused = await Body(await client.SendAsync(Cancel(new { version = Version, reasonCode = "duplicate-request" }, key)), HttpStatusCode.Conflict);
-        world.SetStage(MedicalRequestStage.InProgress);
-        var started = await Body(await client.SendAsync(Cancel(new { version = Version, reasonCode = "duplicate-request" }, NewKey())), HttpStatusCode.Conflict);
+        world.SetStage(MedicalRequestStage.Approved);
+        var approved = await Body(await client.SendAsync(Cancel(new { version = Version, reasonCode = "duplicate-request" }, NewKey())), HttpStatusCode.Conflict);
 
         Assert.Equal(ActionCodes.StaleVersion, stale.GetProperty("code").GetString());
         Assert.Equal(ActionCodes.IdempotencyKeyReused, reused.GetProperty("code").GetString());
-        Assert.Equal((ActionCodes.WrongStatus, "InProgress"), (started.GetProperty("code").GetString(), started.GetProperty("status").GetString()));
+        Assert.Equal((ActionCodes.WrongStatus, "Approved"), (approved.GetProperty("code").GetString(), approved.GetProperty("status").GetString()));
         Assert.Empty(Log(host).Entries);
     }
 
