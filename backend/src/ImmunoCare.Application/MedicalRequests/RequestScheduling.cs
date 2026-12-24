@@ -174,6 +174,9 @@ public enum KeyUse
     /// <summary>A document review: verify, reject, replace or set applicability (document verification, D3 to D5).</summary>
     DocumentReview,
 
+    /// <summary>A change request created or submitted, or a decision on one of its steps (medical-request-actions.md, decision 3).</summary>
+    ChangeRequest,
+
     /// <summary>Another transition (an approval, say).</summary>
     Other,
 }

@@ -15,6 +15,7 @@ export const AUDIT_CATEGORIES = [
   'Documents',
   'Cost',
   'Communication',
+  'Actions',
   'Access',
   'System',
 ] as const

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appPaths, readRoute } from './appRoute.ts'
+import { appPaths, readRoute, REQUEST_ACTION_PAGES } from './appRoute.ts'
 
 describe('readRoute', () => {
   it('reads each page that has its own address', () => {
@@ -8,6 +8,14 @@ describe('readRoute', () => {
     expect(readRoute('/medical-requests/42/sla', '')).toEqual({ kind: 'request', id: 42, tab: 'sla', from: null })
     expect(readRoute('/medical-requests/mine', '')).toEqual({ kind: 'my-requests' })
     expect(readRoute('/medical-requests/approvals', '')).toEqual({ kind: 'approvals' })
+  })
+
+  it('reads the four action pages, never as a tab', () => {
+    for (const action of REQUEST_ACTION_PAGES) {
+      expect(readRoute(`/medical-requests/42/${action}`, '')).toEqual({ kind: 'request-action', id: 42, action, from: null })
+      expect(readRoute(`/medical-requests/42/${action}/`, '?from=approvals')).toEqual({ kind: 'request-action', id: 42, action, from: 'approvals' })
+    }
+    expect(readRoute('/medical-requests/42/editing', '')).toMatchObject({ kind: 'request', tab: 'editing' })
   })
 
   it('accepts a trailing slash', () => {
@@ -35,6 +43,8 @@ describe('readRoute', () => {
 describe('appPaths', () => {
   it('builds addresses that read back as the same route', () => {
     expect(readRoute(appPaths.submitted(7), '')).toEqual({ kind: 'submitted', id: 7 })
+    expect(readRoute(appPaths.requestAction(7, 'cancel'), '')).toMatchObject({ kind: 'request-action', id: 7, action: 'cancel' })
+    expect(appPaths.requestAction(7, 'edit', 'approvals')).toBe('/medical-requests/7/edit?from=approvals')
     expect(readRoute(appPaths.myRequests, '')).toEqual({ kind: 'my-requests' })
     expect(readRoute(appPaths.approvals, '')).toEqual({ kind: 'approvals' })
 

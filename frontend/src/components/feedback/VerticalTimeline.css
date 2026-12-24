@@ -64,6 +64,18 @@
   color: #fff;
 }
 
+/* A sub-item: a small dot on the line, in its state's colour. */
+.vertical-timeline__item--sub .vertical-timeline__marker {
+  width: 12px;
+  height: 12px;
+  margin: 6px 6px 0;
+  box-shadow: none;
+}
+
+.vertical-timeline__item--sub:not(:last-child)::before {
+  top: 20px;
+}
+
 .vertical-timeline__content {
   display: flex;
   flex-direction: column;

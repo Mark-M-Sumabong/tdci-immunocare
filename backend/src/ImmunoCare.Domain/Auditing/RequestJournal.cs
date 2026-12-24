@@ -13,6 +13,9 @@ public enum RequestEventCategory
     Documents,
     Cost,
     Communication,
+
+    /// <summary>Change requests and escalations (medical-request-actions.md, Part 2).</summary>
+    Actions,
     Access,
     System,
 }

@@ -48,6 +48,12 @@ public enum NotificationKind
     Mention,
     ApproverNotified,
     Broadcast,
+
+    /// <summary>A change request's step is waiting for this user (medical-request-actions.md, Part 2).</summary>
+    ApprovalRequested,
+
+    /// <summary>This user's change request was applied or rejected.</summary>
+    ApprovalDecided,
 }
 
 /// <summary>A conversation about one request (table <c>CommunicationThreads</c>).</summary>
@@ -356,6 +362,9 @@ public sealed class InAppNotification : AuditableEntity, IClientOwned
     public int? ThreadId { get; set; }
 
     public int? MessageId { get; set; }
+
+    /// <summary>For the approval kinds: the change request it is about.</summary>
+    public int? ChangeRequestId { get; set; }
 
     public DateTimeOffset? ReadAt { get; set; }
 }

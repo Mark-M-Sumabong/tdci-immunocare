@@ -19,10 +19,16 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
     public async Task<RequestDetailData?> FindAsync(int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken)
     {
         // Decision 8: a draft only for its creator; a submitted request for its creator, or anyone who can approve.
+        // Request actions X-7: also anyone named on a step of one of its approvals (read access only).
+        var roleCodes = (await Approvals.ChangeRequestVisibility.RoleCodesAsync(db, viewerUserId, cancellationToken)).ToArray();
         var row = await (
                 from r in db.MedicalRequests.AsNoTracking()
                 where r.Id == requestId
-                      && (r.CreatedBy == viewerUserId || (viewerCanApprove && r.Stage != MedicalRequestStage.Draft))
+                      && (r.CreatedBy == viewerUserId
+                          || (r.Stage != MedicalRequestStage.Draft
+                              && (viewerCanApprove
+                                  || db.ApprovalInstances.Any(i => i.MedicalRequestId == r.Id
+                                      && (i.ApproverUserIds.Contains(viewerUserId) || i.ApproverRoleCodes.Any(c => roleCodes.Contains(c)))))))
                 join p in db.MedicalRequestPurposes on r.PurposeId equals p.Id
                 join u in db.RequestingUnits on r.RequestingUnitId equals u.Id
                 select new

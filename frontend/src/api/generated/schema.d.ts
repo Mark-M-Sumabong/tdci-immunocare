@@ -476,6 +476,802 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/medical-requests/{id}/change-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    kind?: string;
+                    status?: string;
+                };
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ChangeRequestListView"];
+                        "application/json": components["schemas"]["ChangeRequestListView"];
+                        "text/json": components["schemas"]["ChangeRequestListView"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["CreateChangeRequestInput"];
+                    "text/json": null | components["schemas"]["CreateChangeRequestInput"];
+                    "application/*+json": null | components["schemas"]["CreateChangeRequestInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ChangeRequestChange"];
+                        "application/json": components["schemas"]["ChangeRequestChange"];
+                        "text/json": components["schemas"]["ChangeRequestChange"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/change-requests/{changeRequestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    changeRequestId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ChangeRequestView"];
+                        "application/json": components["schemas"]["ChangeRequestView"];
+                        "text/json": components["schemas"]["ChangeRequestView"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    changeRequestId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["UpdateChangeRequestInput"];
+                    "text/json": null | components["schemas"]["UpdateChangeRequestInput"];
+                    "application/*+json": null | components["schemas"]["UpdateChangeRequestInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ChangeRequestChange"];
+                        "application/json": components["schemas"]["ChangeRequestChange"];
+                        "text/json": components["schemas"]["ChangeRequestChange"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/change-requests/{changeRequestId}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    changeRequestId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["SubmitChangeRequestInput"];
+                    "text/json": null | components["schemas"]["SubmitChangeRequestInput"];
+                    "application/*+json": null | components["schemas"]["SubmitChangeRequestInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ChangeRequestChange"];
+                        "application/json": components["schemas"]["ChangeRequestChange"];
+                        "text/json": components["schemas"]["ChangeRequestChange"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/change-requests/{changeRequestId}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    changeRequestId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["WithdrawChangeRequestInput"];
+                    "text/json": null | components["schemas"]["WithdrawChangeRequestInput"];
+                    "application/*+json": null | components["schemas"]["WithdrawChangeRequestInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ChangeRequestChange"];
+                        "application/json": components["schemas"]["ChangeRequestChange"];
+                        "text/json": components["schemas"]["ChangeRequestChange"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/change-reasons/{set}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    set: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ChangeReasonsView"];
+                        "application/json": components["schemas"]["ChangeReasonsView"];
+                        "text/json": components["schemas"]["ChangeReasonsView"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/approvals/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    status?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApprovalQueuePage"];
+                        "application/json": components["schemas"]["ApprovalQueuePage"];
+                        "text/json": components["schemas"]["ApprovalQueuePage"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/approvals/{instanceId}/steps/{level}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    instanceId: number;
+                    level: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["ApproveStepInput"];
+                    "text/json": null | components["schemas"]["ApproveStepInput"];
+                    "application/*+json": null | components["schemas"]["ApproveStepInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ChangeRequestChange"];
+                        "application/json": components["schemas"]["ChangeRequestChange"];
+                        "text/json": components["schemas"]["ChangeRequestChange"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/approvals/{instanceId}/steps/{level}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    instanceId: number;
+                    level: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["RejectStepInput"];
+                    "text/json": null | components["schemas"]["RejectStepInput"];
+                    "application/*+json": null | components["schemas"]["RejectStepInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ChangeRequestChange"];
+                        "application/json": components["schemas"]["ChangeRequestChange"];
+                        "text/json": components["schemas"]["ChangeRequestChange"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/approvals/{instanceId}/steps/{level}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    instanceId: number;
+                    level: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["AcknowledgeStepInput"];
+                    "text/json": null | components["schemas"]["AcknowledgeStepInput"];
+                    "application/*+json": null | components["schemas"]["AcknowledgeStepInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ChangeRequestChange"];
+                        "application/json": components["schemas"]["ChangeRequestChange"];
+                        "text/json": components["schemas"]["ChangeRequestChange"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/medical-requests/{id}/confirm-schedule": {
         parameters: {
             query?: never;
@@ -6741,6 +7537,14 @@ export interface components {
             /** Format: date */
             recordedFrom: null | string;
         };
+        AcknowledgeStepInput: {
+            /** Format: uint32 */
+            version: null | number;
+            source: null | string;
+            /** Format: int32 */
+            contactId: null | number;
+            note: null | string;
+        };
         ActiveCaseItem: {
             id: string;
             crew: components["schemas"]["CrewName"];
@@ -6768,7 +7572,95 @@ export interface components {
             startTime: string;
             timeZoneId: string;
         };
+        ApprovalDecidedItem: {
+            /** Format: int32 */
+            instanceId: number;
+            /** Format: int32 */
+            level: number;
+            decision: components["schemas"]["ApprovalDecisionKind"];
+            /** Format: int32 */
+            changeRequestId: number;
+            kind: components["schemas"]["ChangeRequestKind"];
+            /** Format: int32 */
+            requestId: number;
+            requestNumber: string;
+            /** Format: date-time */
+            decidedAt: string;
+        };
+        /** @enum {unknown} */
+        ApprovalDecisionKind: "Approved" | "Rejected" | "Acknowledged" | "Commented";
+        /** @enum {unknown} */
+        ApprovalInstanceStatus: "Pending" | "Approved" | "Rejected" | "Withdrawn";
+        ApprovalProgressView: {
+            /** Format: int32 */
+            instanceId: number;
+            /** Format: uint32 */
+            version: number;
+            status: components["schemas"]["ApprovalInstanceStatus"];
+            /** Format: int32 */
+            currentLevel: number;
+            steps: components["schemas"]["ApprovalStepView"][];
+        };
+        ApprovalQueueItem: {
+            /** Format: int32 */
+            instanceId: number;
+            /** Format: uint32 */
+            instanceVersion: number;
+            /** Format: int32 */
+            level: number;
+            stepKind: components["schemas"]["ApprovalStepKind"];
+            /** Format: int32 */
+            changeRequestId: number;
+            kind: components["schemas"]["ChangeRequestKind"];
+            /** Format: int32 */
+            requestId: number;
+            requestNumber: string;
+            crewName: string;
+            reasonCode: null | string;
+            /** Format: int32 */
+            submittedBy: null | number;
+            submittedByName: null | string;
+            /** Format: date-time */
+            submittedAt: null | string;
+            /** Format: date-time */
+            dueAt: string;
+            overdue: boolean;
+        };
+        ApprovalQueuePage: {
+            pending: components["schemas"]["ApprovalQueueItem"][];
+            decided: components["schemas"]["ApprovalDecidedItem"][];
+        };
+        /** @enum {unknown} */
+        ApprovalStepKind: "Approve" | "Acknowledge";
+        /** @enum {unknown} */
+        ApprovalStepStatus: "Waiting" | "Pending" | "Approved" | "Rejected" | "Acknowledged" | "Skipped";
+        ApprovalStepView: {
+            /** Format: int32 */
+            level: number;
+            kind: components["schemas"]["ApprovalStepKind"];
+            approverKind: components["schemas"]["ApproverKind"];
+            roleCode: null | string;
+            approverLabel: string;
+            status: components["schemas"]["ApprovalStepStatus"];
+            overdue: boolean;
+            /** Format: date-time */
+            activatedAt: null | string;
+            /** Format: date-time */
+            dueAt: null | string;
+            /** Format: date-time */
+            decidedAt: null | string;
+            decidedByName: null | string;
+            reasonCode: null | string;
+            canDecide: boolean;
+        };
         ApproveInput: {
+            /** Format: uint32 */
+            version: null | number;
+            note: null | string;
+        };
+        /** @enum {unknown} */
+        ApproverKind: "Role" | "User" | "RequesterManager";
+        ApproveStepInput: {
             /** Format: uint32 */
             version: null | number;
             note: null | string;
@@ -6873,6 +7765,88 @@ export interface components {
             entityId: number;
             changes: components["schemas"]["JsonElement"];
             traceId: null | string;
+        };
+        ChangeReasonsView: {
+            items: components["schemas"]["ChangeReasonView"][];
+        };
+        ChangeReasonView: {
+            code: string;
+            name: string;
+            requiresNote: boolean;
+        };
+        ChangeRequestChange: {
+            /** Format: int32 */
+            changeRequestId: number;
+            status: components["schemas"]["ChangeRequestStatus"];
+            /** Format: uint32 */
+            version: number;
+            /** Format: int32 */
+            approvalInstanceId: null | number;
+            /** Format: uint32 */
+            approvalVersion: null | number;
+        };
+        ChangeRequestFileView: {
+            /** Format: int32 */
+            attachmentId: number;
+            fileName: string;
+            contentType: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            /** Format: date-time */
+            uploadedAt: string;
+        };
+        /** @enum {unknown} */
+        ChangeRequestKind: "Edit" | "Reschedule" | "Escalation" | "Cancellation" | "Reopen";
+        ChangeRequestListView: {
+            items: components["schemas"]["ChangeRequestSummaryView"][];
+        };
+        /** @enum {unknown} */
+        ChangeRequestStatus: "Draft" | "PendingApproval" | "Applied" | "Rejected" | "Withdrawn" | "Open" | "InReview" | "Resolved" | "Closed";
+        ChangeRequestSummaryView: {
+            /** Format: int32 */
+            id: number;
+            kind: components["schemas"]["ChangeRequestKind"];
+            status: components["schemas"]["ChangeRequestStatus"];
+            reasonCode: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            submittedAt: null | string;
+            submittedByName: null | string;
+            /** Format: date-time */
+            finishedAt: null | string;
+            /** Format: int32 */
+            currentLevel: null | number;
+            /** Format: uint32 */
+            version: number;
+        };
+        ChangeRequestView: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            requestId: number;
+            kind: components["schemas"]["ChangeRequestKind"];
+            status: components["schemas"]["ChangeRequestStatus"];
+            /** Format: int32 */
+            payloadVersion: number;
+            payload: components["schemas"]["JsonElement"];
+            before: null | components["schemas"]["JsonElement"];
+            reasonCode: null | string;
+            reasonText: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            createdByName: null | string;
+            /** Format: date-time */
+            submittedAt: null | string;
+            submittedByName: null | string;
+            /** Format: date-time */
+            finishedAt: null | string;
+            finishedByName: null | string;
+            /** Format: uint32 */
+            version: number;
+            approval: null | components["schemas"]["ApprovalProgressView"];
+            attachments: components["schemas"]["ChangeRequestFileView"][];
+            allowedActions: string[];
         };
         CheckInInput: {
             /** Format: uint32 */
@@ -7153,6 +8127,15 @@ export interface components {
             type: components["schemas"]["CoverageType"];
             /** Format: int32 */
             companySharePercent: null | number;
+        };
+        CreateChangeRequestInput: {
+            kind: null | string;
+            payload: null | components["schemas"]["JsonElement"];
+            reasonCode: null | string;
+            reasonText: null | string;
+            submit: boolean;
+            /** Format: uint32 */
+            requestVersion: null | number;
         };
         CreateThreadInput: {
             subject: null | string;
@@ -7948,6 +8931,7 @@ export interface components {
                     };
                     text?: null | string;
                 };
+                parentKey?: null | string;
             }[];
         };
         ProcessTrackingSection: {
@@ -8029,6 +9013,12 @@ export interface components {
             code: string;
             name: string;
             requiresText: boolean;
+        };
+        RejectStepInput: {
+            /** Format: uint32 */
+            version: null | number;
+            reasonCode: null | string;
+            note: null | string;
         };
         RelatedPerformanceSection: {
             clinic: null | {
@@ -8634,6 +9624,12 @@ export interface components {
             /** Format: int32 */
             totalDocuments: number;
         };
+        SubmitChangeRequestInput: {
+            /** Format: uint32 */
+            version: null | number;
+            /** Format: uint32 */
+            requestVersion: null | number;
+        };
         SubmitInput: {
             /** Format: uint32 */
             version: null | number;
@@ -8697,6 +9693,13 @@ export interface components {
             previousAverageDays: null | number;
             /** Format: int32 */
             windowDays: number;
+        };
+        UpdateChangeRequestInput: {
+            /** Format: uint32 */
+            version: null | number;
+            payload: null | components["schemas"]["JsonElement"];
+            reasonCode: null | string;
+            reasonText: null | string;
         };
         UpdateNoteItemInput: {
             /** Format: uint32 */
@@ -8784,6 +9787,10 @@ export interface components {
         WaiveReasonView: {
             code: string;
             name: string;
+        };
+        WithdrawChangeRequestInput: {
+            /** Format: uint32 */
+            version: null | number;
         };
         WorkflowProgressSection: {
             /** Format: int32 */

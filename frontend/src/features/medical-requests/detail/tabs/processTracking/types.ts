@@ -38,10 +38,16 @@ export type WorkflowProgressData = {
   steps: WorkflowProgressStep[]
 }
 
-/** One row of Process Tracking Details. `kind` is `step`; sub-events (reschedules, escalations) come later (D6). */
-export type ProcessTrackingRow = {
-  kind: 'step'
-  key: MilestoneKey
+/**
+ * One row of Process Tracking Details: a step, or a change request or escalation under the step it was submitted in
+ * (D6; medical-request-actions.md, X-8). A sub-event's `name` is a text key (`subEvents.{kind}`), a step's is its name.
+ */
+export type ProcessTrackingRow = (
+  | { kind: 'step'; key: MilestoneKey; parentKey?: undefined }
+  /** `parentKey` is left out after the last step. */
+  | { kind: 'subEvent'; key: string; parentKey?: string }
+) & {
+  /** 0 for a sub-event. */
   number: number
   name: string
   status: ProcessStepStatus

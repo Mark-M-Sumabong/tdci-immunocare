@@ -160,6 +160,12 @@ public static class DocumentStage
     /// </summary>
     public const string Communication = "communication";
 
+    /// <summary>
+    /// Files attached to a change request (medical-request-actions.md, decision 3). Like <see cref="Communication"/>, they
+    /// belong to it and no document list shows them.
+    /// </summary>
+    public const string ChangeRequest = "change-request";
+
     /// <summary>Every value the <c>Stage</c> column may hold.</summary>
-    public static readonly IReadOnlyList<string> Stored = [.. All, Communication];
+    public static readonly IReadOnlyList<string> Stored = [.. All, Communication, ChangeRequest];
 }

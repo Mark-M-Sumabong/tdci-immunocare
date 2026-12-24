@@ -15,6 +15,8 @@ export type VerticalTimelineItem = {
   description?: string
   /** When it happened, already formatted (e.g. "7 Dec 2026, 9:30 AM"); shown for any state that has one. */
   time?: ReactNode
+  /** Something that happened during the milestone before it: indented, with a small dot, and not numbered. */
+  sub?: boolean
 }
 
 type VerticalTimelineProps = {
@@ -33,6 +35,8 @@ type VerticalTimelineProps = {
  * depends on colour or shape alone.
  */
 export function VerticalTimeline({ items, stateText, label, labelledBy, className }: VerticalTimelineProps) {
+  // Milestones keep their own numbers when sub-items sit between them.
+  const number = (index: number) => items.slice(0, index + 1).filter((item) => !item.sub).length
   return (
     <ol
       className={`vertical-timeline${className ? ` ${className}` : ''}`}
@@ -42,16 +46,16 @@ export function VerticalTimeline({ items, stateText, label, labelledBy, classNam
       {items.map((item, index) => (
         <li
           key={item.id}
-          className={`vertical-timeline__item vertical-timeline__item--${item.state}`}
-          aria-current={item.state === 'current' || item.state === 'stopped' ? 'step' : undefined}
+          className={`vertical-timeline__item vertical-timeline__item--${item.state}${item.sub ? ' vertical-timeline__item--sub' : ''}`}
+          aria-current={!item.sub && (item.state === 'current' || item.state === 'stopped') ? 'step' : undefined}
         >
           <span className="vertical-timeline__marker" aria-hidden="true">
-            {item.state === 'completed' ? (
+            {item.sub ? null : item.state === 'completed' ? (
               <Check size={12} strokeWidth={3} />
             ) : item.state === 'stopped' ? (
               <X size={12} strokeWidth={3} />
             ) : (
-              index + 1
+              number(index)
             )}
           </span>
           <span className="vertical-timeline__content">

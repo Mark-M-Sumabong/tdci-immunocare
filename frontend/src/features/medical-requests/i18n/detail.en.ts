@@ -42,10 +42,6 @@ export const requestDetailEn = {
     'upload-document': 'Upload Document',
     escalate: 'Escalate',
     cancel: 'Cancel Request',
-    // TODO(actions): replaced by the real flows.
-    comingSoonTitle: '{{action}}: coming soon',
-    comingSoon: 'This action is not available yet. It will be added together with the approval workflow.',
-    close: 'Close',
   },
   summary: {
     label: 'Request summary',

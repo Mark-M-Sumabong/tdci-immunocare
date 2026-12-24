@@ -1,0 +1,101 @@
+/* The action pages: Edit, Reschedule, Escalate and Cancel (medical-request-actions.md, Part 2). */
+.action-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  margin-top: 14px;
+}
+
+.action-page--with-rail {
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+}
+
+.action-page__main,
+.action-page__rail {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.action-page__main > *,
+.action-page__rail > * {
+  margin: 0;
+  min-width: 0;
+}
+
+.action-page__muted {
+  margin: 0;
+  color: var(--muted);
+}
+
+.related-documents__add {
+  margin-top: 12px;
+}
+
+.approval-progress__approver {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.approval-progress__detail {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.approval-progress__decide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.approval-progress__decide p {
+  flex: 1 1 200px;
+  margin: 0;
+  font-weight: 600;
+}
+
+.impact-checklist {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.impact-checklist__summary {
+  margin: 0 0 10px;
+  font-weight: 600;
+}
+
+.impact-checklist__item {
+  display: flex;
+  gap: 8px;
+}
+
+.impact-checklist__item > svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.impact-checklist__item--pass > svg {
+  color: var(--green-600);
+}
+
+.impact-checklist__item--warn > svg {
+  color: #92400e;
+}
+
+.impact-checklist__item--fail > svg {
+  color: var(--red-600);
+}
+
+@media (max-width: 1100px) {
+  .action-page--with-rail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

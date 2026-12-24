@@ -1,5 +1,6 @@
 using System.Reflection;
 using ImmunoCare.Application.Abstractions;
+using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Auditing;
 using ImmunoCare.Domain.Clients;
 using ImmunoCare.Domain.Clinics;
@@ -212,6 +213,20 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
     public DbSet<CommunicationRead> CommunicationReads => Set<CommunicationRead>();
 
     public DbSet<InAppNotification> InAppNotifications => Set<InAppNotification>();
+
+    public DbSet<ApprovalPolicy> ApprovalPolicies => Set<ApprovalPolicy>();
+
+    public DbSet<ApprovalPolicyStep> ApprovalPolicySteps => Set<ApprovalPolicyStep>();
+
+    public DbSet<ApprovalInstance> ApprovalInstances => Set<ApprovalInstance>();
+
+    public DbSet<ApprovalStepDecision> ApprovalStepDecisions => Set<ApprovalStepDecision>();
+
+    public DbSet<ChangeRequest> ChangeRequests => Set<ChangeRequest>();
+
+    public DbSet<ChangeRequestAttachment> ChangeRequestAttachments => Set<ChangeRequestAttachment>();
+
+    public DbSet<ChangeReason> ChangeReasons => Set<ChangeReason>();
 
     /// <summary>Read by the query filters each time a query runs.</summary>
     private int? CurrentClientId => currentClient.ClientId;

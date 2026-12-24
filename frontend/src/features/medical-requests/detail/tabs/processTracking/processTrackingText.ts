@@ -2,7 +2,7 @@ import type { StatusTone } from '../../../../../components/feedback/StatusBadge.
 import { hasText } from '../../../../../i18n/i18n.ts'
 import { formatDate, formatTime } from '../../../create/format.ts'
 import { dt } from '../../detailText.ts'
-import type { ProcessMilestoneStatus, ProcessOwner, ProcessRemark, ProcessStepStatus } from './types.ts'
+import type { ProcessMilestoneStatus, ProcessOwner, ProcessRemark, ProcessStepStatus, ProcessTrackingRow } from './types.ts'
 
 /** A text under `medicalRequests.detail.processTracking.*`. */
 export function ptText(key: string, options?: Record<string, unknown>): string {
@@ -34,6 +34,14 @@ export function milestoneBadge(status: ProcessMilestoneStatus): { label: string;
   return { label: ptText(`milestoneStatus.${status}`), tone: MILESTONE_TONES[status] }
 }
 
+/** A row's name: a step's as the API sends it, a sub-event's by its key; an unknown kind reads "Change request". */
+export function rowName(row: Pick<ProcessTrackingRow, 'kind' | 'name'>): string {
+  if (row.kind === 'step') {
+    return row.name
+  }
+  return hasText(`medicalRequests.detail.processTracking.${row.name}`) ? ptText(row.name) : ptText('subEvents.unknown')
+}
+
 /**
  * A remark's text (D5): the step's description as it is, or the key's text with its parameters. Dates are formatted,
  * times are on the clinic's clock, and the clearance outcome is named. An unknown key (a newer server) shows nothing
@@ -59,7 +67,7 @@ export function remarkText(remark: ProcessRemark | null): string {
     params.outcome = hasText(`medicalRequests.detail.${outcome}`) ? dt(outcome) : params.outcome
   }
   const time = params.time ? formatTime(params.time) : ''
-  return dt(key, { ...params, time, context: time ? 'time' : undefined })
+  return dt(key, { ...params, time, context: time ? 'time' : params.level ? 'level' : undefined })
 }
 
 /** The owner as one line for print and screen readers: "Maria Lopez · HR – Planning & Deployment". */

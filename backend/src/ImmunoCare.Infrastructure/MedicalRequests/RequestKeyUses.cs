@@ -55,6 +55,15 @@ internal static class RequestKeyUses
             return KeyUse.DocumentReview;
         }
 
+        // Request actions (decision 3): a change request created or submitted with this key, or a decision on one.
+        if (await db.ChangeRequests.AsNoTracking()
+                .AnyAsync(c => c.MedicalRequestId == requestId && (c.IdempotencyKey == idempotencyKey || c.SubmitIdempotencyKey == idempotencyKey), cancellationToken)
+            || await db.ApprovalStepDecisions.AsNoTracking()
+                .AnyAsync(d => d.IdempotencyKey == idempotencyKey && db.ApprovalInstances.Any(i => i.Id == d.InstanceId && i.MedicalRequestId == requestId), cancellationToken))
+        {
+            return KeyUse.ChangeRequest;
+        }
+
         // A recording's snapshot shares its key with the ForReview transition, found above; only corrections reach here.
         var corrected = await db.MedicalRequestResultChanges.AsNoTracking()
             .AnyAsync(c => c.MedicalRequestId == requestId && c.IdempotencyKey == idempotencyKey, cancellationToken);

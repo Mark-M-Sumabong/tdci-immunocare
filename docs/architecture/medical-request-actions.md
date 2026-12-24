@@ -1,4 +1,11 @@
-# Medical requests: Cancel, Edit and Escalate
+# Medical requests: request actions
+
+**Part 2 (sections 8 to 13), 2026-12-24:** Edit, Reschedule, Escalate, Cancel and Reopen with an approval engine. Module 0 (audit, decisions and contract) **approved 2026-12-24** with every recommendation (Q1 to Q8 yes). Modules A1 (domain and application), A2 (tables, seed, endpoints, migration) and A3 (frontend foundation) built 2026-12-24 (section 14): Part A is complete. Part 1 (sections 1 to 7) is the earlier, simpler Cancel and Edit, built 2026-12-10 to 2026-12-14; Part 2 replaces parts of it, listed in section 9.
+
+---
+
+## Part 1: Cancel, Edit and Escalate (2026-12-10)
+
 
 **Status:** Module 0 approved on 2026-12-10 with the recommended answers (Escalate hidden until notifications exist). Modules 1 (domain and migrations), 2 (services and stores), 3 (API) and 4 (Cancel dialog and the cancelled Overview) built on 2026-12-10, and 5 (Edit dialog) on 2026-12-11 (section 6). Module 6 (verification, section 7) on 2026-12-14. The developer database got both migrations with `--migrate` on 2026-12-14, with the user’s approval; the browser check is next. E5 changed in Module 1: edits get their own table, not a status history note.
 
@@ -316,3 +323,414 @@ Run in the desktop app's browser pane. Every step passed, with two notes:
 - **SLA "Due" on closed requests:** a cancelled or rejected request shows SLA Status "Not Applicable" with "Remaining: Due Dec 14, 2026". The due date is counted from the submission time because the request was never approved. This was already the case for rejected requests before this feature. **Fixed the same day:** the SLA calculation now gives a closed request no due date, so the detail page, the Overview card and the SLA tab show none.
 
 The database matched the screen afterwards: request 1924 is Urgent with one edit row; request 1927 is Cancelled with reason "other" by user 21; there is one MedicalRequestEdited and one MedicalRequestCancelled outbox message; no payload contains the note or remark text; and the "Nothing changed" save wrote no row.
+
+---
+
+## Part 2: Edit, Reschedule, Escalate, Cancel and Reopen with approvals (2026-12-24)
+
+## 8. Audit of the repository (2026-12-24)
+
+**Prerequisites:** all present.
+- The status model, status history, the closed-request guard (`ClosedRequests`, 409 `request-closed`) and `allowedActions` (`RequestActionPolicy.Allowed`).
+- The process definition and the SLA calculator (`SlaCalculator`, `SlaProjectionCalculator`). The Process Tracking sub-flow hook is the row `kind`: only `step` is returned today, and `subEvent` is designed (process-tracking D6).
+- Clinic availability, slots and the submission slot lock (an advisory lock per slot, then a booking count against `CapacityPerSlot`).
+- Attachments, the outbox (no dispatcher), in-app notifications (Communication), request versions, the journal and its categories, and the communication threads.
+- The cost estimate (Cost Part A). Cost Part B is not built.
+- Shared components. The spec's `FileDropzone` is `components/files/FileDropZone.tsx` and `DataTableCard` is `components/data/DataTable.tsx`.
+- `AGENTS.md` does not exist (as noted in earlier features); the docs in `docs/architecture` are followed.
+
+| Area | What exists | What Part 2 needs |
+|---|---|---|
+| Cancel | Part 1, C1–C6: Pending Approval, Approved or Scheduled, by the creator (`create`) or any approver. **Applies at once**, no approval. `CancelReasons` lookup. Writes the status history, the SLA outcome (`Cancelled`) and `MedicalRequestCancelled`. No version | A Cancellation change request with two approval levels and a clinic acknowledgement (decisions 13 to 15) |
+| Edit | Part 1, E1–E5: **Pending Approval only, by the creator.** Priority, target date, requesting unit, deployment, remarks. `MedicalRequestDetailEdits` rows; `MedicalRequestEdited` | The edit matrix after approval, with material changes approved (decisions 5 and 6) |
+| Reschedule | Detail doc S5: **Scheduled** with a confirmed schedule, `medical-requests.schedule` (held by no role except Administrator). Any clinic (a new clinic needs a new reference). Applies at once. Limit 3 (`Scheduling:MaxReschedules`). `MedicalRequestScheduleChanges` holds the before and after | A Reschedule change request with approval (decisions 7 to 9) |
+| Escalate | Hidden (Part 1, X1: "until notifications exist") | In-app notifications now exist; escalations as decided in 10 to 12 |
+| Request approval | `RequestDecisionService`: one level, any holder of `medical-requests.approve`, four-eyes against the submitter. No policies or levels | Decision 2 |
+| Reopen | Nothing. Cancelled and Rejected have no way out; `IsClosed` carries `TODO(reopen)` | Decision 16 |
+| Roles | Administrator, Medical Officer, Crewing Officer, Viewer. **No HR Manager, Manning Manager, Team Lead or Operations Head.** "Clinic Coordinator" is only a clinic contact's title | Decision 1, roles |
+| Manager of a user | Not modelled: `User` has no reports-to | Decision 1, approver kinds |
+| Working calendar | `WorkingCalendar`: Monday to Friday minus the client's holidays, on the client's clock (Asia/Manila in the seed). **Whole days only, no working hours** | Due times in working hours (decision 1) |
+| Slot holds | None: a booking is a request row that holds a slot | Decision 8 |
+| Cost | Estimates are append-only snapshots without a status. **No clinic cancellation policy** in the price list. Part B not built | Decisions 6, 14 and 15 |
+| Target Completion | Stored, **entered in the wizard** (Step 1), editable by Part 1's Edit | Decision 5 |
+| Notifications | `InAppNotification` (Mention, ApproverNotified, Broadcast), read only per request and behind ViewCommunication | New kinds (decision 1); the queue endpoint is the approver's inbox |
+| PDFs | Decision 6 of the detail doc: no server PDF; Download buttons open the print dialog (`TODO(pdf)`) | Decision 17 |
+| Idempotency | No generic table: each key is stored on its history row and found by `RequestKeyUses` | Change requests and decisions store their own keys |
+
+## 9. Changes to existing behaviour (each needs your approval)
+
+| # | Change | Why |
+|---|---|---|
+| X-1 | **Cancel of an Approved or Scheduled request** stops applying at once: it becomes a Cancellation change request (two levels plus the clinic acknowledgement). **Pending Approval** keeps Part 1's immediate cancel by the creator or an approver | The spec's approval chain; a request nobody has approved yet needs nobody's approval to withdraw |
+| X-2 | **Edit** moves from the dialog to the Edit page, is offered after approval too (the matrix), and **no longer edits Target Completion** (shown read-only, from the server). Part 1's `PUT .../details` stays for the minor path until Part B switches the page over, then the dialog is removed | Decision 5 |
+| X-3 | **Reschedule** moves from the dialog (`medical-requests.schedule`, applies at once) to a change request with approval, from **Approved** as well as Scheduled. `POST .../reschedule` is kept for Administrator-only use until Part C ships, then removed | Decisions 7 and 8; one way to change a schedule |
+| X-4 | **A reschedule to another clinic** sends a Scheduled request back to **Approved** (awaiting confirmation from the new clinic), a new transition Scheduled → Approved | Decision 8 |
+| X-5 | **Escalate** comes back into `allowedActions` (reverses Part 1, X1) | In-app notifications exist now |
+| X-6 | **Cancel during the examination**: a new transition InProgress → Cancelled, only through an approved Cancellation with the "charges may apply" note | Decision 13 |
+| X-7 | **Who can open a request** (decision 8 of the detail doc) adds: a user named on a step of an approval on that request (by role or by name), and a recipient or CC of an escalation on it. Read access only, plus their own step's buttons | Otherwise an HR Manager without `approve` couldn't open what they must approve |
+| X-8 | **Process Tracking** returns `subEvent` rows (D6) for change requests and escalations | The spec |
+| X-9 | **The header buttons** Edit, Reschedule, Escalate and Cancel open the action pages instead of dialogs, each when its part ships | The spec |
+| X-10 | **The cancellation reasons** gain `medical-reason-generic` (the existing codes stay) | Decision 13 |
+
+Nothing else changes: the wizard, approve and reject, confirm schedule, check-in, results, finalize and every tab stay as they are, apart from the new Process Tracking rows and new Audit Trail rows.
+
+## 10. Decisions to approve
+
+### Foundation
+
+**1. The approval engine.**
+
+*Models:*
+- **`ApprovalPolicies`:** client, action type (`Edit`, `Reschedule`, `Cancellation`, `Reopen`; `RequestApproval` is reserved for decision 2), name, an optional **condition code**, an order, active, and `NeedsBusinessReview`.
+  - Conditions are codes the server evaluates against the change, not expressions: `material-change` (Edit), `request-approved` (the request has passed approval), `always`.
+  - **Resolution:** the first active policy, by order, whose condition holds. **No policy means the action is refused** (`no-approval-policy`), except Edit's minor path, which needs none. Failing closed keeps an unconfigured client from cancelling without approval.
+- **`ApprovalPolicySteps`:** policy, level (1, 2, …), approver kind (`Role`, `User`, `RequesterManager`), the role code or user id, mode (`AnyOne`: any one person who fits), kind (`Approve` or `Acknowledge`), and the due time in **working hours**.
+- **`ApprovalInstances`:** client, request, change request, policy, **a copy of the steps taken at submission** (so a later policy change doesn't move a running approval), status (`Pending`, `Approved`, `Rejected`, `Withdrawn`), current level, started and finished.
+- **`ApprovalStepDecisions`** (append-only): instance, level, decision (`Approved`, `Rejected`, `Acknowledged`, `Commented`), reason code and note (500, rejection only), who, when, the idempotency key. An acknowledgement on the clinic's behalf also stores the source (Email, Phone, In person) and optionally the clinic contact, as recorded messages do.
+
+*Rules (pure services):*
+- Levels run in order; a step **activates** when the previous one is decided (level 1 at submission).
+- **A rejection at any level ends the instance**, and the change request is Rejected.
+- **No self-approval:** the change request's submitter can't decide any of its steps (403 `own-change-request`), as the request's own approval already refuses its submitter.
+- **Due and overdue:** due = activation + the step's working hours on the client's calendar. **Overdue is worked out on read** (no jobs).
+- **Working hours:** the calendar has whole days only. It gains a fixed working day of **08:00 to 17:00 client time (9 hours)**, marked for review, and `AddWorkingHours`. So "24 working hours" is 2 days and 6 hours of office time.
+- `RequesterManager` exists in the model, but **no seed uses it**: users have no manager yet. A policy that names it is refused when resolved (`approver-not-found`).
+
+*Roles:*
+- New **system roles** (synced at start like the existing four; no existing role changes): **HR Manager** (`HR-MANAGER`), **Manning Manager** (`MANNING-MANAGER`), **Team Lead** (`TEAM-LEAD`), **Operations Head** (`OPERATIONS-HEAD`) and **Clinic Coordinator (internal)** (`CLINIC-COORDINATOR`): the internal user who speaks for the clinic and records its acknowledgement.
+- Each holds only `dashboard.view` and `medical-requests.view`. **Nobody is given these roles**; an administrator assigns them in Users & Roles.
+- Approving a step needs the step's role (or to be the named user) and the request's View permission (`medical-requests.view`) plus X-7's access.
+
+*Seed policies* (per client, added when missing and never overwritten, all **`NeedsBusinessReview`**):
+
+| Action | Condition | Steps |
+|---|---|---|
+| Edit | `material-change` | L1 HR Manager, Approve, 16 working hours |
+| Reschedule | `always` | L1 HR Manager, Approve, 8 working hours |
+| Cancellation | `request-approved` | L1 HR Manager, Approve, 8 h; L2 Manning Manager, Approve, 8 h; L3 Clinic Coordinator, **Acknowledge**, 8 h |
+| Reopen | `always` | L1 HR Manager, Approve, 16 working hours |
+
+**2. The existing request approval: leave it as it is.** Recommended.
+- An adapter is pure risk now: approve and reject sit on the submission's readiness rules, the SLA start, the cost freeze and the Approvals queue, and the engine is unproven.
+- The engine reserves `RequestApproval` so the move can be its own story once the engine has run Edit, Reschedule and Cancel, and an admin screen exists for policies.
+- **Tests that prove nothing changed:** the existing approve and reject unit and integration tests run unchanged; A2 adds a regression test that approve and reject create no approval instance or change request, and that their responses and the Approvals queue are byte-for-byte what they were.
+
+**3. Change requests.**
+- **`ChangeRequests`:** client, request, kind (`Edit`, `Reschedule`, `Escalation`, `Cancellation`, `Reopen`), status, a **typed payload** (JSON with a payload version; one record type per kind, validated on the server), **the values before** (written when applied), reason code and text (500), the approval instance, submitted, applied, withdrawn (at and by), the idempotency keys and `Version` (concurrency).
+- **Statuses:** `Draft` → `PendingApproval` → `Applied`; or `Rejected`, or `Withdrawn`.
+  - **Approved and Applied are one step:** the final approval applies the change in the same transaction. If it can't be applied (the slot is gone, the request moved on), **the approval is refused with 409** and nothing is saved; the approver can reject it or the requester withdraw it. So no change request is ever "approved but not applied". `Submitted` is not a stored state: submitting creates the instance at once.
+  - **Escalations:** `Draft` → `Open` → `InReview` (acknowledged) → `Resolved`, or `Withdrawn`, or `Closed` (the request closed while it was open).
+- **Attachments:** a new stage `change-request`, with a link table to the change request; the usual upload rules.
+- **What can be open at once:**
+  - **One of Edit, Reschedule or Cancellation** in `PendingApproval` per request. They conflict: an approved reschedule could fall under a pending cancellation, and an edit's approver would review a request that is about to change. Enforced by a **partial unique index**, so two submits racing can't both succeed (409 `change-pending`).
+  - **One open escalation** per request, alongside any of them: escalating doesn't change the request. Escalating further moves the same escalation up a level.
+  - **Drafts don't block:** each user keeps at most one draft per kind per request. Submitting is what checks.
+  - **Reopen** applies only to a cancelled request, so it never meets the others.
+- **The request's normal workflow continues** while a change request is pending (approve, confirm, check-in). The final approval rechecks everything.
+- **Idempotency:** the change request and the decision rows store their keys, with a new `KeyUse` branch each.
+
+**4. The approvals queue (backend only).** `GET /api/approvals/mine?status=pending`
+- The steps that are active now and that this user may decide: their role, or named, and not their own change request. Across requests and actions.
+- Each item: instance, level, kind (Approve or Acknowledge), change request id and kind, request id and number, crew name, the **reason code** (never the text), submitted by and at, due at, overdue.
+- Nothing clinical and no amounts. `status=decided` lists the user's last 50 decisions.
+
+### Edit (Part B)
+
+**5. What can be edited.**
+
+| Field | Pending Approval | Approved | Clinic Scheduled | In Progress and later, closed |
+|---|---|---|---|---|
+| Priority | minor | minor | minor | — |
+| Requesting unit | minor | minor | minor | — |
+| Linked vessel (deployment) | minor | minor | minor, refused if the appointment would fall after the new joining date | — |
+| Remarks | minor | minor | minor | — |
+| Coverage (type and company share) | minor | **material** | **material** | — |
+| Purpose, request type, crew member | — | — | — | — |
+| Target Completion | read-only, from the server | read-only | read-only | — |
+| Clinic and appointment | read-only, "Reschedule" link | read-only, "Reschedule" link | read-only, "Reschedule" link | — |
+| Services, package, documents | — (documents through the Documents tab) | — | — | — |
+
+- **Minor** applies at once (version, audit). **Material** creates an Edit change request.
+- **In Pending Approval everything applies at once**: the request's own approver reviews it as it stands, and approval hasn't happened yet.
+- **Purpose, request type and crew member stay uneditable** (cancel and create a new request), against the whiteboard guess. They decide the services, package, required documents and readiness that submission checked; changing them on a live request is a re-submission, not an edit.
+- **"Request justification"** is the change request's reason (500), not a request field: required when there is a material change.
+- **Target Completion** is never entered on the Edit page. It shows the stored target while Pending Approval and the SLA due date once approved, both from the server. No editable field feeds it, so the preview returns it unchanged. *The wizard still asks for it: changing that is outside this feature.*
+
+**6. The effect of an approved material change: the status stays, and the change applies.**
+- The HR Manager's approval is the re-approval. Going back to Pending Approval would drop the schedule and slot, and restart the SLA, for what is in practice a cost-split correction.
+- **Coverage and cost:** applying it writes a new cost estimate snapshot, reason **`CoverageChanged`**: the frozen prices, re-split with the new coverage (`CostSplitCalculator`). The version uses the reserved key `coverage-changed`. The preview shows the new split, with amounts only for ViewCost.
+
+### Reschedule (Part C)
+
+**7. Rules.**
+- **Statuses:** Approved and Clinic Scheduled, until check-in (as today, a missed appointment can still be moved).
+- **Minimum notice:** the new date is at least **1 working day after today** (the client's calendar). Marked for review.
+- **Clinic:** the same clinic by default; a **"Change clinic"** toggle allows another one, refreshes the estimate in the preview, and is handled as in decision 8.
+- **Reasons:** the existing `RescheduleReasons` lookup (crew-unavailable, clinic-request, vessel-schedule-change, crew-no-show, other).
+- **Limit:** the existing hard limit of **3** stays. From the 2nd reschedule the impact check warns and suggests an escalation.
+- **Permission:** RequestReschedule, and the requester can open the request.
+
+**8. The new slot while approval is pending: no hold; it is rechecked at approval.**
+- A hold would have to count in every slot check: submission, confirm schedule and the wizard's availability. Those must not change.
+- With 4 places per slot by default, losing one during an 8-hour approval is rare; when it happens, the approval answers 409 `slot-taken` and the requester withdraws and picks another.
+- **Applying on approval**, in one transaction:
+  1. take the slot lock and count the bookings;
+  2. update the appointment with the existing `Reschedule` domain method, which records the before and after in `MedicalRequestScheduleChanges` and counts the reschedule;
+  3. the old slot is freed because the request no longer holds it;
+  4. the change request is Applied, with the outbox event `MedicalRequestRescheduled` (as today).
+- **Same clinic:** the request stays Clinic Scheduled with its reference; the clinic is told through the outbox.
+- **Another clinic:** the request goes back to **Approved** (X-4), the confirmation is cleared, the estimate is re-priced (existing `ClinicChanged` snapshot), and Next Action becomes "Confirm the schedule".
+- **Two reschedules for the last place:** both may be pending; whichever is approved first wins, the second approval gets 409. The slot lock makes this exact.
+
+**9. The impact check (server).** Each item is `{ key, outcome: pass | warn | fail, messageKey, params }`:
+
+| Key | Fail | Warn |
+|---|---|---|
+| `notice` | Less than 1 working day away | — |
+| `slot-available` | The slot is full, closed or past | — |
+| `joining-date` | After the deployment's joining date | Within 2 working days of it |
+| `sla-impact` | — | The new projected completion is after the SLA due date |
+| `reschedule-count` | The limit is reached | The 2nd reschedule or later: "consider escalating" |
+| `clinic-change` | — | Another clinic: re-confirmation and a new estimate are needed |
+
+Submitting with any `fail` is refused (400 with the failed keys).
+
+### Escalate (Part D)
+
+**10. The escalation matrix** (`EscalationLevels`, per client, seeded and **marked for review**):
+
+| Level | Primary recipient | CC | Response time |
+|---|---|---|---|
+| 1 | Team Lead | — | 8 working hours |
+| 2 | HR Manager | Team Lead | 8 working hours |
+| 3 | Operations Head | HR Manager | 4 working hours |
+
+- **Reasons** (`EscalationReasons` lookup): `sla-delay-risk`, `clinic-unresponsive`, `document-issue`, `other`. **Priority:** Normal, High, Critical.
+- The requester chooses the starting level (Level 1 by default).
+
+**11. The flow.**
+- Submit → the primary recipient (anyone holding the level's role) **acknowledges** → adds notes → **resolves** with a summary (500), or **escalates further** to the next level (new recipients and deadline). The requester can **withdraw** until it is resolved.
+- **Overdue** = not acknowledged (or not resolved after acknowledgement) by the response deadline, worked out on read.
+- **Only the current level's recipients** acknowledge, add notes, resolve or escalate further; CCs are notified and can read.
+- The request's status doesn't change. The header shows an **"Escalated (L2)"** badge while one is open. If the request closes, the open escalation becomes `Closed` in the same transaction.
+- **Separate from the approval engine, reusing its pieces.** An escalation's lifecycle (acknowledge, notes, resolve, move up) isn't approve or reject; forcing it into the engine would bend both. It reuses the engine's **recipient resolution** (role or user) and **due-time calculation**. Its events are an append-only `EscalationEvents` table.
+
+**12. SLA and risk** (preview and page):
+- Original target (the SLA due date) against the **projected completion** from `SlaProjectionCalculator`, the delay in working days and as a % of the SLA target.
+- **"Risk if not resolved"** as rule keys: `sla-breach` (projected after due), `deployment-delay` (projected after the joining date: "deployment delay for {vessel}"), `clinic-slot-lost` (the appointment is within 2 working days and not yet confirmed).
+
+### Cancel and Reopen (Part E)
+
+**13. Cancellation rules.**
+- **Type:** Cancel Entire Request. Partial cancellation is a design hook only (a `scope` in the payload, always `entire`).
+- **Reasons:** the existing `CancelReasons` (`deployment-changed`, `crew-unavailable`, `duplicate-request`, `no-longer-required`, `other`) plus **`medical-reason-generic`**, whose dialog says "Do not enter medical details". A note is required with `other` and `medical-reason-generic`.
+- **Effective date:** today or later, and not after the appointment. It is recorded and shown; the cancellation applies at the final step regardless (no scheduled jobs).
+- **Statuses:**
+  - Pending Approval: Part 1's immediate cancel (X-1).
+  - Approved and Clinic Scheduled: the Cancellation change request.
+  - In Progress (examination started): allowed, with a **required note** and a "charges may apply" acknowledgement.
+  - For Review and later: not allowed (results exist).
+
+**14. The impact analysis (server).** Five items, with the same shape as decision 9:
+- `clinic-schedule`: the slot to be released ({clinic}, {date}, {time}), or none.
+- `examination`: not started (pass), or in progress (warn: charges may apply).
+- `cost`: the clinic's cancellation charges. **The price list has no cancellation policy**, so this is always "Not available" (warn). Amounts are shown only with ViewCost, and there are none today.
+- `sla`: "Closed as cancelled, left out of compliance."
+- `resources`: "The slot becomes available to other requests."
+
+**15. Applying the cancellation**, at the final step (the clinic's acknowledgement), in one transaction:
+- the existing `Cancel` domain path: status → Cancelled with status history, `CancelledAt/By/ReasonCode`, the SLA outcome `Cancelled` (left out of compliance, as today), and the outbox event `MedicalRequestCancelled` (payload unchanged);
+- the slot is released (the request stops holding it);
+- **cost:** estimates have no status, and Part 1's rule already stops the Cost tab's steps for Cancelled. Nothing is written: no cancellation policy and no Part B, so no charge line;
+- an open escalation becomes `Closed`; other drafts on the request are left (they can't be submitted on a closed request);
+- the outbox carries the clinic and crew notices (ids only); the closed-request guard applies from then on.
+
+**16. Reopen: create a new request copied from the cancelled one.** Recommended over going back to Pending Approval.
+- **Who and when:** ReopenRequest, within **30 days** of the cancellation (marked for review), with its own approval (L1 HR Manager).
+- **On approval:** a new **Draft** is created for the requester with the crew member, request type, purpose, deployment, priority, requesting unit, coverage, services and remarks copied, and **no clinic, appointment or documents**. The two requests are linked both ways ("Reopened as …" / "Reopened from …"). The requester completes the schedule and documents and submits it through the normal flow.
+- **Why not back to Pending Approval:** that would reverse a recorded cancellation, a one-row SLA outcome, the slot release and the outbox notices. A copy keeps the cancelled request's history true, and the new request gets its own SLA clock and number.
+- Documents aren't copied: files belong to one request and the duplicate check works per request. Copying them is a follow-up if needed.
+
+**17. The Cancellation Summary PDF:** per the detail doc's decision 6, the button opens the print dialog with the after-submit page (`TODO(pdf)`). No server PDF and no `summary.pdf` endpoint.
+
+### Permissions
+
+| Code | Name | Granted to |
+|---|---|---|
+| `medical-requests.edit` | Edit Request (after approval, and material changes) | no role |
+| `medical-requests.request-reschedule` | Request a Reschedule | no role |
+| `medical-requests.escalate` | Escalate Request | no role |
+| `medical-requests.resolve-escalation` | Resolve Escalation (also needs to be a recipient) | no role |
+| `medical-requests.cancel` | Cancel Request (after approval) | no role |
+| `medical-requests.reopen` | Reopen Request | no role |
+| `medical-requests.withdraw-change-request` | Withdraw someone else's change request (your own you can always withdraw) | no role |
+
+- Approving or acknowledging a step needs no permission of its own: the step's role (or name), plus `medical-requests.view`.
+- **Part 1's paths keep their rules:** Edit in Pending Approval (the creator with `create`) and Cancel in Pending Approval (the creator or an approver).
+- The new roles (decision 1) hold `dashboard.view` and `medical-requests.view` only.
+
+## 11. Contract
+
+All endpoints are under `/api`, need `medical-requests.view`, resolve the client from the token, check the request is visible (X-7), and log refusals independently. Every command takes `version` (the change request's or the request's) and an `Idempotency-Key`, and answers the usual 400, 403, 404, 409 (`code`).
+
+**The engine**
+- `POST approvals/{instanceId}/steps/{level}/approve` `{ version, note? }`
+- `POST approvals/{instanceId}/steps/{level}/reject` `{ version, reasonCode, note }`
+- `POST approvals/{instanceId}/steps/{level}/acknowledge` `{ version, source, contactId?, note? }`
+- `GET approvals/mine?status=pending|decided`
+
+**Change requests**
+- `POST medical-requests/{id}/change-requests` `{ kind, payload, reasonCode, reasonText, submit: bool, requestVersion }`
+- `PATCH change-requests/{crId}` (a draft) `{ version, payload, reasonCode, reasonText }`
+- `POST change-requests/{crId}/submit` `{ version, requestVersion }`
+- `POST change-requests/{crId}/withdraw` `{ version }`
+- `GET medical-requests/{id}/change-requests?kind=&status=`
+- `GET change-requests/{crId}`: the payload, before values, approval progress (steps with approver label, role, status including Overdue, decided at and by, due at), attachments and the viewer's allowed actions.
+
+**Previews** (server-calculated, nothing saved; `POST` because they carry a payload):
+- `medical-requests/{id}/edit/preview`: per field: before, after, `minor` or `material`, refused with a reason; Target Completion; the coverage split and estimate (amounts with ViewCost only); whether approval is needed.
+- `medical-requests/{id}/reschedule/preview`: the decision 9 checks and the estimate if the clinic changes.
+- `medical-requests/{id}/escalate/preview`: recipients, CCs and deadline per level; decision 12's figures and risks.
+- `medical-requests/{id}/cancel/preview`: decision 14's items and the approval steps that will run.
+
+**Escalations:** `POST escalations/{crId}/acknowledge`, `/notes` `{ text }`, `/resolve` `{ summary }`, `/escalate-further` `{ note? }` (withdraw is the change request's `withdraw`).
+
+**Reopen:** `POST medical-requests/{id}/reopen` `{ reasonCode, reasonText, version }` creates and submits a Reopen change request.
+
+**PDF:** none (decision 17).
+
+**`allowedActions`** gains `reopen`, and its rules become:
+- `edit`: per decision 5's columns (Part 1's rule in Pending Approval; `medical-requests.edit` from Approved), with no Edit, Reschedule or Cancellation pending;
+- `reschedule`: Approved or Scheduled before check-in, `request-reschedule`, under the limit, nothing conflicting pending;
+- `escalate`: any open status, `escalate`, no open escalation;
+- `cancel`: Part 1's rule in Pending Approval; `medical-requests.cancel` in Approved, Scheduled and In Progress, nothing conflicting pending;
+- `reopen`: Cancelled within 30 days, `reopen`.
+
+**Audit:** a new journal category **Actions**:
+- codes `change-request.submitted`, `.withdrawn`, `.step-approved`, `.step-rejected`, `.step-acknowledged`, `.applied`, `escalation.opened`, `.acknowledged`, `.note-added`, `.escalated-further`, `.resolved`, `.withdrawn`, `.closed`, and `request.reopened`;
+- parameters are ids, kind, level, reason code, source and outcome only, never text;
+- the change itself also appears under its own category as today (`schedule.rescheduled`, `request.edited`, `request.cancelled`).
+
+**Process Tracking `subEvent` rows:** `{ kind: "subEvent", parentKey, key, name, status, owner, at, remark }`, e.g. "Reschedule Request (In Process)" under the step that was active.
+
+**Notifications:** new in-app kinds `ApprovalRequested` (the active step's approvers), `ApprovalDecided` (the requester), `EscalationRaised` (recipients and CCs) and `EscalationUpdated`. They are written for the future header bell; `approvals/mine` is the working inbox.
+
+**Outbox** (ids and codes only): the existing `MedicalRequestRescheduled`, `MedicalRequestCancelled` and `MedicalRequestEdited`, plus `ChangeRequestSubmitted` and `EscalationOpened` for the clinic or crew only where a policy says so (none in the seed).
+
+**Versions:** an applied edit → `edited`, or `coverage-changed` for coverage; an applied reschedule → `rescheduled` (as today). Cancellation and Reopen change no request data, so they make no version (status changes aren't versions, A3 of the audit doc).
+
+## 12. Modules (after approval)
+
+As the spec: **A1, A2, A3** (stop), **B1, B2** (stop), **C1, C2** (stop), **D1, D2** (stop), **E1, E2**, then verification.
+
+## 13. Open questions (with my recommendation)
+
+| # | Question | Recommendation | Why |
+|---|---|---|---|
+| Q1 | Approve the changes X-1 to X-10? | **Yes** | Each one is what the spec asks for or is needed to deliver it, and Pending Approval keeps Part 1's behaviour |
+| Q2 | New system roles (HR Manager, Manning Manager, Team Lead, Operations Head, Clinic Coordinator (internal)), assigned to nobody? | **Yes** | The policies need someone to route to, and no existing role gets a grant |
+| Q3 | Keep purpose, request type and crew member uneditable after submission? | **Yes** | They re-derive the services, package, documents and readiness; that is a new submission |
+| Q4 | No slot hold while a reschedule waits (decision 8)? | **Yes** | A hold would change every existing slot count; a 409 at approval is rare and safe |
+| Q5 | Another clinic sends a Scheduled request back to Approved (X-4)? | **Yes** | The new clinic must confirm, and Confirm Schedule already does exactly that |
+| Q6 | Reopen creates a copy, not a revived request (decision 16)? | **Yes** | It keeps the cancellation's history, SLA outcome and notices true |
+| Q7 | A working day of 08:00 to 17:00 client time for due times? | **Yes, marked for review** | Due times in working hours need a day length; 9 hours matches office hours in the Philippines |
+| Q8 | Leave the request approval off the engine for now (decision 2)? | **Yes** | It is the riskiest flow to move and gains nothing visible yet |
+
+## 14. Built so far
+
+### Module A1: domain and application (2026-12-24)
+
+Pure code with unit tests. Nothing is stored or served yet; A2 adds the tables, the migration, the stores and the endpoints.
+
+- **Domain** (`ImmunoCare.Domain/Approvals/`).
+  - `Approvals.cs`: `ApprovalPolicy` and its steps, `ApprovalInstance`, which copies the steps when it starts, and the append-only `ApprovalStepDecision`.
+  - `ChangeRequest.cs`: the change request, its two state machines and `ChangeRequestConflicts`, which allows one Edit, Reschedule or Cancellation pending, one open escalation and one Reopen. Drafts never block.
+- **Engine** (`ImmunoCare.Application/Approvals/ApprovalEngine.cs`).
+  - `WorkingHours`: 08:00 to 17:00 on the client's working days.
+  - Conditions: `always`, `material-change`, `request-approved`. An unknown code never holds.
+  - Policy resolution: the first active policy, by order, whose condition holds.
+  - `CannotStart`: a policy with no steps or repeated levels gives `no-approval-policy`; an approver it can't route to, including RequesterManager, gives `approver-not-found`.
+  - The decision check runs in this order: finished, not active, own change request, not an approver, wrong kind.
+  - Step states, with due and overdue worked out when read.
+- **Commands** (`ChangeRequests.cs`, `ChangeRequestService`).
+  - Create (as a draft, or submitted at once), update a draft, submit, withdraw, and decide (approve, reject, acknowledge).
+  - Each kind plugs in through `IChangeRequestKindHandler`, which checks the payload and applies the change. Parts B to E register the handlers; none are registered yet.
+  - The final approval applies the change in the same transaction. If the handler reports a conflict, the approval is refused with 409 and nothing is saved.
+  - Every command needs an Idempotency-Key and the version.
+  - The journal rows are in the Actions category. They carry ids, the kind, the level and the reason code, never the reason's text or a note.
+  - In-app notifications go to the current step's approvers, never to the requester; the requester is told of the outcome.
+- **Queue and sub-events** (`ApprovalQueue.cs`).
+  - `ApprovalQueue.Pending`: the active steps the user fits, never their own, most urgent first.
+  - `ChangeRequestSubEvents`: the Process Tracking `subEvent` rows, with a new optional `parentKey`, the one change to the API description.
+- **Existing code touched.**
+  - `RequestEventCategory.Actions` and six journal codes.
+  - Two notification kinds, plus `InAppNotification.ChangeRequestId`, which stays unmapped until A2's migration.
+  - The seven permissions, granted to no role.
+  - `ProcessTrackingRowView.ParentKey`, left out of responses when null.
+  - The audit filter now lists Actions; its label comes in A3.
+- **Tests**: 82 new unit tests. Counts are unit 1,702, integration 518 and database 209, all passing.
+
+### Module A2: tables, seed, endpoints, migration (2026-12-24)
+
+- **Tables** (migration `RequestActionApprovals`):
+  - `ApprovalPolicies`, `ApprovalPolicySteps`, `ApprovalInstances`, `ApprovalStepDecisions`, `ChangeRequests`, `ChangeRequestAttachments` and `ChangeReasons`.
+  - `InAppNotifications.ChangeRequestId` is now mapped, and the attachment stage check gains `change-request`.
+  - Every reference includes `ClientId`.
+- **An approval's steps** are stored as JSON, copied at submission. Two arrays, `ApproverRoleCodes` and `ApproverUserIds` (GIN indexes), say who the approval names. The database answers "approvals that name this person" from them, for X-7 and the queue, without reading the JSON.
+- **Decision 3's rules in the database:**
+  - Partial unique indexes allow one pending Edit, Reschedule or Cancellation per request, one open escalation, one pending Reopen, and one draft per person, kind and request.
+  - Check constraints tie together who and when, the draft status and the approval link.
+  - Decisions are append-only through the `PreventLogChange` trigger.
+- **Concurrency:**
+  - Every change request command locks its request's row (`FOR UPDATE`) before reading what it changes. Commands on one request therefore run one at a time, in one lock order, and each sees the one before it. The indexes are the backstop.
+  - A retry with the same key waits on an advisory lock, then replays.
+- **Seed** (start-up syncs, never the migration; added when missing and never overwritten; marked for review):
+  - The five roles, each holding `dashboard.view` and `medical-requests.view` and assigned to nobody.
+  - Decision 1's four policies.
+  - Three reason lists in one `ChangeReasons` table, by `Set`:
+    - edit: `deployment-changed`, `priority-changed`, `coverage-correction`, `data-entry-error`, `other`;
+    - escalation: decision 11's list;
+    - rejection: `insufficient-justification`, `information-missing`, `schedule-conflict`, `not-in-policy`, `other`.
+
+    Reschedule and Cancel keep their own tables. `medical-reason-generic` (X-10) waits for Part E, so that the existing Cancel dialog doesn't change before then.
+- **Endpoints** (`ChangeRequestsController`, `ApprovalsController`; all need `medical-requests.view`):
+  - change requests: list, get, create, update a draft, submit and withdraw;
+  - `GET change-reasons/{set}`;
+  - `GET approvals/mine`;
+  - approve, reject and acknowledge.
+
+  A missing permission and every 403 are logged as `access.denied` with the route and the reason, and a closed request's refusal as F2. These go to the access log, outside the command's transaction.
+- **Live but inert:** no kind has a handler yet, so creating a change request answers 400 (`kind`) until Parts B to E register theirs.
+- **X-7** (who can open a request) is applied in:
+  - `RequestDetailStore.FindAsync`, so the detail page and its tabs are readable, each tab still behind its own permission;
+  - the change request reads and commands.
+
+  The other commands' stores keep decision 8's rule, so a named approver can read but can't act beyond their own step.
+- **X-8:** the Process Tracking store returns the submitted change requests. Each row sits under the step in progress when it was submitted (`ParentStepKey`); after the last step, or when that step isn't shown, it goes at the end.
+- **Kept unchanged:**
+  - The Communication tab's notification list shows only its own three kinds. Approval notices are for the queue and the future bell.
+  - Approve and reject create no approval and no change request (database test).
+- **Idempotency:** `RequestKeyUses` gains `KeyUse.ChangeRequest`, so a key used for a change request or a decision can't be reused by another command on the request.
+- **The idempotent script** (`dotnet ef migrations script Communication RequestActionApprovals --idempotent`) was generated and reviewed:
+  - it creates the seven tables, their indexes and the trigger;
+  - it adds the notification column and its foreign key, replaces the stage check and adds the history row;
+  - it changes no existing data and has no GRANT.
+- **Tests:**
+  - 12 endpoint tests: three levels to applied; a rejection; self-approval; the wrong person, level and kind; a stale version; a conflicting change; drafts and withdraw; replay; the queue; X-7 and `allowedActions`; another client's ids; permissions; the reason lists.
+  - 8 database tests: the seed and a second sync; three levels with the journal, notices and the Process Tracking fact; a rejection and self-approval; two submits racing; the indexes and the append-only trigger; X-7 and another client; decision 2's regression; down and up again through the idempotent script twice.
+  - Counts: unit 1,702, integration 530, database 217.
+- **Found and fixed while testing:** EF folds indexes on the same columns into one, so the first migration kept only the Reopen index. The indexes are now named, and the race and index tests prove each one.
+
+### Module A3: frontend foundation (2026-12-24)
+
+- **Routes:** `/medical-requests/{id}/edit`, `/reschedule`, `/escalate` and `/cancel` (`routes/appRoute.ts`, kind `request-action`), matched before the tabs and keeping `?from=approvals`. The page is its own lazy chunk.
+- **Header buttons (X-9):** `detail/actions/actionPages.ts` says what each button opens. Edit, Reschedule and Cancel keep their working dialogs; changing one word there moves each to its page when its part ships. Escalate already points at its page, but the API doesn't offer it before Part D. The "coming soon" dialog is gone.
+- **`ActionPageLayout`:** the header with the current action highlighted, the crew summary, the workflow tracker, two columns with the right rail, Back to Request and the unsaved-changes warning. The first three are the detail page's own, moved unchanged to `detail/RequestFrameParts.tsx`. The header shows only the four page actions.
+- **Unsaved changes** (`routes/leaveGuard.ts`, `useUnsavedChanges`): a dialog for buttons, breadcrumbs, the menu, Back and Forward, and the browser's own question on closing or reloading. Without unsaved changes nothing is asked, so other pages behave as before.
+- **`RequestActionPage`:** shows the open change request of the page's kind, else the last finished one, with its banner, approval and files. The place of the form shows a note until its part ships, or "Not available" when the API doesn't offer the action. A draft opens nothing yet: the forms will load it.
+- **`ApprovalProgress`:** the steps with approver, status (Overdue once late), who decided and when. The buttons follow the server's `canDecide`: Approve and Reject, or Acknowledge and Reject. All three use `ReasonDialog`, which now takes its problem texts as an option; document review keeps its own.
+- **`ImpactChecklist`:** problems, warnings, then passes. A rule the screen has no text for still shows how it came out. The previews of Parts B to E add their texts under `medicalRequests.actions.impact.checks`, and the response shape `{ key, status, params }` is a proposal until B1.
+- **`ChangeRequestStatusBanner`** with Withdraw, and **`RelatedDocumentsCard`** with the usual upload rules. The card is read-only until a part adds the upload and content endpoints at the `change-request` stage.
+- **Rail:** the Request Timeline with the change under the milestone that was in progress when it was submitted, and the Next Action card.
+- **Texts owed from A1 and A2:** the Audit Trail's Actions category and its six events (kind and level only), and the Process Tracking sub-event rows (indented, not numbered).
+- **Tests:** 18 new frontend tests, 151 in all; type check, lint and build pass. The new pages were checked in a browser with made-up data: a rejection, a withdraw conflict, the unsaved-changes warning including Back, and desktop and phone widths. **Developer database:** migrated with the user's approval on 2026-12-24 (`--migrate`, the API stopped): `RequestActionApprovals`. Checked the same day against the real API: every tab of four requests (pending, approved, completed, cancelled), the Edit and Cancel dialogs, the Audit Trail's new filter, Process Tracking, and the four action pages, with no errors or failed requests. Not covered: the Reschedule dialog (none of the requests opened offered it; its code is unchanged) and a real approval (no kind has a handler before Part B). The audit category reads "Change Requests", since the filter's first choice is already "All Actions".

@@ -14,6 +14,14 @@ public static class SystemRoles
     public const string CrewingOfficer = "CREWING-OFFICER";
     public const string Viewer = "VIEWER";
 
+    // Approvers and escalation recipients for request actions (medical-request-actions.md, decision 1). They hold only
+    // the view permissions: deciding a step needs the step's role, not a permission. Nobody is given them by the seed.
+    public const string HrManager = "HR-MANAGER";
+    public const string ManningManager = "MANNING-MANAGER";
+    public const string TeamLead = "TEAM-LEAD";
+    public const string OperationsHead = "OPERATIONS-HEAD";
+    public const string ClinicCoordinator = "CLINIC-COORDINATOR";
+
     public static readonly IReadOnlyList<SystemRole> All =
     [
         new(
@@ -51,7 +59,16 @@ public static class SystemRoles
             "Viewer",
             "Read-only overview: the dashboard and reports.",
             [DashboardView, ReportsView]),
+        Approver(HrManager, "HR Manager", "Approves request changes and cancellations, and receives escalations."),
+        Approver(ManningManager, "Manning Manager", "Approves cancellations after the HR Manager."),
+        Approver(TeamLead, "Team Lead", "Receives first-level escalations."),
+        Approver(OperationsHead, "Operations Head", "Receives third-level escalations."),
+        Approver(ClinicCoordinator, "Clinic Coordinator (internal)", "Records the clinic's acknowledgement of a cancellation."),
     ];
+
+    /// <summary>The request-action roles: the dashboard and the requests they are routed, read-only.</summary>
+    private static SystemRole Approver(string code, string name, string description) =>
+        new(code, name, description, [DashboardView, MedicalRequestsView]);
 
     public static SystemRole? Find(string code) =>
         All.FirstOrDefault(r => string.Equals(r.Code, code.Trim(), StringComparison.OrdinalIgnoreCase));

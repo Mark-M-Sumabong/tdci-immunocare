@@ -74,6 +74,13 @@ function variant(code: string, values: Record<string, string>): string | undefin
       return missing('source') ? 'brief' : undefined
     case 'communication.note-item-created':
       return values.origin === 'from-message' ? 'fromMessage' : undefined
+    case 'change-request.submitted':
+    case 'change-request.withdrawn':
+    case 'change-request.applied':
+    case 'change-request.step-approved':
+    case 'change-request.step-rejected':
+    case 'change-request.step-acknowledged':
+      return missing('kind') ? 'brief' : undefined
     default:
       return undefined
   }
@@ -113,6 +120,8 @@ function formatValue(code: string, name: string, value: string): string {
       return fieldList(value.split(','))
     case 'clearance':
       return hasText(`medicalRequests.detail.clearance.${value}`) ? t(`medicalRequests.detail.clearance.${value}`) : value
+    case 'kind':
+      return code.startsWith('change-request.') && has(`changeKinds.${value}`) ? auditText(`changeKinds.${value}`) : value
     case 'stage':
       return hasText(`medicalRequests.detail.stageDocuments.stage.${value}`) ? t(`medicalRequests.detail.stageDocuments.stage.${value}`) : value
     case 'reason':

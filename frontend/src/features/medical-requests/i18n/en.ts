@@ -1,3 +1,4 @@
+import { actionsEn } from './actions.en.ts'
 import { approvalsEn } from './approvals.en.ts'
 import { requestDetailEn } from './detail.en.ts'
 import { requestListEn } from './list.en.ts'
@@ -560,4 +561,5 @@ export const medicalRequestsEn = {
   detail: requestDetailEn,
   list: requestListEn,
   approvals: approvalsEn,
+  actions: actionsEn,
 } as const

@@ -1,49 +1,18 @@
 import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
-import {
-  ArrowLeft,
-  CalendarCheck,
-  CalendarClock,
-  CalendarDays,
-  Check,
-  CircleAlert,
-  ClipboardCheck,
-  Download,
-  FileCheck,
-  FileText,
-  Gauge,
-  ListChecks,
-  Hourglass,
-  Pencil,
-  Printer,
-  Send,
-  Ship,
-  Stethoscope,
-  TriangleAlert,
-  Upload,
-  UserCheck,
-  X,
-  XCircle,
-} from 'lucide-react'
-import { Dialog } from '../../../components/Dialog.tsx'
+import { ArrowLeft, CircleAlert, Download, FileText, Printer } from 'lucide-react'
 import { Panel } from '../../../components/Panel.tsx'
-import { CopyableValue } from '../../../components/feedback/CopyableValue.tsx'
 import { ErrorBoundary } from '../../../components/feedback/ErrorBoundary.tsx'
-import { StatusBadge } from '../../../components/feedback/StatusBadge.tsx'
 import { SuccessBanner } from '../../../components/feedback/SuccessBanner.tsx'
-import { EntitySummaryStrip, InitialsAvatar, type SummaryItem } from '../../../components/layout/EntitySummaryStrip.tsx'
 import { PageHeader } from '../../../components/layout/PageHeader.tsx'
-import { HorizontalWorkflowTracker, type WorkflowStep } from '../../../components/navigation/HorizontalWorkflowTracker.tsx'
 import { RoutedTabs } from '../../../components/navigation/RoutedTabs.tsx'
 import { Permission, hasPermission } from '../../../auth/permissions.ts'
 import { useSession } from '../../../auth/sessionContext.ts'
 import { appPaths, navigate, type RequestOrigin } from '../../../routes/appRoute.ts'
 import { listAddress } from '../../../routes/listReturn.ts'
-import { formatDate, formatMoment } from '../create/format.ts'
+import { formatMoment } from '../create/format.ts'
 import { apiRequestDetailService, type RequestDetailService } from '../services/requestDetailService.ts'
-import { clearanceLabel, clearanceTone, finalStatusOf, finalStatusTone, statusLabel, statusTone } from '../statusConfig.ts'
 import {
-  REQUEST_ACTION_ORDER,
   isDraftReference,
   isRequestTab,
   isRestrictedDocument,
@@ -54,7 +23,6 @@ import {
   type ExaminationProgress,
   type RequestAction,
   type RequestDecision,
-  type RequestDetail,
   type RequestTabId,
   type ReadableStageDocument,
   type StageDocumentUploaded,
@@ -66,10 +34,13 @@ import { DecisionDialog } from './DecisionDialog.tsx'
 import { DocumentsTab } from './DocumentsTab.tsx'
 import { EditDialog } from './EditDialog.tsx'
 import { FinalizeDialog } from './FinalizeDialog.tsx'
-import { dt, milestoneLabel, remainingText, slaFinalText, slaLabel, slaTone } from './detailText.ts'
+import { pageOf } from './actions/actionPages.ts'
+import { dt } from './detailText.ts'
 import { FOOTER_PDF_BUTTONS } from './footerPdf.ts'
 import { OverviewTab } from './OverviewTab.tsx'
 import { RequestDetailsTab } from './RequestDetailsTab.tsx'
+import { HeaderActions, HeaderMeta, RequestSummary } from './RequestFrameParts.tsx'
+import { isFinalized } from './requestFrame.ts'
 import { ProcessTrackingTab } from './tabs/processTracking/ProcessTrackingTab.tsx'
 import { apiProcessTrackingService, type ProcessTrackingService } from './tabs/processTracking/services/processTrackingService.ts'
 import { useProcessTracking } from './tabs/processTracking/useProcessTracking.ts'
@@ -169,7 +140,6 @@ export function RequestDetailPage({
   // Audit Trail: only with ViewAuditTrail (the server leaves the tab out otherwise). The tab loads its own data while it
   // is open, so its filters come from the address each time; a reload after an action raises this key.
   const [auditRefresh, setAuditRefresh] = useState(0)
-  const [comingSoon, setComingSoon] = useState<RequestAction | null>(null)
   const [deciding, setDeciding] = useState<RequestDecision | null>(null)
   const [scheduling, setScheduling] = useState<SchedulingDialog | null>(null)
   const [examining, setExamining] = useState<ExaminationAction | null>(null)
@@ -181,10 +151,16 @@ export function RequestDetailPage({
   const [uploadFor, setUploadFor] = useState<string | null>(null)
   const [done, setDone] = useState<Done | null>(null)
 
-  // Every action opens its dialog (Escalate is never offered, medical-request-actions.md X1). Check In, Update
+  // Edit, Reschedule, Escalate and Cancel open their page once their part has shipped (medical-request-actions.md, X-9);
+  // every other action, and those until then, opens its dialog. Check In, Update
   // Progress and Record Results need the Overview's schedule, procedures or documents, so from another tab they open
   // the Overview first and the dialog once it has loaded.
   const selectAction = (action: RequestAction) => {
+    const page = pageOf(action)
+    if (page) {
+      navigate(appPaths.requestAction(id, page, from))
+      return
+    }
     switch (action) {
       case 'approve':
       case 'reject':
@@ -222,8 +198,6 @@ export function RequestDetailPage({
         }
         setFinalizing(true)
         break
-      default:
-        setComingSoon(action)
     }
   }
   // After a decision (or a conflict) the frame and the tabs load again, keeping the page on screen meanwhile. A tab
@@ -601,20 +575,6 @@ export function RequestDetailPage({
           onCreateRequest={onCreateRequest}
         />
       ) : null}
-
-      {comingSoon ? (
-        <Dialog
-          title={dt('actions.comingSoonTitle', { action: dt(`actions.${comingSoon}`) })}
-          onClose={() => setComingSoon(null)}
-          actions={
-            <button type="button" className="button button--primary" onClick={() => setComingSoon(null)}>
-              {dt('actions.close')}
-            </button>
-          }
-        >
-          <p>{dt('actions.comingSoon')}</p>
-        </Dialog>
-      ) : null}
     </div>
   )
 }
@@ -660,204 +620,4 @@ function usePrintTime(): string {
     return () => window.removeEventListener('beforeprint', update)
   }, [])
   return printedAt
-}
-
-function HeaderMeta({ detail }: { detail: RequestDetail }) {
-  return (
-    <>
-      <CopyableValue
-        value={detail.requestNumber}
-        copyLabel={dt('copy', { number: detail.requestNumber })}
-        copiedLabel={dt('copied')}
-        failedLabel={dt('copyFailed')}
-      />
-      <StatusBadge label={statusLabel(detail.status)} tone={headerStatusTone(detail)} prefix={dt('statusPrefix')} />
-      {/* Only sent to viewers who may see the outcome (R3). */}
-      {detail.outcome ? (
-        <StatusBadge
-          label={clearanceLabel(detail.outcome.clearance)}
-          tone={clearanceTone(detail.outcome.clearance)}
-          prefix={dt('clearancePrefix')}
-        />
-      ) : null}
-    </>
-  )
-}
-
-/**
- * The status badge's colour. A finalized request keeps the label "Fit-to-Work / Final" for every viewer; its colour
- * follows the outcome only for viewers who may see it (F1), others get the status's own green.
- */
-/** Completed through Finalize & Release (F10): older Completed requests keep today's frame. */
-function isFinalized(detail: RequestDetail): boolean {
-  return detail.finalized === true
-}
-
-function headerStatusTone(detail: RequestDetail) {
-  const final = detail.status === 'Completed' && detail.outcome ? finalStatusOf(detail.outcome.clearance) : null
-  return final ? finalStatusTone(final) : statusTone(detail.status)
-}
-
-const ACTION_ICONS: Record<RequestAction, typeof Pencil> = {
-  edit: Pencil,
-  approve: Check,
-  reject: X,
-  'confirm-schedule': CalendarCheck,
-  'check-in': UserCheck,
-  reschedule: CalendarClock,
-  'update-progress': ListChecks,
-  'record-results': FileCheck,
-  finalize: Send,
-  'upload-document': Upload,
-  escalate: TriangleAlert,
-  cancel: XCircle,
-}
-
-/**
- * The viewer's allowed actions, in a fixed order (section 9.2, A4). Approve, Reject, Confirm Schedule, Check In,
- * Reschedule, Update Progress and Upload Document open their dialogs.
- * Record Results & Clearance and Finalize & Release open their dialogs too.
- * Cancel and Edit open theirs (medical-request-actions.md).
- */
-function HeaderActions({ actions, onSelect }: { actions: RequestAction[]; onSelect: (action: RequestAction) => void }) {
-  const ordered = REQUEST_ACTION_ORDER.filter((action) => actions.includes(action))
-  return (
-    <div className="request-detail__actions" role="group" aria-label={dt('actions.label')}>
-      {ordered.map((action) => {
-        const Icon = ACTION_ICONS[action]
-        return (
-          <button
-            key={action}
-            type="button"
-            className={`button${action === 'approve' || action === 'confirm-schedule' ? ' button--primary' : action === 'cancel' || action === 'reject' ? ' request-detail__action--danger' : ''}`}
-            onClick={() => onSelect(action)}
-          >
-            <Icon size={16} aria-hidden="true" />
-            {dt(`actions.${action}`)}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
-function RequestSummary({ detail }: { detail: RequestDetail }) {
-  const { crew, sla } = detail
-  const finalSla = slaFinalText(sla)
-  const items: SummaryItem[] = [
-    {
-      id: 'service-purpose',
-      label: dt('summary.servicePurpose'),
-      value: detail.servicePurpose.purpose,
-      secondary: detail.servicePurpose.services.length > 0 ? detail.servicePurpose.services.join(', ') : undefined,
-      icon: <Stethoscope size={18} />,
-    },
-    {
-      id: 'deployment',
-      label: dt('summary.deployment'),
-      value: detail.deployment ? detail.deployment.vesselName : dt('summary.noDeployment'),
-      secondary: detail.deployment ? dt('summary.joining', { date: formatDate(detail.deployment.joiningDate) }) : undefined,
-      icon: <Ship size={18} />,
-    },
-    {
-      id: 'requested-on',
-      label: dt('summary.requestedOn'),
-      value: detail.requestedAt ? <time dateTime={detail.requestedAt}>{formatMoment(detail.requestedAt)}</time> : dt('summary.notApplicable'),
-      icon: <CalendarDays size={18} />,
-    },
-    {
-      id: 'target-completion',
-      label: dt('summary.targetCompletion'),
-      value: formatDate(detail.targetCompletion.date),
-      secondary: dt('summary.workingDays', { count: detail.targetCompletion.workingDays }),
-      icon: <ClipboardCheck size={18} />,
-    },
-    {
-      id: 'sla-status',
-      label: dt('summary.slaStatus'),
-      value: <StatusBadge label={slaLabel(sla.status)} tone={slaTone(sla.status)} />,
-      icon: <Gauge size={18} />,
-    },
-    // A finalized request: Remaining reads Completed, with the final turnaround under it (F10). Otherwise, once the
-    // recorded results stopped the clock (R6), the final result instead of the countdown.
-    isFinalized(detail)
-      ? {
-          id: 'remaining',
-          label: dt('summary.remaining'),
-          value: dt('summary.completed'),
-          secondary: finalSla ?? undefined,
-          icon: <Hourglass size={18} />,
-        }
-      : finalSla
-      ? {
-          id: 'remaining',
-          label: dt('summary.turnaround'),
-          value: finalSla,
-          secondary: sla.stoppedAt ? dt('summary.stoppedOn', { date: formatMoment(sla.stoppedAt) }) : undefined,
-          icon: <Hourglass size={18} />,
-        }
-      : {
-          id: 'remaining',
-          label: dt('summary.remaining'),
-          value: remainingText(sla),
-          secondary: sla.dueDate ? dt('summary.dueOn', { date: formatDate(sla.dueDate) }) : undefined,
-          icon: <Hourglass size={18} />,
-        },
-  ]
-
-  // Results & Clearance once recorded: "Completed – Cleared" with its time, for viewers who may see the outcome (R9).
-  const steps: WorkflowStep[] = detail.milestones.map((milestone) => ({
-    id: milestone.key,
-    label: milestoneLabel(milestone.key),
-    state: milestone.state,
-    detail: milestone.actualAt ? (
-      <>
-        {milestone.key === 'fit-to-work' && isFinalized(detail) ? (
-          <span className="request-detail__tracker-outcome">{dt('tracker.finalized')}</span>
-        ) : null}
-        {milestone.key === 'results-clearance' && detail.outcome ? (
-          <span className="request-detail__tracker-outcome">
-            {dt('tracker.outcome', { clearance: clearanceLabel(detail.outcome.clearance) })}
-          </span>
-        ) : null}
-        <time dateTime={milestone.actualAt}>{formatMoment(milestone.actualAt)}</time>
-      </>
-    ) : milestone.expectedOn ? (
-      dt('tracker.expected', { date: formatDate(milestone.expectedOn) })
-    ) : undefined,
-  }))
-
-  return (
-    <EntitySummaryStrip
-      label={dt('summary.label')}
-      lead={
-        <div className="request-detail__crew">
-          {/* TODO(photo): initials until a crew photo store exists (decision 4). */}
-          <InitialsAvatar initials={crew.initials} />
-          <div className="request-detail__crew-text">
-            <p className="request-detail__crew-name">{crew.displayName}</p>
-            <p className="request-detail__crew-line">{dt('summary.crewId', { number: crew.employeeNumber })}</p>
-            <p className="request-detail__crew-line">{crew.position}</p>
-            <p className="request-detail__crew-line request-detail__crew-vessel">
-              {crew.vesselName ? <span>{crew.vesselName}</span> : null}
-              <StatusBadge label={dt(`summary.employment.${crew.employment}`)} tone={crew.employment === 'Active' ? 'success' : 'neutral'} />
-            </p>
-          </div>
-        </div>
-      }
-      items={items}
-      footer={
-        <HorizontalWorkflowTracker
-          label={dt('tracker.label')}
-          steps={steps}
-          stateText={{
-            completed: dt('tracker.state.completed'),
-            current: dt('tracker.state.current'),
-            upcoming: dt('tracker.state.upcoming'),
-            stopped: dt('tracker.state.stopped'),
-          }}
-        />
-      }
-    />
-  )
 }

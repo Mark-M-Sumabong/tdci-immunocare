@@ -108,6 +108,30 @@ public static class Permissions
     /// <summary>Send Update to Crew, Notify Approver and Broadcast to Team (B6, B8). Granted to no role.</summary>
     public const string MedicalRequestsSendExternalUpdate = "medical-requests.send-external-update";
 
+    // Request actions (medical-request-actions.md, Part 2): granted to no role. Deciding an approval step needs none of
+    // these: the step's role (or name) and medical-requests.view.
+
+    /// <summary>Edit a request after approval, including changes that need approval (decision 5).</summary>
+    public const string MedicalRequestsEdit = "medical-requests.edit";
+
+    /// <summary>Ask for a reschedule, which waits for approval (decisions 7 and 8).</summary>
+    public const string MedicalRequestsRequestReschedule = "medical-requests.request-reschedule";
+
+    /// <summary>Raise an escalation (decisions 10 and 11).</summary>
+    public const string MedicalRequestsEscalate = "medical-requests.escalate";
+
+    /// <summary>Resolve an escalation; the user must also be one of its current recipients.</summary>
+    public const string MedicalRequestsResolveEscalation = "medical-requests.resolve-escalation";
+
+    /// <summary>Ask to cancel an approved request, which waits for approval (decisions 13 to 15).</summary>
+    public const string MedicalRequestsCancel = "medical-requests.cancel";
+
+    /// <summary>Ask to reopen a cancelled request (decision 16).</summary>
+    public const string MedicalRequestsReopen = "medical-requests.reopen";
+
+    /// <summary>Withdraw someone else's change request (one's own can always be withdrawn).</summary>
+    public const string MedicalRequestsWithdrawChangeRequest = "medical-requests.withdraw-change-request";
+
     public const string CrewRecordsView = "crew-records.view";
     public const string CrewRecordsEdit = "crew-records.edit";
 
@@ -155,6 +179,13 @@ public static class Permissions
         new(MedicalRequestsRecordExternalMessage, "Medical Requests", "Record messages from clinics and crew"),
         new(MedicalRequestsManageNoteItems, "Medical Requests", "Manage a request's notes, actions and decisions"),
         new(MedicalRequestsSendExternalUpdate, "Medical Requests", "Send updates to crew, approvers and the team"),
+        new(MedicalRequestsEdit, "Medical Requests", "Edit requests after approval"),
+        new(MedicalRequestsRequestReschedule, "Medical Requests", "Ask for a reschedule"),
+        new(MedicalRequestsEscalate, "Medical Requests", "Escalate a request"),
+        new(MedicalRequestsResolveEscalation, "Medical Requests", "Resolve escalations sent to you"),
+        new(MedicalRequestsCancel, "Medical Requests", "Ask to cancel an approved request"),
+        new(MedicalRequestsReopen, "Medical Requests", "Ask to reopen a cancelled request"),
+        new(MedicalRequestsWithdrawChangeRequest, "Medical Requests", "Withdraw other people's change requests"),
         new(CrewRecordsView, "Crew Medical Records", "View crew medical records"),
         new(CrewRecordsEdit, "Crew Medical Records", "Edit crew medical records"),
         new(ClinicsView, "Clinic Management", "View clinics and contracts"),

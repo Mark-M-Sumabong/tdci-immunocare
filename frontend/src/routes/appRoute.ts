@@ -1,11 +1,17 @@
 import { useEffect, useState } from 'react'
 import type { RequestTabId } from '../features/medical-requests/types/requestDetail.ts'
+import { hasLeaveGuard, requestLeave } from './leaveGuard.ts'
 
 /**
  * The list a request was opened from, when it isn't My Requests (medical-request-approvals.md, A6). Carried on the
  * detail address as `?from=`, so the breadcrumb and Back to List lead back to it, also after a reload.
  */
 export type RequestOrigin = 'approvals'
+
+/** The actions with a page of their own (medical-request-actions.md, Part 2), by their address segment. */
+export const REQUEST_ACTION_PAGES = ['edit', 'reschedule', 'escalate', 'cancel'] as const
+
+export type RequestActionPageId = (typeof REQUEST_ACTION_PAGES)[number]
 
 /**
  * The few pages that have their own address (section 14.15). There is no router package: everything else is still
@@ -19,6 +25,8 @@ export type AppRoute =
    * segment as written (null for the Overview address); the page checks it against the viewer's tabs.
    */
   | { kind: 'request'; id: number; tab: string | null; from: RequestOrigin | null }
+  /** `/medical-requests/{id}/edit`, `/reschedule`, `/escalate` and `/cancel`: an action's own page. */
+  | { kind: 'request-action'; id: number; action: RequestActionPageId; from: RequestOrigin | null }
   /** `/medical-requests/mine`: My Requests. */
   | { kind: 'my-requests' }
   /** `/medical-requests/approvals`: the requests waiting for the user's approval. */
@@ -35,6 +43,8 @@ export const appPaths = {
   /** A tab of the detail page; Overview has the request's own address. */
   requestTab: (id: number, tab: RequestTabId, from?: RequestOrigin | null) =>
     `${tab === 'overview' ? `/medical-requests/${id}` : `/medical-requests/${id}/${tab}`}${fromQuery(from)}`,
+  /** An action's page (Edit, Reschedule, Escalate, Cancel). */
+  requestAction: (id: number, action: RequestActionPageId, from?: RequestOrigin | null) => `/medical-requests/${id}/${action}${fromQuery(from)}`,
   myRequests: '/medical-requests/mine',
   approvals: '/medical-requests/approvals',
   home: '/',
@@ -55,7 +65,10 @@ export function readRoute(pathname: string = window.location.pathname, search: s
   const request = REQUEST.exec(pathname)
   if (request) {
     const from = new URLSearchParams(search).get('from') === 'approvals' ? 'approvals' : null
-    return { kind: 'request', id: Number(request[1]), tab: request[2] ?? null, from }
+    const action = REQUEST_ACTION_PAGES.find((page) => page === request[2])
+    return action
+      ? { kind: 'request-action', id: Number(request[1]), action, from }
+      : { kind: 'request', id: Number(request[1]), tab: request[2] ?? null, from }
   }
   if (MY_REQUESTS.test(pathname)) {
     return { kind: 'my-requests' }
@@ -71,26 +84,42 @@ const CHANGED = 'app-route-changed'
 
 /**
  * Opens an address in the app. `replace` swaps the current history entry instead of adding one, e.g. after a
- * submission, so Back never returns to the editable wizard.
+ * submission, so Back never returns to the editable wizard. A page with unsaved changes asks first (leaveGuard.ts).
  */
 export function navigate(path: string, options: { replace?: boolean } = {}): void {
-  if (options.replace) {
-    window.history.replaceState(null, '', path)
-  } else {
-    window.history.pushState(null, '', path)
-  }
-  window.dispatchEvent(new Event(CHANGED))
+  requestLeave(() => {
+    if (options.replace) {
+      window.history.replaceState(null, '', path)
+    } else {
+      window.history.pushState(null, '', path)
+    }
+    window.dispatchEvent(new Event(CHANGED))
+  })
 }
 
 /** The current route, kept up to date with navigate() and the browser's Back and Forward. */
 export function useAppRoute(): AppRoute {
   const [route, setRoute] = useState(readRoute)
   useEffect(() => {
-    const update = () => setRoute(readRoute())
-    window.addEventListener('popstate', update)
+    // Where the page is, to return to when Back or Forward is stopped by unsaved changes.
+    let here = window.location.href
+    const update = () => {
+      here = window.location.href
+      setRoute(readRoute())
+    }
+    const onPop = () => {
+      if (!hasLeaveGuard()) {
+        update()
+        return
+      }
+      // The browser has already moved: put the page's address back, then ask. Going back from it is where they were going.
+      window.history.pushState(null, '', here)
+      requestLeave(() => window.history.back())
+    }
+    window.addEventListener('popstate', onPop)
     window.addEventListener(CHANGED, update)
     return () => {
-      window.removeEventListener('popstate', update)
+      window.removeEventListener('popstate', onPop)
       window.removeEventListener(CHANGED, update)
     }
   }, [])

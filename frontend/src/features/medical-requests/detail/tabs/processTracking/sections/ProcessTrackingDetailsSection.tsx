@@ -3,7 +3,7 @@ import { Panel } from '../../../../../../components/Panel.tsx'
 import { DataTable, type DataColumn } from '../../../../../../components/data/DataTable.tsx'
 import { StatusBadge } from '../../../../../../components/feedback/StatusBadge.tsx'
 import { formatMoment } from '../../../../create/format.ts'
-import { ownerParts, ptText, remarkText, stepBadge } from '../processTrackingText.ts'
+import { ownerParts, ptText, remarkText, rowName, stepBadge } from '../processTrackingText.ts'
 import type { ProcessTrackingDetailsData, ProcessTrackingRow } from '../types.ts'
 import { SectionFailed } from './SectionFailed.tsx'
 
@@ -16,8 +16,8 @@ function whenText(row: ProcessTrackingRow): string {
 
 /** The columns, built at render so they follow the current language. */
 const detailColumns = (): DataColumn<ProcessTrackingRow>[] => [
-  { id: 'number', header: ptText('details.columns.number'), cell: (row) => row.number, className: 'process-tracking__number' },
-  { id: 'step', header: ptText('details.columns.step'), cell: (row) => <strong>{row.name}</strong>, primary: true },
+  { id: 'number', header: ptText('details.columns.number'), cell: (row) => (row.kind === 'step' ? row.number : ''), className: 'process-tracking__number' },
+  { id: 'step', header: ptText('details.columns.step'), cell: (row) => (row.kind === 'step' ? <strong>{row.name}</strong> : <span className="process-tracking__sub-event">{rowName(row)}</span>), primary: true },
   {
     id: 'status',
     header: ptText('details.columns.status'),

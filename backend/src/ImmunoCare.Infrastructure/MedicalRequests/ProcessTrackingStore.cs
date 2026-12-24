@@ -1,3 +1,4 @@
+using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Infrastructure.Persistence;
@@ -56,7 +57,26 @@ internal sealed class ProcessTrackingStore(ImmunoCareDbContext db) : IProcessTra
                 Steps = db.MedicalRequestProcessSnapshots.Where(s => s.MedicalRequestId == r.Id).Select(s => s.Steps).FirstOrDefault(),
             })
             .SingleOrDefaultAsync(cancellationToken);
-        return row is null ? null : new ProcessTrackingData(row.CreatedAt, row.Steps);
+        if (row is null)
+        {
+            return null;
+        }
+
+        // Request actions X-8: the submitted change requests, with who submitted them. Drafts are their author's only.
+        var changeRequests = await (
+                from c in db.ChangeRequests.AsNoTracking()
+                where c.MedicalRequestId == requestId && c.Status != ChangeRequestStatus.Draft && c.SubmittedAt != null
+                select new Application.Approvals.ChangeRequestFact(
+                    c.Id,
+                    c.Kind,
+                    c.Status,
+                    c.ParentStepKey,
+                    c.SubmittedAt!.Value,
+                    c.FinishedAt,
+                    db.Users.Where(u => u.Id == c.SubmittedBy).Select(u => u.DisplayName).FirstOrDefault(),
+                    c.EscalationLevel))
+            .ToListAsync(cancellationToken);
+        return new ProcessTrackingData(row.CreatedAt, row.Steps, changeRequests);
     }
 
     /// <summary>One query for every user (no N+1): each user's role names in the current client, sorted.</summary>

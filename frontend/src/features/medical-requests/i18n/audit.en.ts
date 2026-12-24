@@ -35,6 +35,8 @@ export const auditTabEn = {
     Documents: 'Documents',
     Cost: 'Cost',
     Communication: 'Communication',
+    /** Not "Actions": the filter's first choice already reads "All Actions". */
+    Actions: 'Change Requests',
     Access: 'Access',
     System: 'System',
   },
@@ -147,6 +149,30 @@ export const auditTabEn = {
       'access-log-viewed': { label: 'Access log viewed', detail: 'Viewed the access log', generic: 'Access log viewed' },
       refused: { label: 'Action refused', detail: '{{command}} refused: {{code}}', detail_brief: 'Action refused', generic: 'Action refused' },
     },
+    /** Request actions (medical-request-actions.md). The kind and the level only: never the reason or a note. */
+    'change-request': {
+      submitted: { label: 'Change request submitted', detail: '{{kind}} submitted', detail_brief: 'Submitted', generic: 'Change request submitted' },
+      withdrawn: { label: 'Change request withdrawn', detail: '{{kind}} withdrawn', detail_brief: 'Withdrawn', generic: 'Change request withdrawn' },
+      'step-approved': {
+        label: 'Change request approved at a level',
+        detail: '{{kind}} approved at level {{level}}',
+        detail_brief: 'Approved at level {{level}}',
+        generic: 'Change request approved at a level',
+      },
+      'step-rejected': {
+        label: 'Change request rejected',
+        detail: '{{kind}} rejected at level {{level}}',
+        detail_brief: 'Rejected at level {{level}}',
+        generic: 'Change request rejected',
+      },
+      'step-acknowledged': {
+        label: 'Change request acknowledged',
+        detail: '{{kind}} acknowledged at level {{level}}',
+        detail_brief: 'Acknowledged at level {{level}}',
+        generic: 'Change request acknowledged',
+      },
+      applied: { label: 'Change applied', detail: '{{kind}} approved and applied', detail_brief: 'Applied', generic: 'Change applied' },
+    },
     /** Part B. Never the message or note text: the journal keeps only ids, kinds and counts. A Clinical thread's rows are generic without clinical access. */
     communication: {
       'thread-created': {
@@ -187,6 +213,14 @@ export const auditTabEn = {
       'approver-notified': { label: 'Approver notified', detail: 'Approvers notified: {{recipients}}', generic: 'Activity in a clinical thread' },
       'team-broadcast': { label: 'Broadcast to team', detail: 'Team members notified: {{recipients}}', generic: 'Activity in a clinical thread' },
     },
+  },
+  /** The kinds of change request, in the Actions rows. */
+  changeKinds: {
+    Edit: 'Edit request',
+    Reschedule: 'Reschedule request',
+    Escalation: 'Escalation',
+    Cancellation: 'Cancellation request',
+    Reopen: 'Reopen request',
   },
   /** Words for the communication rows' values. */
   communication: {

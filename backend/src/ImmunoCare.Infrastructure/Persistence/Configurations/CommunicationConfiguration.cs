@@ -229,6 +229,8 @@ internal sealed class InAppNotificationConfiguration : IEntityTypeConfiguration<
         builder.ReferencesThread(n => new { n.ClientId, n.ThreadId });
         builder.ReferencesMessage(n => new { n.ClientId, n.MessageId });
 
+        builder.ReferencesChangeRequest(n => new { n.ClientId, n.ChangeRequestId });
+
         // A user's notifications on a request, and their unread ones.
         builder.HasIndex(n => new { n.ClientId, n.UserId, n.MedicalRequestId, n.CreatedAt });
         builder.HasIndex(n => new { n.ClientId, n.UserId, n.CreatedAt })

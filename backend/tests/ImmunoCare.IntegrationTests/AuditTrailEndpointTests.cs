@@ -83,7 +83,7 @@ public sealed class AuditTrailEndpointTests(ApiFactory factory) : IClassFixture<
 
         Assert.Equal(["results.recorded", "schedule.confirmed", "approval.approved", "request.submitted"], Codes(page));
         Assert.Equal((1, 25, 4), (page.GetProperty("page").GetInt32(), page.GetProperty("pageSize").GetInt32(), page.GetProperty("total").GetInt32()));
-        Assert.Equal(["Request", "Approval", "Scheduling", "Examination", "Results", "Documents", "Communication", "System"],
+        Assert.Equal(["Request", "Approval", "Scheduling", "Examination", "Results", "Documents", "Communication", "Actions", "System"],
             page.GetProperty("categories").EnumerateArray().Select(c => c.GetString()));
 
         var results = Item(page, "results.recorded");

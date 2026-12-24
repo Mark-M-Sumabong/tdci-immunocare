@@ -371,7 +371,8 @@ internal sealed class CommunicationReadStore(ImmunoCareDbContext db, ICurrentCli
     public async Task<IReadOnlyList<NotificationRow>> NotificationsAsync(int requestId, int userId, CancellationToken cancellationToken)
     {
         var rows = await db.InAppNotifications.AsNoTracking()
-            .Where(n => n.MedicalRequestId == requestId && n.UserId == userId)
+            .Where(n => n.MedicalRequestId == requestId && n.UserId == userId
+                        && n.Kind != NotificationKind.ApprovalRequested && n.Kind != NotificationKind.ApprovalDecided)
             .OrderByDescending(n => n.CreatedAt).ThenByDescending(n => n.Id)
             .ToListAsync(cancellationToken);
         return rows.Select(n => new NotificationRow(n, n.CreatedBy)).ToList();

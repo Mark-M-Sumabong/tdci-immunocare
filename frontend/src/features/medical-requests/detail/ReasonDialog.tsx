@@ -5,7 +5,7 @@ import { SelectField } from '../../../components/form/SelectField.tsx'
 import { TextareaWithCounter } from '../../../components/form/TextareaWithCounter.tsx'
 import type { ReviewDone } from '../types/requestDetail.ts'
 import { docText } from './documentReviewText.ts'
-import { classifyReviewProblem } from './reviewProblems.ts'
+import { classifyReviewProblem, type ReviewProblemOutcome } from './reviewProblems.ts'
 
 /** The note's, rejection text's and reason's limit, as the API checks it (section 14.3). */
 export const REVIEW_TEXT_MAX = 500
@@ -13,7 +13,7 @@ export const REVIEW_TEXT_MAX = 500
 /** One choice; `requiresText` makes the text required when it is chosen (e.g. the rejection reason "Other"). */
 export type ReasonChoice = { value: string; label: string; requiresText?: boolean }
 
-type ReasonDialogProps = {
+type ReasonDialogProps<Result> = {
   title: string
   description?: ReactNode
   submitLabel: string
@@ -30,19 +30,34 @@ type ReasonDialogProps = {
    * Sends the command. `idempotencyKey` is a UUID per attempt, reused when the last attempt got no answer, so a retry
    * never acts twice. `text` is null when left empty.
    */
-  submit: (values: { choice: string | null; text: string | null }, idempotencyKey: string) => Promise<ReviewDone>
+  submit: (values: { choice: string | null; text: string | null }, idempotencyKey: string) => Promise<Result>
   onClose: () => void
-  onDone: (result: ReviewDone) => void
+  onDone: (result: Result) => void
   /** The document or requirement changed, or the request moved on: the tab reloads; the dialog stays open with a message. */
   onChanged: () => void
+  /** What a refusal means here; the document review endpoints' answers unless given. */
+  classify?: (error: unknown, fields: readonly string[]) => ReviewProblemOutcome
 }
 
 /**
  * The dialog behind Verify (optional note), Reject (reason and text) and Set Applicability (applies or not, and a
  * reason): an optional required choice and a text area, checked here as the API checks them, then sent once per
- * attempt. The text is seen by everyone who can open the request, so the field warns against medical details.
+ * attempt. Deciding a change request's step uses it too, with its own `classify`. The text is seen by everyone who can open the request, so the field warns against medical details.
  */
-export function ReasonDialog({ title, description, submitLabel, busyLabel, tone, choice, text, submit, onClose, onDone, onChanged }: ReasonDialogProps) {
+export function ReasonDialog<Result = ReviewDone>({
+  title,
+  description,
+  submitLabel,
+  busyLabel,
+  tone,
+  choice,
+  text,
+  submit,
+  onClose,
+  onDone,
+  onChanged,
+  classify = classifyReviewProblem,
+}: ReasonDialogProps<Result>) {
   const [chosen, setChosen] = useState<string | null>(null)
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
@@ -89,7 +104,7 @@ export function ReasonDialog({ title, description, submitLabel, busyLabel, tone,
       pendingKey.current = null
       onDone(result)
     } catch (problem: unknown) {
-      const outcome = classifyReviewProblem(problem, choice ? [choice.field, text.field] : [text.field])
+      const outcome = classify(problem, choice ? [choice.field, text.field] : [text.field])
       if (!outcome.keepKey) {
         pendingKey.current = null
       }

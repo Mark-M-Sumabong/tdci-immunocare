@@ -1,4 +1,6 @@
+using ImmunoCare.Application.Approvals;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -93,6 +95,19 @@ internal sealed class StandardLookupSync(ImmunoCareDbContext db) : IStandardLook
                 MaxMonths = StandardLookups.DefaultValidityRule.MaxMonths,
             });
         }
+
+        // Request actions (decision 1 and the reason lists): reasons by list and code, and one policy per action type
+        // the client has none for. Both marked for review; a client's own rows are never changed.
+        var changeReasons = await db.ChangeReasons.IgnoreQueryFilters()
+            .Where(r => r.ClientId == clientId).Select(r => new { r.Set, r.Code }).ToListAsync(cancellationToken);
+        db.ChangeReasons.AddRange(StandardApprovals.Reasons
+            .Where(r => !changeReasons.Any(e => e.Set == r.Set && e.Code == r.Code))
+            .Select(r => new ChangeReason { ClientId = clientId, Set = r.Set, Code = r.Code, Name = r.Name, SortOrder = r.SortOrder }));
+        var policyActions = await db.ApprovalPolicies.IgnoreQueryFilters()
+            .Where(p => p.ClientId == clientId).Select(p => p.ActionType).Distinct().ToListAsync(cancellationToken);
+        db.ApprovalPolicies.AddRange(StandardApprovals.Policies
+            .Where(p => !policyActions.Contains(p.ActionType))
+            .Select(p => StandardApprovals.ToPolicy(p, clientId)));
 
         await db.SaveChangesAsync(cancellationToken);
 

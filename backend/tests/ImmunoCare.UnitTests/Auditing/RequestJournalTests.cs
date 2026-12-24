@@ -62,6 +62,12 @@ public sealed class RequestJournalTests
         { RequestEventCodes.CrewUpdateSent, EventSensitivity.Standard, """{"threadId":4,"recipients":1}""" },
         { RequestEventCodes.ApproverNotified, EventSensitivity.Standard, """{"threadId":4,"recipients":2}""" },
         { RequestEventCodes.TeamBroadcast, EventSensitivity.Standard, """{"threadId":4,"recipients":3}""" },
+        { RequestEventCodes.ChangeRequestSubmitted, EventSensitivity.Standard, """{"changeRequestId":9,"kind":"Reschedule","reasonCode":"crew-unavailable"}""" },
+        { RequestEventCodes.ChangeRequestWithdrawn, EventSensitivity.Standard, """{"changeRequestId":9,"kind":"Reschedule"}""" },
+        { RequestEventCodes.ChangeRequestStepApproved, EventSensitivity.Standard, """{"changeRequestId":9,"kind":"Cancellation","level":1}""" },
+        { RequestEventCodes.ChangeRequestStepRejected, EventSensitivity.Standard, """{"changeRequestId":9,"kind":"Cancellation","level":2,"reasonCode":"insufficient-justification"}""" },
+        { RequestEventCodes.ChangeRequestStepAcknowledged, EventSensitivity.Standard, """{"changeRequestId":9,"kind":"Cancellation","level":3}""" },
+        { RequestEventCodes.ChangeRequestApplied, EventSensitivity.Standard, """{"changeRequestId":9,"kind":"Edit"}""" },
     };
 
     [Fact]

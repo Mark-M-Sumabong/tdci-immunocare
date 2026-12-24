@@ -1,7 +1,9 @@
 import type { ProcessTrackingTabData, ProcessTrackingRow } from '../types.ts'
 import type { ProcessTrackingService } from './processTrackingService.ts'
 
-const pending = (row: Omit<ProcessTrackingRow, 'kind' | 'status' | 'at' | 'remark'>, description: string): ProcessTrackingRow => ({
+type StepRow = Extract<ProcessTrackingRow, { kind: 'step' }>
+
+const pending = (row: Omit<StepRow, 'kind' | 'status' | 'at' | 'remark'>, description: string): ProcessTrackingRow => ({
   kind: 'step',
   status: 'Pending',
   at: null,

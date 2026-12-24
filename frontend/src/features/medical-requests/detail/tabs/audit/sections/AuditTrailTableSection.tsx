@@ -8,6 +8,7 @@ import {
   FileText,
   Files,
   History,
+  GitPullRequestArrow,
   MessageSquare,
   Stethoscope,
   Wallet,
@@ -45,6 +46,7 @@ const CATEGORY_ICONS: Record<string, LucideIcon> = {
   Documents: Files,
   Cost: Wallet,
   Communication: MessageSquare,
+  Actions: GitPullRequestArrow,
   Access: Eye,
   System: Cog,
 }

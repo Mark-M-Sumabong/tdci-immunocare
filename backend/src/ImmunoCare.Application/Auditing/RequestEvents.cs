@@ -54,6 +54,14 @@ public static class RequestEventCodes
     public const string CrewUpdateSent = "communication.crew-update-sent";
     public const string ApproverNotified = "communication.approver-notified";
     public const string TeamBroadcast = "communication.team-broadcast";
+
+    // Request actions (medical-request-actions.md, Part 2): ids, kinds, levels and codes, never a reason or a note.
+    public const string ChangeRequestSubmitted = "change-request.submitted";
+    public const string ChangeRequestWithdrawn = "change-request.withdrawn";
+    public const string ChangeRequestStepApproved = "change-request.step-approved";
+    public const string ChangeRequestStepRejected = "change-request.step-rejected";
+    public const string ChangeRequestStepAcknowledged = "change-request.step-acknowledged";
+    public const string ChangeRequestApplied = "change-request.applied";
 }
 
 /// <summary>The journal's parameter names (A2). Values are ids, codes, dates (<c>yyyy-MM-dd</c>), times (<c>HH:mm</c>) and counts only.</summary>
@@ -109,6 +117,12 @@ public static class EventParams
 
     /// <summary>The thread of a communication row: for the store (a read is journalled once per visit), never shown.</summary>
     public const string ThreadId = "threadId";
+
+    /// <summary>A change request's id (internal: never shown).</summary>
+    public const string ChangeRequestId = "changeRequestId";
+
+    /// <summary>An approval step's or escalation's level.</summary>
+    public const string Level = "level";
 
     /// <summary>The value of <see cref="Restricted"/> for clearance documents.</summary>
     public const string RestrictedToClearance = "clearance";
@@ -197,6 +211,12 @@ public static class RequestEventCatalog
         new(RequestEventCodes.CrewUpdateSent, RequestEventCategory.Communication, EventSensitivity.Standard, "Update to crew queued", AccessAction.Update),
         new(RequestEventCodes.ApproverNotified, RequestEventCategory.Communication, EventSensitivity.Standard, "Approver notified", AccessAction.Update),
         new(RequestEventCodes.TeamBroadcast, RequestEventCategory.Communication, EventSensitivity.Standard, "Broadcast to team", AccessAction.Update),
+        new(RequestEventCodes.ChangeRequestSubmitted, RequestEventCategory.Actions, EventSensitivity.Standard, "Change request submitted", AccessAction.Create),
+        new(RequestEventCodes.ChangeRequestWithdrawn, RequestEventCategory.Actions, EventSensitivity.Standard, "Change request withdrawn", AccessAction.Update),
+        new(RequestEventCodes.ChangeRequestStepApproved, RequestEventCategory.Actions, EventSensitivity.Standard, "Change request approved at a level", AccessAction.Approve),
+        new(RequestEventCodes.ChangeRequestStepRejected, RequestEventCategory.Actions, EventSensitivity.Standard, "Change request rejected", AccessAction.Approve),
+        new(RequestEventCodes.ChangeRequestStepAcknowledged, RequestEventCategory.Actions, EventSensitivity.Standard, "Change request acknowledged", AccessAction.Approve),
+        new(RequestEventCodes.ChangeRequestApplied, RequestEventCategory.Actions, EventSensitivity.Standard, "Change applied", AccessAction.Update),
     ];
 
     private static readonly Dictionary<string, RequestEventDefinition> ByCode = All.ToDictionary(d => d.Code, StringComparer.Ordinal);
@@ -240,7 +260,7 @@ public static class RequestEventRenderer
 
     // Parameters that are identifiers for the system, not for people; never sent.
     private static readonly HashSet<string> Internal =
-        [EventParams.AttachmentId, EventParams.NewAttachmentId, EventParams.RequirementId, EventParams.Restricted, EventParams.ThreadId];
+        [EventParams.AttachmentId, EventParams.NewAttachmentId, EventParams.RequirementId, EventParams.Restricted, EventParams.ThreadId, EventParams.ChangeRequestId];
 
     // Parameters of a Standard row that still need full clinical access (A2: waive reasons can describe a condition).
     private static readonly HashSet<string> ClinicalOnly = [EventParams.WaiveReasonCodes];

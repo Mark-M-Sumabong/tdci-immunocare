@@ -36,6 +36,16 @@ describe('eventDetail', () => {
     expect(eventLabel(row('communication.crew-update-sent'))).toBe('Update to crew queued')
   })
 
+  it('describes request actions by kind and level only', () => {
+    expect(eventDetail(row('change-request.submitted', { kind: 'Reschedule' }))).toBe('Reschedule request submitted')
+    expect(eventDetail(row('change-request.step-approved', { kind: 'Edit', level: '1' }))).toBe('Edit request approved at level 1')
+    expect(eventDetail(row('change-request.step-rejected', { kind: 'Cancellation', level: '2' }))).toBe('Cancellation request rejected at level 2')
+    expect(eventDetail(row('change-request.applied', { kind: 'Edit' }))).toBe('Edit request approved and applied')
+    expect(eventDetail(row('change-request.step-approved', { level: '1' }))).toBe('Approved at level 1')
+    expect(eventDetail(row('change-request.submitted', {}, true))).toBe('Change request submitted')
+    expect(categoryLabel('Actions')).toBe('Change Requests')
+  })
+
   it('shows the generic text for a .generic key, even if parameters came with it', () => {
     expect(eventDetail(row('results.recorded', { clearance: 'Cleared' }, true))).toBe('Results recorded')
     expect(eventDetail({ labelKey: 'document.uploaded', detailKey: 'document.uploaded.generic', params: { documentType: 'HIV Test' } })).toBe(

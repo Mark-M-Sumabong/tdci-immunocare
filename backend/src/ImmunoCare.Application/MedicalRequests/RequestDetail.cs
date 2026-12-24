@@ -447,7 +447,7 @@ public sealed class RequestDetailService(
             : await processTracking.UserRoleNamesAsync(userIds, cancellationToken);
         var approverRoles = ApproverRoleNames(await store.ApproverRolesAsync(cancellationToken));
         var shared = new OverviewFacts(data, viewer, calendar, clock.GetUtcNow(), [], names, approverRoles, [], null, scheduling.MaxReschedules);
-        return ProcessTrackingBuilder.Build(new ProcessTrackingFacts(shared, tracking.DraftCreatedAt, ProcessSnapshotJson.Read(tracking.SnapshotSteps), roles));
+        return ProcessTrackingBuilder.Build(new ProcessTrackingFacts(shared, tracking.DraftCreatedAt, ProcessSnapshotJson.Read(tracking.SnapshotSteps), roles, tracking.ChangeRequests));
     }
 
     public async Task<SlaTabView?> GetSlaAsync(int requestId, CancellationToken cancellationToken)

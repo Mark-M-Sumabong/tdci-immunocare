@@ -23,8 +23,14 @@ const TIMELINE_STATES: Record<OverviewTimelineState, TimelineState> = {
   stopped: 'stopped',
 }
 
-export function TimelineCard({ timeline }: { timeline: OverviewTimelineItem[] }) {
-  const items: VerticalTimelineItem[] = timeline.map((item) => ({
+type TimelineCardProps = {
+  timeline: OverviewTimelineItem[]
+  /** A change request shown under the milestone `after`, or at the end when null (medical-request-actions.md, Part 2). */
+  subEvent?: { item: VerticalTimelineItem; after: OverviewTimelineItem['key'] | null }
+}
+
+export function TimelineCard({ timeline, subEvent }: TimelineCardProps) {
+  const milestones: VerticalTimelineItem[] = timeline.map((item) => ({
     id: item.key,
     label: milestoneLabel(item.key),
     state: TIMELINE_STATES[item.state],
@@ -37,6 +43,11 @@ export function TimelineCard({ timeline }: { timeline: OverviewTimelineItem[] })
       dt('overview.timeline.expected', { date: formatDate(item.expectedOn) })
     ) : undefined,
   }))
+  const items = subEvent
+    ? subEvent.after === null
+      ? [...milestones, subEvent.item]
+      : milestones.flatMap((item) => (item.id === subEvent.after ? [item, subEvent.item] : [item]))
+    : milestones
   return (
     <Panel title={dt('overview.timeline.title')} icon={<Route size={18} aria-hidden="true" />}>
       {/* The state is written out in each item's description, so no extra screen-reader state text is needed. */}

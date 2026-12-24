@@ -2,6 +2,7 @@ using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.Authentication;
 using ImmunoCare.Application.Authorization;
+using ImmunoCare.Application.Approvals;
 using ImmunoCare.Application.Communication;
 using ImmunoCare.Application.Dashboard;
 using ImmunoCare.Application.MedicalRequests;
@@ -11,6 +12,7 @@ using ImmunoCare.Domain.Users;
 using ImmunoCare.Infrastructure.Auditing;
 using ImmunoCare.Infrastructure.Authentication;
 using ImmunoCare.Infrastructure.Authorization;
+using ImmunoCare.Infrastructure.Approvals;
 using ImmunoCare.Infrastructure.Communication;
 using ImmunoCare.Infrastructure.Context;
 using ImmunoCare.Infrastructure.Dashboard;
@@ -192,6 +194,14 @@ public static class DependencyInjection
         services.AddScoped<ICommunicationQueries, CommunicationQueryService>();
         services.AddScoped<ICommunicationFileStore, CommunicationFileStore>();
         services.AddScoped<ICommunicationFiles, CommunicationFileService>();
+
+        // Request actions (medical-request-actions.md, Part 2). Each kind's handler is registered by its part (B to E).
+        services.AddScoped<IChangeRequestStore, ChangeRequestStore>();
+        services.AddScoped<IChangeRequestReadStore, ChangeRequestReadStore>();
+        services.AddScoped<IApprovalQueueStore, ApprovalQueueStore>();
+        services.AddScoped<IChangeRequestCommands, ChangeRequestService>();
+        services.AddScoped<IChangeRequestQueries, ChangeRequestQueryService>();
+        services.AddScoped<IApprovalQueueQueries, ApprovalQueueService>();
 
         // The My Requests list (medical-request-list.md). The access log is written by the API (L8).
         services.AddScoped<IRequestListStore, RequestListStore>();

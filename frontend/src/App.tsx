@@ -10,6 +10,7 @@ import { ComingSoonPage } from './pages/ComingSoonPage.tsx'
 import { DashboardPage } from './pages/DashboardPage.tsx'
 import { NoAccessPage } from './pages/NoAccessPage.tsx'
 import { appPaths, navigate as navigateTo, useAppRoute } from './routes/appRoute.ts'
+import { requestLeave } from './routes/leaveGuard.ts'
 
 // Loaded the first time they are opened (platform-hardening.md, 2.5), so the first screen downloads only what it needs.
 // The dashboard and the small pages stay in the main bundle. The submitted page is loaded too: it shares the wizard's
@@ -19,6 +20,9 @@ const CreateMedicalRequestPage = lazy(() =>
 )
 const RequestDetailPage = lazy(() =>
   import('./features/medical-requests/detail/RequestDetailPage.tsx').then((module) => ({ default: module.RequestDetailPage })),
+)
+const RequestActionPage = lazy(() =>
+  import('./features/medical-requests/detail/actions/RequestActionPage.tsx').then((module) => ({ default: module.RequestActionPage })),
 )
 const SubmittedPage = lazy(() =>
   import('./features/medical-requests/submitted/SubmittedPage.tsx').then((module) => ({ default: module.SubmittedPage })),
@@ -54,7 +58,10 @@ export default function App() {
     menuChosen.current = false
   }, [route.kind, user.permissions])
 
-  const navigate = (key: string) => {
+  // An action page with unsaved changes asks first, before the menu's choice takes effect.
+  const navigate = (key: string) => requestLeave(() => openMenu(key))
+
+  const openMenu = (key: string) => {
     setQuickAccessRequest(0)
     setActiveKey(key)
     // My Requests has its own address (medical-request-list.md), so Back from a request returns to it.
@@ -73,10 +80,11 @@ export default function App() {
     }
   }
 
-  const openQuickAccess = () => {
-    navigate('dashboard')
-    setQuickAccessRequest((count) => count + 1)
-  }
+  const openQuickAccess = () =>
+    requestLeave(() => {
+      openMenu('dashboard')
+      setQuickAccessRequest((count) => count + 1)
+    })
 
   // GET /api/medical-requests/{id} answered with the caller's own draft: continue it in the wizard. Replacing the
   // address keeps Back from returning to the detail address, which would open the wizard again.
@@ -90,9 +98,12 @@ export default function App() {
   const canViewRequests = hasPermission(user.permissions, Permission.MedicalRequestsView)
 
   const page = () => {
-    if (route.kind === 'submitted' || route.kind === 'request') {
+    if (route.kind === 'submitted' || route.kind === 'request' || route.kind === 'request-action') {
       if (!canViewRequests) {
         return <NoAccessPage title={findNavLabel('medical-requests')} hasAnyPage={startPage(user.permissions) !== null} />
+      }
+      if (route.kind === 'request-action') {
+        return <RequestActionPage key={`${route.id}:${route.action}`} id={route.id} action={route.action} from={route.from} onOpenDraft={openDraft} />
       }
       return route.kind === 'submitted' ? (
         // A new key starts a fresh wizard: nothing of the submitted draft carries over.
@@ -154,9 +165,9 @@ export default function App() {
       activeKey={
         route.kind === 'submitted'
           ? CREATE_REQUEST
-          : route.kind === 'approvals' || (route.kind === 'request' && route.from === 'approvals')
+          : route.kind === 'approvals' || ((route.kind === 'request' || route.kind === 'request-action') && route.from === 'approvals')
             ? APPROVALS
-            : route.kind === 'request' || route.kind === 'my-requests'
+            : route.kind === 'request' || route.kind === 'request-action' || route.kind === 'my-requests'
               ? MY_REQUESTS
               : activeKey
       }

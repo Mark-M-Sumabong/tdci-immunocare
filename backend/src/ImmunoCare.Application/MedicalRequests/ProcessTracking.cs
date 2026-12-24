@@ -13,17 +13,20 @@ namespace ImmunoCare.Application.MedicalRequests;
 /// <summary>What the store reads for the tab, besides the shared facts.</summary>
 /// <param name="DraftCreatedAt">When the draft was created: the start of the first two targets (D2).</param>
 /// <param name="SnapshotSteps">The snapshot's steps JSON; null for a request without a snapshot.</param>
-public sealed record ProcessTrackingData(DateTimeOffset DraftCreatedAt, string? SnapshotSteps);
+/// <param name="ChangeRequests">Its submitted change requests, for the <c>subEvent</c> rows (actions X-8).</param>
+public sealed record ProcessTrackingData(DateTimeOffset DraftCreatedAt, string? SnapshotSteps, IReadOnlyList<Approvals.ChangeRequestFact>? ChangeRequests = null);
 
 /// <summary>Everything the tab is built from.</summary>
 /// <param name="Shared">The Overview's facts (request, viewer, calendar, clock, names, approver roles).</param>
 /// <param name="Steps">The snapshot's steps; null uses <see cref="StandardProcessDefinition.Steps"/>.</param>
 /// <param name="UserRoles">The current role names of the people the tab names (D4).</param>
+/// <param name="ChangeRequests">The request's change requests, shown as <c>subEvent</c> rows under their step (actions X-8).</param>
 public sealed record ProcessTrackingFacts(
     OverviewFacts Shared,
     DateTimeOffset DraftCreatedAt,
     IReadOnlyList<ProcessStep>? Steps,
-    IReadOnlyDictionary<int, IReadOnlyList<string>> UserRoles);
+    IReadOnlyDictionary<int, IReadOnlyList<string>> UserRoles,
+    IReadOnlyList<Approvals.ChangeRequestFact>? ChangeRequests = null);
 
 /// <summary>The tab's reads (Infrastructure), for a request the caller has already opened (decision 8).</summary>
 public interface IProcessTrackingStore
@@ -330,7 +333,7 @@ public static class OwnerKinds
 
 public sealed record ProcessOwnerView(string Kind, string? Person, string? Role);
 
-/// <param name="Kind"><c>step</c>; later also <c>subEvent</c> (D6).</param>
+/// <param name="Kind"><c>step</c>, or <c>subEvent</c> for a change request or escalation (D6; actions X-8).</param>
 /// <param name="At">Completed: when; In Progress: since when; Cancelled: when it ended; otherwise null.</param>
 public sealed record ProcessTrackingRowView(
     string Kind,
@@ -340,7 +343,12 @@ public sealed record ProcessTrackingRowView(
     ProcessStepStatus Status,
     ProcessOwnerView Owner,
     DateTimeOffset? At,
-    ProcessRemarkView Remark);
+    ProcessRemarkView Remark)
+{
+    /// <summary>A sub-event's step: the one that was active when it started. Null (and left out) for steps.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ParentKey { get; init; }
+}
 
 public sealed record ProcessTrackingDetailsSection(IReadOnlyList<ProcessTrackingRowView> Rows);
 
@@ -414,13 +422,33 @@ public static class ProcessTrackingBuilder
             completed, total, percent, c.Steps.Select(s => new WorkflowProgressStepView(s.Step.Key, s.Step.Name, s.Milestone.State)).ToList());
     }
 
-    private static ProcessTrackingDetailsSection Details(Context c) => new(c.Steps.Select(s => s.Status switch
+    private static ProcessTrackingDetailsSection Details(Context c)
     {
-        ProcessStepStatus.Completed => Row(s, c.CompletedOwner(s), s.Milestone.ActualAt, ProcessEventSummaries.Completed(s.Step.Key, c.Data, c.Viewer)),
-        ProcessStepStatus.InProgress => Row(s, Responsible(s), s.StartedAt, ProcessEventSummaries.Waiting(s.Step.Key, c.Data, c.Facts.Shared.ApproverRoles)),
-        ProcessStepStatus.Cancelled => Row(s, c.EndedOwner(), c.EndedChange?.ChangedAt, ProcessEventSummaries.Ended(c.Data)),
-        _ => Row(s, Responsible(s), null, new ProcessRemarkView(Text: s.Step.Description)),
-    }).ToList());
+        var steps = c.Steps.Select(s => s.Status switch
+        {
+            ProcessStepStatus.Completed => Row(s, c.CompletedOwner(s), s.Milestone.ActualAt, ProcessEventSummaries.Completed(s.Step.Key, c.Data, c.Viewer)),
+            ProcessStepStatus.InProgress => Row(s, Responsible(s), s.StartedAt, ProcessEventSummaries.Waiting(s.Step.Key, c.Data, c.Facts.Shared.ApproverRoles)),
+            ProcessStepStatus.Cancelled => Row(s, c.EndedOwner(), c.EndedChange?.ChangedAt, ProcessEventSummaries.Ended(c.Data)),
+            _ => Row(s, Responsible(s), null, new ProcessRemarkView(Text: s.Step.Description)),
+        }).ToList();
+        if (c.Facts.ChangeRequests is not { Count: > 0 } changeRequests)
+        {
+            return new(steps);
+        }
+
+        // Each sub-event follows its step; one whose step isn't shown (or was submitted after the last) goes at the end.
+        var subEvents = Approvals.ChangeRequestSubEvents.Rows(changeRequests);
+        var keys = steps.Select(r => r.Key).ToHashSet(StringComparer.Ordinal);
+        var rows = new List<ProcessTrackingRowView>();
+        foreach (var step in steps)
+        {
+            rows.Add(step);
+            rows.AddRange(subEvents.Where(e => e.ParentKey == step.Key));
+        }
+
+        rows.AddRange(subEvents.Where(e => e.ParentKey is null || !keys.Contains(e.ParentKey)));
+        return new(rows);
+    }
 
     private static CurrentStepDetailsSection CurrentStep(Context c)
     {

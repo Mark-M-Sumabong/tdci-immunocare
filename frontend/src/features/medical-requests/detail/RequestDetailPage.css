@@ -43,6 +43,14 @@
   border-color: currentColor;
 }
 
+/* The button of the action page that is open. */
+.request-detail__action--current,
+.request-detail__action--current:hover:not(:disabled) {
+  border-color: var(--blue-600);
+  background: var(--blue-100);
+  color: #1e40af;
+}
+
 /* ---------- Crew block of the summary strip ---------- */
 .request-detail__crew {
   display: flex;

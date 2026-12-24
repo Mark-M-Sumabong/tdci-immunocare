@@ -99,6 +99,26 @@ export const processTrackingEn = {
     'results-clearance': 'Waiting for the clinic’s results',
     'fit-to-work': 'Waiting for the clearance review and release',
   },
+  /** Change requests and escalations, shown under the step they were submitted in (medical-request-actions.md, X-8). */
+  subEvents: {
+    edit: 'Edit Request',
+    reschedule: 'Reschedule Request',
+    escalation: 'Escalation',
+    cancellation: 'Cancellation Request',
+    reopen: 'Reopen Request',
+    unknown: 'Change request',
+    status: {
+      'in-process': 'In process',
+      /** An escalation, with its level (i18next context `level`). */
+      'in-process_level': 'In process at level {{level}}',
+      applied: 'Approved and applied',
+      rejected: 'Rejected',
+      withdrawn: 'Withdrawn',
+      resolved: 'Resolved',
+      resolved_level: 'Resolved at level {{level}}',
+      closed: 'Closed with the request',
+    },
+  },
   outcome: {
     cleared: 'Cleared',
     'conditionally-cleared': 'Conditionally Cleared',
