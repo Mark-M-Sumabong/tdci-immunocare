@@ -620,40 +620,25 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
         TransitionTo(MedicalRequestStage.Scheduled, confirmation.ConfirmedAt, confirmation.ConfirmedBy, note: null, confirmation.IdempotencyKey);
     }
 
+    /// <summary>The statuses a reschedule request can move the appointment in (request actions, decision 7): until check-in.</summary>
+    public static bool CanMoveAppointment(MedicalRequestStage stage) => stage is MedicalRequestStage.Approved or MedicalRequestStage.Scheduled;
+
     /// <summary>
-    /// Moves a confirmed appointment (S5): the status stays Scheduled; the slot (any clinic), and the reference when
-    /// given, change; the count goes up; one <see cref="MedicalRequestScheduleChange"/> records the old and the new slot.
-    /// The application has already checked the permission, the version, the slot and the reason. A missed appointment
-    /// can be moved until check-in (M10).
+    /// Applies an approved reschedule request (request actions, decision 8): the slot changes, the count goes up and one
+    /// <see cref="MedicalRequestScheduleChange"/> records the old and the new slot. The clinic told of a new date keeps
+    /// its confirmation and reference. Another clinic hasn't confirmed anything, so a Clinic Scheduled request goes back
+    /// to Approved, without the confirmation or the procedures it set up. The application has already checked who may, the
+    /// reason and the slot.
     /// </summary>
-    /// <param name="maxReschedules">The most reschedules a request may have (<c>Scheduling:MaxReschedules</c>).</param>
-    /// <exception cref="InvalidOperationException">The schedule isn't confirmed, or the limit is reached.</exception>
+    /// <exception cref="InvalidOperationException">The request has no appointment to move, or the limit is reached.</exception>
     /// <exception cref="ArgumentException">A detail is missing or malformed, or the slot is the same.</exception>
-    public void Reschedule(ScheduleChangeDetails change, int maxReschedules)
+    public void MoveAppointment(ScheduleChangeDetails change, int maxReschedules)
     {
-        if (!IsScheduleConfirmed)
+        if (Stage != MedicalRequestStage.Approved && !IsScheduleConfirmed)
         {
-            throw new InvalidOperationException($"Request {RequestNumber} has no confirmed appointment to reschedule.");
+            throw new InvalidOperationException($"Request {RequestNumber} is {Stage}; its appointment can't be moved.");
         }
 
-        var reference = MedicalRequestText.Normalize(change.ReferenceNumber);
-        if (reference is not null && !ScheduleReferenceNumber.IsValid(reference))
-        {
-            throw new ArgumentException("The clinic's reference number is malformed.", nameof(change));
-        }
-
-        if (reference is null && change.ClinicId != ClinicId)
-        {
-            throw new ArgumentException("A new clinic needs its reference number.", nameof(change));
-        }
-
-        MoveTo(change, maxReschedules);
-        ScheduleReference = reference ?? ScheduleReference;
-    }
-
-    /// <summary>The slot, the count and the change's row: what every reschedule does.</summary>
-    private void MoveTo(ScheduleChangeDetails change, int maxReschedules)
-    {
         if (ClinicId is not { } fromClinic || AppointmentDate is not { } fromDate
             || AppointmentStartTime is not { } fromTime || AppointmentTimeZoneId is not { } fromZone)
         {
@@ -706,34 +691,8 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
         AppointmentStartTime = change.AppointmentStartTime;
         AppointmentTimeZoneId = change.TimeZoneId;
         RescheduleCount++;
-    }
 
-    /// <summary>The statuses a reschedule request can move the appointment in (request actions, decision 7): until check-in.</summary>
-    public static bool CanMoveAppointment(MedicalRequestStage stage) => stage is MedicalRequestStage.Approved or MedicalRequestStage.Scheduled;
-
-    /// <summary>
-    /// Applies an approved reschedule request (request actions, decision 8): the slot changes, the count goes up and one
-    /// <see cref="MedicalRequestScheduleChange"/> records the old and the new slot. The clinic told of a new date keeps
-    /// its confirmation and reference. Another clinic hasn't confirmed anything, so a Clinic Scheduled request goes back
-    /// to Approved, without the confirmation or the procedures it set up. The application has already checked who may, the
-    /// reason and the slot.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">The request has no appointment to move, or the limit is reached.</exception>
-    /// <exception cref="ArgumentException">A detail is missing or malformed, or the slot is the same.</exception>
-    public void MoveAppointment(ScheduleChangeDetails change, int maxReschedules)
-    {
-        if (Stage != MedicalRequestStage.Approved && !IsScheduleConfirmed)
-        {
-            throw new InvalidOperationException($"Request {RequestNumber} is {Stage}; its appointment can't be moved.");
-        }
-
-        if (change.ReferenceNumber is not null)
-        {
-            throw new ArgumentException("The clinic's reference comes with its confirmation.", nameof(change));
-        }
-
-        var anotherClinic = change.ClinicId != ClinicId;
-        MoveTo(change, maxReschedules);
+        var anotherClinic = change.ClinicId != fromClinic;
         if (anotherClinic && Stage == MedicalRequestStage.Scheduled)
         {
             ScheduleReference = null;
@@ -1302,8 +1261,7 @@ public sealed record ScheduleConfirmation(
     DateTimeOffset ConfirmedAt,
     Guid IdempotencyKey);
 
-/// <summary>A reschedule (S5), already checked by the application. The date and time are on the new clinic's clock.</summary>
-/// <param name="ReferenceNumber">Required when the clinic changes; otherwise null keeps the current one.</param>
+/// <summary>A reschedule, already checked by the application. The date and time are on the new clinic's clock.</summary>
 public sealed record ScheduleChangeDetails(
     int ClinicId,
     DateOnly AppointmentDate,
@@ -1311,7 +1269,6 @@ public sealed record ScheduleChangeDetails(
     string TimeZoneId,
     string ReasonCode,
     string? Note,
-    string? ReferenceNumber,
     int ChangedBy,
     DateTimeOffset ChangedAt,
     Guid IdempotencyKey);

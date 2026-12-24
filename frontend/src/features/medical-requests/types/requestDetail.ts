@@ -60,7 +60,7 @@ export const REQUEST_ACTION_ORDER: readonly RequestAction[] = [
 ]
 
 /** The Clinic Scheduled stage's actions, each with its dialog (section 10). */
-export type ScheduleAction = 'confirm-schedule' | 'reschedule' | 'upload-document'
+export type ScheduleAction = 'confirm-schedule' | 'upload-document'
 
 /** The Medical Examination stage's actions, each with its dialog (section 11). */
 export type ExaminationAction = 'check-in' | 'update-progress'
@@ -498,7 +498,7 @@ export type OverviewLayout = 'PendingApproval' | 'Approved' | 'Rejected' | 'Sche
 /** GET /{id}/overview (section 9.2, A2): the status's layout and its sections, in order. */
 export type RequestOverview = { layout: OverviewLayout; sections: OverviewSection[] }
 
-/** POST /{id}/approve and /reject: 200 (section 9.3); also confirm-schedule and reschedule (section 10.3). */
+/** POST /{id}/approve and /reject: 200 (section 9.3); also confirm-schedule (section 10.3). */
 export type DecisionResult = { id: number; status: MedicalRequestStatus; version: number }
 
 /** The problem codes of the decision endpoints (section 9.3). */
@@ -523,20 +523,9 @@ export type ConfirmScheduleInput = {
   documentId: number | null
 }
 
-/** POST /{id}/reschedule. The reference is required when the clinic changes. */
-export type RescheduleInput = {
-  version: number
-  clinicId: number
-  appointmentDate: IsoDate
-  appointmentStartTime: string
-  reasonCode: string
-  note: string | null
-  referenceNumber: string | null
-}
-
 export type ScheduleDayStatus = 'available' | 'full' | 'closed' | 'past' | 'unavailable'
 
-/** GET /{id}/schedule-options: one month of one clinic, as the dialogs need it. */
+/** GET /{id}/schedule-options: one month of one clinic. The Reschedule page gets it from reschedule/options. */
 export type ScheduleOptions = {
   requestId: number
   action: 'confirm-schedule' | 'reschedule'

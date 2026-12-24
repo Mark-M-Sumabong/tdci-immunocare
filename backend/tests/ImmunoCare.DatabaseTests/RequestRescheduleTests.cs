@@ -43,7 +43,7 @@ public sealed partial class RequestActionApprovalTests
 
     private RequestSchedulingService Scheduling(IServiceProvider provider) => new(
         provider.GetRequiredService<IRequestSchedulingStore>(), provider.GetRequiredService<ICurrentUser>(),
-        new Granted(Permissions.MedicalRequestsSchedule, Permissions.MedicalRequestsApprove), new SchedulingSettings(), TimeProvider.System);
+        new Granted(Permissions.MedicalRequestsSchedule, Permissions.MedicalRequestsApprove), TimeProvider.System);
 
     private async Task ConfirmAsync(int id, string reference)
     {
@@ -165,7 +165,16 @@ public sealed partial class RequestActionApprovalTests
         var id = await ApprovedRequestAsync(17);
         var to = HealthFirst(18, "10:00");
 
-        Assert.Equal(ChangeRequestOutcome.Done, (await ApproveChangeAsync(await AskedAsync(id, to))).Outcome);
+        var instanceId = await AskedAsync(id, to);
+        // Nobody confirms an appointment that is about to move.
+        await using (var scope = Demo(medicalOfficerId))
+        {
+            var early = await Scheduling(scope.ServiceProvider).ConfirmAsync(
+                id, new ConfirmScheduleInput(await VersionAsync(id), null, null, "HF-17", null), Guid.NewGuid().ToString(), CancellationToken.None);
+            Assert.Equal((ScheduleOutcome.ReschedulePending, SchedulingCodes.ReschedulePending), (early.Outcome, early.Code));
+        }
+
+        Assert.Equal(ChangeRequestOutcome.Done, (await ApproveChangeAsync(instanceId)).Outcome);
         Assert.Equal($"Approved {Text(to)} - 1", await StateAsync(id));
 
         await ConfirmAsync(id, "HF-17");

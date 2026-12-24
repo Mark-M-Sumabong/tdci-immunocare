@@ -580,7 +580,8 @@ public sealed class RequestDetailService(
             CanViewCost: permissions.Has(Permissions.MedicalRequestsViewCost),
             CanViewAccessLog: permissions.Has(Permissions.MedicalRequestsViewAccessLog),
             CanViewCommunication: permissions.Has(Permissions.MedicalRequestsViewCommunication),
-            CanEdit: permissions.Has(Permissions.MedicalRequestsEdit));
+            CanEdit: permissions.Has(Permissions.MedicalRequestsEdit),
+            CanRequestReschedule: permissions.Has(Permissions.MedicalRequestsRequestReschedule));
         return viewer;
     }
 
@@ -660,7 +661,9 @@ public static class RequestDetailBuilder
             TestsFinished: examination is not null && examination.ProceduresFinished >= examination.ProceduresToUpdate,
             HasResults: data.Stage == MedicalRequestStage.ForReview && data.Results is not null,
             Clearance: data.Stage == MedicalRequestStage.ForReview ? data.Results?.Clearance : null,
-            ChangePending: data.PendingChange is not null);
+            ChangePending: data.PendingChange is not null,
+            HasAppointment: data is { AppointmentDate: not null, Schedule: { ClinicId: not null, StartTime: not null } },
+            ReschedulePending: data.PendingChange == ChangeRequestKind.Reschedule);
     }
 
     /// <summary>The timeline card: the workflow milestones with who did each and the card's wording of their state.</summary>

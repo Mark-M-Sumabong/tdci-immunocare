@@ -1,8 +1,5 @@
-import { useState } from 'react'
-import { CalendarClock, CircleAlert, Lock, Pencil, Scale, Trash2 } from 'lucide-react'
-import { FormDialog } from '../../../../../components/FormDialog.tsx'
+import { CalendarClock, CircleAlert, Lock, Pencil, Scale } from 'lucide-react'
 import { Panel } from '../../../../../components/Panel.tsx'
-import { InfoCallout } from '../../../../../components/feedback/InfoCallout.tsx'
 import { StatusBadge } from '../../../../../components/feedback/StatusBadge.tsx'
 import { MoneyText } from '../../../../../components/data/MoneyText.tsx'
 import { PillRadioGroup } from '../../../../../components/form/PillRadioGroup.tsx'
@@ -12,11 +9,12 @@ import { TextField } from '../../../../../components/form/TextField.tsx'
 import { TextareaWithCounter } from '../../../../../components/form/TextareaWithCounter.tsx'
 import { KeyValueList } from '../../../../../components/layout/KeyValueCard.tsx'
 import { t } from '../../../../../i18n/i18n.ts'
-import { formatDate, formatDeployment, formatMoment } from '../../../create/format.ts'
+import { formatDate, formatDeployment } from '../../../create/format.ts'
 import { parseShare } from '../../../create/wizard/formModel.ts'
 import { COVERAGE_TYPES, Limits, MEDICAL_REQUEST_PRIORITIES, type CoverageType, type MedicalRequestKind, type MedicalRequestPriority } from '../../../types/medicalRequest.ts'
 import type { RequestDetail } from '../../../types/requestDetail.ts'
 import { requestKindLabel } from '../../detailText.ts'
+import { DraftCallout } from '../DraftCallout.tsx'
 import { at } from '../actionText.ts'
 import type { EditCoverageSide, EditPreview, EditSplit } from '../types.ts'
 import { fieldText, needsReasonText, REASON_TEXT_MAX, type EditableField } from './editForm.ts'
@@ -33,7 +31,6 @@ type EditRequestFormProps = {
 
 /** Edit Request Information, what can't be edited and why, the change's effect, and the justification. */
 export function EditRequestForm({ detail, edit, onReschedule }: EditRequestFormProps) {
-  const [discarding, setDiscarding] = useState(false)
   const { source, form } = edit
   if (!source || !form) {
     return null
@@ -60,29 +57,7 @@ export function EditRequestForm({ detail, edit, onReschedule }: EditRequestFormP
 
   return (
     <>
-      {draft ? (
-        <InfoCallout title={at('edit.draft.title')}>
-          <p>{at('edit.draft.text', { time: formatMoment(draft.createdAt) })}</p>
-          <button type="button" className="button button--small" onClick={() => setDiscarding(true)} disabled={busy}>
-            <Trash2 size={14} aria-hidden="true" />
-            {at('edit.draft.discard')}
-          </button>
-          {discarding ? (
-            <FormDialog
-              title={at('edit.draft.discardTitle')}
-              onSubmit={() => void edit.discardDraft().then(() => setDiscarding(false))}
-              onClose={() => setDiscarding(false)}
-              submitLabel={at('edit.draft.discard')}
-              busyLabel={at('edit.draft.busy')}
-              cancelLabel={at('edit.draft.keep')}
-              busy={busy}
-              tone="danger"
-            >
-              <p>{at('edit.draft.discardText')}</p>
-            </FormDialog>
-          ) : null}
-        </InfoCallout>
-      ) : null}
+      {draft ? <DraftCallout createdAt={draft.createdAt} busy={busy} onDiscard={edit.discardDraft} /> : null}
 
       <Panel title={at('edit.title')} icon={<Pencil size={18} aria-hidden="true" />}>
         <div className="edit-form">

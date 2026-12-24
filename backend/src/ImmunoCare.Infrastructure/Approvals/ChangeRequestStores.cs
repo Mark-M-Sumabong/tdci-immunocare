@@ -1,8 +1,10 @@
 using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Approvals;
+using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Medical;
+using ImmunoCare.Infrastructure.MedicalRequests;
 using ImmunoCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -257,6 +259,9 @@ internal sealed class ChangeRequestReadStore(ImmunoCareDbContext db, ICurrentPer
             .Where(r => r.Set == set && r.IsActive)
             .OrderBy(r => r.SortOrder).ThenBy(r => r.Code)
             .ToListAsync(cancellationToken);
+
+    public Task<IReadOnlyList<RescheduleReasonView>> RescheduleReasonsAsync(CancellationToken cancellationToken) =>
+        ScheduleOptionsStore.ReasonsAsync(db, cancellationToken);
 }
 
 /// <summary>The approvals queue's reads (decision 4).</summary>

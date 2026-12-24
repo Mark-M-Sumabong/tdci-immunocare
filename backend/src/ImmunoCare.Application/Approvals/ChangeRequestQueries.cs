@@ -117,6 +117,9 @@ public interface IChangeRequestReadStore
 
     /// <summary>The active reasons of a list, in order.</summary>
     Task<IReadOnlyList<ChangeReason>> ReasonsAsync(ChangeReasonSet set, CancellationToken cancellationToken);
+
+    /// <summary>The client's active reschedule reasons, in their order.</summary>
+    Task<IReadOnlyList<RescheduleReasonView>> RescheduleReasonsAsync(CancellationToken cancellationToken);
 }
 
 public interface IChangeRequestQueries
@@ -140,6 +143,9 @@ public sealed class ChangeRequestQueryService(
     ICurrentPermissions permissions,
     TimeProvider clock) : IChangeRequestQueries
 {
+    /// <summary>The reschedule reasons' name in <c>change-reasons/{set}</c>.</summary>
+    public const string RescheduleSet = "reschedule";
+
     public async Task<ChangeRequestListView?> ListAsync(int requestId, string? kind, string? status, CancellationToken cancellationToken)
     {
         if (UserId() is not { } userId || await store.RequestAsync(requestId, userId, cancellationToken) is null)
@@ -269,6 +275,13 @@ public sealed class ChangeRequestQueryService(
 
     public async Task<ChangeReasonsView?> ReasonsAsync(string? set, CancellationToken cancellationToken)
     {
+        // The reschedule reasons have their own table (medical-request-detail.md, S5), older than the change reasons.
+        if (UserId() is not null && string.Equals(set, RescheduleSet, StringComparison.OrdinalIgnoreCase))
+        {
+            return new ChangeReasonsView([.. (await store.RescheduleReasonsAsync(cancellationToken))
+                .Select(r => new ChangeReasonView(r.Code, r.Name, r.Code == ChangeReason.OtherCode))]);
+        }
+
         if (UserId() is null || !Enum.TryParse<ChangeReasonSet>(set, ignoreCase: true, out var parsed) || !Enum.IsDefined(parsed)
             || int.TryParse(set, out _))
         {

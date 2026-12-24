@@ -7,7 +7,7 @@ using static ImmunoCare.UnitTests.MedicalRequests.ClinicScheduleTestData;
 namespace ImmunoCare.UnitTests.MedicalRequests;
 
 /// <summary>
-/// GET schedule-options (medical-request-detail.md, section 10.3). "Now" is Friday 20 February 2026, 09:10 in Manila;
+/// GET schedule-options (medical-request-detail.md, section 10.3) and the Reschedule page's options. "Now" is Friday 20 February 2026, 09:10 in Manila;
 /// the held slot is Monday 23 February at 10:00 at clinic 7.
 /// </summary>
 public sealed class ScheduleOptionsServiceTests
@@ -77,14 +77,14 @@ public sealed class ScheduleOptionsServiceTests
     }
 
     [Fact]
-    public async Task AConfirmedSchedule_AlsoGetsTheClinicsOfferingItsServices_AndTheReasons()
+    public async Task AReschedule_AlsoGetsTheClinicsOfferingItsServices_AndTheReasons()
     {
         var (service, clinics, _) = Service(Confirmed(count: 2));
         clinics.Clinics.Add(Clinic(OtherClinicId, "WellCare Medical Clinic"));
         clinics.Clinics.Add(Clinic(10, "No PEME Clinic", services: [Vaccination]));
         clinics.Clinics.Add(Clinic(11, "Closed Clinic", active: false));
 
-        var view = (await service.GetAsync(RequestId, OtherClinicId, "2026-03", CancellationToken.None)).View!;
+        var view = (await service.ForRescheduleAsync(RequestId, OtherClinicId, "2026-03", CancellationToken.None)).View!;
 
         Assert.Equal(("reschedule", "2026-03", OtherClinicId), (view.Action, view.Month, view.Clinic.Id));
         Assert.Equal([ClinicId, OtherClinicId], view.Clinics.Select(c => c.Id));
@@ -116,7 +116,7 @@ public sealed class ScheduleOptionsServiceTests
         clinics.Clinics.Add(Clinic(10, services: [Vaccination]));
         clinics.Clinics.Add(Clinic(11, accredited: false));
 
-        var result = await service.GetAsync(RequestId, clinicId, null, CancellationToken.None);
+        var result = await service.ForRescheduleAsync(RequestId, clinicId, null, CancellationToken.None);
 
         Assert.Equal(ScheduleOptionsOutcome.Invalid, result.Outcome);
         Assert.Equal([message], result.Errors![ScheduleOptionsFields.ClinicId]);
@@ -157,6 +157,7 @@ public sealed class ScheduleOptionsServiceTests
     [Theory]
     [InlineData(MedicalRequestStage.PendingApproval, false)]
     [InlineData(MedicalRequestStage.Scheduled, false)]
+    [InlineData(MedicalRequestStage.Scheduled, true)]
     [InlineData(MedicalRequestStage.InProgress, true)]
     [InlineData(MedicalRequestStage.Rejected, false)]
     public async Task OtherStatuses_AreNotSchedulable(MedicalRequestStage stage, bool confirmed)

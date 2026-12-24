@@ -933,7 +933,7 @@ All of them:
 | Endpoint | Body | 200 |
 |---|---|---|
 | `POST /api/medical-requests/{id}/confirm-schedule` | `{ "version": 812, "appointmentDate": "2026-12-15", "appointmentStartTime": "10:15", "referenceNumber": "WC-PEME-2026-10402", "documentId": 140 }` (`documentId` optional) | `{ "id", "status": "Scheduled", "version" }` |
-| `POST /api/medical-requests/{id}/reschedule` | `{ "version", "clinicId", "appointmentDate", "appointmentStartTime", "reasonCode", "note", "referenceNumber" }` | `{ "id", "status": "Scheduled", "version" }` |
+| `POST /api/medical-requests/{id}/reschedule` (removed: now a change request, medical-request-actions.md, X-3) | `{ "version", "clinicId", "appointmentDate", "appointmentStartTime", "reasonCode", "note", "referenceNumber" }` | `{ "id", "status": "Scheduled", "version" }` |
 | `POST /api/medical-requests/{id}/documents` | multipart: `file`, `documentTypeId` | `{ "id", "fileName", "documentType", "contentType", "sizeBytes", "stage", "uploadedAt" }` |
 | `GET /api/medical-requests/{id}/schedule-options?clinicId=&month=` | — | the clinic's slots for the month (as Step 3), for the dialogs; shape below |
 | `GET /api/medical-requests/{id}/document-types` (added in Module 3) | — | `[{ "id", "code", "name" }]`: the client's active types, for the upload dialog; needs `upload-documents` |
@@ -1145,7 +1145,7 @@ The migration adds a reviewed idempotent script. No existing request, grant or s
   - the reference number is required (letters, digits and `- / _ .`, up to 50);
   - a clinic-scheduling upload can be linked as the confirmation;
   - warnings (results expected after the target date, close to the joining date) are shown but don't block.
-- **Reschedule:**
+- **Reschedule** (this dialog was replaced by the Reschedule page, medical-request-actions.md, Module C2):
   - clinic (any clinic offering the request's services), date and time, reason, an optional note (up to 500, with a warning against medical details), and the reference number, which is required when the clinic changes;
   - shows how many reschedules are left, and refuses the same slot;
   - changing the clinic resets the month and the choice.
@@ -1177,8 +1177,8 @@ The migration adds a reviewed idempotent script. No existing request, grant or s
 |---|---|---|
 | 1 | Open an Approved request with a requested slot; choose **Confirm Schedule** and keep the slot | The status becomes Scheduled. The Overview shows Clinic Schedule Details, Scheduled Procedures and the stage documents. The Next Action is Proceed to Medical Examination. |
 | 2 | Confirm another Approved request, choosing a different time at the same clinic | The new time is shown, and the clinic's capacity for the old and new slots is correct |
-| 3 | **Reschedule** to another clinic, without and then with a reference number | Without one, "Enter the clinic's reference number." With one, the new clinic and time are shown, and the history has the reason |
-| 4 | Reschedule until the limit, then try once more | The dialog says the limit is reached, and the access log has `medical-request.schedule-refused` (`request {id}: reschedule refused, reschedule-limit`) |
+| 3 | (Replaced by the Reschedule page.) **Reschedule** to another clinic, without and then with a reference number | Without one, "Enter the clinic's reference number." With one, the new clinic and time are shown, and the history has the reason |
+| 4 | (Replaced by the Reschedule page.) Reschedule until the limit, then try once more | The dialog says the limit is reached, and the access log has `medical-request.schedule-refused` (`request {id}: reschedule refused, reschedule-limit`) |
 | 5 | **Upload Document** a PDF, then a file over 10 MB | The PDF appears in the stage documents table with "Uploaded". The large file is refused in the dialog before sending. |
 | 6 | View and download the uploaded document | The access log has the view and the download, with `request {id}, attachment {n}`, and no file name |
 | 7 | As a user without the schedule permission, call `confirm-schedule` | 403, logged as `access.denied` by the filter (10.3). The buttons aren't shown to that user. |

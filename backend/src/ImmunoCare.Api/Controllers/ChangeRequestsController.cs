@@ -168,7 +168,7 @@ public sealed class ChangeRequestsController(
             "change-request withdraw",
             cancellationToken);
 
-    /// <summary>A reason list: <c>edit</c>, <c>escalation</c> or <c>rejection</c>, active reasons in order.</summary>
+    /// <summary>A reason list: <c>edit</c>, <c>reschedule</c>, <c>escalation</c> or <c>rejection</c>, active reasons in order.</summary>
     [HttpGet("change-reasons/{set}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

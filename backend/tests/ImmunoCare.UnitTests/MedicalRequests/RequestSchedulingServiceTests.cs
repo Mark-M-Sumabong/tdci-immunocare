@@ -31,13 +31,8 @@ public sealed class RequestSchedulingServiceTests
     private static ConfirmScheduleInput Confirm(uint? version = 41, DateOnly? date = null, string? time = null, string? reference = "WC-PEME-2026-10402", int? documentId = null) =>
         new(version, date, time, reference, documentId);
 
-    private static RescheduleInput Move(
-        uint? version = 41, int? clinicId = ClinicId, DateOnly? date = null, string? time = "09:00", string? reason = "crew-unavailable",
-        string? note = null, string? reference = null) =>
-        new(version, clinicId, date ?? Tuesday, time, reason, note, reference);
-
     private static (RequestSchedulingService Service, FakeStore Store) Service(
-        SchedulingState? state, bool canSchedule = true, bool canApprove = false, int max = 3, DateTimeOffset? now = null)
+        SchedulingState? state, bool canSchedule = true, bool canApprove = false, DateTimeOffset? now = null)
     {
         var store = new FakeStore(state);
         var granted = new List<string>();
@@ -52,7 +47,7 @@ public sealed class RequestSchedulingServiceTests
         }
 
         var service = new RequestSchedulingService(
-            store, new FakeUser(Scheduler), new FakePermissions([.. granted]), new SchedulingSettings { MaxReschedules = max }, new FixedClock(now));
+            store, new FakeUser(Scheduler), new FakePermissions([.. granted]), new FixedClock(now));
         return (service, store);
     }
 
@@ -179,9 +174,8 @@ public sealed class RequestSchedulingServiceTests
         var (service, store) = Service(Approved());
 
         var confirm = await service.ConfirmAsync(RequestId, Confirm(), key, CancellationToken.None);
-        var move = await service.RescheduleAsync(RequestId, Move(), key, CancellationToken.None);
 
-        Assert.All(new[] { confirm, move }, r => Assert.Equal((ScheduleOutcome.Invalid, SchedulingCodes.IdempotencyKey), (r.Outcome, r.Code)));
+        Assert.Equal((ScheduleOutcome.Invalid, SchedulingCodes.IdempotencyKey), (confirm.Outcome, confirm.Code));
         Assert.False(store.Began);
     }
 
@@ -191,7 +185,6 @@ public sealed class RequestSchedulingServiceTests
         var (service, store) = Service(Approved(), canSchedule: false, canApprove: true);
 
         Assert.Equal(ScheduleOutcome.Forbidden, (await service.ConfirmAsync(RequestId, Confirm(), KeyText, CancellationToken.None)).Outcome);
-        Assert.Equal(ScheduleOutcome.Forbidden, (await service.RescheduleAsync(RequestId, Move(), KeyText, CancellationToken.None)).Outcome);
         Assert.False(store.Began);
     }
 
@@ -221,13 +214,35 @@ public sealed class RequestSchedulingServiceTests
     [InlineData(MedicalRequestStage.Completed)]
     [InlineData(MedicalRequestStage.Rejected)]
     [InlineData(MedicalRequestStage.Cancelled)]
-    public async Task Confirm_And_Reschedule_OnAClosedRequest_AreRequestClosed(MedicalRequestStage stage)
+    public async Task Confirm_OnAClosedRequest_IsRequestClosed(MedicalRequestStage stage)
     {
         var confirmed = await Service(Approved() with { Stage = stage }).Service.ConfirmAsync(RequestId, Confirm(), KeyText, CancellationToken.None);
-        var moved = await Service(Confirmed() with { Stage = stage }).Service.RescheduleAsync(RequestId, Move(), KeyText, CancellationToken.None);
 
         Assert.Equal((ScheduleOutcome.WrongStatus, ClosedRequests.Code, stage), (confirmed.Outcome, confirmed.Code, confirmed.Status!.Value));
-        Assert.Equal((ScheduleOutcome.WrongStatus, ClosedRequests.Code, stage), (moved.Outcome, moved.Code, moved.Status!.Value));
+    }
+
+    [Fact]
+    public async Task Confirm_WhileARescheduleWaits_IsRefused_AndSavesNothing()
+    {
+        var (service, store) = Service(Approved(version: 44) with { ReschedulePending = true });
+
+        var result = await service.ConfirmAsync(RequestId, Confirm(), KeyText, CancellationToken.None);
+
+        Assert.Equal((ScheduleOutcome.ReschedulePending, SchedulingCodes.ReschedulePending), (result.Outcome, result.Code));
+        Assert.Null(store.Confirmed);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ConfirmSchedule_IsOffered_UnlessARescheduleWaits(bool pending)
+    {
+        var viewer = new RequestViewerContext(false, false, false, false, false, CanSchedule: true);
+        var facts = RequestSchedulingFacts.None with { ChangePending = pending, ReschedulePending = pending };
+
+        Assert.Equal(!pending, RequestActionPolicy.Allowed(MedicalRequestStage.Approved, viewer, facts).Contains(RequestAction.ConfirmSchedule));
+        // Another change that waits (an edit) doesn't move the appointment.
+        Assert.True(RequestActionPolicy.CanConfirmSchedule(MedicalRequestStage.Approved, viewer, RequestSchedulingFacts.None with { ChangePending = true }));
     }
 
     [Fact]
@@ -292,137 +307,14 @@ public sealed class RequestSchedulingServiceTests
         var replay = Service(Confirmed(version: 42));
         replay.Store.Keys[Key] = KeyUse.ConfirmSchedule;
         var reused = Service(Approved());
-        reused.Store.Keys[Key] = KeyUse.Other;
+        reused.Store.Keys[Key] = KeyUse.Reschedule;
 
         var replayed = await replay.Service.ConfirmAsync(RequestId, Confirm(), KeyText, CancellationToken.None);
         var conflict = await reused.Service.ConfirmAsync(RequestId, Confirm(), KeyText, CancellationToken.None);
-        var crossed = await replay.Service.RescheduleAsync(RequestId, Move(), KeyText, CancellationToken.None);
 
         Assert.Equal((ScheduleOutcome.Replayed, new DecisionResult(RequestId, MedicalRequestStage.Scheduled, 42)), (replayed.Outcome, replayed.Result!));
         Assert.Equal((ScheduleOutcome.KeyReused, SchedulingCodes.IdempotencyKeyReused), (conflict.Outcome, conflict.Code));
-        Assert.Equal(ScheduleOutcome.KeyReused, crossed.Outcome);
         Assert.Null(replay.Store.Confirmed);
-    }
-
-    // ---- Reschedule ----
-
-    [Fact]
-    public async Task Reschedule_AtTheSameClinic_Commits_WithAnOutboxEventWithoutTheNote()
-    {
-        var (service, store) = Service(Confirmed());
-
-        var result = await service.RescheduleAsync(RequestId, Move(note: "Crew delayed at port."), KeyText, CancellationToken.None);
-
-        Assert.Equal(new DecisionResult(RequestId, MedicalRequestStage.Scheduled, 42), result.Result);
-        var (change, max, outbox) = store.Rescheduled!.Value;
-        Assert.Equal((ClinicId, Tuesday, new TimeOnly(9, 0), Manila, "crew-unavailable", "Crew delayed at port.", (string?)null, Scheduler, Now, Key, 3),
-            (change.ClinicId, change.AppointmentDate, change.AppointmentStartTime, change.TimeZoneId, change.ReasonCode, change.Note,
-                change.ReferenceNumber, change.ChangedBy, change.ChangedAt, change.IdempotencyKey, max));
-        Assert.True(store.SlotLocked);
-        Assert.Equal(
-            new MedicalRequestRescheduledEvent(
-                RequestId, 3, 458, ClinicId, Monday, Ten, ClinicId, Tuesday, new TimeOnly(9, 0), Manila, "crew-unavailable", Scheduler, Now),
-            JsonSerializer.Deserialize<MedicalRequestRescheduledEvent>(outbox.Payload, Web));
-        Assert.DoesNotContain("Crew delayed", outbox.Payload);
-    }
-
-    [Fact]
-    public async Task Reschedule_ToAnotherClinic_NeedsItsReference_AndAnOfferedClinicWithTheServices()
-    {
-        var noReference = await Service(Confirmed()).Service.RescheduleAsync(RequestId, Move(clinicId: OtherClinicId), KeyText, CancellationToken.None);
-        var inactive = Service(Confirmed());
-        inactive.Store.Clinics[OtherClinicId] = Clinic(OtherClinicId, active: false);
-        var withoutPeme = Service(Confirmed());
-        withoutPeme.Store.Clinics[OtherClinicId] = Clinic(OtherClinicId, services: [Vaccination]);
-        var fine = Service(Confirmed());
-        fine.Store.Clinics[OtherClinicId] = Clinic(OtherClinicId);
-
-        var inactiveResult = await inactive.Service.RescheduleAsync(RequestId, Move(clinicId: OtherClinicId, reference: "HF-1"), KeyText, CancellationToken.None);
-        var withoutPemeResult = await withoutPeme.Service.RescheduleAsync(RequestId, Move(clinicId: OtherClinicId, reference: "HF-1"), KeyText, CancellationToken.None);
-        var fineResult = await fine.Service.RescheduleAsync(RequestId, Move(clinicId: OtherClinicId, reference: "HF-1"), KeyText, CancellationToken.None);
-
-        Assert.Equal([RequestSchedulingService.NewClinicNeedsReference], noReference.Errors![SchedulingFields.ReferenceNumber]);
-        Assert.Equal([ClinicScheduleValidator.ClinicUnavailable], inactiveResult.Errors![SchedulingFields.ClinicId]);
-        Assert.Equal([ClinicScheduleValidator.ClinicMissingServices], withoutPemeResult.Errors![SchedulingFields.ClinicId]);
-        Assert.Equal((ScheduleOutcome.Done, "HF-1"), (fineResult.Outcome, fine.Store.Rescheduled!.Value.Change.ReferenceNumber));
-    }
-
-    [Fact]
-    public async Task Reschedule_TheFields_AreCheckedBeforeTheRowIsLocked()
-    {
-        var (service, store) = Service(Confirmed());
-
-        var result = await service.RescheduleAsync(
-            RequestId, new RescheduleInput(null, null, null, null, " ", new string('x', 501), "bad ref"), KeyText, CancellationToken.None);
-
-        Assert.Equal(
-            [SchedulingFields.Version, SchedulingFields.ClinicId, SchedulingFields.AppointmentDate, SchedulingFields.AppointmentStartTime,
-                SchedulingFields.ReferenceNumber, SchedulingFields.ReasonCode, SchedulingFields.Note],
-            result.Errors!.Keys);
-        Assert.False(store.Began);
-    }
-
-    [Fact]
-    public async Task Reschedule_AnUnknownReason_OrTheSameSlot_IsAFieldError()
-    {
-        var unknown = await Service(Confirmed()).Service.RescheduleAsync(RequestId, Move(reason: "weather"), KeyText, CancellationToken.None);
-        var same = await Service(Confirmed()).Service.RescheduleAsync(RequestId, Move(date: Monday, time: "10:00"), KeyText, CancellationToken.None);
-
-        Assert.Equal([RequestSchedulingService.ReasonUnavailable], unknown.Errors![SchedulingFields.ReasonCode]);
-        Assert.Equal([RequestSchedulingService.SameSlot], same.Errors![SchedulingFields.AppointmentStartTime]);
-    }
-
-    [Fact]
-    public async Task Reschedule_OnlyAConfirmedSchedule()
-    {
-        var approved = await Service(Approved()).Service.RescheduleAsync(RequestId, Move(), KeyText, CancellationToken.None);
-        var older = await Service(Confirmed() with { ScheduleConfirmed = false }).Service.RescheduleAsync(RequestId, Move(), KeyText, CancellationToken.None);
-
-        Assert.Equal((ScheduleOutcome.WrongStatus, SchedulingCodes.NotScheduled, MedicalRequestStage.Approved), (approved.Outcome, approved.Code, approved.Status!.Value));
-        Assert.Equal((ScheduleOutcome.WrongStatus, MedicalRequestStage.Scheduled), (older.Outcome, older.Status!.Value));
-    }
-
-    [Fact]
-    public async Task Reschedule_StopsAtTheLimit_FromTheSettings()
-    {
-        var atDefault = await Service(Confirmed(count: 3)).Service.RescheduleAsync(RequestId, Move(), KeyText, CancellationToken.None);
-        var raised = await Service(Confirmed(count: 3), max: 4).Service.RescheduleAsync(RequestId, Move(), KeyText, CancellationToken.None);
-
-        Assert.Equal((ScheduleOutcome.RescheduleLimit, SchedulingCodes.RescheduleLimit), (atDefault.Outcome, atDefault.Code));
-        Assert.Equal("request 1949: reschedule refused, reschedule-limit", atDefault.Refusal);
-        Assert.Equal(ScheduleOutcome.Done, raised.Outcome);
-    }
-
-    [Fact]
-    public async Task Reschedule_AfterAMissedAppointment_IsAllowed_UntilCheckIn()
-    {
-        // M10. Monday 10:00 in Manila is 02:00 UTC: the appointment has started and the crew member hasn't checked in.
-        var atStart = new DateTimeOffset(2026, 2, 23, 2, 0, 0, TimeSpan.Zero);
-        var (service, store) = Service(Confirmed(), now: atStart);
-
-        var result = await service.RescheduleAsync(RequestId, Move(), KeyText, CancellationToken.None);
-
-        Assert.Equal(ScheduleOutcome.Done, result.Outcome);
-        Assert.NotNull(store.Rescheduled);
-    }
-
-    [Fact]
-    public async Task Reschedule_ToAFullSlot_IsSlotTaken()
-    {
-        var (service, store) = Service(Confirmed());
-        store.Bookings = 2;
-
-        var result = await service.RescheduleAsync(RequestId, Move(), KeyText, CancellationToken.None);
-
-        Assert.Equal((ScheduleOutcome.SlotTaken, "request 1949: reschedule refused, slot-taken"), (result.Outcome, result.Refusal));
-    }
-
-    [Fact]
-    public async Task Reschedule_AStaleVersion_IsAConflict()
-    {
-        var result = await Service(Confirmed(version: 44)).Service.RescheduleAsync(RequestId, Move(), KeyText, CancellationToken.None);
-
-        Assert.Equal(ScheduleOutcome.StaleVersion, result.Outcome);
     }
 
     private sealed class FakeStore(SchedulingState? state) : IRequestSchedulingStore, IRequestSchedulingSession
@@ -444,8 +336,6 @@ public sealed class RequestSchedulingServiceTests
         public Dictionary<int, Application.MedicalRequests.ClinicFacts> Clinics { get; } = new() { [ClinicId] = Clinic() };
 
         public (ScheduleConfirmation Confirmation, OutboxEvent Outbox)? Confirmed { get; private set; }
-
-        public (ScheduleChangeDetails Change, int Max, OutboxEvent Outbox)? Rescheduled { get; private set; }
 
         public SchedulingState State => state!;
 
@@ -477,18 +367,9 @@ public sealed class RequestSchedulingServiceTests
         public Task<IReadOnlyList<ProcedureTemplate>> PackageProceduresAsync(int packageId, CancellationToken cancellationToken) =>
             Task.FromResult(Package);
 
-        public Task<bool> IsActiveReasonAsync(string reasonCode, CancellationToken cancellationToken) =>
-            Task.FromResult(reasonCode is "crew-unavailable" or "clinic-request");
-
         public Task<uint> ConfirmAsync(ScheduleConfirmation confirmation, OutboxEvent outbox, CancellationToken cancellationToken)
         {
             Confirmed = (confirmation, outbox);
-            return Task.FromResult(state!.Version + 1);
-        }
-
-        public Task<uint> RescheduleAsync(ScheduleChangeDetails change, int maxReschedules, OutboxEvent outbox, CancellationToken cancellationToken)
-        {
-            Rescheduled = (change, maxReschedules, outbox);
             return Task.FromResult(state!.Version + 1);
         }
 

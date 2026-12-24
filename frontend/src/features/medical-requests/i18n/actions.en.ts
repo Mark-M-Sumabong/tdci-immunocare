@@ -183,6 +183,63 @@ export const actionsEn = {
       busy: 'Sending…',
     },
   },
+  reschedule: {
+    current: {
+      title: 'Current Schedule (Original)',
+      confirmed: 'Confirmed by the clinic',
+      unconfirmed: 'Not confirmed yet',
+      count: 'Times Rescheduled',
+      countValue: '{{done}} of {{max}} allowed',
+    },
+    availability: {
+      title: 'Clinic Availability',
+      check: 'Check Clinic Availability',
+      intro: 'Open times at {{clinic}}. The earliest date you can ask for is {{earliest}}.',
+      calendar: 'New appointment date',
+      changeClinic: 'Change clinic',
+      keepClinic: 'Keep the current clinic',
+      clinicHint: 'Clinics that offer every service of this request. A new clinic has to confirm the appointment.',
+      lost: 'This time is no longer available. Choose another one.',
+    },
+    tooSoon: 'Too soon to reschedule to',
+    details: {
+      title: 'Reschedule Details',
+      slot: 'New Date and Time',
+      none: 'Choose them in the calendar above',
+      reason: 'Reason for Rescheduling',
+      reasonPlaceholder: 'Choose a reason',
+      remarks: 'Additional Remarks',
+    },
+    impactTitle: 'Impact & Validation',
+    reconfirm: {
+      title: 'The new clinic has to confirm',
+      text: 'Once approved, the request goes back to Approved until the new clinic confirms the appointment.',
+    },
+    estimate: { title: 'Estimated Cost at the New Clinic', before: 'Now', after: 'At the new clinic' },
+    /** Decision 8: nothing is held while it waits. */
+    waiting: 'The current appointment still stands',
+    notHeld: 'Nothing moves until this is approved, and the new time isn’t held for you. If someone else takes it first, another time has to be chosen.',
+    submit: 'Submit Reschedule Request',
+    confirm: {
+      title: 'Reschedule Confirmation',
+      question: 'Reschedule the medical examination to {{slot}} at {{clinic}}?',
+      warnings: 'Before you submit',
+    },
+    problems: {
+      date: 'Choose a new date.',
+      time: 'Choose a new time.',
+      same: 'This is the current appointment. Choose another date, time or clinic.',
+      reason: 'Choose a reason.',
+      remarks: 'Explain the reason.',
+      checks: 'This appointment can’t be requested. Impact & Validation shows why.',
+    },
+  },
+  notifyCrew: {
+    button: 'Notify Crew',
+    arranging: 'We are arranging a new date for your medical examination. Your current appointment stands until we confirm the change.',
+    moved: 'Your medical examination has moved to {{slot}}.',
+    movedClinic: 'Your medical examination has moved to {{slot}} at {{clinic}}.',
+  },
   withdraw: {
     title: 'Withdraw this change?',
     text: 'The approval stops and the request stays as it is. You can’t undo this, but you can submit a new one.',
@@ -194,6 +251,7 @@ export const actionsEn = {
     updated: 'The request was updated.',
     submitted: 'Your change was sent for approval.',
     draft: 'Your draft was saved. Nothing has been sent.',
+    crewNotified: 'Your message was added to the crew’s thread and queued.',
     approve: 'Your approval was recorded.',
     reject: 'Your rejection was recorded. The request stays as it is.',
     acknowledge: 'The acknowledgement was recorded.',
@@ -295,8 +353,39 @@ export const actionsEn = {
       warn: 'A check needs your attention.',
       fail: 'A check failed, so this can’t be submitted.',
     },
-    /** By rule key, then outcome; added by the previews of Parts B to E. */
-    checks: {},
+    /** By rule key, then outcome, then (after a dash) why. */
+    checks: {
+      notice: {
+        pass: 'The clinic gets enough notice.',
+        fail: 'This is too soon. The earliest date is {{earliest}}.',
+      },
+      'slot-available': {
+        pass: 'The time is available at the clinic.',
+        fail: 'The time isn’t available at the clinic.',
+        'fail-full': 'The time is fully booked. Choose another one.',
+        'fail-closed': 'The clinic is closed on this date.',
+        'fail-past': 'The time has passed.',
+        'fail-not-a-slot': 'The clinic has no appointments at this time.',
+      },
+      'joining-date': {
+        pass: 'No conflict with the joining date.',
+        warn: 'This is close to the joining date, {{joining}}.',
+        fail: 'This is after the joining date, {{joining}}.',
+      },
+      'sla-impact': {
+        pass: 'The service target can still be met.',
+        warn: 'The service target may be missed: completion is expected on {{projected}}, and it is due on {{due}}.',
+      },
+      'reschedule-count': {
+        pass: 'This is the first time it is rescheduled.',
+        warn: 'Already rescheduled {{count}} of {{max}} allowed times. Consider escalating the request instead.',
+        fail: 'Already rescheduled {{count}} times, the most allowed.',
+      },
+      'clinic-change': {
+        pass: 'The clinic stays the same.',
+        warn: 'The clinic changes, so the new one has to confirm.',
+      },
+    },
   },
   documents: {
     title: 'Related Documents',
@@ -328,5 +417,6 @@ export const actionsEn = {
     changed: 'This was changed by someone else. The page has been refreshed: check it and try again.',
     finished: 'This step has already been decided. The page has been refreshed.',
     requestClosed: 'This request is closed, so nothing more can be changed.',
+    slotTaken: 'The new time is no longer available, so this can’t be approved. Reject it, so another time can be requested.',
   },
 } as const

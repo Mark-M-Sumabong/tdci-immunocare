@@ -10,10 +10,15 @@ import type {
   EditOptions,
   EditPayload,
   EditPreview,
+  RescheduleOptions,
+  ReschedulePayload,
+  ReschedulePreview,
   UpdateChangeRequest,
 } from './types.ts'
 
 const API_BASE = '/api'
+
+export type ChangeReasonSet = 'edit' | 'reschedule' | 'escalation' | 'rejection'
 
 /**
  * Change requests and the approval of their steps (medical-request-actions.md, section 11). Failures reject with
@@ -29,6 +34,10 @@ export interface ChangeRequestService {
   previewEdit(requestId: number, payload: EditPayload | null, signal?: AbortSignal): Promise<EditPreview>
   /** The Edit form's lists. Refused as the edit would be. */
   editOptions(requestId: number, signal?: AbortSignal): Promise<EditOptions>
+  /** The Reschedule form's calendar (`month` is "YYYY-MM"; both left out: the held appointment's), clinics and reasons. */
+  rescheduleOptions(requestId: number, query: { clinicId?: number; month?: string }, signal?: AbortSignal): Promise<RescheduleOptions>
+  /** The impact check of a new slot, without saving anything. Refused as the reschedule would be. */
+  previewReschedule(requestId: number, payload: ReschedulePayload, signal?: AbortSignal): Promise<ReschedulePreview>
   /** Creates a change request, as a draft or submitted at once. An edit of minor fields only is applied at once ('Applied'). */
   create(requestId: number, input: CreateChangeRequest, idempotencyKey: string): Promise<ChangeRequestChange>
   /** Changes the author's draft; `version` is the change request's. */
@@ -51,7 +60,7 @@ export interface ChangeRequestService {
     idempotencyKey: string,
   ): Promise<ChangeRequestChange>
   /** A reason list, active reasons in order. */
-  reasons(set: 'edit' | 'escalation' | 'rejection', signal?: AbortSignal): Promise<ChangeReasons>
+  reasons(set: ChangeReasonSet, signal?: AbortSignal): Promise<ChangeReasons>
 }
 
 const decide = (instanceId: number, level: number, decision: string, body: unknown, idempotencyKey: string) =>
@@ -68,6 +77,10 @@ export const apiChangeRequestService: ChangeRequestService = {
   previewEdit: (requestId, payload, signal) =>
     requestJson<EditPreview>(`/medical-requests/${requestId}/edit/preview`, { base: API_BASE, method: 'POST', body: { payload: payload ?? {} }, signal }),
   editOptions: (requestId, signal) => requestJson<EditOptions>(`/medical-requests/${requestId}/edit/options`, { base: API_BASE, signal }),
+  rescheduleOptions: (requestId, query, signal) =>
+    requestJson<RescheduleOptions>(`/medical-requests/${requestId}/reschedule/options`, { base: API_BASE, query, signal }),
+  previewReschedule: (requestId, payload, signal) =>
+    requestJson<ReschedulePreview>(`/medical-requests/${requestId}/reschedule/preview`, { base: API_BASE, method: 'POST', body: { payload }, signal }),
   create: (requestId, input, idempotencyKey) =>
     requestJson<ChangeRequestChange>(`/medical-requests/${requestId}/change-requests`, {
       base: API_BASE,

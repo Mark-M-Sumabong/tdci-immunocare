@@ -293,7 +293,7 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
         await using var host = Host();
         var scheduler = host.CreateClient().SignedInAs(
             Requester, Client, Permissions.MedicalRequestsView, Permissions.MedicalRequestsCreate,
-            Permissions.MedicalRequestsSchedule, Permissions.MedicalRequestsUploadDocuments);
+            Permissions.MedicalRequestsRequestReschedule, Permissions.MedicalRequestsUploadDocuments);
 
         var frame = await Body(await scheduler.GetAsync($"{Base}/{ScheduledId}"));
         var body = await Body(await scheduler.GetAsync($"{Base}/{ScheduledId}/overview"));

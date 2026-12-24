@@ -1,6 +1,6 @@
 import { useLoad } from '../useRequestDetail.ts'
 import { currentChangeRequest } from './actionText.ts'
-import type { ChangeRequestService } from './changeRequestService.ts'
+import type { ChangeReasonSet, ChangeRequestService } from './changeRequestService.ts'
 import type { ChangeReason, ChangeRequest, ChangeRequestKind } from './types.ts'
 
 /** The request's change request of one kind that the page shows: the open one, else the last finished one, else null. */
@@ -12,7 +12,7 @@ export function useChangeRequest(requestId: number, kind: ChangeRequestKind, ena
 }
 
 /** The names of a kind's reasons, for a submitted change. */
-export function useChangeReasons(set: 'edit' | 'escalation', enabled: boolean, service: ChangeRequestService) {
+export function useChangeReasons(set: Exclude<ChangeReasonSet, 'rejection'>, enabled: boolean, service: ChangeRequestService) {
   return useLoad<ChangeReason[]>(`change-reasons:${set}`, enabled, async (signal) => (await service.reasons(set, signal)).items)
 }
 

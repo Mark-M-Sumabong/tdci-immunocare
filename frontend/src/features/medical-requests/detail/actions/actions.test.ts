@@ -45,7 +45,8 @@ describe('header buttons', () => {
   it('keeps the shipped dialogs until each page ships (X-9)', () => {
     expect(pageOf('escalate')).toBe('escalate')
     expect(pageOf('edit')).toBe('edit')
-    for (const action of ['reschedule', 'cancel', 'approve', 'finalize'] as const) {
+    expect(pageOf('reschedule')).toBe('reschedule')
+    for (const action of ['cancel', 'approve', 'finalize'] as const) {
       expect(pageOf(action)).toBeNull()
     }
     expect(ACTION_KINDS.escalate).toBe('Escalation')
@@ -138,5 +139,30 @@ describe('classifyActionProblem', () => {
     expect(classifyActionProblem(conflict, []).message).toContain('already been decided')
     const own = new ApiProblem('forbidden', 403, 'Generic', { code: 'own-change-request' })
     expect(classifyActionProblem(own, []).message).toContain('someone else has to decide')
+  })
+})
+
+describe('reschedule checks', () => {
+  it('formats the dates the server sends', () => {
+    expect(impactText({ key: 'joining-date', status: 'warn', params: { joining: '2027-03-01', days: '1' } })).toBe('This is close to the joining date, Mar 1, 2027.')
+  })
+
+  it('says why a time is not available, and still says so for a reason it does not know', () => {
+    const slot = (reason: string): ImpactCheck => ({ key: 'slot-available', status: 'fail', params: { reason } })
+    expect(impactText(slot('full'))).toBe('The time is fully booked. Choose another one.')
+    expect(impactText(slot('not-a-slot'))).toBe('The clinic has no appointments at this time.')
+    expect(impactText(slot('something-new'))).toBe('The time isn’t available at the clinic.')
+  })
+
+  it('suggests escalating from the second reschedule', () => {
+    expect(impactText({ key: 'reschedule-count', status: 'warn', params: { count: '1', max: '3' } })).toBe(
+      'Already rescheduled 1 of 3 allowed times. Consider escalating the request instead.',
+    )
+  })
+
+  it('tells an approver the time was taken', () => {
+    const taken = classifyActionProblem(new ApiProblem('conflict', 409, 'Server text', { code: 'slot-taken' }), [])
+    expect(taken.changed).toBe(true)
+    expect(taken.message).toMatch(/Reject it/)
   })
 })

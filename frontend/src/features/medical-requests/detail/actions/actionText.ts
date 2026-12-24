@@ -2,7 +2,7 @@ import type { StatusTone } from '../../../../components/feedback/StatusBadge.tsx
 import type { TimelineState, VerticalTimelineItem } from '../../../../components/feedback/VerticalTimeline.tsx'
 import type { CalloutTone } from '../../../../components/feedback/InfoCallout.tsx'
 import { hasText, t } from '../../../../i18n/i18n.ts'
-import { formatMoment } from '../../create/format.ts'
+import { formatDate, formatMoment } from '../../create/format.ts'
 import type { OverviewTimelineItem } from '../../types/requestDetail.ts'
 import type { ApprovalStep, ApprovalStepStatus, ChangeRequest, ChangeRequestStatus, ChangeRequestSummary, ImpactCheck, ImpactStatus } from './types.ts'
 
@@ -125,12 +125,16 @@ export function subEventParent(timeline: readonly Pick<OverviewTimelineItem, 'ke
 
 // ---- Impact check ----
 
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
+
 const IMPACT_ORDER: Record<ImpactStatus, number> = { fail: 0, warn: 1, pass: 2 }
 
 /** A check's message; a rule this screen doesn't know still shows how it came out, so a failure is never hidden. */
 export function impactText(check: ImpactCheck): string {
+  const params = Object.fromEntries(Object.entries(check.params ?? {}).map(([name, value]) => [name, ISO_DATE.test(value) ? formatDate(value) : value]))
   const key = `impact.checks.${check.key}.${check.status}`
-  return has(key) ? at(key, check.params) : at(`impact.unknown.${check.status}`)
+  const why = params.reason ? `${key}-${params.reason}` : key
+  return has(why) ? at(why, params) : has(key) ? at(key, params) : at(`impact.unknown.${check.status}`)
 }
 
 /** Problems first, then warnings, then what passed; the server's order within each. */

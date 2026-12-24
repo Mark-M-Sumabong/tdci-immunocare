@@ -7,7 +7,7 @@ using ImmunoCare.Domain.Medical;
 namespace ImmunoCare.Application.MedicalRequests;
 
 // GET /api/medical-requests/{id}/schedule-options?clinicId=&month= (medical-request-detail.md, section 10.3): what the
-// Confirm Schedule and Reschedule dialogs need, in one read. The same availability as Step 3, from the request's point
+// Confirm Schedule dialog and the Reschedule page (reschedule/options) need, in one read. The same availability as Step 3, from the request's point
 // of view: its own booking isn't counted, days after its joining date are unavailable.
 
 /// <summary>The schedule-options query's field keys.</summary>
@@ -35,8 +35,8 @@ public sealed record ScheduleClinicOptionView(int Id, string Name, string City);
 /// <summary>A reschedule reason of the client.</summary>
 public sealed record RescheduleReasonView(string Code, string Name);
 
-/// <summary>The dialogs' data.</summary>
-/// <param name="Action"><c>confirm-schedule</c> (Approved) or <c>reschedule</c> (a confirmed schedule).</param>
+/// <summary>The form's data.</summary>
+/// <param name="Action"><c>confirm-schedule</c>, or <c>reschedule</c> for a reschedule request.</param>
 /// <param name="Current">The slot the request holds; null for an older request without one.</param>
 /// <param name="Clinics">Reschedule: every active, accredited clinic offering the request's services. Confirm: empty (only the time can change).</param>
 /// <param name="Reasons">Reschedule: the client's active reasons. Confirm: empty.</param>
@@ -150,18 +150,18 @@ public sealed class ScheduleOptionsService(
         return await LoadAsync(
             requestId, clinicId, month,
             () => store.GetRequestAsync(requestId, userId, permissions.Has(Permissions.MedicalRequestsApprove), cancellationToken),
-            forRequest: false, cancellationToken);
+            rescheduling: false, cancellationToken);
     }
 
     public Task<ScheduleOptionsResult> ForRescheduleAsync(int requestId, int? clinicId, string? month, CancellationToken cancellationToken) =>
         currentUser.UserId is { } userId
             ? LoadAsync(
-                requestId, clinicId, month, () => store.GetRequestAsync(requestId, userId, viewerCanApprove: true, cancellationToken), forRequest: true, cancellationToken)
+                requestId, clinicId, month, () => store.GetRequestAsync(requestId, userId, viewerCanApprove: true, cancellationToken), rescheduling: true, cancellationToken)
             : Task.FromResult(new ScheduleOptionsResult(ScheduleOptionsOutcome.NotFound));
 
-    /// <param name="forRequest">For a reschedule request: an Approved request's appointment can move to another clinic too.</param>
+    /// <param name="rescheduling">For a reschedule request: a confirmed appointment too, to any clinic, with the clinics and reasons.</param>
     private async Task<ScheduleOptionsResult> LoadAsync(
-        int requestId, int? clinicId, string? month, Func<Task<ScheduleOptionsRequest?>> load, bool forRequest, CancellationToken cancellationToken)
+        int requestId, int? clinicId, string? month, Func<Task<ScheduleOptionsRequest?>> load, bool rescheduling, CancellationToken cancellationToken)
     {
         var errors = new FieldErrors();
         DateOnly? firstOfMonth = null;
@@ -190,9 +190,8 @@ public sealed class ScheduleOptionsService(
             return new ScheduleOptionsResult(ScheduleOptionsOutcome.NotFound);
         }
 
-        var rescheduling = request is { Stage: MedicalRequestStage.Scheduled, ScheduleConfirmed: true }
-            || (forRequest && request.Stage == MedicalRequestStage.Approved);
-        if (request.Stage != MedicalRequestStage.Approved && !rescheduling)
+        var approved = request.Stage == MedicalRequestStage.Approved;
+        if (!approved && !(rescheduling && request is { Stage: MedicalRequestStage.Scheduled, ScheduleConfirmed: true }))
         {
             return new ScheduleOptionsResult(ScheduleOptionsOutcome.WrongStatus, Code: NotSchedulable, Status: request.Stage);
         }

@@ -353,6 +353,9 @@ internal sealed class WorldChangeRequestReads(ChangeRequestWorld world, ICurrent
         Task.FromResult<IReadOnlyList<ChangeReason>>([.. StandardApprovals.Reasons
             .Where(r => r.Set == set)
             .Select(r => new ChangeReason { ClientId = ClientId, Set = r.Set, Code = r.Code, Name = r.Name, SortOrder = r.SortOrder })]);
+
+    public Task<IReadOnlyList<RescheduleReasonView>> RescheduleReasonsAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<RescheduleReasonView>>([new("crew-unavailable", "Crew unavailable"), new("other", "Other")]);
 }
 
 internal sealed class WorldApprovalQueue(ChangeRequestWorld world, ICurrentClient currentClient) : IApprovalQueueStore

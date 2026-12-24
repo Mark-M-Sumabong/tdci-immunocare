@@ -310,9 +310,12 @@ public sealed partial class ChangeRequestEndpointTests(ApiFactory factory) : ICl
         await using var host = Start();
 
         var rejection = await Json(await As(host, HrManager).GetAsync("/api/change-reasons/rejection"));
+        var reschedule = await Json(await As(host, HrManager).GetAsync("/api/change-reasons/reschedule"));
         var unknown = await As(host, HrManager).GetAsync("/api/change-reasons/1");
 
         Assert.Contains(rejection.GetProperty("items").EnumerateArray(), r => r.GetProperty("code").GetString() == "other" && r.GetProperty("requiresNote").GetBoolean());
+        Assert.Equal([("crew-unavailable", false), ("other", true)],
+            reschedule.GetProperty("items").EnumerateArray().Select(r => (r.GetProperty("code").GetString()!, r.GetProperty("requiresNote").GetBoolean())));
         Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
     }
 }

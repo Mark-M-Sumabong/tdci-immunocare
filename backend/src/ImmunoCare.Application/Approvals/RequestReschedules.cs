@@ -161,6 +161,10 @@ public sealed record RescheduleImpactFacts(
 
 public static class RescheduleRules
 {
+    public const string ReasonRequired = "Choose a reason.";
+    public const string ReasonUnavailable = "This reason is not available.";
+    public const string SameSlot = "Choose a different date, time or clinic.";
+
     /// <summary>The joining date warns from this many working days before it (decision 9).</summary>
     public const int JoiningWarningWorkingDays = 2;
 

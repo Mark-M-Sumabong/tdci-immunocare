@@ -1699,97 +1699,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/medical-requests/{id}/reschedule": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    "Idempotency-Key"?: string;
-                };
-                path: {
-                    id: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": null | components["schemas"]["RescheduleInput"];
-                    "text/json": null | components["schemas"]["RescheduleInput"];
-                    "application/*+json": null | components["schemas"]["RescheduleInput"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["DecisionResult"];
-                        "application/json": components["schemas"]["DecisionResult"];
-                        "text/json": components["schemas"]["DecisionResult"];
-                    };
-                };
-                /** @description Bad Request */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ProblemDetails"];
-                        "application/json": components["schemas"]["ProblemDetails"];
-                        "text/json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Forbidden */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ProblemDetails"];
-                        "application/json": components["schemas"]["ProblemDetails"];
-                        "text/json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Not Found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ProblemDetails"];
-                        "application/json": components["schemas"]["ProblemDetails"];
-                        "text/json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Conflict */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ProblemDetails"];
-                        "application/json": components["schemas"]["ProblemDetails"];
-                        "text/json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/medical-requests/{id}/schedule-options": {
         parameters: {
             query?: never;
@@ -9448,18 +9357,6 @@ export interface components {
         RescheduleEstimateView: {
             before: components["schemas"]["RescheduleEstimateSide"];
             after: components["schemas"]["RescheduleEstimateSide"];
-        };
-        RescheduleInput: {
-            /** Format: uint32 */
-            version: null | number;
-            /** Format: int32 */
-            clinicId: null | number;
-            /** Format: date */
-            appointmentDate: null | string;
-            appointmentStartTime: null | string;
-            reasonCode: null | string;
-            note: null | string;
-            referenceNumber: null | string;
         };
         RescheduleOptionsView: {
             schedule: components["schemas"]["ScheduleOptionsView"];

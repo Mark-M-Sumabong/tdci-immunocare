@@ -254,7 +254,7 @@ public sealed class MedicalExaminationOverviewTests
     // ---- Allowed actions (M13) ----
 
     private static RequestSchedulingFacts Facts(bool confirmed = true, bool dayReached = true, bool checkedIn = false, bool toUpdate = true) =>
-        new(confirmed, 0, 3, dayReached, checkedIn, toUpdate);
+        new(confirmed, 0, 3, dayReached, checkedIn, toUpdate, HasAppointment: true);
 
     // A tracker who neither owns the request nor approves gets no Cancel.
     [Fact]
@@ -269,7 +269,7 @@ public sealed class MedicalExaminationOverviewTests
     [Fact]
     public void CheckIn_ComesBeforeReschedule_InTheHeadersOrder()
     {
-        var both = AsTracker with { CanSchedule = true };
+        var both = AsTracker with { CanRequestReschedule = true };
 
         Assert.Equal("checkin,reschedule,uploaddocument",
             ActionNames(RequestActionPolicy.Allowed(MedicalRequestStage.Scheduled, both, Facts())));

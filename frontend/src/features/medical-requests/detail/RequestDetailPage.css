@@ -287,7 +287,7 @@
   color: var(--muted);
 }
 
-/* ---------- Confirm Schedule, Reschedule and Upload Document dialogs ---------- */
+/* ---------- Confirm Schedule and Upload Document dialogs ---------- */
 .schedule-dialog {
   display: flex;
   flex-direction: column;

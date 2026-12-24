@@ -11,11 +11,11 @@ namespace ImmunoCare.Api.Controllers;
 
 /// <summary>
 /// The Clinic Scheduled stage (docs/architecture/medical-request-detail.md, section 10.3): confirm the clinic's
-/// schedule, reschedule it, the dialogs' options, and documents uploaded after submission. Visibility follows
-/// decision 8 (anyone else gets 404). A missing permission is refused and logged by the filter.
+/// schedule, its dialog's options, and documents uploaded after submission. Moving an appointment is a change request
+/// (medical-request-actions.md, X-3; see <see cref="ChangeRequestsController"/>). Visibility follows decision 8 (anyone else gets 404). A missing permission is refused and logged by the filter.
 /// <list type="bullet">
-/// <item>A confirmation or reschedule is audited in its transaction (status history or schedule change, outbox,
-/// change history). A refusal by a rule (slot taken, limit, started) is written to the access log on its own, after
+/// <item>A confirmation is audited in its transaction (status history, outbox,
+/// change history). A refusal by a rule (slot taken, started) is written to the access log on its own, after
 /// the transaction, so a rollback can't lose it.</item>
 /// <item>An upload is written to the access log against the crew member, never with the file name.</item>
 /// </list>
@@ -52,28 +52,9 @@ public sealed class ClinicSchedulingController(
             await scheduling.ConfirmAsync(id, request ?? new ConfirmScheduleInput(null, null, null, null, null), idempotencyKey, cancellationToken),
             cancellationToken);
 
-    /// <summary>Moves a confirmed appointment (stays Scheduled). Same key rules as the confirmation.</summary>
-    [HttpPost("{id:int}/reschedule")]
-    [RequirePermission(Permissions.MedicalRequestsSchedule)]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<DecisionResult>> Reschedule(
-        int id,
-        RescheduleInput? request,
-        [FromHeader(Name = SubmissionController.IdempotencyKeyHeader)] string? idempotencyKey,
-        CancellationToken cancellationToken) =>
-        await AnswerAsync(
-            id,
-            "reschedule",
-            await scheduling.RescheduleAsync(id, request ?? new RescheduleInput(null, null, null, null, null, null, null), idempotencyKey, cancellationToken),
-            cancellationToken);
-
     /// <summary>
-    /// The dialogs' data: the clinic's month (<c>yyyy-MM</c>) with each day's slots, not counting this request's own
-    /// booking; for a reschedule also the clinics and reasons. <c>clinicId</c> defaults to the request's clinic.
+    /// The Confirm Schedule dialog's data: the clinic's month (<c>yyyy-MM</c>) with each day's slots, not counting this request's own
+    /// booking. <c>clinicId</c> defaults to the request's clinic.
     /// </summary>
     [HttpGet("{id:int}/schedule-options")]
     [RequirePermission(Permissions.MedicalRequestsSchedule)]
@@ -206,14 +187,14 @@ public sealed class ClinicSchedulingController(
                 return WithStatus(
                     Coded(StatusCodes.Status409Conflict, "Status changed", "This request's status doesn't allow this. Reload it to see its status.", result.Code),
                     result.Status);
+            case ScheduleOutcome.ReschedulePending:
+                return Coded(StatusCodes.Status409Conflict, "Reschedule pending", "A reschedule of this request is waiting for approval. Confirm the schedule once it is decided.", result.Code);
             case ScheduleOutcome.SlotTaken:
                 return Coded(StatusCodes.Status409Conflict, "Slot not available", "This slot is no longer available. Choose another time.", result.Code);
             case ScheduleOutcome.StaleVersion:
                 return Coded(StatusCodes.Status409Conflict, "Request changed", "This request was changed since you opened it. Reload it and try again.", result.Code);
             case ScheduleOutcome.KeyReused:
                 return Coded(StatusCodes.Status409Conflict, "Key already used", "This Idempotency-Key was already used for another change.", result.Code);
-            case ScheduleOutcome.RescheduleLimit:
-                return Coded(StatusCodes.Status409Conflict, "Reschedule limit reached", "This appointment can't be moved again.", result.Code);
             case ScheduleOutcome.AppointmentStarted:
                 return Coded(StatusCodes.Status409Conflict, "Appointment started", "The appointment time has passed.", result.Code);
             case ScheduleOutcome.DocumentNotOnRequest:

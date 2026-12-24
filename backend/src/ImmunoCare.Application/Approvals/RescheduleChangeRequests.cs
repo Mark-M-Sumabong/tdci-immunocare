@@ -85,7 +85,7 @@ public sealed class RescheduleImpact(
         var to = new AppointmentSlot(clinicId, change.Date!.Value, change.StartTime!.Value);
         if (to == held)
         {
-            errors.Add(RescheduleFields.AppointmentStartTime, RequestSchedulingService.SameSlot);
+            errors.Add(RescheduleFields.AppointmentStartTime, RescheduleRules.SameSlot);
             return null;
         }
 
@@ -140,11 +140,11 @@ public sealed class RescheduleChangeHandler(IRequestRescheduleStore store, Resch
 
         if (draft.ReasonCode is not { } reason)
         {
-            errors.Add(ChangeRequestFields.ReasonCode, RequestSchedulingService.ReasonRequired);
+            errors.Add(ChangeRequestFields.ReasonCode, RescheduleRules.ReasonRequired);
         }
         else if (!await store.IsActiveReasonAsync(reason, cancellationToken))
         {
-            errors.Add(ChangeRequestFields.ReasonCode, RequestSchedulingService.ReasonUnavailable);
+            errors.Add(ChangeRequestFields.ReasonCode, RescheduleRules.ReasonUnavailable);
         }
         else if (reason == ChangeReason.OtherCode && draft.ReasonText is null)
         {
@@ -202,7 +202,7 @@ public sealed class RescheduleChangeHandler(IRequestRescheduleStore store, Resch
 
         var zone = clinic!.Calendar.TimeZoneId;
         var reason = changeRequest.ReasonCode ?? ChangeReason.OtherCode;
-        var change = new ScheduleChangeDetails(clinicId, date, time, zone, reason, changeRequest.ReasonText, null, by, at, Guid.NewGuid());
+        var change = new ScheduleChangeDetails(clinicId, date, time, zone, reason, changeRequest.ReasonText, by, at, Guid.NewGuid());
         var outbox = new MedicalRequestRescheduledEvent(
             target.RequestId, target.ClientId, request.Slot.CrewMemberId, held.ClinicId, held.Date, held.StartTime, clinicId, date, time, zone, reason, by, at).ToOutbox();
         await store.ApplyAsync(target.RequestId, change, settings.MaxReschedules, outbox, cancellationToken);

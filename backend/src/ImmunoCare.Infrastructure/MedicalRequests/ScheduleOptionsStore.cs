@@ -53,7 +53,10 @@ internal sealed class ScheduleOptionsStore(ImmunoCareDbContext db) : IScheduleOp
             row.RescheduleCount);
     }
 
-    public async Task<IReadOnlyList<RescheduleReasonView>> ListReasonsAsync(CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<RescheduleReasonView>> ListReasonsAsync(CancellationToken cancellationToken) => ReasonsAsync(db, cancellationToken);
+
+    /// <summary>The client's active reschedule reasons, in their order.</summary>
+    internal static async Task<IReadOnlyList<RescheduleReasonView>> ReasonsAsync(ImmunoCareDbContext db, CancellationToken cancellationToken) =>
         await db.RescheduleReasons.AsNoTracking()
             .Where(r => r.IsActive)
             .OrderBy(r => r.SortOrder).ThenBy(r => r.Name)

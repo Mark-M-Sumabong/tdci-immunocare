@@ -11,12 +11,12 @@ export const ACTION_KINDS: Record<RequestActionPageId, ChangeRequestKind> = {
 }
 
 /**
- * What a header button opens. Each action moves from its dialog to its page when its part ships (X-9): Edit has,
- * Reschedule in Part C, Cancel in Part E. Escalate never had a dialog, and the API doesn't offer it before Part D.
+ * What a header button opens. Each action moves from its dialog to its page when its part ships (X-9): Edit and
+ * Reschedule have, Cancel does in Part E. Escalate never had a dialog, and the API doesn't offer it before Part D.
  */
 const OPENS: Record<RequestActionPageId, 'dialog' | 'page'> = {
   edit: 'page',
-  reschedule: 'dialog',
+  reschedule: 'page',
   escalate: 'page',
   cancel: 'dialog',
 }

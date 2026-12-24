@@ -135,7 +135,7 @@ public sealed class CostCoverageTests(TestDatabase database) : IAsyncLifetime
 
     private RequestSchedulingService Scheduling(IServiceProvider provider) => new(
         provider.GetRequiredService<IRequestSchedulingStore>(), provider.GetRequiredService<ICurrentUser>(),
-        new Granted(Permissions.MedicalRequestsSchedule, Permissions.MedicalRequestsApprove), new SchedulingSettings { MaxReschedules = 3 },
+        new Granted(Permissions.MedicalRequestsSchedule, Permissions.MedicalRequestsApprove),
         TimeProvider.System);
 
     private async Task ConfirmAsync(int id)
@@ -149,10 +149,7 @@ public sealed class CostCoverageTests(TestDatabase database) : IAsyncLifetime
     private async Task RescheduleAsync(int id, int clinicId, DateOnly day)
     {
         await using var scope = Demo(schedulerId);
-        var result = await Scheduling(scope.ServiceProvider).RescheduleAsync(
-            id, new RescheduleInput(await VersionAsync(id), clinicId, day, "09:00", "crew-unavailable", null, clinicId == healthFirstId ? null : "MH-PEME-COST"), Guid.NewGuid().ToString(), CancellationToken.None);
-        Assert.True(result.Outcome == ScheduleOutcome.Done,
-            $"{result.Outcome} {result.Code} {string.Join("; ", (result.Errors ?? new Dictionary<string, string[]>()).Select(e => $"{e.Key}: {string.Join(", ", e.Value)}"))}");
+        await scope.ServiceProvider.MoveAppointmentAsync(id, clinicId, day, "09:00", schedulerId);
     }
 
     private async Task<uint> VersionAsync(int id) =>

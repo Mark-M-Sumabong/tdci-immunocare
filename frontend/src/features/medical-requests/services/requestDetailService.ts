@@ -13,7 +13,6 @@ import type {
   RequestFrame,
   RequestDetailsTab,
   RequestOverview,
-  RescheduleInput,
   ReviewDone,
   ResultOptions,
   ResultsCorrectionInput,
@@ -53,7 +52,7 @@ export interface RequestDetailService {
   /** Rejects a request waiting for approval; answers as `approve` does. The reason is required. */
   reject(id: number, input: { version: number; reason: string }, idempotencyKey: string): Promise<DecisionResult>
   /**
-   * The Confirm Schedule and Reschedule dialogs' data (section 10.3): one clinic's month (`YYYY-MM`; the held
+   * The Confirm Schedule dialog's data (section 10.3): one clinic's month (`YYYY-MM`; the held
    * appointment's month when left out). Rejects with 'validation', 'forbidden', 'not-found' or 'conflict'
    * (code 'not-schedulable').
    */
@@ -64,8 +63,6 @@ export interface RequestDetailService {
    * 'idempotency-key-reused', 'appointment-started' or 'document-not-on-request').
    */
   confirmSchedule(id: number, input: ConfirmScheduleInput, idempotencyKey: string): Promise<DecisionResult>
-  /** Moves a confirmed appointment; as `confirmSchedule`, plus 'not-scheduled' and 'reschedule-limit'. */
-  reschedule(id: number, input: RescheduleInput, idempotencyKey: string): Promise<DecisionResult>
   /** The upload dialog's document types; 'not-found' when the viewer can't open the request. */
   documentTypes(id: number, signal?: AbortSignal): Promise<RequestDocumentType[]>
   /**
@@ -173,8 +170,6 @@ export const apiRequestDetailService: RequestDetailService = {
   scheduleOptions: (id, query, signal) => requestJson<ScheduleOptions>(`/${id}/schedule-options`, { query, signal }),
   confirmSchedule: (id, input, idempotencyKey) =>
     requestJson<DecisionResult>(`/${id}/confirm-schedule`, { method: 'POST', body: input, headers: { 'Idempotency-Key': idempotencyKey } }),
-  reschedule: (id, input, idempotencyKey) =>
-    requestJson<DecisionResult>(`/${id}/reschedule`, { method: 'POST', body: input, headers: { 'Idempotency-Key': idempotencyKey } }),
   documentTypes: (id, signal) => requestJson<RequestDocumentType[]>(`/${id}/document-types`, { signal }),
   uploadDocument: (id, file, documentTypeId) => {
     const form = new FormData()

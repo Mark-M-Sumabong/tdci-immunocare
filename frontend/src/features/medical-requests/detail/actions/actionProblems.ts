@@ -9,6 +9,8 @@ const CONFLICT_TEXTS: Record<string, string> = {
   'step-not-active': 'finished',
   'not-pending': 'finished',
   'request-closed': 'requestClosed',
+  // Only at an approval: submitting checks the slot as a field instead.
+  'slot-taken': 'slotTaken',
 }
 
 const FORBIDDEN_TEXTS: Record<string, string> = {

@@ -15,7 +15,7 @@ public sealed class ClinicScheduledOverviewTests
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
     private static readonly DateTimeOffset ConfirmedAt = OverviewBaseline.Approved.AddHours(3);
 
-    private static readonly RequestViewerContext AsScheduler = new(false, false, false, true, false, CanSchedule: true, CanUploadDocuments: true);
+    private static readonly RequestViewerContext AsScheduler = new(false, false, false, true, false, CanSchedule: true, CanUploadDocuments: true, CanRequestReschedule: true);
     private static readonly RequestViewerContext AsRequesterWhoSchedules = AsRequester with { CanSchedule = true, CanUploadDocuments = true };
 
     private static readonly IReadOnlyList<RequestDocumentData> Documents =
@@ -204,11 +204,11 @@ public sealed class ClinicScheduledOverviewTests
 
     // ---- Allowed actions (S12) ----
 
-    private static RequestSchedulingFacts Facts(bool confirmed = true, int count = 0, bool dayReached = false) => new(confirmed, count, 3, dayReached);
+    private static RequestSchedulingFacts Facts(bool confirmed = true, int count = 0, bool dayReached = false) => new(confirmed, count, 3, dayReached, HasAppointment: true);
 
     [Theory]
     [InlineData(MedicalRequestStage.PendingApproval, false, "approve,reject,cancel")]
-    [InlineData(MedicalRequestStage.Approved, false, "confirmschedule,uploaddocument,cancel")]
+    [InlineData(MedicalRequestStage.Approved, false, "confirmschedule,reschedule,uploaddocument,cancel")]
     [InlineData(MedicalRequestStage.Scheduled, true, "reschedule,uploaddocument,cancel")]
     [InlineData(MedicalRequestStage.Scheduled, false, "cancel")]
     [InlineData(MedicalRequestStage.InProgress, true, "")]
@@ -235,6 +235,13 @@ public sealed class ClinicScheduledOverviewTests
         Assert.Contains(RequestAction.Reschedule, RequestActionPolicy.Allowed(MedicalRequestStage.Scheduled, AsScheduler, Facts(count: 2)));
         Assert.DoesNotContain(RequestAction.Reschedule, RequestActionPolicy.Allowed(MedicalRequestStage.Scheduled, AsScheduler, Facts(count: 3)));
 
+        // Nothing to move, or another change waits for approval.
+        Assert.DoesNotContain(RequestAction.Reschedule, RequestActionPolicy.Allowed(MedicalRequestStage.Approved, AsScheduler, Facts(false) with { HasAppointment = false }));
+        Assert.DoesNotContain(RequestAction.Reschedule, RequestActionPolicy.Allowed(MedicalRequestStage.Scheduled, AsScheduler, Facts() with { ChangePending = true }));
+
+        // Scheduling isn't enough: a reschedule is asked for, and approved (request actions, decision 7).
+        Assert.DoesNotContain(RequestAction.Reschedule, RequestActionPolicy.Allowed(MedicalRequestStage.Scheduled, AsScheduler with { CanRequestReschedule = false }, Facts()));
+
         // M10: until check-in, a no-show can be moved.
         Assert.Contains(RequestAction.Reschedule, RequestActionPolicy.Allowed(MedicalRequestStage.Scheduled, AsScheduler, Facts(dayReached: true)));
     }
@@ -252,8 +259,8 @@ public sealed class ClinicScheduledOverviewTests
         var before = new DateTimeOffset(2026, 12, 14, 15, 59, 0, TimeSpan.Zero);
         var onTheDay = new DateTimeOffset(2026, 12, 14, 16, 0, 0, TimeSpan.Zero);
 
-        Assert.Equal(new RequestSchedulingFacts(true, 2, 3, false), RequestDetailBuilder.Scheduling(Confirmed(rescheduled: 2), before, 3));
-        Assert.Equal(new RequestSchedulingFacts(true, 0, 3, true), RequestDetailBuilder.Scheduling(Confirmed(), onTheDay, 3));
+        Assert.Equal(new RequestSchedulingFacts(true, 2, 3, false, HasAppointment: true), RequestDetailBuilder.Scheduling(Confirmed(rescheduled: 2), before, 3));
+        Assert.Equal(new RequestSchedulingFacts(true, 0, 3, true, HasAppointment: true), RequestDetailBuilder.Scheduling(Confirmed(), onTheDay, 3));
         Assert.False(RequestDetailBuilder.Scheduling(Approved(), before, 3).Confirmed);
     }
 

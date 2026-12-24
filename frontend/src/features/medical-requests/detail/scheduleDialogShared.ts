@@ -8,14 +8,12 @@ import type { RequestDetailService } from '../services/requestDetailService.ts'
 import type { ScheduleDayStatus, ScheduleOptions } from '../types/requestDetail.ts'
 import { dt } from './detailText.ts'
 
-// What the Confirm Schedule, Reschedule, Upload Document, Check In and Update Progress dialogs share
+// What the Confirm Schedule and Upload Document, Check In and Update Progress dialogs share
 // (medical-request-detail.md, sections 10 and 11).
 
 /** The clinic's reference number, as the API checks it (S3). */
 export const REFERENCE_PATTERN = /^[A-Za-z0-9/_.-]{1,50}$/
 export const REFERENCE_MAX = 50
-/** The reschedule note's limit (S5). */
-export const NOTE_MAX = 500
 
 export function st(key: string, options?: Record<string, unknown>): string {
   return dt(`scheduling.${key}`, options)
@@ -160,8 +158,8 @@ export function withoutFields(errors: Record<string, string>, ...fields: string[
 
 const CONFLICT_MESSAGES: Record<string, string> = {
   'slot-taken': 'problems.slotTaken',
+  'reschedule-pending': 'problems.reschedulePending',
   'appointment-started': 'problems.appointmentStarted',
-  'reschedule-limit': 'problems.limit',
   'document-not-on-request': 'problems.documentNotOnRequest',
   'documents-closed': 'problems.documentsClosed',
   'before-appointment': 'problems.beforeAppointment',
@@ -171,7 +169,7 @@ const CONFLICT_MESSAGES: Record<string, string> = {
   'final-documents-missing': 'problems.finalDocumentsMissing',
 }
 
-/** A failed confirm, reschedule, upload, check-in, progress update or results recording, as its dialog shows it. Only `fields` are shown at their field. */
+/** A failed confirm, upload, check-in, progress update or results recording, as its dialog shows it. Only `fields` are shown at their field. */
 export function classifyCommandProblem(error: unknown, fields: readonly string[]): CommandOutcome {
   const outcome = (message: string | null, more: Partial<CommandOutcome> = {}): CommandOutcome => ({
     message,
@@ -212,6 +210,7 @@ export function classifyCommandProblem(error: unknown, fields: readonly string[]
         return outcome(st(known), {
           slotTaken: error.code === 'slot-taken',
           changed:
+            error.code === 'reschedule-pending' ||
             error.code === 'documents-closed' ||
             error.code === 'tests-unfinished' ||
             error.code === 'request-closed' ||

@@ -1,20 +1,21 @@
 import { useState } from 'react'
 import { Download, Eye, Paperclip, RefreshCw, Upload } from 'lucide-react'
-import { Panel } from '../../../../../components/Panel.tsx'
-import { SuccessBanner } from '../../../../../components/feedback/SuccessBanner.tsx'
-import { FileList, FileRow } from '../../../../../components/files/FileList.tsx'
-import { formatFileSize } from '../../../../../components/files/fileSize.ts'
-import { formatMoment } from '../../../create/format.ts'
-import type { RequestDetailService } from '../../../services/requestDetailService.ts'
-import type { RequestDetail } from '../../../types/requestDetail.ts'
-import { DocumentFileDialog, type FileDialogMode } from '../../DocumentFileDialog.tsx'
-import { sectionOf, uploadMode } from '../../documentsTabModel.ts'
-import { docText } from '../../documentReviewText.ts'
-import { useDocumentViewer } from '../../useDocumentViewer.tsx'
-import { useDocumentsTab } from '../../useRequestDetail.ts'
-import { at } from '../actionText.ts'
+import { Panel } from '../../../../components/Panel.tsx'
+import { SuccessBanner } from '../../../../components/feedback/SuccessBanner.tsx'
+import { FileList, FileRow } from '../../../../components/files/FileList.tsx'
+import { formatFileSize } from '../../../../components/files/fileSize.ts'
+import { formatMoment } from '../../create/format.ts'
+import type { RequestDetailService } from '../../services/requestDetailService.ts'
+import type { RequestDetail } from '../../types/requestDetail.ts'
+import { DocumentFileDialog, type FileDialogMode } from '../DocumentFileDialog.tsx'
+import { sectionOf, uploadMode } from '../documentsTabModel.ts'
+import { docText } from '../documentReviewText.ts'
+import { useDocumentViewer } from '../useDocumentViewer.tsx'
+import { useDocumentsTab } from '../useRequestDetail.ts'
+import { at } from './actionText.ts'
 
-type EditDocumentsCardProps = {
+type RequestDocumentsCardProps = {
+  title: string
   detail: RequestDetail
   service: RequestDetailService
   /** After a file was added or replaced: the page loads the request again, keeping the form. */
@@ -22,10 +23,10 @@ type EditDocumentsCardProps = {
 }
 
 /**
- * Updated Documents: the request's documents with the Documents tab's own Attach and Replace. They apply at once and
- * are reviewed there; they are never part of the edit waiting for approval.
+ * Edit's Updated Documents and Reschedule's Related Documents: the request's documents with the Documents tab's own
+ * Attach and Replace. They apply at once and are reviewed there; they are never part of the change waiting for approval.
  */
-export function EditDocumentsCard({ detail, service, onChanged }: EditDocumentsCardProps) {
+export function RequestDocumentsCard({ title, detail, service, onChanged }: RequestDocumentsCardProps) {
   const documents = useDocumentsTab(detail.id, true, false, service)
   const viewer = useDocumentViewer(detail.id, service)
   const [mode, setMode] = useState<FileDialogMode | null>(null)
@@ -43,7 +44,7 @@ export function EditDocumentsCard({ detail, service, onChanged }: EditDocumentsC
 
   return (
     <Panel
-      title={at('edit.documents.title')}
+      title={title}
       icon={<Paperclip size={18} aria-hidden="true" />}
       action={
         canUpload ? (

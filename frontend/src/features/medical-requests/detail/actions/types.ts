@@ -1,5 +1,6 @@
 import type { ApiSchemas, Narrow } from '../../../../api/apiTypes.ts'
 import type { CoverageType, MedicalRequestPriority } from '../../types/medicalRequest.ts'
+import type { ScheduleOptions } from '../../types/requestDetail.ts'
 
 // Change requests and their approval (medical-request-actions.md, Part 2, section 11), from the generated API types.
 
@@ -43,8 +44,21 @@ export type EditPayload = {
   companySharePercent?: number
 }
 
-export type CreateChangeRequest = Omit<ApiSchemas['CreateChangeRequestInput'], 'kind' | 'payload'> & { kind: ChangeRequestKind; payload: EditPayload }
-export type UpdateChangeRequest = Omit<ApiSchemas['UpdateChangeRequestInput'], 'payload'> & { payload: EditPayload }
+// ---- Reschedule ----
+
+/** One clinic's month with the first date the notice allows (`GET .../reschedule/options`). */
+export type RescheduleOptions = Narrow<ApiSchemas['RescheduleOptionsView'], { schedule: ScheduleOptions }>
+/** What moving the appointment would do (`POST .../reschedule/preview`): the checks, and the estimate at another clinic. */
+export type ReschedulePreview = ApiSchemas['ReschedulePreviewView']
+
+/** The slot asked for. A draft may be incomplete. */
+export type ReschedulePayload = { clinicId: number | null; appointmentDate: string | null; appointmentStartTime: string | null }
+
+export type CreateChangeRequest = Omit<ApiSchemas['CreateChangeRequestInput'], 'kind' | 'payload'> & {
+  kind: ChangeRequestKind
+  payload: EditPayload | ReschedulePayload
+}
+export type UpdateChangeRequest = Omit<ApiSchemas['UpdateChangeRequestInput'], 'payload'> & { payload: EditPayload | ReschedulePayload }
 
 export type StepDecision = 'approve' | 'reject' | 'acknowledge'
 
@@ -55,6 +69,6 @@ export type ImpactStatus = 'pass' | 'warn' | 'fail'
 
 /**
  * One line of a preview's impact check: a rule key, how it came out, and safe display values. Its text is
- * `medicalRequests.actions.impact.checks.{key}.{status}`; the previews of Parts B to E add their keys.
+ * `medicalRequests.actions.impact.checks.{key}.{status}`, or `.{status}-{reason}` for one that says why.
  */
 export type ImpactCheck = { key: string; status: ImpactStatus; params?: Record<string, string> }

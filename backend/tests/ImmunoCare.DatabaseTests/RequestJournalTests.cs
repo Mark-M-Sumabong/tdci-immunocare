@@ -101,7 +101,7 @@ public sealed class RequestJournalTests(TestDatabase database) : IAsyncLifetime
 
     private static RequestSchedulingService Scheduling(IServiceProvider provider) => new(
         provider.GetRequiredService<IRequestSchedulingStore>(), provider.GetRequiredService<ICurrentUser>(),
-        new Granted(Permissions.MedicalRequestsSchedule, Permissions.MedicalRequestsApprove), new SchedulingSettings(), TimeProvider.System);
+        new Granted(Permissions.MedicalRequestsSchedule, Permissions.MedicalRequestsApprove), TimeProvider.System);
 
     /// <summary>
     /// A request of the demo user, uploaded to and submitted, then edited, approved, confirmed for 09:00 on the day and
@@ -165,9 +165,7 @@ public sealed class RequestJournalTests(TestDatabase database) : IAsyncLifetime
                 .ConfirmAsync(id, new ConfirmScheduleInput(await VersionAsync(id), null, null, "WC-PEME-2026-40701", null), NewKey(), CancellationToken.None);
             Assert.Equal(ScheduleOutcome.Done, confirmed.Outcome);
 
-            var rescheduled = await Scheduling(provider).RescheduleAsync(
-                id, new RescheduleInput(await VersionAsync(id), healthFirstId, day.AddDays(7), "10:00", "crew-unavailable", null, null), NewKey(), CancellationToken.None);
-            Assert.Equal(ScheduleOutcome.Done, rescheduled.Outcome);
+            await provider.MoveAppointmentAsync(id, healthFirstId, day.AddDays(7), "10:00", medicalOfficerId);
         }
 
         return id;

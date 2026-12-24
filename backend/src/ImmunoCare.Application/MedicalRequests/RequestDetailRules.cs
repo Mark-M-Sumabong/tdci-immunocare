@@ -20,6 +20,7 @@ namespace ImmunoCare.Application.MedicalRequests;
 /// <param name="CanViewCost">Holds <c>medical-requests.view-cost</c> (medical-request-cost-tab.md, C6): the Cost &amp; Coverage tab.</param>
 /// <param name="CanViewAccessLog">Holds <c>medical-requests.view-access-log</c> (A5): the Audit Trail's access log and Access rows.</param>
 /// <param name="CanEdit">Holds <c>medical-requests.edit</c> (medical-request-actions.md, Part 2, decision 5): Edit once approved.</param>
+/// <param name="CanRequestReschedule">Holds <c>medical-requests.request-reschedule</c> (the same, decision 7): asking for a reschedule.</param>
 public sealed record RequestViewerContext(
     bool IsCreator,
     bool IsSubmitter,
@@ -38,7 +39,8 @@ public sealed record RequestViewerContext(
     bool CanViewCost = false,
     bool CanViewAccessLog = false,
     bool CanViewCommunication = false,
-    bool CanEdit = false);
+    bool CanEdit = false,
+    bool CanRequestReschedule = false);
 
 /// <summary>What the scheduling and examination actions depend on (S12, M13).</summary>
 /// <param name="Confirmed">A Scheduled request confirmed with Confirm Schedule (S10).</param>
@@ -49,6 +51,8 @@ public sealed record RequestViewerContext(
 /// <param name="HasResults">A ForReview request whose results were recorded (R11).</param>
 /// <param name="Clearance">Its recorded clearance, for Finalize &amp; Release (F11); null without results.</param>
 /// <param name="ChangePending">An Edit, Reschedule or Cancellation waits for approval (medical-request-actions.md, Part 2, decision 3).</param>
+/// <param name="ReschedulePending">The change waiting is a Reschedule: the appointment isn't confirmed meanwhile.</param>
+/// <param name="HasAppointment">It holds a clinic, date and time that a reschedule can move.</param>
 public sealed record RequestSchedulingFacts(
     bool Confirmed,
     int RescheduleCount,
@@ -59,7 +63,9 @@ public sealed record RequestSchedulingFacts(
     bool TestsFinished = false,
     bool HasResults = false,
     MedicalClearance? Clearance = null,
-    bool ChangePending = false)
+    bool ChangePending = false,
+    bool HasAppointment = false,
+    bool ReschedulePending = false)
 {
     public static readonly RequestSchedulingFacts None = new(false, 0, SchedulingSettings.DefaultMaxReschedules, false);
 }
@@ -130,7 +136,7 @@ public static class RequestActionPolicy
             actions.Add(RequestAction.Reject);
         }
 
-        if (CanConfirmSchedule(stage, viewer))
+        if (CanConfirmSchedule(stage, viewer, scheduling))
         {
             actions.Add(RequestAction.ConfirmSchedule);
         }
@@ -189,18 +195,20 @@ public static class RequestActionPolicy
     public static bool CanDecide(MedicalRequestStage stage, RequestViewerContext viewer) =>
         stage == MedicalRequestStage.PendingApproval && viewer.CanApprove && !viewer.IsSubmitter;
 
-    /// <summary>Confirm Schedule: approved, and the viewer can schedule (S3).</summary>
-    public static bool CanConfirmSchedule(MedicalRequestStage stage, RequestViewerContext viewer) =>
-        stage == MedicalRequestStage.Approved && viewer.CanSchedule;
+    /// <summary>Confirm Schedule: approved, no reschedule waiting for approval, and the viewer can schedule (S3).</summary>
+    public static bool CanConfirmSchedule(MedicalRequestStage stage, RequestViewerContext viewer, RequestSchedulingFacts scheduling) =>
+        stage == MedicalRequestStage.Approved && !scheduling.ReschedulePending && viewer.CanSchedule;
 
     /// <summary>
-    /// Reschedule: a confirmed schedule under the limit (S5). A missed appointment can be moved until check-in (M10),
-    /// which ends the Scheduled status.
+    /// Reschedule (medical-request-actions.md, Part 2, decision 7): an approved request's appointment, or a confirmed
+    /// one, until check-in and under the limit, for whoever may ask for it. Not while another change waits for approval.
+    /// A missed appointment can still be moved (M10).
     /// </summary>
     public static bool CanReschedule(MedicalRequestStage stage, RequestViewerContext viewer, RequestSchedulingFacts scheduling) =>
-        stage == MedicalRequestStage.Scheduled
-        && viewer.CanSchedule
-        && scheduling.Confirmed
+        (stage == MedicalRequestStage.Approved || (stage == MedicalRequestStage.Scheduled && scheduling.Confirmed))
+        && viewer.CanRequestReschedule
+        && scheduling.HasAppointment
+        && !scheduling.ChangePending
         && scheduling.RescheduleCount < scheduling.MaxReschedules;
 
     /// <summary>Check In: a confirmed schedule whose appointment day has come, and the viewer tracks the examination (M3).</summary>
@@ -336,7 +344,7 @@ public static class NextActionResolver
         // The clinic confirms the requested appointment (section 9, A6); staff with the permission record it (S12).
         MedicalRequestStage.Approved => new NextActionView(
             AwaitingClinicScheduling, new NextActionParams(AppointmentDate: appointmentDate, ClinicName: clinicName),
-            RequestActionPolicy.CanConfirmSchedule(stage, viewer)),
+            RequestActionPolicy.CanConfirmSchedule(stage, viewer, scheduling ?? RequestSchedulingFacts.None)),
         // The crew member attends (S12); on the day, staff who track the examination record the check-in (M8).
         MedicalRequestStage.Scheduled when confirmed is not null => new NextActionView(
             ProceedToExamination,

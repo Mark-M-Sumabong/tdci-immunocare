@@ -136,9 +136,9 @@ public sealed class ClinicSchedulingTests(TestDatabase database) : IAsyncLifetim
         return id;
     }
 
-    private RequestSchedulingService Scheduling(IServiceProvider provider, int max = 3) => new(
+    private RequestSchedulingService Scheduling(IServiceProvider provider) => new(
         provider.GetRequiredService<IRequestSchedulingStore>(), provider.GetRequiredService<ICurrentUser>(),
-        new Granted(Permissions.MedicalRequestsSchedule, Permissions.MedicalRequestsApprove), new SchedulingSettings { MaxReschedules = max },
+        new Granted(Permissions.MedicalRequestsSchedule, Permissions.MedicalRequestsApprove),
         TimeProvider.System);
 
     private async Task<ScheduleResult> ConfirmAsync(int id, uint version, string key, DateOnly? date = null, string? time = null, int? documentId = null)
@@ -148,11 +148,10 @@ public sealed class ClinicSchedulingTests(TestDatabase database) : IAsyncLifetim
             .ConfirmAsync(id, new ConfirmScheduleInput(version, date, time, "WC-PEME-2026-10402", documentId), key, CancellationToken.None);
     }
 
-    private async Task<ScheduleResult> RescheduleAsync(int id, uint version, string key, DateOnly date, string time, string? note = null, int max = 3)
+    private async Task MoveAsync(int id, DateOnly date, string time, string? key = null, string? note = null, int max = 3)
     {
         await using var scope = Demo(schedulerId);
-        return await Scheduling(scope.ServiceProvider, max)
-            .RescheduleAsync(id, new RescheduleInput(version, healthFirstId, date, time, "crew-unavailable", note, null), key, CancellationToken.None);
+        await scope.ServiceProvider.MoveAppointmentAsync(id, healthFirstId, date, time, schedulerId, key is null ? null : Guid.Parse(key), note, max);
     }
 
     private async Task<StageUploadResult> UploadAsync(int id, string marker)
@@ -236,18 +235,16 @@ public sealed class ClinicSchedulingTests(TestDatabase database) : IAsyncLifetim
     }
 
     [DatabaseFact]
-    public async Task ADoubleClick_IsOneConfirmation_AndTheKeyIsRefusedForAReschedule()
+    public async Task ADoubleClick_IsOneConfirmation()
     {
         var id = await ApprovedRequestAsync(Tuesday(2), "09:00");
         var version = (await FindAsync(id)).Version;
         var key = NewKey();
 
         var doubleClick = await Task.WhenAll(ConfirmAsync(id, version, key), ConfirmAsync(id, version, key));
-        var reused = await RescheduleAsync(id, (await FindAsync(id)).Version, key, Tuesday(2), "10:00");
         var again = await ConfirmAsync(id, (await FindAsync(id)).Version, NewKey());
 
         Assert.Equal([ScheduleOutcome.Done, ScheduleOutcome.Replayed], doubleClick.Select(r => r.Outcome).Order());
-        Assert.Equal(ScheduleOutcome.KeyReused, reused.Outcome);
         Assert.Equal((ScheduleOutcome.WrongStatus, SchedulingCodes.NotApproved), (again.Outcome, again.Code));
         Assert.Equal(7L, await database.ScalarAsync<long>($"""SELECT count(*) FROM "MedicalRequestProcedures" WHERE "MedicalRequestId" = {id}"""));
         Assert.Equal(1L, await database.ScalarAsync<long>(
@@ -287,9 +284,8 @@ public sealed class ClinicSchedulingTests(TestDatabase database) : IAsyncLifetim
         Assert.Equal(ScheduleOutcome.Done, (await ConfirmAsync(id, (await FindAsync(id)).Version, NewKey())).Outcome);
         var key = NewKey();
 
-        var result = await RescheduleAsync(id, (await FindAsync(id)).Version, key, day.AddDays(7), "10:00", "Crew delayed at port.");
+        await MoveAsync(id, day.AddDays(7), "10:00", key, "Crew delayed at port.");
 
-        Assert.Equal(ScheduleOutcome.Done, result.Outcome);
         var data = await FindAsync(id);
         Assert.Equal((day.AddDays(7), new TimeOnly(10, 0), 1, "WC-PEME-2026-10402"),
             (data.AppointmentDate!.Value, data.Schedule!.StartTime!.Value, data.Confirmation!.RescheduleCount, data.Confirmation.ReferenceNumber));
@@ -307,8 +303,7 @@ public sealed class ClinicSchedulingTests(TestDatabase database) : IAsyncLifetim
             SELECT "Payload"::text FROM "OutboxMessages" WHERE "Type" = 'MedicalRequestRescheduled' AND ("Payload" ->> 'requestId')::int = {id}
             """), StringComparison.Ordinal);
 
-        // A replay answers the same; the history refuses changes, even from the owner.
-        Assert.Equal(ScheduleOutcome.Replayed, (await RescheduleAsync(id, data.Version, key, day.AddDays(7), "10:00")).Outcome);
+        // The history refuses changes, even from the owner.
         Assert.Equal("42501", await TestDatabase.TryExecuteAsync(database.OwnerConnectionString,
             $"""UPDATE "MedicalRequestScheduleChanges" SET "Note" = 'x' WHERE "MedicalRequestId" = {id}"""));
         Assert.Equal("42501", await TestDatabase.TryExecuteAsync(database.OwnerConnectionString,
@@ -322,11 +317,10 @@ public sealed class ClinicSchedulingTests(TestDatabase database) : IAsyncLifetim
         var id = await ApprovedRequestAsync(day, "09:00");
         Assert.Equal(ScheduleOutcome.Done, (await ConfirmAsync(id, (await FindAsync(id)).Version, NewKey())).Outcome);
         var key = NewKey();
-        Assert.Equal(ScheduleOutcome.Done, (await RescheduleAsync(id, (await FindAsync(id)).Version, key, day, "10:00", max: 1)).Outcome);
+        await MoveAsync(id, day, "10:00", key, max: 1);
 
-        var limited = await RescheduleAsync(id, (await FindAsync(id)).Version, NewKey(), day, "11:00", max: 1);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => MoveAsync(id, day, "11:00", max: 1));
 
-        Assert.Equal((ScheduleOutcome.RescheduleLimit, SchedulingCodes.RescheduleLimit), (limited.Outcome, limited.Code));
         Assert.Equal(1, await database.ScalarAsync<int>($"""SELECT "RescheduleCount" FROM "MedicalRequests" WHERE "Id" = {id}"""));
         Assert.Equal("23505", await TestDatabase.TryExecuteAsync(database.OwnerConnectionString, $"""
             INSERT INTO "MedicalRequestScheduleChanges" ("ClientId", "MedicalRequestId", "FromClinicId", "FromDate", "FromStartTime",
@@ -465,10 +459,11 @@ public sealed class ClinicSchedulingTests(TestDatabase database) : IAsyncLifetim
         var day = Tuesday(7);
         var id = await ApprovedRequestAsync(day, "09:00");
 
-        ScheduleOptionsResult Options(IServiceProvider provider, params string[] granted) => new ScheduleOptionsService(
+        ScheduleOptionsService Service(IServiceProvider provider, params string[] granted) => new(
                 provider.GetRequiredService<IScheduleOptionsStore>(), provider.GetRequiredService<IClinicScheduleStore>(),
-                provider.GetRequiredService<ICurrentUser>(), new Granted(granted), new SchedulingSettings(), new ClinicScheduleSettings(), TimeProvider.System)
-            .GetAsync(id, null, null, CancellationToken.None).GetAwaiter().GetResult();
+                provider.GetRequiredService<ICurrentUser>(), new Granted(granted), new SchedulingSettings(), new ClinicScheduleSettings(), TimeProvider.System);
+        ScheduleOptionsResult Options(IServiceProvider provider, params string[] granted) =>
+            Service(provider, granted).GetAsync(id, null, null, CancellationToken.None).GetAwaiter().GetResult();
 
         await using (var scope = Demo(schedulerId))
         {
@@ -486,7 +481,9 @@ public sealed class ClinicSchedulingTests(TestDatabase database) : IAsyncLifetim
         Assert.Equal(ScheduleOutcome.Done, (await ConfirmAsync(id, (await FindAsync(id)).Version, NewKey())).Outcome);
         await using (var scope = Demo(schedulerId))
         {
-            var view = Options(scope.ServiceProvider, Permissions.MedicalRequestsSchedule, Permissions.MedicalRequestsApprove).View!;
+            // Once confirmed, only the Reschedule page asks for them.
+            Assert.Equal(ScheduleOptionsOutcome.WrongStatus, Options(scope.ServiceProvider, Permissions.MedicalRequestsSchedule, Permissions.MedicalRequestsApprove).Outcome);
+            var view = (await Service(scope.ServiceProvider).ForRescheduleAsync(id, null, null, CancellationToken.None)).View!;
             Assert.Equal("reschedule", view.Action);
             Assert.Equal(["crew-unavailable", "clinic-request", "vessel-schedule-change", "crew-no-show", "other"], view.Reasons.Select(r => r.Code));
             Assert.Contains(view.Clinics, c => c.Id == healthFirstId);

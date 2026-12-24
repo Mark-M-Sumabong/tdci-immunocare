@@ -54,7 +54,6 @@ import { apiAuditServices, type AuditServices } from './tabs/audit/services/inde
 import { NotesCommunicationTab } from './tabs/communication/NotesCommunicationTab.tsx'
 import { apiCommunicationServices, type CommunicationServices } from './tabs/communication/services/index.ts'
 import { RecordResultsDialog } from './RecordResultsDialog.tsx'
-import { RescheduleDialog } from './RescheduleDialog.tsx'
 import { UpdateProgressDialog } from './UpdateProgressDialog.tsx'
 import { UploadDocumentDialog } from './UploadDocumentDialog.tsx'
 import { useDocumentsTab, useRequestDetailsTab, useRequestFrame, useRequestOverview } from './useRequestDetail.ts'
@@ -165,7 +164,6 @@ export function RequestDetailPage({
         setDeciding(action)
         break
       case 'confirm-schedule':
-      case 'reschedule':
       case 'upload-document':
         setScheduling(action)
         break
@@ -460,18 +458,6 @@ export function RequestDetailPage({
         />
       ) : null}
 
-      {scheduling === 'reschedule' && detail ? (
-        <RescheduleDialog
-          requestId={id}
-          requestNumber={detail.requestNumber}
-          version={detail.version}
-          service={service}
-          onClose={() => setScheduling(null)}
-          onRescheduled={() => finish({ kind: 'rescheduled' })}
-          onChanged={reload}
-        />
-      ) : null}
-
       {scheduling === 'upload-document' && detail ? (
         <UploadDocumentDialog
           requestId={id}
@@ -562,11 +548,11 @@ export function RequestDetailPage({
   )
 }
 
-type SchedulingDialog = Extract<RequestAction, 'confirm-schedule' | 'reschedule' | 'upload-document'>
+type SchedulingDialog = Extract<RequestAction, 'confirm-schedule' | 'upload-document'>
 
 /** What the last dialog did, for the success banner. */
 type Done =
-  | { kind: 'approved' | 'rejected' | 'confirmed' | 'rescheduled' | 'checkedIn' | 'progressUpdated' | 'resultsRecorded' | 'cancelled' }
+  | { kind: 'approved' | 'rejected' | 'confirmed' | 'checkedIn' | 'progressUpdated' | 'resultsRecorded' | 'cancelled' }
   | { kind: 'uploaded'; document: StageDocumentUploaded }
   | { kind: 'finalized'; team: string }
 

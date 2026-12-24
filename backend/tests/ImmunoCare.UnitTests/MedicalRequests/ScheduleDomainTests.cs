@@ -51,8 +51,8 @@ public sealed class ScheduleDomainTests
     }
 
     private static ScheduleChangeDetails Change(
-        int clinicId = 4, DateOnly? date = null, TimeOnly? time = null, string? reference = null, string? note = null) =>
-        new(clinicId, date ?? Requested.AddDays(1), time ?? new TimeOnly(9, 0), Manila, "crew-unavailable", note, reference,
+        int clinicId = 4, DateOnly? date = null, TimeOnly? time = null, string? note = null) =>
+        new(clinicId, date ?? Requested.AddDays(1), time ?? new TimeOnly(9, 0), Manila, "crew-unavailable", note,
             Scheduler, At.AddHours(1), Guid.Parse("0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e"));
 
     [Fact]
@@ -152,34 +152,22 @@ public sealed class ScheduleDomainTests
     }
 
     [Fact]
-    public void Reschedule_MovesTheSlot_AndRecordsTheOldAndNew_InTheSameStatus()
+    public void MoveAppointment_AtTheSameClinic_KeepsTheConfirmation_AndRecordsTheOldAndNew()
     {
         var request = Confirmed();
-        var historyCount = request.StatusHistory.Count;
+        var history = request.StatusHistory.Count;
 
-        request.Reschedule(Change(clinicId: 9, reference: "HF-2026-55", note: "  Crew delayed.  "), maxReschedules: 3);
-
-        Assert.Equal(MedicalRequestStage.Scheduled, request.Stage);
-        Assert.Equal(historyCount, request.StatusHistory.Count);
-        Assert.Equal((9, Requested.AddDays(1), new TimeOnly(9, 0), "HF-2026-55", 1),
-            (request.ClinicId!.Value, request.AppointmentDate!.Value, request.AppointmentStartTime!.Value, request.ScheduleReference, request.RescheduleCount));
-        var change = Assert.Single(request.ScheduleChanges);
-        Assert.Equal(
-            (4, Requested, TenFifteen, 9, Requested.AddDays(1), new TimeOnly(9, 0), "crew-unavailable", "Crew delayed.", Scheduler, 3, 1924),
-            (change.FromClinicId, change.FromDate, change.FromStartTime, change.ToClinicId, change.ToDate, change.ToStartTime,
-                change.ReasonCode, change.Note, change.ChangedBy, change.ClientId, change.MedicalRequestId));
-    }
-
-    [Fact]
-    public void MoveAppointment_AtTheSameClinic_KeepsTheConfirmation()
-    {
-        var request = Confirmed();
-
-        request.MoveAppointment(Change(), maxReschedules: 3);
+        request.MoveAppointment(Change(note: "  Crew delayed.  "), maxReschedules: 3);
 
         Assert.True(request.IsScheduleConfirmed);
-        Assert.Equal(("WC-PEME-2026-10402", 4, 1, Requested.AddDays(1)), (request.ScheduleReference, request.Procedures.Count, request.RescheduleCount, request.AppointmentDate!.Value));
-        Assert.Equal(Requested, Assert.Single(request.ScheduleChanges).FromDate);
+        Assert.Equal((MedicalRequestStage.Scheduled, history), (request.Stage, request.StatusHistory.Count));
+        Assert.Equal(("WC-PEME-2026-10402", 4, 1), (request.ScheduleReference, request.Procedures.Count, request.RescheduleCount));
+        Assert.Equal((4, Requested.AddDays(1), new TimeOnly(9, 0)), (request.ClinicId!.Value, request.AppointmentDate!.Value, request.AppointmentStartTime!.Value));
+        var change = Assert.Single(request.ScheduleChanges);
+        Assert.Equal(
+            (4, Requested, TenFifteen, 4, Requested.AddDays(1), new TimeOnly(9, 0), "crew-unavailable", "Crew delayed.", Scheduler, 3, 1924),
+            (change.FromClinicId, change.FromDate, change.FromStartTime, change.ToClinicId, change.ToDate, change.ToStartTime,
+                change.ReasonCode, change.Note, change.ChangedBy, change.ClientId, change.MedicalRequestId));
     }
 
     [Fact]
@@ -223,47 +211,7 @@ public sealed class ScheduleDomainTests
         Assert.Throws<InvalidOperationException>(() => Confirmed().MoveAppointment(Change(), maxReschedules: 0));
         Assert.Throws<InvalidOperationException>(() => Approved(clinicId: null).MoveAppointment(Change(), maxReschedules: 3));
         Assert.Throws<ArgumentException>(() => Confirmed().MoveAppointment(Change(date: Requested, time: TenFifteen), maxReschedules: 3));
-        Assert.Throws<ArgumentException>(() => Confirmed().MoveAppointment(Change(reference: "HF-1"), maxReschedules: 3));
-    }
-
-    [Fact]
-    public void Reschedule_AtTheSameClinic_KeepsTheReferenceWhenNoneIsGiven()
-    {
-        var request = Confirmed();
-
-        request.Reschedule(Change(), maxReschedules: 3);
-
-        Assert.Equal("WC-PEME-2026-10402", request.ScheduleReference);
-    }
-
-    [Fact]
-    public void Reschedule_ToAnotherClinic_NeedsItsReference()
-    {
-        var request = Confirmed();
-
-        Assert.Throws<ArgumentException>(() => request.Reschedule(Change(clinicId: 9), maxReschedules: 3));
-        Assert.Equal(0, request.RescheduleCount);
-    }
-
-    [Fact]
-    public void Reschedule_StopsAtTheLimit()
-    {
-        var request = Confirmed();
-        request.Reschedule(Change(date: Requested.AddDays(1)), maxReschedules: 2);
-        request.Reschedule(Change(date: Requested.AddDays(2)), maxReschedules: 2);
-
-        Assert.Throws<InvalidOperationException>(() => request.Reschedule(Change(date: Requested.AddDays(3)), maxReschedules: 2));
-        Assert.Equal(2, request.RescheduleCount);
-    }
-
-    [Fact]
-    public void Reschedule_RefusesTheSameSlot_ALongNote_AndAnUnconfirmedRequest()
-    {
-        var request = Confirmed();
-
-        Assert.Throws<ArgumentException>(() => request.Reschedule(Change(date: Requested, time: TenFifteen), maxReschedules: 3));
-        Assert.Throws<ArgumentException>(() => request.Reschedule(Change(note: new string('x', 501)), maxReschedules: 3));
-        Assert.Throws<InvalidOperationException>(() => Approved().Reschedule(Change(), maxReschedules: 3));
+        Assert.Throws<ArgumentException>(() => Confirmed().MoveAppointment(Change(note: new string('x', 501)), maxReschedules: 3));
     }
 
     [Fact]
@@ -273,6 +221,6 @@ public sealed class ScheduleDomainTests
         request.Stage = MedicalRequestStage.Scheduled;
 
         Assert.False(request.IsScheduleConfirmed);
-        Assert.Throws<InvalidOperationException>(() => request.Reschedule(Change(), maxReschedules: 3));
+        Assert.Throws<InvalidOperationException>(() => request.MoveAppointment(Change(), maxReschedules: 3));
     }
 }

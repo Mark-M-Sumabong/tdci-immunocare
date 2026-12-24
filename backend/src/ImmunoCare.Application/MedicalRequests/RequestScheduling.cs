@@ -6,8 +6,9 @@ using ImmunoCare.Domain.Medical;
 
 namespace ImmunoCare.Application.MedicalRequests;
 
-// The Clinic Scheduled stage (medical-request-detail.md, section 10): POST /api/medical-requests/{id}/confirm-schedule
-// and /reschedule. Staff record the clinic's confirmation on its behalf. TODO(clinic-integration): a clinic
+// The Clinic Scheduled stage (medical-request-detail.md, section 10): POST /api/medical-requests/{id}/confirm-schedule.
+// Staff record the clinic's confirmation on its behalf. Moving the appointment is a change request
+// (Approvals/RescheduleChangeRequests.cs). TODO(clinic-integration): a clinic
 // integration calls the same commands.
 
 /// <summary>POST .../{id}/confirm-schedule as the browser sends it. The idempotency key is a header.</summary>
@@ -22,19 +23,6 @@ public sealed record ConfirmScheduleInput(
     string? ReferenceNumber,
     int? DocumentId);
 
-/// <summary>POST .../{id}/reschedule as the browser sends it.</summary>
-/// <param name="ReasonCode">A <see cref="RescheduleReason"/> code of the client.</param>
-/// <param name="Note">Optional, at most 500 characters, no medical details.</param>
-/// <param name="ReferenceNumber">Required when the clinic changes; left out keeps the current one.</param>
-public sealed record RescheduleInput(
-    uint? Version,
-    int? ClinicId,
-    DateOnly? AppointmentDate,
-    string? AppointmentStartTime,
-    string? ReasonCode,
-    string? Note,
-    string? ReferenceNumber);
-
 /// <summary>The scheduling commands' field keys.</summary>
 public static class SchedulingFields
 {
@@ -44,8 +32,6 @@ public static class SchedulingFields
     public const string AppointmentStartTime = "appointmentStartTime";
     public const string ReferenceNumber = "referenceNumber";
     public const string DocumentId = "documentId";
-    public const string ReasonCode = "reasonCode";
-    public const string Note = "note";
     public const string IdempotencyKey = "idempotencyKey";
 }
 
@@ -55,10 +41,10 @@ public static class SchedulingCodes
     public const string IdempotencyKey = "idempotency-key";
     public const string NotApproved = "not-approved";
     public const string NotScheduled = "not-scheduled";
+    public const string ReschedulePending = "reschedule-pending";
     public const string SlotTaken = "slot-taken";
     public const string StaleVersion = "stale-version";
     public const string IdempotencyKeyReused = "idempotency-key-reused";
-    public const string RescheduleLimit = "reschedule-limit";
     public const string AppointmentStarted = "appointment-started";
     public const string DocumentNotOnRequest = "document-not-on-request";
 }
@@ -69,7 +55,7 @@ public sealed class SchedulingSettings
     public const string Section = "Scheduling";
     public const int DefaultMaxReschedules = 3;
 
-    /// <summary>The most times a confirmed appointment may be moved (S5).</summary>
+    /// <summary>The most times a request's appointment may be moved (S5).</summary>
     public int MaxReschedules { get; init; } = DefaultMaxReschedules;
 
     /// <summary>
@@ -77,12 +63,6 @@ public sealed class SchedulingSettings
     /// TODO(business-review): 1 is the mockup's "at least 1 business day".
     /// </summary>
     public int MinRescheduleNoticeWorkingDays { get; init; } = 1;
-}
-
-public enum ScheduleCommand
-{
-    Confirm,
-    Reschedule,
 }
 
 public enum ScheduleOutcome
@@ -100,8 +80,11 @@ public enum ScheduleOutcome
     /// <summary>The viewer can't schedule (the API's filter normally answers first).</summary>
     Forbidden,
 
-    /// <summary>Not approved (confirm) or not a confirmed schedule (reschedule): 409, with the current status.</summary>
+    /// <summary>Not approved: 409, with the current status.</summary>
     WrongStatus,
+
+    /// <summary>A reschedule waits for approval, so the appointment may still move.</summary>
+    ReschedulePending,
 
     /// <summary>The slot is full, or the clinic closed that day.</summary>
     SlotTaken,
@@ -111,9 +94,7 @@ public enum ScheduleOutcome
     /// <summary>The key already made another change on this request.</summary>
     KeyReused,
 
-    RescheduleLimit,
-
-    /// <summary>Confirming: the held slot's time has passed.</summary>
+    /// <summary>The held slot's time has passed.</summary>
     AppointmentStarted,
 
     /// <summary>The linked document isn't one of this request's own clinic-scheduling uploads.</summary>
@@ -121,7 +102,7 @@ public enum ScheduleOutcome
 }
 
 /// <param name="Status">For <see cref="ScheduleOutcome.WrongStatus"/>: the request's current status.</param>
-/// <param name="Refusal">For a refusal worth auditing (slot taken, limit, a held slot past): the access log's detail, ids and codes only.</param>
+/// <param name="Refusal">For a refusal worth auditing (slot taken, a held slot past): the access log's detail, ids and codes only.</param>
 public sealed record ScheduleResult(
     ScheduleOutcome Outcome,
     DecisionResult? Result = null,
@@ -134,6 +115,7 @@ public sealed record ScheduleResult(
 /// <param name="ScheduleConfirmed">The clinic's schedule was confirmed (<see cref="MedicalRequest.IsScheduleConfirmed"/>).</param>
 /// <param name="ServiceTypeIds">The request's selected services: a new clinic must offer them all.</param>
 /// <param name="JoiningDate">The deployment's joining date, if any: the appointment can't be after it.</param>
+/// <param name="ReschedulePending">A reschedule of this request waits for approval.</param>
 public sealed record SchedulingState(
     int Id,
     MedicalRequestStage Stage,
@@ -148,7 +130,8 @@ public sealed record SchedulingState(
     int RescheduleCount,
     int? PackageId,
     IReadOnlyList<int> ServiceTypeIds,
-    DateOnly? JoiningDate);
+    DateOnly? JoiningDate,
+    bool ReschedulePending = false);
 
 /// <summary>What an idempotency key already did on a request.</summary>
 public enum KeyUse
@@ -263,30 +246,22 @@ public interface IRequestSchedulingSession : IAsyncDisposable
     /// <summary>The package's inclusions with their kinds, in order.</summary>
     Task<IReadOnlyList<ProcedureTemplate>> PackageProceduresAsync(int packageId, CancellationToken cancellationToken);
 
-    /// <summary>Whether the code is one of the client's active reschedule reasons.</summary>
-    Task<bool> IsActiveReasonAsync(string reasonCode, CancellationToken cancellationToken);
-
     /// <summary>
     /// Applies <see cref="MedicalRequest.ConfirmSchedule"/>, adds the outbox message, saves (with the change history)
     /// and commits. Returns the request's new version.
     /// </summary>
     Task<uint> ConfirmAsync(ScheduleConfirmation confirmation, OutboxEvent outbox, CancellationToken cancellationToken);
-
-    /// <summary>Applies <see cref="MedicalRequest.Reschedule"/>, as <see cref="ConfirmAsync"/>.</summary>
-    Task<uint> RescheduleAsync(ScheduleChangeDetails change, int maxReschedules, OutboxEvent outbox, CancellationToken cancellationToken);
 }
 
-/// <summary>Confirm Schedule and Reschedule. Implemented by <see cref="RequestSchedulingService"/>.</summary>
+/// <summary>Confirm Schedule. Implemented by <see cref="RequestSchedulingService"/>.</summary>
 public interface IRequestScheduling
 {
     /// <param name="idempotencyKey">The <c>Idempotency-Key</c> header as sent (null when missing).</param>
     Task<ScheduleResult> ConfirmAsync(int requestId, ConfirmScheduleInput input, string? idempotencyKey, CancellationToken cancellationToken);
-
-    Task<ScheduleResult> RescheduleAsync(int requestId, RescheduleInput input, string? idempotencyKey, CancellationToken cancellationToken);
 }
 
 /// <summary>
-/// Confirms or moves a request's clinic appointment in one transaction (S3, S5): row lock; the key (a replay answers
+/// Confirms a request's clinic appointment in one transaction (S3): row lock; the key (a replay answers
 /// the same again), the status, the version and the command's own rules; the slot under the slot lock; then the
 /// change with its history, the outbox message and the change history. Anything refused saves nothing.
 /// </summary>
@@ -294,19 +269,13 @@ public sealed class RequestSchedulingService(
     IRequestSchedulingStore store,
     ICurrentUser currentUser,
     ICurrentPermissions permissions,
-    SchedulingSettings settings,
     TimeProvider clock) : IRequestScheduling
 {
     public const string IdempotencyKeyRequired = "Send an Idempotency-Key header (a UUID) with the request.";
     public const string ReferenceRequired = "Enter the clinic's reference number.";
     public const string ReferenceFormat = "Use 1–50 letters, digits and - / _ . only.";
     public const string DocumentUnavailable = "Choose a document uploaded to this request.";
-    public const string ReasonRequired = "Choose a reason.";
-    public const string ReasonUnavailable = "This reason is not available.";
-    public const string NoteTooLong = "Use at most 500 characters.";
     public const string NoClinic = "This request has no clinic, so its schedule can't be confirmed.";
-    public const string SameSlot = "Choose a different date, time or clinic.";
-    public const string NewClinicNeedsReference = "Enter the new clinic's reference number.";
 
     public async Task<ScheduleResult> ConfirmAsync(
         int requestId, ConfirmScheduleInput input, string? idempotencyKey, CancellationToken cancellationToken)
@@ -359,6 +328,12 @@ public sealed class RequestSchedulingService(
             return new ScheduleResult(ScheduleOutcome.WrongStatus, Code: SchedulingCodes.NotApproved, Status: state.Stage);
         }
 
+        // Before the version: the reason says more than "changed".
+        if (state.ReschedulePending)
+        {
+            return new ScheduleResult(ScheduleOutcome.ReschedulePending, Code: SchedulingCodes.ReschedulePending);
+        }
+
         if (state.Version != input.Version)
         {
             return new ScheduleResult(ScheduleOutcome.StaleVersion, Code: SchedulingCodes.StaleVersion);
@@ -406,124 +381,6 @@ public sealed class RequestSchedulingService(
         var outbox = new MedicalRequestScheduledEvent(
             state.Id, state.ClientId, state.CrewMemberId, clinicId, date, time, confirmation.TimeZoneId, userId, now).ToOutbox();
         var version = await session.ConfirmAsync(confirmation, outbox, cancellationToken);
-        return new ScheduleResult(ScheduleOutcome.Done, new DecisionResult(state.Id, MedicalRequestStage.Scheduled, version));
-    }
-
-    public async Task<ScheduleResult> RescheduleAsync(
-        int requestId, RescheduleInput input, string? idempotencyKey, CancellationToken cancellationToken)
-    {
-        if (Start(idempotencyKey) is { } refused)
-        {
-            return refused;
-        }
-
-        var key = Guid.ParseExact(idempotencyKey!.Trim(), "D");
-        var userId = currentUser.UserId!.Value;
-
-        var errors = new FieldErrors();
-        if (input.Version is null)
-        {
-            errors.Add(SchedulingFields.Version, MedicalRequestDraftValidator.VersionRequired);
-        }
-
-        if (input.ClinicId is not > 0)
-        {
-            errors.Add(SchedulingFields.ClinicId, input.ClinicId is null ? ClinicScheduleValidator.ChooseClinic : ClinicScheduleValidator.ClinicUnavailable);
-        }
-
-        var slot = ParseSlot(input.AppointmentDate, input.AppointmentStartTime, required: true, errors);
-        var reference = CheckReference(input.ReferenceNumber, required: false, errors);
-        var reason = MedicalRequestText.Normalize(input.ReasonCode);
-        if (reason is null)
-        {
-            errors.Add(SchedulingFields.ReasonCode, ReasonRequired);
-        }
-
-        var note = MedicalRequestText.Normalize(input.Note);
-        if (note?.Length > MedicalRequestScheduleChange.NoteMaxLength)
-        {
-            errors.Add(SchedulingFields.Note, NoteTooLong);
-        }
-
-        if (!errors.IsEmpty)
-        {
-            return Invalid(errors);
-        }
-
-        await using var session = await store.BeginAsync(requestId, userId, permissions.Has(Permissions.MedicalRequestsApprove), cancellationToken);
-        if (session is null)
-        {
-            return new ScheduleResult(ScheduleOutcome.NotFound);
-        }
-
-        var state = session.State;
-        if (await Replay(session, key, KeyUse.Reschedule, cancellationToken) is { } replay)
-        {
-            return replay;
-        }
-
-        if (ClosedRequests.IsClosed(state.Stage))
-        {
-            return new ScheduleResult(ScheduleOutcome.WrongStatus, Code: ClosedRequests.Code, Status: state.Stage);
-        }
-
-        if (state is not { Stage: MedicalRequestStage.Scheduled, ScheduleConfirmed: true, ClinicId: { } fromClinic, AppointmentDate: { } fromDate, AppointmentStartTime: { } fromTime, TimeZoneId: not null })
-        {
-            return new ScheduleResult(ScheduleOutcome.WrongStatus, Code: SchedulingCodes.NotScheduled, Status: state.Stage);
-        }
-
-        if (state.Version != input.Version)
-        {
-            return new ScheduleResult(ScheduleOutcome.StaleVersion, Code: SchedulingCodes.StaleVersion);
-        }
-
-        if (state.RescheduleCount >= settings.MaxReschedules)
-        {
-            return new ScheduleResult(
-                ScheduleOutcome.RescheduleLimit, Code: SchedulingCodes.RescheduleLimit,
-                Refusal: $"request {requestId}: reschedule refused, {SchedulingCodes.RescheduleLimit}");
-        }
-
-        // A missed appointment can be moved until the crew member checks in (M10); after check-in the request is no
-        // longer Scheduled.
-        var now = clock.GetUtcNow();
-
-        if (!await session.IsActiveReasonAsync(reason!, cancellationToken))
-        {
-            errors.Add(SchedulingFields.ReasonCode, ReasonUnavailable);
-        }
-
-        var clinicId = input.ClinicId!.Value;
-        var (date, time) = slot!.Value;
-        if (clinicId != fromClinic && reference is null)
-        {
-            errors.Add(SchedulingFields.ReferenceNumber, NewClinicNeedsReference);
-        }
-
-        if (clinicId == fromClinic && date == fromDate && time == fromTime)
-        {
-            errors.Add(SchedulingFields.AppointmentStartTime, SameSlot);
-        }
-
-        if (!errors.IsEmpty)
-        {
-            return Invalid(errors);
-        }
-
-        await session.LockSlotAsync(clinicId, date, time, cancellationToken);
-        var clinic = await session.GetClinicAsync(clinicId, cancellationToken);
-        var bookings = await session.CountBookingsAsync(clinicId, date, time, cancellationToken);
-        var check = RequestSlotRules.Check(clinic, state, date, time, bookings, now, keepingHeldSlot: false, offerNeeded: clinicId != fromClinic);
-        if (Refuse(check, requestId, "reschedule") is { } slotRefused)
-        {
-            return slotRefused;
-        }
-
-        var zone = clinic!.Calendar.TimeZoneId;
-        var change = new ScheduleChangeDetails(clinicId, date, time, zone, reason!, note, reference, userId, now, key);
-        var outbox = new MedicalRequestRescheduledEvent(
-            state.Id, state.ClientId, state.CrewMemberId, fromClinic, fromDate, fromTime, clinicId, date, time, zone, reason!, userId, now).ToOutbox();
-        var version = await session.RescheduleAsync(change, settings.MaxReschedules, outbox, cancellationToken);
         return new ScheduleResult(ScheduleOutcome.Done, new DecisionResult(state.Id, MedicalRequestStage.Scheduled, version));
     }
 

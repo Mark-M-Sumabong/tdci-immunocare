@@ -1,5 +1,6 @@
 using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Domain.Messaging;
 using ImmunoCare.Infrastructure.Persistence;
@@ -10,7 +11,7 @@ using Npgsql;
 namespace ImmunoCare.Infrastructure.MedicalRequests;
 
 /// <summary>
-/// Confirm Schedule and Reschedule's database work (medical-request-detail.md, section 10). Limited to the current
+/// Confirm Schedule's database work (medical-request-detail.md, section 10). Limited to the current
 /// client by the DbContext's filters and the lock's <c>ClientId</c>; visibility follows decision 8.
 /// </summary>
 internal sealed class RequestSchedulingStore(ImmunoCareDbContext db, ICurrentClient currentClient) : IRequestSchedulingStore
@@ -54,7 +55,13 @@ internal sealed class RequestSchedulingStore(ImmunoCareDbContext db, ICurrentCli
                     .Select(d => (DateOnly?)d.JoiningDate)
                     .SingleOrDefaultAsync(cancellationToken)
                 : null;
-            return new RequestSchedulingSession(db, transaction, request, clientId, services, joining);
+            // Submitting a change locks the same row, so none can start waiting before this transaction ends.
+            var reschedulePending = await db.ChangeRequests.AsNoTracking()
+                .AnyAsync(
+                    c => c.MedicalRequestId == requestId && c.Kind == ChangeRequestKind.Reschedule
+                         && c.Status == ChangeRequestStatus.PendingApproval,
+                    cancellationToken);
+            return new RequestSchedulingSession(db, transaction, request, clientId, services, joining, reschedulePending);
         }
         catch
         {
@@ -71,10 +78,9 @@ internal sealed class RequestSchedulingSession(
     MedicalRequest request,
     int clientId,
     IReadOnlyList<int> serviceTypeIds,
-    DateOnly? joiningDate) : IRequestSchedulingSession
+    DateOnly? joiningDate,
+    bool reschedulePending) : IRequestSchedulingSession
 {
-    private const string ScheduleChangeKeyIndex = "IX_MedicalRequestScheduleChanges_IdempotencyKey";
-
     private bool committed;
 
     public SchedulingState State { get; } = new(
@@ -91,7 +97,8 @@ internal sealed class RequestSchedulingSession(
         request.RescheduleCount,
         request.PackageId,
         serviceTypeIds,
-        joiningDate);
+        joiningDate,
+        reschedulePending);
 
     public Task<KeyUse?> KeyUseAsync(Guid idempotencyKey, CancellationToken cancellationToken) =>
         RequestKeyUses.FindAsync(db, request.Id, idempotencyKey, cancellationToken);
@@ -119,22 +126,10 @@ internal sealed class RequestSchedulingSession(
             .Select(i => new ProcedureTemplate(i.Name, i.Kind, i.IsConditional, i.SortOrder))
             .ToListAsync(cancellationToken);
 
-    public Task<bool> IsActiveReasonAsync(string reasonCode, CancellationToken cancellationToken) =>
-        db.RescheduleReasons.AsNoTracking().AnyAsync(r => r.Code == reasonCode && r.IsActive, cancellationToken);
-
     public Task<uint> ConfirmAsync(ScheduleConfirmation confirmation, OutboxEvent outbox, CancellationToken cancellationToken) =>
-        CommitAsync(() => request.ConfirmSchedule(confirmation), outbox, confirmation.ConfirmedAt, afterSave: null, cancellationToken);
+        CommitAsync(() => request.ConfirmSchedule(confirmation), outbox, confirmation.ConfirmedAt, cancellationToken);
 
-    public Task<uint> RescheduleAsync(ScheduleChangeDetails change, int maxReschedules, OutboxEvent outbox, CancellationToken cancellationToken) =>
-        CommitAsync(
-            () => request.Reschedule(change, maxReschedules),
-            outbox,
-            change.ChangedAt,
-            // A move to another clinic prices the estimate there (Cost & Coverage tab, C2); the same clinic changes nothing.
-            () => CostEstimates.WriteOnRescheduleAsync(db, request, change.ChangedAt, change.ChangedBy, cancellationToken),
-            cancellationToken);
-
-    private async Task<uint> CommitAsync(Action change, OutboxEvent outbox, DateTimeOffset at, Func<Task>? afterSave, CancellationToken cancellationToken)
+    private async Task<uint> CommitAsync(Action change, OutboxEvent outbox, DateTimeOffset at, CancellationToken cancellationToken)
     {
         // The row is locked, so the version can't have moved; the UPDATE still carries "WHERE xmin = version".
         db.Entry(request).Property(r => r.Version).OriginalValue = State.Version;
@@ -148,23 +143,8 @@ internal sealed class RequestSchedulingSession(
             OccurredAt = at,
         });
 
-        try
-        {
-            // The change history (the request's update, the procedures, the history rows, the outbox) is in this save.
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: ScheduleChangeKeyIndex })
-        {
-            // Not reachable while the row lock is held; the unique index is the final guarantee.
-            throw new InvalidOperationException("This idempotency key was already used on the request.", e);
-        }
-
-        // Writes that belong to the action, in its transaction: if one fails, nothing is committed.
-        if (afterSave is not null)
-        {
-            await afterSave();
-        }
-
+        // The change history (the request's update, the procedures, the history rows, the outbox) is in this save.
+        await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         committed = true;
         return request.Version;

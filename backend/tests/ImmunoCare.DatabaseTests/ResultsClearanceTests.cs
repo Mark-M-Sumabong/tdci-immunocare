@@ -143,7 +143,7 @@ public sealed class ResultsClearanceTests(TestDatabase database) : IAsyncLifetim
 
             var confirmed = await new RequestSchedulingService(
                     provider.GetRequiredService<IRequestSchedulingStore>(), provider.GetRequiredService<ICurrentUser>(),
-                    new Granted(Permissions.MedicalRequestsSchedule, Permissions.MedicalRequestsApprove), new SchedulingSettings(), TimeProvider.System)
+                    new Granted(Permissions.MedicalRequestsSchedule, Permissions.MedicalRequestsApprove), TimeProvider.System)
                 .ConfirmAsync(id, new ConfirmScheduleInput(decided.Result!.Version, null, null, "WC-PEME-2026-30501", null), NewKey(), CancellationToken.None);
             Assert.Equal(ScheduleOutcome.Done, confirmed.Outcome);
         }

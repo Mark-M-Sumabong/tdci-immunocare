@@ -82,7 +82,7 @@ public sealed class ClinicSchedulingEndpointTests(ApiFactory factory) : IClassFi
 
     private static string? Code(JsonElement body) => body.TryGetProperty("code", out var code) ? code.GetString() : null;
 
-    // ---- Confirm Schedule and Reschedule ----
+    // ---- Confirm Schedule ----
 
     [Fact]
     public async Task AScheduler_ConfirmsTheRequestedSlot_AndTheSameKeyReplays()
@@ -120,14 +120,12 @@ public sealed class ClinicSchedulingEndpointTests(ApiFactory factory) : IClassFi
         Assert.Empty(world.Confirmed);
     }
 
-    [Theory]
-    [InlineData("confirm-schedule")]
-    [InlineData("reschedule")]
-    public async Task WithoutTheSchedulePermission_ItIs403_LoggedByTheFilter(string action)
+    [Fact]
+    public async Task WithoutTheSchedulePermission_ItIs403_LoggedByTheFilter()
     {
         await using var host = Host();
 
-        var response = await AsViewer(host).SendAsync(Post(action, Confirmation(), NewKey()));
+        var response = await AsViewer(host).SendAsync(Post("confirm-schedule", Confirmation(), NewKey()));
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Equal(AccessEvents.AccessDenied, Assert.Single(Log(host).Entries).Event);
@@ -161,75 +159,47 @@ public sealed class ClinicSchedulingEndpointTests(ApiFactory factory) : IClassFi
     }
 
     [Fact]
-    public async Task AConfirmedSchedule_IsRescheduled_ThenRefusedAtTheLimit_AndConfirmingAgainIs409()
+    public async Task ConfirmingAgain_Is409_AndTheDirectRescheduleIsGone()
     {
         await using var host = Host();
         var client = AsScheduler(host);
         await Body(await client.SendAsync(Post("confirm-schedule", Confirmation(), NewKey())), HttpStatusCode.OK);
 
-        var moved = await Body(
-            await client.SendAsync(Post(
-                "reschedule",
-                new { version = Version + 1, clinicId = OtherClinicId, appointmentDate = Iso(HeldDate.AddDays(2)), appointmentStartTime = "09:30", reasonCode = "clinic-request", referenceNumber = "HF-2207" },
-                NewKey())),
-            HttpStatusCode.OK);
-        var again = await Body(await client.SendAsync(Post("confirm-schedule", Confirmation() , NewKey())), HttpStatusCode.Conflict);
-        world.SetRescheduleCount(3);
-        var limit = await Body(
-            await client.SendAsync(Post(
-                "reschedule",
-                new { version = Version + 2, clinicId = ClinicId, appointmentDate = Iso(HeldDate.AddDays(3)), appointmentStartTime = "09:00", reasonCode = "other", referenceNumber = "WC-1" },
-                NewKey())),
-            HttpStatusCode.Conflict);
+        var again = await Body(await client.SendAsync(Post("confirm-schedule", Confirmation(), NewKey())), HttpStatusCode.Conflict);
+        var direct = await client.SendAsync(Post("reschedule", new { version = Version + 1 }, NewKey()));
 
-        Assert.Equal(("Scheduled", Version + 2), (moved.GetProperty("status").GetString(), moved.GetProperty("version").GetUInt32()));
-        Assert.Equal((OtherClinicId, "clinic-request", "HF-2207"), (world.Moved.Single().ClinicId, world.Moved.Single().ReasonCode, world.Moved.Single().ReferenceNumber));
         Assert.Equal((SchedulingCodes.NotApproved, "Scheduled"), (Code(again), again.GetProperty("status").GetString()));
-        Assert.Equal(SchedulingCodes.RescheduleLimit, Code(limit));
-        Assert.Equal(
-            [$"request {RequestId}: reschedule refused, reschedule-limit"],
-            Log(host).Entries.Where(e => e.Event == AccessEvents.ScheduleRefused).Select(e => e.Detail));
+        Assert.Equal(HttpStatusCode.NotFound, direct.StatusCode);
     }
 
     [Fact]
-    public async Task AStaleVersion_AndAKeyUsedForTheOtherCommand_Are409()
+    public async Task AStaleVersion_AndAKeyUsedForAnotherCommand_Are409()
     {
         await using var host = Host();
         var client = AsScheduler(host);
         var key = NewKey();
 
         var stale = await Body(await client.SendAsync(Post("confirm-schedule", new { version = Version - 1, referenceNumber = "WC-1" }, NewKey())), HttpStatusCode.Conflict);
-        await Body(await client.SendAsync(Post("confirm-schedule", Confirmation(), key)), HttpStatusCode.OK);
-        var reused = await Body(
-            await client.SendAsync(Post(
-                "reschedule",
-                new { version = Version + 1, clinicId = ClinicId, appointmentDate = Iso(HeldDate.AddDays(2)), appointmentStartTime = "09:30", reasonCode = "other" },
-                key)),
-            HttpStatusCode.Conflict);
+        world.UseKey(Guid.Parse(key), KeyUse.Reschedule);
+        var reused = await Body(await client.SendAsync(Post("confirm-schedule", Confirmation(), key)), HttpStatusCode.Conflict);
 
         Assert.Equal(SchedulingCodes.StaleVersion, Code(stale));
         Assert.Equal(SchedulingCodes.IdempotencyKeyReused, Code(reused));
     }
 
     [Fact]
-    public async Task OnAClosedRequest_ConfirmRescheduleAndUpload_Are409RequestClosed_AndEachIsLogged()
+    public async Task OnAClosedRequest_ConfirmAndUpload_Are409RequestClosed_AndEachIsLogged()
     {
         await using var host = Host();
         var client = AsScheduler(host);
         world.SetStage(MedicalRequestStage.Completed);
 
         var confirm = await Body(await client.SendAsync(Post("confirm-schedule", Confirmation(), NewKey())), HttpStatusCode.Conflict);
-        var reschedule = await Body(
-            await client.SendAsync(Post(
-                "reschedule",
-                new { version = Version, clinicId = ClinicId, appointmentDate = Iso(HeldDate.AddDays(2)), appointmentStartTime = "09:30", reasonCode = "other" },
-                NewKey())),
-            HttpStatusCode.Conflict);
         var upload = await Body(await client.PostAsync($"{Base}/{RequestId}/documents", Form(Pdf())), HttpStatusCode.Conflict);
 
-        Assert.All([confirm, reschedule, upload], body => Assert.Equal((ClosedRequests.Code, "Completed"), (Code(body), body.GetProperty("status").GetString())));
+        Assert.All([confirm, upload], body => Assert.Equal((ClosedRequests.Code, "Completed"), (Code(body), body.GetProperty("status").GetString())));
         Assert.Equal(
-            ["confirm-schedule", "reschedule", "documents"],
+            ["confirm-schedule", "documents"],
             Log(host).Entries.Select(e =>
             {
                 Assert.Equal(AccessEvents.ClosedChangeRefused, e.Event);
@@ -358,13 +328,11 @@ public sealed class ClinicSchedulingEndpointTests(ApiFactory factory) : IClassFi
 
         public List<ScheduleConfirmation> Confirmed { get; } = [];
 
-        public List<ScheduleChangeDetails> Moved { get; } = [];
-
         public NewAttachment? Uploaded { get; private set; }
 
         public void SetStage(MedicalRequestStage stage) => State = State with { Stage = stage };
 
-        public void SetRescheduleCount(int count) => State = State with { RescheduleCount = count };
+        public void UseKey(Guid key, KeyUse use) => keys[key] = use;
 
         private static ClinicFacts Clinic(int id, string name)
         {
@@ -398,9 +366,6 @@ public sealed class ClinicSchedulingEndpointTests(ApiFactory factory) : IClassFi
         public Task<IReadOnlyList<ProcedureTemplate>> PackageProceduresAsync(int packageId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<ProcedureTemplate>>([new("Medical History & Physical Exam", ProcedureKind.Examination, false, 10)]);
 
-        public Task<bool> IsActiveReasonAsync(string reasonCode, CancellationToken cancellationToken) =>
-            Task.FromResult(reasonCode is "crew-unavailable" or "clinic-request" or "vessel-schedule-change" or "other");
-
         public Task<uint> ConfirmAsync(ScheduleConfirmation confirmation, OutboxEvent outbox, CancellationToken cancellationToken)
         {
             Confirmed.Add(confirmation);
@@ -412,21 +377,6 @@ public sealed class ClinicSchedulingEndpointTests(ApiFactory factory) : IClassFi
                 Version = State.Version + 1,
                 AppointmentDate = confirmation.AppointmentDate,
                 AppointmentStartTime = confirmation.AppointmentStartTime,
-            };
-            return Task.FromResult(State.Version);
-        }
-
-        public Task<uint> RescheduleAsync(ScheduleChangeDetails change, int maxReschedules, OutboxEvent outbox, CancellationToken cancellationToken)
-        {
-            Moved.Add(change);
-            keys[change.IdempotencyKey] = KeyUse.Reschedule;
-            State = State with
-            {
-                ClinicId = change.ClinicId,
-                AppointmentDate = change.AppointmentDate,
-                AppointmentStartTime = change.AppointmentStartTime,
-                RescheduleCount = State.RescheduleCount + 1,
-                Version = State.Version + 1,
             };
             return Task.FromResult(State.Version);
         }

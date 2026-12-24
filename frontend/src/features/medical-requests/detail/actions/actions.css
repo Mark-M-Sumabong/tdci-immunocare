@@ -180,3 +180,19 @@
 .changes-table__reason {
   margin-top: 12px;
 }
+
+.reschedule-form__clinic {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  max-width: 480px;
+}
+
+.reschedule-form__clinic > .field {
+  width: 100%;
+}
+
+.reschedule-form__warnings {
+  margin: 0;
+  padding-inline-start: 18px;
+}

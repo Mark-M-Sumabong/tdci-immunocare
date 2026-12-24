@@ -86,9 +86,9 @@ type HeaderActionsProps = {
 
 /**
  * The viewer's allowed actions, in a fixed order (section 9.2, A4). Approve, Reject, Confirm Schedule, Check In,
- * Reschedule, Update Progress and Upload Document open their dialogs.
+ * Update Progress and Upload Document open their dialogs.
  * Record Results & Clearance and Finalize & Release open their dialogs too.
- * Cancel and Edit open theirs, until each moves to its action page (medical-request-actions.md, X-9).
+ * Edit and Reschedule open their action pages; Cancel its dialog, until its page ships (medical-request-actions.md, X-9).
  */
 export function HeaderActions({ actions, current, onSelect }: HeaderActionsProps) {
   const ordered = REQUEST_ACTION_ORDER.filter((action) => action === current || actions.includes(action))
