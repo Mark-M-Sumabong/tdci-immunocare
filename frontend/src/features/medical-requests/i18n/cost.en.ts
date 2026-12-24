@@ -33,7 +33,7 @@ export const costTabEn = {
     noLimit: 'No limit',
     remaining: 'Remaining limit',
     status: 'Coverage status',
-    changedFromPolicy: 'Changed from the policy’s default when the request was created.',
+    changedFromPolicy: 'Changed from the policy’s default for this request.',
     statuses: {
       Covered: 'Covered',
       PartiallyCovered: 'Partially Covered',

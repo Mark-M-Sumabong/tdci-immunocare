@@ -3,6 +3,7 @@ using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Domain.Deployments;
+using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -125,6 +126,14 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
             cancellation = new CancellationData(cancelledAt, cancelledBy, reasonCode, reasonName ?? reasonCode);
         }
 
+        // Decision 3 of the request actions: at most one of these waits for approval per request.
+        var pendingChange = await db.ChangeRequests.AsNoTracking()
+            .Where(c => c.MedicalRequestId == requestId
+                        && c.Status == ChangeRequestStatus.PendingApproval
+                        && (c.Kind == ChangeRequestKind.Edit || c.Kind == ChangeRequestKind.Reschedule || c.Kind == ChangeRequestKind.Cancellation))
+            .Select(c => (ChangeRequestKind?)c.Kind)
+            .FirstOrDefaultAsync(cancellationToken);
+
         return new RequestDetailData(
             request.Id,
             request.Stage,
@@ -162,7 +171,8 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
             examination,
             results,
             finalization,
-            cancellation);
+            cancellation,
+            pendingChange);
     }
 
     public async Task<IReadOnlyList<RequestDocumentData>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken) =>

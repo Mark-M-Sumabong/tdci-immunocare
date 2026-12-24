@@ -9,10 +9,10 @@ import { SectionFailed } from './SectionFailed.tsx'
  * Version History (A3, section 18.3): v1.0 at submission, then one minor version per change to the request's data
  * (edits, schedule confirmations, reschedules), newest first. Status changes and results aren't versions.
  */
-export function VersionHistorySection({ versions }: { versions: Loaded<VersionsData> }) {
+export function VersionHistorySection({ versions, title = auditText('versions.title') }: { versions: Loaded<VersionsData>; title?: string }) {
   const { state } = versions
   return (
-    <Panel title={auditText('versions.title')} icon={<GitCommitVertical size={18} aria-hidden="true" />}>
+    <Panel title={title} icon={<GitCommitVertical size={18} aria-hidden="true" />}>
       {state.kind === 'loading' ? (
         <p className="audit-tab__muted" role="status">
           {auditText('loading')}

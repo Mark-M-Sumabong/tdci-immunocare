@@ -11,11 +11,11 @@ export const ACTION_KINDS: Record<RequestActionPageId, ChangeRequestKind> = {
 }
 
 /**
- * What a header button opens. Each action moves from its dialog to its page when its part ships (X-9): Edit in Part B,
+ * What a header button opens. Each action moves from its dialog to its page when its part ships (X-9): Edit has,
  * Reschedule in Part C, Cancel in Part E. Escalate never had a dialog, and the API doesn't offer it before Part D.
  */
 const OPENS: Record<RequestActionPageId, 'dialog' | 'page'> = {
-  edit: 'dialog',
+  edit: 'page',
   reschedule: 'dialog',
   escalate: 'page',
   cancel: 'dialog',
@@ -23,6 +23,11 @@ const OPENS: Record<RequestActionPageId, 'dialog' | 'page'> = {
 
 export function isActionPage(action: RequestAction): action is RequestActionPageId {
   return (REQUEST_ACTION_PAGES as readonly string[]).includes(action)
+}
+
+/** The page that shows a waiting change request of this kind; null for one without a page of its own (Reopen). */
+export function pageOfKind(kind: ChangeRequestKind): RequestActionPageId | null {
+  return REQUEST_ACTION_PAGES.find((page) => ACTION_KINDS[page] === kind) ?? null
 }
 
 /** The page the action's button opens, or null while it opens its dialog on the request page. */

@@ -18,7 +18,6 @@ import {
   isRestrictedDocument,
   type ClinicScheduleDetails,
   type DecisionResult,
-  type EditedField,
   type ExaminationAction,
   type ExaminationProgress,
   type RequestAction,
@@ -32,9 +31,9 @@ import { CheckInDialog } from './CheckInDialog.tsx'
 import { ConfirmScheduleDialog } from './ConfirmScheduleDialog.tsx'
 import { DecisionDialog } from './DecisionDialog.tsx'
 import { DocumentsTab } from './DocumentsTab.tsx'
-import { EditDialog } from './EditDialog.tsx'
 import { FinalizeDialog } from './FinalizeDialog.tsx'
 import { pageOf } from './actions/actionPages.ts'
+import { PendingChangeCallout } from './actions/PendingChangeCallout.tsx'
 import { dt } from './detailText.ts'
 import { FOOTER_PDF_BUTTONS } from './footerPdf.ts'
 import { OverviewTab } from './OverviewTab.tsx'
@@ -146,7 +145,6 @@ export function RequestDetailPage({
   const [recording, setRecording] = useState(false)
   const [finalizing, setFinalizing] = useState(false)
   const [cancelling, setCancelling] = useState(false)
-  const [editing, setEditing] = useState(false)
   // Upload Document opened from the Finalize dialog's checklist: the type to choose, and Finalize opens again after.
   const [uploadFor, setUploadFor] = useState<string | null>(null)
   const [done, setDone] = useState<Done | null>(null)
@@ -188,9 +186,6 @@ export function RequestDetailPage({
       case 'cancel':
         setCancelling(true)
         break
-      case 'edit':
-        setEditing(true)
-        break
       case 'finalize':
         // Needs the Overview's Valid Until for the summary, as Record Results needs its documents.
         if (activeTab !== 'overview') {
@@ -219,7 +214,6 @@ export function RequestDetailPage({
     setRecording(false)
     setFinalizing(false)
     setCancelling(false)
-    setEditing(false)
     setUploadFor(null)
     setDone(next)
     reload()
@@ -318,6 +312,7 @@ export function RequestDetailPage({
             </div>
           ) : null}
           <RequestSummary detail={detail} />
+          {detail.pendingChange ? <PendingChangeCallout requestId={id} kind={detail.pendingChange} from={from} /> : null}
           <RoutedTabs
             label={dt('tabs.label')}
             activeId={activeTab}
@@ -563,18 +558,6 @@ export function RequestDetailPage({
           onChanged={reload}
         />
       ) : null}
-
-      {editing && detail ? (
-        <EditDialog
-          requestId={id}
-          requestNumber={detail.requestNumber}
-          service={service}
-          onClose={() => setEditing(false)}
-          onEdited={(fields) => finish({ kind: 'edited', fields })}
-          onChanged={reload}
-          onCreateRequest={onCreateRequest}
-        />
-      ) : null}
     </div>
   )
 }
@@ -586,7 +569,6 @@ type Done =
   | { kind: 'approved' | 'rejected' | 'confirmed' | 'rescheduled' | 'checkedIn' | 'progressUpdated' | 'resultsRecorded' | 'cancelled' }
   | { kind: 'uploaded'; document: StageDocumentUploaded }
   | { kind: 'finalized'; team: string }
-  | { kind: 'edited'; fields: EditedField[] }
 
 function doneText(done: Done, part: 'title' | 'message'): string {
   switch (done.kind) {
@@ -595,10 +577,6 @@ function doneText(done: Done, part: 'title' | 'message'): string {
       return dt(`decision.done.${done.kind}.${part}`)
     case 'cancelled':
       return dt(`cancelRequest.done.${part}`)
-    case 'edited':
-      return done.fields.length === 0
-        ? dt(part === 'title' ? 'editRequest.done.unchangedTitle' : 'editRequest.done.unchangedMessage')
-        : dt(`editRequest.done.${part}`, { fields: done.fields.map((field) => dt(`editRequest.fields.${field}`)).join(', ') })
     case 'uploaded':
       return dt(`scheduling.done.uploaded.${part}`, { name: done.document.fileName })
     case 'finalized':

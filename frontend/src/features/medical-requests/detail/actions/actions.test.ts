@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ApiProblem } from '../../services/http.ts'
-import { ACTION_KINDS, pageOf } from './actionPages.ts'
+import { ACTION_KINDS, pageOf, pageOfKind } from './actionPages.ts'
 import { classifyActionProblem } from './actionProblems.ts'
 import {
   currentChangeRequest,
@@ -44,10 +44,13 @@ const approval = (active: ApprovalStep) => ({ instanceId: 5, version: 1, status:
 describe('header buttons', () => {
   it('keeps the shipped dialogs until each page ships (X-9)', () => {
     expect(pageOf('escalate')).toBe('escalate')
-    for (const action of ['edit', 'reschedule', 'cancel', 'approve', 'finalize'] as const) {
+    expect(pageOf('edit')).toBe('edit')
+    for (const action of ['reschedule', 'cancel', 'approve', 'finalize'] as const) {
       expect(pageOf(action)).toBeNull()
     }
     expect(ACTION_KINDS.escalate).toBe('Escalation')
+    expect(pageOfKind('Cancellation')).toBe('cancel')
+    expect(pageOfKind('Reopen')).toBeNull()
   })
 })
 

@@ -757,3 +757,22 @@ Pure code with unit tests. Nothing is stored or served yet; A2 adds the tables, 
   - `CK_ChangeRequests_Draft` lets a draft that was never submitted be withdrawn. A2's constraint required a submission date, so it would have refused that.
 - **Left for B2:** `allowedActions` doesn't offer `edit` after approval yet. It must change together with the page; until then the button would open Part 1's dialog, which refuses approved requests.
 - **Tests:** every matrix cell, the payload, the rules and the preview (unit); the minor and material paths, refusals, permissions, ViewCost, stale versions, replay and drafts (endpoint); the rows written, the frozen prices, refusals that write nothing, and the migration down and up (database). Counts: unit 1,768, integration 545, database 221, frontend 151.
+
+### Module B2: the Edit page (2026-12-24)
+
+- **API additions:**
+  - `allowedActions` offers `edit` per decision 5: the creator while Pending Approval, and `medical-requests.edit` in Approved and Clinic Scheduled. It isn't offered while an Edit, Reschedule or Cancellation waits for approval.
+  - The page frame has an optional `pendingChange` (the kind that waits, left out without one). The request page shows it as a callout with a link, because nothing else led an approver to the change.
+  - `GET medical-requests/{id}/edit/options`: the units and the crew member's deployments, with the same access as the edit. The wizard's lists need `medical-requests.create`, which an editor may not hold.
+- **The page** (`detail/actions/edit/`):
+  - The editable fields come from the preview's rules, and material ones read "(needs approval)". Read-only fields are grouped with their reason, with a Reschedule link when that action is offered.
+  - Target Completion is read-only. Once approved, the service target's due date shows beside it.
+  - The preview runs again when typing pauses: approval needed or not, coverage, the estimate's split (ViewCost only) and the server's own field problems.
+  - The justification is required for a material change and for the reason Other.
+- **Footer:** Reset Changes, Save as Draft and Update Request. Update Request checks with the server again and shows the before and after values. A retry after no answer keeps its Idempotency-Key and doesn't save the draft again.
+- **Drafts:** the author's draft opens in the form and can be discarded. When the request changes meanwhile, the form loads the new values and keeps what was typed.
+- **After submitting:** the banner, the requested changes with their reason, the approval progress and the Next Action. An edit applied at once reads "applied", not "approved and applied", and isn't on the timeline.
+- **Updated Documents:** the Documents tab's own dialog for Attach and Replace. Files are saved at once and don't wait for the approval.
+- **Change Log:** the Audit Trail's version list, only for holders of ViewAuditTrail.
+- **Removed (X-2):** Part 1's Edit dialog with its texts and client code. `GET` and `PUT .../details` still exist in the API but nothing calls them.
+- **Tests:** counts are unit 1,777, integration 546, database 221 and frontend 162; type check, lint and build pass. In a browser, the form, preview, checks and confirmation ran against the real API for a pending and an approved request. Drafts, withdrawing and a retry after no answer were checked with made-up answers. With the user’s approval, two edits were then submitted to the real API: a priority change on IMC-REQ-2026-001934, applied at once as v1.1, and a coverage change on IMC-REQ-2026-001929, approved by a second user with the HR Manager role and applied. The Cost tab then showed the new split, the change log v1.1 and the Audit Trail the approval. The Cost tab’s note on changed coverage no longer says it happened at creation, since an edit can change it too. Not yet checked in a browser: an upload from this page. The API and database tests cover the approval.

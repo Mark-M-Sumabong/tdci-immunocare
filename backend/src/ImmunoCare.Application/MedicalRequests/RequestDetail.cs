@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.Storage;
+using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Medical;
 
 namespace ImmunoCare.Application.MedicalRequests;
@@ -48,7 +49,8 @@ public sealed record RequestDetailData(
     ExaminationData? Examination = null,
     ResultsData? Results = null,
     FinalizationData? Finalization = null,
-    CancellationData? Cancellation = null);
+    CancellationData? Cancellation = null,
+    ChangeRequestKind? PendingChange = null);
 
 /// <summary>A cancellation made with Cancel (medical-request-actions.md, C6); a request cancelled before has none.</summary>
 /// <param name="ReasonName">The reason's name, even if it was deactivated since; its code when the reason is gone.</param>
@@ -228,6 +230,7 @@ public sealed record OutcomeView(
 /// <param name="ExpectedOn">An expected date for a milestone not reached yet; never shown as done.</param>
 public sealed record MilestoneView(string Key, MilestoneState State, DateTimeOffset? ActualAt, DateOnly? ExpectedOn);
 
+/// <param name="PendingChange">The Edit, Reschedule or Cancellation waiting for approval, to link to its page; left out without one.</param>
 public sealed record RequestDetailView(
     int Id,
     [property: JsonConverter(typeof(JsonStringEnumConverter<MedicalRequestStage>))] MedicalRequestStage Status,
@@ -245,7 +248,9 @@ public sealed record RequestDetailView(
     uint Version,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] OutcomeView? Outcome = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Closed = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Finalized = false);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Finalized = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull), JsonConverter(typeof(JsonStringEnumConverter<ChangeRequestKind>))]
+    ChangeRequestKind? PendingChange = null);
 
 /// <summary>A draft's answer: only enough for the client to open it in the wizard.</summary>
 public sealed record DraftReferenceView(
@@ -574,7 +579,8 @@ public sealed class RequestDetailService(
             CanViewSlaAnalytics: permissions.Has(Permissions.MedicalRequestsViewSlaAnalytics),
             CanViewCost: permissions.Has(Permissions.MedicalRequestsViewCost),
             CanViewAccessLog: permissions.Has(Permissions.MedicalRequestsViewAccessLog),
-            CanViewCommunication: permissions.Has(Permissions.MedicalRequestsViewCommunication));
+            CanViewCommunication: permissions.Has(Permissions.MedicalRequestsViewCommunication),
+            CanEdit: permissions.Has(Permissions.MedicalRequestsEdit));
         return viewer;
     }
 
@@ -634,7 +640,8 @@ public static class RequestDetailBuilder
             data.Version,
             data.Results is { } results && ClearanceAccess.CanSeeOutcome(viewer) ? new OutcomeView(results.MedicalResult, results.Clearance) : null,
             Closed: MedicalRequest.IsClosed(data.Stage),
-            Finalized: data.Finalization is not null);
+            Finalized: data.Finalization is not null,
+            PendingChange: data.PendingChange);
     }
 
     /// <summary>What the scheduling and examination actions depend on (S12, M13).</summary>
@@ -652,7 +659,8 @@ public static class RequestDetailBuilder
             HasProceduresToUpdate: examination?.ProceduresToUpdate > 0,
             TestsFinished: examination is not null && examination.ProceduresFinished >= examination.ProceduresToUpdate,
             HasResults: data.Stage == MedicalRequestStage.ForReview && data.Results is not null,
-            Clearance: data.Stage == MedicalRequestStage.ForReview ? data.Results?.Clearance : null);
+            Clearance: data.Stage == MedicalRequestStage.ForReview ? data.Results?.Clearance : null,
+            ChangePending: data.PendingChange is not null);
     }
 
     /// <summary>The timeline card: the workflow milestones with who did each and the card's wording of their state.</summary>

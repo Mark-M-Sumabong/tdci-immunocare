@@ -11,6 +11,11 @@ export function useChangeRequest(requestId: number, kind: ChangeRequestKind, ena
   })
 }
 
+/** The names of a kind's reasons, for a submitted change. */
+export function useChangeReasons(set: 'edit' | 'escalation', enabled: boolean, service: ChangeRequestService) {
+  return useLoad<ChangeReason[]>(`change-reasons:${set}`, enabled, async (signal) => (await service.reasons(set, signal)).items)
+}
+
 /** The rejection reasons, loaded once there is an approval to show. */
 export function useRejectionReasons(enabled: boolean, service: ChangeRequestService) {
   return useLoad<ChangeReason[]>('rejection-reasons', enabled, async (signal) => (await service.reasons('rejection', signal)).items)

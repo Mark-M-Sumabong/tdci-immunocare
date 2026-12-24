@@ -310,8 +310,15 @@ public static class EditPreviewBuilder
     private static string Date(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 }
 
+/// <summary>What the Edit form's lists offer now; the wizard's own lists need <c>medical-requests.create</c>, which an editor may not hold.</summary>
+/// <param name="Deployments">The crew member's planned and current ones.</param>
+public sealed record EditOptionsView(IReadOnlyList<LookupOption> RequestingUnits, IReadOnlyList<DeploymentOption> Deployments);
+
 public interface IEditPreviews
 {
+    /// <summary>The form's lists, for whoever may edit the request now.</summary>
+    Task<ChangeRequestResult<EditOptionsView>> OptionsAsync(int requestId, CancellationToken cancellationToken);
+
     /// <summary>What an edit would do. Saves nothing; refused as submitting it would be (who may, and the status).</summary>
     Task<ChangeRequestResult<EditPreviewView>> PreviewAsync(int requestId, EditPreviewInput input, CancellationToken cancellationToken);
 }
@@ -320,28 +327,52 @@ public sealed class EditPreviewService(
     IRequestEditStore store,
     IChangeRequestReadStore reads,
     IWorkingCalendars calendars,
+    IMedicalRequestLookups lookups,
     ICurrentClient currentClient,
     ICurrentUser currentUser,
     ICurrentPermissions permissions,
     TimeProvider clock) : IEditPreviews
 {
-    public async Task<ChangeRequestResult<EditPreviewView>> PreviewAsync(int requestId, EditPreviewInput input, CancellationToken cancellationToken)
+    public async Task<ChangeRequestResult<EditOptionsView>> OptionsAsync(int requestId, CancellationToken cancellationToken)
+    {
+        if (await RefusalAsync<EditOptionsView>(requestId, cancellationToken) is { } refusal)
+        {
+            return refusal;
+        }
+
+        return await store.FindAsync(requestId, cancellationToken) is { } request
+            ? ChangeRequestResult<EditOptionsView>.Ok(new EditOptionsView(
+                await lookups.ListRequestingUnitsAsync(cancellationToken),
+                await lookups.ListDeploymentsAsync(request.CrewMember.Id, cancellationToken)))
+            : ChangeRequestResult<EditOptionsView>.NotFound;
+    }
+
+    /// <summary>Why the user can't edit the request now, as submitting the edit would answer; null when they can.</summary>
+    private async Task<ChangeRequestResult<T>?> RefusalAsync<T>(int requestId, CancellationToken cancellationToken)
+        where T : class
     {
         if (currentClient.ClientId is null || currentUser.UserId is not { } userId
             || await reads.RequestAsync(requestId, userId, cancellationToken) is not { } target
             || target.Stage == MedicalRequestStage.Draft)
         {
-            return ChangeRequestResult<EditPreviewView>.NotFound;
+            return ChangeRequestResult<T>.NotFound;
         }
 
-        if (EditAccess.For(target).Refusal<EditPreviewView>(target, userId, permissions) is { } refusal)
+        if (EditAccess.For(target).Refusal<T>(target, userId, permissions) is { } refusal)
         {
             return refusal;
         }
 
-        if (!MedicalRequest.CanEdit(target.Stage))
+        return MedicalRequest.CanEdit(target.Stage)
+            ? null
+            : ChangeRequestResult<T>.Conflict(target.Closed ? ChangeRequestCodes.RequestClosed : ChangeRequestCodes.WrongStatus);
+    }
+
+    public async Task<ChangeRequestResult<EditPreviewView>> PreviewAsync(int requestId, EditPreviewInput input, CancellationToken cancellationToken)
+    {
+        if (await RefusalAsync<EditPreviewView>(requestId, cancellationToken) is { } refusal)
         {
-            return ChangeRequestResult<EditPreviewView>.Conflict(target.Closed ? ChangeRequestCodes.RequestClosed : ChangeRequestCodes.WrongStatus);
+            return refusal;
         }
 
         var errors = new FieldErrors();

@@ -3,7 +3,7 @@ import { CircleAlert, Sparkles } from 'lucide-react'
 import { InfoCallout } from '../../../../components/feedback/InfoCallout.tsx'
 import { SuccessBanner } from '../../../../components/feedback/SuccessBanner.tsx'
 import { ActionCard } from '../../../../components/layout/ActionCard.tsx'
-import type { RequestActionPageId, RequestOrigin } from '../../../../routes/appRoute.ts'
+import { appPaths, navigate, type RequestActionPageId, type RequestOrigin } from '../../../../routes/appRoute.ts'
 import { apiRequestDetailService, type RequestDetailService } from '../../services/requestDetailService.ts'
 import { isDraftReference } from '../../types/requestDetail.ts'
 import { dt } from '../detailText.ts'
@@ -11,13 +11,22 @@ import { NextActionCard, TimelineCard } from '../sharedCards.tsx'
 import { useRequestFrame, useRequestOverview, type Loaded } from '../useRequestDetail.ts'
 import { ActionPageLayout } from './ActionPageLayout.tsx'
 import { ApprovalProgress } from './ApprovalProgress.tsx'
+import { ChangeLogCard } from './ChangeLogCard.tsx'
 import { ChangeRequestStatusBanner } from './ChangeRequestStatusBanner.tsx'
 import { RelatedDocumentsCard } from './RelatedDocumentsCard.tsx'
-import { ACTION_KINDS } from './actionPages.ts'
+import { RequestedChangesCard } from './RequestedChangesCard.tsx'
+import { ACTION_KINDS, pageOf } from './actionPages.ts'
 import { at, isOpen, nextStep, subEventItem, subEventParent } from './actionText.ts'
 import { apiChangeRequestService, type ChangeRequestService } from './changeRequestService.ts'
+import { EditDocumentsCard } from './edit/EditDocumentsCard.tsx'
+import { EditFooter } from './edit/EditFooter.tsx'
+import { EditRequestForm } from './edit/EditRequestForm.tsx'
+import { useEditRequest } from './edit/useEditRequest.ts'
 import type { ChangeRequest, StepDecision } from './types.ts'
-import { useChangeRequest, useRejectionReasons } from './useChangeRequest.ts'
+import { useChangeReasons, useChangeRequest, useRejectionReasons } from './useChangeRequest.ts'
+
+/** What just happened on the page, for its banner. */
+type Done = StepDecision | 'withdraw' | 'updated' | 'submitted' | 'draft'
 
 type RequestActionPageProps = {
   id: number
@@ -32,7 +41,7 @@ type RequestActionPageProps = {
 
 /**
  * `/medical-requests/{id}/edit`, `/reschedule`, `/escalate` and `/cancel` (medical-request-actions.md, Part 2). Before
- * submitting: the action's form, which Parts B to E add; until then a note that the page isn't ready. After: where the
+ * submitting: the action's form (Edit's; Parts C to E add theirs, and until then a note that the page isn't ready). After: where the
  * change stands, its approval with the viewer's own buttons, and its files, for its author and for its approvers.
  */
 export function RequestActionPage({
@@ -57,17 +66,24 @@ export function RequestActionPage({
   const loadedChange = useChangeRequest(id, ACTION_KINDS[action], detail !== null, changeRequestService)
   const changeRequest = loadedChange.state.kind === 'loaded' ? loadedChange.state.value : null
   const reasons = useRejectionReasons(Boolean(changeRequest?.approval), changeRequestService)
-  const [done, setDone] = useState<StepDecision | 'withdraw' | null>(null)
+  const [done, setDone] = useState<{ what: Done; at: number } | null>(null)
 
   const reload = () => {
     frame.refresh()
     overview.refresh()
     loadedChange.refresh()
   }
-  const finish = (what: StepDecision | 'withdraw') => {
-    setDone(what)
+  const finish = (what: Done) => {
+    setDone({ what, at: Date.now() })
     reload()
   }
+
+  const submitted = changeRequest && isOpen(changeRequest.status) ? changeRequest : null
+  const editing = action === 'edit' && loadedChange.state.kind === 'loaded' && !submitted && detail !== null && detail.allowedActions.includes('edit')
+  const edit = useEditRequest({ requestId: id, enabled: editing, service: changeRequestService, onDone: finish, onChanged: reload })
+  // Beside an open form, a finished change shows only when it has just finished here, or was rejected and may be sent again.
+  const shown = !editing || (done !== null && done.what !== 'draft') || changeRequest?.status === 'Rejected' ? changeRequest : null
+  const changeReasons = useChangeReasons('edit', action === 'edit' && (shown?.changes.length ?? 0) > 0, changeRequestService)
 
   if (!detail) {
     return (
@@ -80,7 +96,9 @@ export function RequestActionPage({
   const sections = overview.state.kind === 'loaded' ? overview.state.value.sections : []
   const timeline = sections.flatMap((section) => (section.type === 'requestTimeline' ? [section.data.items] : []))[0]
   const nextAction = sections.flatMap((section) => (section.type === 'nextAction' ? [section.data] : []))[0]
-  const submitted = changeRequest && isOpen(changeRequest.status) ? changeRequest : null
+  // A change applied without an approval is an ordinary edit: the versions list it, not the timeline.
+  const subEvent = changeRequest?.submittedAt && (changeRequest.approval || submitted) ? changeRequest : null
+  const canReschedule = detail.allowedActions.includes('reschedule')
 
   return (
     <ActionPageLayout
@@ -88,14 +106,16 @@ export function RequestActionPage({
       action={action}
       from={from}
       detail={detail}
+      dirty={editing && edit.dirty}
+      footer={editing ? <EditFooter edit={edit} /> : undefined}
       rail={
         <>
           {timeline ? (
             <TimelineCard
               timeline={timeline}
               subEvent={
-                changeRequest?.submittedAt
-                  ? { item: subEventItem(changeRequest), after: subEventParent(timeline, changeRequest.submittedAt) }
+                subEvent?.submittedAt
+                  ? { item: subEventItem(subEvent), after: subEventParent(timeline, subEvent.submittedAt) }
                   : undefined
               }
             />
@@ -103,6 +123,7 @@ export function RequestActionPage({
             <LoadProblem loaded={overview} />
           )}
           {submitted ? <ChangeNextAction changeRequest={submitted} /> : nextAction ? <NextActionCard nextAction={nextAction} actions={[]} onAction={() => {}} /> : null}
+          {action === 'edit' && detail.visibleTabs.includes('audit-trail') ? <ChangeLogCard requestId={id} version={detail.version} /> : null}
         </>
       }
     >
@@ -110,18 +131,21 @@ export function RequestActionPage({
         <LoadProblem loaded={loadedChange} />
       ) : (
         <>
-          {done ? <SuccessBanner key={done} title={at(`done.${done}`)} /> : null}
-          {changeRequest ? (
+          {done ? <SuccessBanner key={done.at} title={at(`done.${done.what}`)} /> : null}
+          {shown ? (
             <ChangeRequestStatusBanner
-              changeRequest={changeRequest}
+              changeRequest={shown}
               service={changeRequestService}
               onWithdrawn={() => finish('withdraw')}
               onChanged={reload}
             />
           ) : null}
-          {changeRequest?.approval ? (
+          {shown && shown.changes.length > 0 && action === 'edit' ? (
+            <RequestedChangesCard changeRequest={shown} reasons={changeReasons.state.kind === 'loaded' ? changeReasons.state.value : []} />
+          ) : null}
+          {shown?.approval ? (
             <ApprovalProgress
-              approval={changeRequest.approval}
+              approval={shown.approval}
               reasons={reasons.state.kind === 'loaded' ? reasons.state.value : null}
               reasonsError={reasons.state.kind === 'error' ? reasons.state.message : null}
               service={changeRequestService}
@@ -129,12 +153,42 @@ export function RequestActionPage({
               onChanged={reload}
             />
           ) : null}
-          {changeRequest && changeRequest.attachments.length > 0 ? (
+          {shown && shown.attachments.length > 0 ? (
             // TODO(change-request-files): View, Download and upload come with their endpoints, in the first part that attaches files.
-            <RelatedDocumentsCard requestId={id} files={changeRequest.attachments} />
+            <RelatedDocumentsCard requestId={id} files={shown.attachments} />
           ) : null}
-          {submitted ? null : detail.allowedActions.includes(action) ? (
-            // TODO(actions): the action's form, in its part (B: edit, C: reschedule, D: escalate, E: cancel).
+          {editing ? (
+            edit.source ? (
+              <>
+                <EditRequestForm
+                  detail={detail}
+                  edit={edit}
+                  onReschedule={
+                    canReschedule
+                      ? () => {
+                          // Still a dialog on the request page until its own page ships.
+                          const page = pageOf('reschedule')
+                          navigate(page ? appPaths.requestAction(id, page, from) : appPaths.request(id, from))
+                        }
+                      : undefined
+                  }
+                />
+                {detail.visibleTabs.includes('documents') ? (
+                  <EditDocumentsCard
+                    detail={detail}
+                    service={service}
+                    onChanged={() => {
+                      edit.loaded.refresh()
+                      reload()
+                    }}
+                  />
+                ) : null}
+              </>
+            ) : (
+              <LoadProblem loaded={edit.loaded} />
+            )
+          ) : submitted ? null : detail.allowedActions.includes(action) ? (
+            // TODO(actions): the action's form, in its part (C: reschedule, D: escalate, E: cancel).
             <InfoCallout title={at('notReady.title')}>
               <p>{at(action === 'escalate' ? 'notReady.escalate' : 'notReady.text')}</p>
             </InfoCallout>

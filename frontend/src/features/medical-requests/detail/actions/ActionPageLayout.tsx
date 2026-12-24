@@ -29,6 +29,8 @@ type ActionPageLayoutProps = {
   dirty?: boolean
   /** The right rail, e.g. the Request Timeline and the Next Action card. */
   rail?: ReactNode
+  /** The form's own buttons, opposite Back to Request. */
+  footer?: ReactNode
   children: ReactNode
 }
 
@@ -37,7 +39,7 @@ type ActionPageLayoutProps = {
  * highlighted, the crew summary, the workflow tracker, the content with its right rail, and Back to Request. There is
  * no tab bar here. The header shows only the actions that have a page; the others stay on the request page.
  */
-export function ActionPageLayout({ requestId, action, from, detail, dirty = false, rail, children }: ActionPageLayoutProps) {
+export function ActionPageLayout({ requestId, action, from, detail, dirty = false, rail, footer, children }: ActionPageLayoutProps) {
   const unsavedDialog = useUnsavedChanges(dirty)
   const requestPath = appPaths.request(requestId, from)
   const title = at(`pages.${action}.title`)
@@ -83,6 +85,7 @@ export function ActionPageLayout({ requestId, action, from, detail, dirty = fals
           <ArrowLeft size={16} aria-hidden="true" />
           {at('back')}
         </button>
+        {footer}
       </footer>
       {unsavedDialog}
     </div>

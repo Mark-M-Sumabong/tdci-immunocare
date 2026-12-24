@@ -5,6 +5,7 @@ using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Domain.Approvals;
+using ImmunoCare.Domain.Deployments;
 using ImmunoCare.Domain.Communication;
 using ImmunoCare.Domain.Medical;
 
@@ -151,6 +152,23 @@ public sealed class TestCancellationHandler : IChangeRequestKindHandler
     public Task<ApplyResult> ApplyAsync(
         IChangeRequestSession session, ChangeRequest changeRequest, ChangeRequestTarget target, int by, DateTimeOffset at, CancellationToken cancellationToken) =>
         Task.FromResult(ApplyResult.Applied("""{"stage":"Scheduled"}"""));
+}
+
+/// <summary>The Edit form's lists; nothing else is asked for.</summary>
+internal sealed class WorldLookups : IMedicalRequestLookups
+{
+    public Task<CrewPage> SearchCrewAsync(CrewSearch search, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public Task<IReadOnlyList<LookupOption>> ListPurposesAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public Task<IReadOnlyList<LookupOption>> ListRequestingUnitsAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<LookupOption>>([new(4, "CREW", "Crewing"), new(6, "OPS", "Operations")]);
+
+    /// <summary>None for anyone but request 100's crew member.</summary>
+    public Task<IReadOnlyList<DeploymentOption>> ListDeploymentsAsync(int crewMemberId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<DeploymentOption>>(crewMemberId == 458
+            ? [new(11, "MV Aurora", "Able Seaman", new DateOnly(2027, 2, 1), DeploymentStatus.Planned, "MV Aurora")]
+            : []);
 }
 
 /// <summary>Units 4 (active) and 9 (inactive); vessels 11, 12 and 13 (13 joins before the appointment).</summary>

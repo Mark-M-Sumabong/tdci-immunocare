@@ -8,8 +8,6 @@ import '../../../components/files/DocumentTable.css'
 import type { RequestDetailService } from '../services/requestDetailService.ts'
 import type {
   DocumentRequirement,
-  DocumentsTabSection,
-  DocumentsTabSectionData,
   DocumentsTabSections,
   DocumentsTabSectionType,
   DocumentStage,
@@ -20,6 +18,7 @@ import type {
   VerificationRow,
 } from '../types/requestDetail.ts'
 import { dt } from './detailText.ts'
+import { sectionOf, uploadMode } from './documentsTabModel.ts'
 import { DocumentFileDialog, type FileDialogMode } from './DocumentFileDialog.tsx'
 import { ApplicabilityDialog, RejectDocumentDialog, VerifyDocumentDialog, type ReviewTarget } from './DocumentReviewDialogs.tsx'
 import { docText, documentBadge, noteText, remarkText, verificationBadge } from './documentReviewText.ts'
@@ -63,12 +62,6 @@ const KIND_TONES: Record<MissingPendingKind, StatusTone> = {
   ToBeConfirmed: 'info',
   PendingReview: 'warning',
   Rejected: 'danger',
-}
-
-/** The section of a type, when it was built; `null` when absent or failed (the failed one shows its own message). */
-function sectionOf<T extends DocumentsTabSectionType>(sections: DocumentsTabSection[], type: T): DocumentsTabSectionData[T] | null {
-  const section = sections.find((s) => s.type === type)
-  return section && !section.error ? (section.data as DocumentsTabSectionData[T]) : null
 }
 
 /**
@@ -119,19 +112,7 @@ export function DocumentsTab(props: DocumentsTabProps) {
     documentType: document.documentType,
     version: document.version,
   })
-  const uploadMode = (preferredTypeId?: number): FileDialogMode => ({
-    kind: 'upload',
-    requirements: requirements
-      .filter((r) => r.allowedActions.includes('upload'))
-      // Missing means needed and not met: an Optional or not-applying requirement is never "missing".
-      .map((r) => ({
-        documentTypeId: r.documentTypeId,
-        documentType: r.documentType,
-        missing: !r.met && r.level !== 'Optional' && r.applicability === 'Applies',
-      })),
-    stageUpload: props.stageUpload,
-    preferredTypeId,
-  })
+  const upload = (preferredTypeId?: number) => setOpen({ kind: 'file', mode: uploadMode(requirements, props.stageUpload, preferredTypeId) })
   const finish = (key: DoneKey) => {
     setOpen(null)
     setDone({ key, at: Date.now() })
@@ -144,7 +125,7 @@ export function DocumentsTab(props: DocumentsTabProps) {
       <ChecklistPanel
         key="checklist"
         section={checklist}
-        onUpload={(requirement) => setOpen({ kind: 'file', mode: uploadMode(requirement.documentTypeId) })}
+        onUpload={(requirement) => upload(requirement.documentTypeId)}
         onSetApplicability={(requirement) => setOpen({ kind: 'applicability', requirement })}
       />
     ),
@@ -155,7 +136,7 @@ export function DocumentsTab(props: DocumentsTabProps) {
         icon={<FileText size={18} aria-hidden="true" />}
         action={
           canUpload ? (
-            <button type="button" className="button button--small print-hidden" onClick={() => setOpen({ kind: 'file', mode: uploadMode() })}>
+            <button type="button" className="button button--small print-hidden" onClick={() => upload()}>
               <Upload size={14} aria-hidden="true" />
               {docText('uploads.upload')}
             </button>
@@ -219,7 +200,7 @@ export function DocumentsTab(props: DocumentsTabProps) {
           const requirement = row.requirementId === undefined ? undefined : requirements.find((r) => r.id === row.requirementId)
           switch (row.resolve) {
             case 'upload':
-              return requirement ? [{ id: 'upload', action: () => setOpen({ kind: 'file', mode: uploadMode(requirement.documentTypeId) }) }] : []
+              return requirement ? [{ id: 'upload', action: () => upload(requirement.documentTypeId) }] : []
             case 'set-applicability':
               return requirement ? [{ id: 'setApplicability', action: () => setOpen({ kind: 'applicability', requirement }) }] : []
             case 'review':

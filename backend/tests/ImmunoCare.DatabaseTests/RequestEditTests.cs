@@ -78,10 +78,19 @@ public sealed partial class RequestActionApprovalTests
         Assert.Equal("Urgent/CompanyCovered", await database.ScalarAsync<string>($"""SELECT "Priority" || '/' || "CoverageType" FROM "MedicalRequests" WHERE "Id" = {id}"""));
         Assert.Equal((ChangeRequestOutcome.Conflict, ChangeRequestConflicts.ChangePending), await OutcomeAsync(EditAsync(id, """{"priority":"Standard"}""")));
 
+        // The request page links to it while it waits, and not after.
+        async Task<ChangeRequestKind?> PendingChange()
+        {
+            await using var scope = Demo(database.DemoUserId);
+            return (await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>().FindAsync(id, database.DemoUserId, false, CancellationToken.None))!.PendingChange;
+        }
+
+        Assert.Equal(ChangeRequestKind.Edit, await PendingChange());
         var instanceId = submitted.Value.ApprovalInstanceId!.Value;
         var approved = await DecideAsync(hrManagerId, instanceId, 1, ApprovalDecisionKind.Approved, new(await InstanceVersionAsync(instanceId)));
 
         Assert.Equal((ChangeRequestOutcome.Done, ChangeRequestStatus.Applied), (approved.Outcome, approved.Value!.Status));
+        Assert.Null(await PendingChange());
         Assert.Equal("Approved/Critical/PartiallyCovered/60", await database.ScalarAsync<string>(
             $"""SELECT "Stage" || '/' || "Priority" || '/' || "CoverageType" || '/' || "CompanySharePercent" FROM "MedicalRequests" WHERE "Id" = {id}"""));
         Assert.Equal($"1.1 coverage-changed priority,coverageType,companySharePercent {hrManagerId}", await LastVersionAsync(id));

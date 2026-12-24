@@ -1,3 +1,4 @@
+import type { ChangeRequestKind } from '../detail/actions/types.ts'
 import type {
   ContentDisposition,
   CoverageType,
@@ -130,6 +131,8 @@ export type RequestDetail = {
   closed?: true
   /** Completed through Finalize & Release (F10); older Completed requests don't have it. Absent otherwise. */
   finalized?: true
+  /** An Edit, Reschedule or Cancellation waiting for approval, to link to its page. Absent otherwise. */
+  pendingChange?: ChangeRequestKind
 }
 
 // ---- Results & Clearance (section 12) ----
@@ -386,27 +389,6 @@ export type CancellationDetails = {
 
 /** A reason the Cancel dialog offers (C3); `other` needs a note. */
 export type CancelReason = { code: string; name: string; requiresNote: boolean }
-
-/** GET .../details: what the Edit dialog starts from (medical-request-actions.md, E3). Only the creator, while Pending Approval. */
-export type EditableDetails = {
-  id: number
-  version: number
-  crewMemberId: number
-  priority: MedicalRequestPriority
-  targetCompletionDate: IsoDate
-  requestingUnitId: number
-  deploymentId: number | null
-  remarks: string | null
-}
-
-/** The fields an edit can change, as `changedFields` names them (E3). */
-export type EditedField = 'priority' | 'targetCompletionDate' | 'requestingUnitId' | 'deploymentId' | 'remarks'
-
-/** PUT .../details: all five details, with the version the dialog was opened on. */
-export type EditDetailsInput = Omit<EditableDetails, 'id' | 'crewMemberId'>
-
-/** The edit's answer: `changedFields` is empty when nothing changed (then nothing was saved and the version stays). */
-export type EditDetailsResult = { id: number; status: 'PendingApproval'; version: number; changedFields: EditedField[] }
 
 export type RejectionDetails = {
   rejectedAt: string | null

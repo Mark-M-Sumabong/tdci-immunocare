@@ -19,6 +19,7 @@ namespace ImmunoCare.Application.MedicalRequests;
 /// <param name="CanViewSlaAnalytics">Holds <c>medical-requests.view-sla-analytics</c> (medical-request-sla-tab.md, S9): the company figures on the SLA tab.</param>
 /// <param name="CanViewCost">Holds <c>medical-requests.view-cost</c> (medical-request-cost-tab.md, C6): the Cost &amp; Coverage tab.</param>
 /// <param name="CanViewAccessLog">Holds <c>medical-requests.view-access-log</c> (A5): the Audit Trail's access log and Access rows.</param>
+/// <param name="CanEdit">Holds <c>medical-requests.edit</c> (medical-request-actions.md, Part 2, decision 5): Edit once approved.</param>
 public sealed record RequestViewerContext(
     bool IsCreator,
     bool IsSubmitter,
@@ -36,7 +37,8 @@ public sealed record RequestViewerContext(
     bool CanViewSlaAnalytics = false,
     bool CanViewCost = false,
     bool CanViewAccessLog = false,
-    bool CanViewCommunication = false);
+    bool CanViewCommunication = false,
+    bool CanEdit = false);
 
 /// <summary>What the scheduling and examination actions depend on (S12, M13).</summary>
 /// <param name="Confirmed">A Scheduled request confirmed with Confirm Schedule (S10).</param>
@@ -46,6 +48,7 @@ public sealed record RequestViewerContext(
 /// <param name="TestsFinished">Checked in, and every test but the evaluation is Completed, Waived or Not Required (R10).</param>
 /// <param name="HasResults">A ForReview request whose results were recorded (R11).</param>
 /// <param name="Clearance">Its recorded clearance, for Finalize &amp; Release (F11); null without results.</param>
+/// <param name="ChangePending">An Edit, Reschedule or Cancellation waits for approval (medical-request-actions.md, Part 2, decision 3).</param>
 public sealed record RequestSchedulingFacts(
     bool Confirmed,
     int RescheduleCount,
@@ -55,7 +58,8 @@ public sealed record RequestSchedulingFacts(
     bool HasProceduresToUpdate = false,
     bool TestsFinished = false,
     bool HasResults = false,
-    MedicalClearance? Clearance = null)
+    MedicalClearance? Clearance = null,
+    bool ChangePending = false)
 {
     public static readonly RequestSchedulingFacts None = new(false, 0, SchedulingSettings.DefaultMaxReschedules, false);
 }
@@ -115,8 +119,7 @@ public static class RequestActionPolicy
         var owner = viewer.IsCreator && viewer.CanCreate;
         var actions = new List<RequestAction>(8);
 
-        // Editing after submission reopens the request before approval; after approval it needs a change request (later).
-        if (stage == MedicalRequestStage.PendingApproval && owner)
+        if (CanEdit(stage, viewer, scheduling))
         {
             actions.Add(RequestAction.Edit);
         }
@@ -172,6 +175,15 @@ public static class RequestActionPolicy
 
         return actions;
     }
+
+    /// <summary>
+    /// Edit (medical-request-actions.md, Part 2, decision 5): the creator before approval; once approved, until the
+    /// check-in, whoever holds the edit permission. Not while another change waits for approval.
+    /// </summary>
+    public static bool CanEdit(MedicalRequestStage stage, RequestViewerContext viewer, RequestSchedulingFacts scheduling) =>
+        MedicalRequest.CanEdit(stage)
+        && !scheduling.ChangePending
+        && (stage == MedicalRequestStage.PendingApproval ? viewer.IsCreator && viewer.CanCreate : viewer.CanEdit);
 
     /// <summary>Approve or reject: pending approval, an approver, and not the submitter (the four-eyes rule).</summary>
     public static bool CanDecide(MedicalRequestStage stage, RequestViewerContext viewer) =>

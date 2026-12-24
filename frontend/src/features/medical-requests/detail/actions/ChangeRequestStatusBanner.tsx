@@ -20,7 +20,7 @@ export function ChangeRequestStatusBanner({ changeRequest, service, onWithdrawn,
   const [withdrawing, setWithdrawing] = useState(false)
   const { status, submittedAt, submittedByName, finishedAt } = changeRequest
   return (
-    <InfoCallout tone={bannerTone(status)} title={at(`banner.status.${status}`, { kind: at(`kinds.${changeRequest.kind}`) })}>
+    <InfoCallout tone={bannerTone(status)} title={at(`banner.status.${status === 'Applied' && !changeRequest.approval ? 'AppliedNow' : status}`, { kind: at(`kinds.${changeRequest.kind}`) })}>
       <p>
         {[
           submittedAt

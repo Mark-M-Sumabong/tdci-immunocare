@@ -224,6 +224,20 @@ public sealed partial class ChangeRequestEndpointTests
     }
 
     [Fact]
+    public async Task TheFormsLists_NeedTheEditAccess_NotTheWizards()
+    {
+        await using var host = Start();
+        var options = await Json(await Editor(host).GetAsync($"/api/medical-requests/{RequestId}/edit/options"));
+        Assert.Equal(["Crewing", "Operations"], options.GetProperty("requestingUnits").EnumerateArray().Select(u => u.GetProperty("name").GetString()));
+        Assert.Equal([11], options.GetProperty("deployments").EnumerateArray().Select(d => d.GetProperty("id").GetInt32()));
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await As(host, Requester, Permissions.MedicalRequestsCreate).GetAsync($"/api/medical-requests/{RequestId}/edit/options")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await As(host, OtherClientUser, Permissions.MedicalRequestsEdit, Permissions.MedicalRequestsApprove).GetAsync($"/api/medical-requests/{RequestId}/edit/options")).StatusCode);
+        host.World.SetStage(MedicalRequestStage.InProgress);
+        Assert.Equal(HttpStatusCode.Conflict, (await Editor(host).GetAsync($"/api/medical-requests/{RequestId}/edit/options")).StatusCode);
+    }
+
+    [Fact]
     public async Task WithoutThePermission_OrForAnotherClient_AnEditIsRefused_AndLogged()
     {
         await using var host = Start();

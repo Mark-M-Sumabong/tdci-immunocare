@@ -45,6 +45,7 @@ public sealed partial class ChangeRequestEndpointTests(ApiFactory factory) : ICl
             services.AddSingleton<TimeProvider>(clock);
             services.AddScoped<IChangeRequestKindHandler, TestCancellationHandler>();
             services.AddScoped<IRequestEditStore, WorldEditStore>();
+            services.AddScoped<IMedicalRequestLookups, WorldLookups>();
             services.AddScoped<IChangeRequestStore, WorldChangeRequestStore>();
             services.AddScoped<IChangeRequestReadStore, WorldChangeRequestReads>();
             services.AddScoped<IApprovalQueueStore, WorldApprovalQueue>();

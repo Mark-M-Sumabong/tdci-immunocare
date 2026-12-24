@@ -82,6 +82,15 @@ public sealed class ChangeRequestsController(
     public async Task<ActionResult<EditPreviewView>> PreviewEdit(int id, EditPreviewInput? input, CancellationToken cancellationToken) =>
         await AnswerAsync(await previews.PreviewAsync(id, input ?? new EditPreviewInput(null), cancellationToken), "edit preview", cancellationToken);
 
+    /// <summary>The Edit form's lists: the active requesting units and the crew member's deployments. Refused as the edit itself would be.</summary>
+    [HttpGet("medical-requests/{id:int}/edit/options")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<EditOptionsView>> EditOptions(int id, CancellationToken cancellationToken) =>
+        await AnswerAsync(await previews.OptionsAsync(id, cancellationToken), "edit options", cancellationToken);
+
     /// <summary>A change request with its approval progress, files and what the viewer may do.</summary>
     [HttpGet("change-requests/{changeRequestId:int}")]
     [ProducesResponseType(StatusCodes.Status200OK)]

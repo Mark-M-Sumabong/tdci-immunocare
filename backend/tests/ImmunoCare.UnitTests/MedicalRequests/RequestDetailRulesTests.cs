@@ -41,6 +41,31 @@ public sealed class RequestDetailRulesTests
     public void AnApprover_MayDecideWhilePending_AndCancel_ButNeverEditsSomeoneElsesRequest(MedicalRequestStage stage, string expected) =>
         Assert.Equal(expected, Names(RequestActionPolicy.Allowed(stage, Approver)));
 
+    /// <summary>Request actions, Part 2, decision 5: the edit permission counts from the approval to the check-in, whoever created it.</summary>
+    [Theory]
+    [InlineData(MedicalRequestStage.PendingApproval, false)]
+    [InlineData(MedicalRequestStage.Approved, true)]
+    [InlineData(MedicalRequestStage.Scheduled, true)]
+    [InlineData(MedicalRequestStage.InProgress, false)]
+    [InlineData(MedicalRequestStage.ForReview, false)]
+    [InlineData(MedicalRequestStage.Completed, false)]
+    [InlineData(MedicalRequestStage.Rejected, false)]
+    [InlineData(MedicalRequestStage.Cancelled, false)]
+    public void TheEditPermission_OffersEdit_OnceApproved_UntilTheCheckIn(MedicalRequestStage stage, bool offered)
+    {
+        var editor = Approver with { CanEdit = true };
+        Assert.Equal(offered, RequestActionPolicy.Allowed(stage, editor).Contains(RequestAction.Edit));
+        Assert.Equal(offered, RequestActionPolicy.CanEdit(stage, editor, RequestSchedulingFacts.None));
+    }
+
+    [Fact]
+    public void Edit_IsNotOffered_WhileAnotherChangeWaits()
+    {
+        var waiting = RequestSchedulingFacts.None with { ChangePending = true };
+        Assert.DoesNotContain(RequestAction.Edit, RequestActionPolicy.Allowed(MedicalRequestStage.PendingApproval, Creator, waiting));
+        Assert.DoesNotContain(RequestAction.Edit, RequestActionPolicy.Allowed(MedicalRequestStage.Approved, Creator with { CanEdit = true }, waiting));
+    }
+
     [Fact]
     public void TheSubmitter_NeverDecidesTheirOwnRequest_EvenAsAnApprover() =>
         Assert.Equal("edit,cancel", Names(RequestActionPolicy.Allowed(MedicalRequestStage.PendingApproval, CreatorWhoApproves)));

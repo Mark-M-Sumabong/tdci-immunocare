@@ -1,4 +1,5 @@
 import type { ApiSchemas, Narrow } from '../../../../api/apiTypes.ts'
+import type { CoverageType, MedicalRequestPriority } from '../../types/medicalRequest.ts'
 
 // Change requests and their approval (medical-request-actions.md, Part 2, section 11), from the generated API types.
 
@@ -19,6 +20,31 @@ export type ChangeRequestChange = ApiSchemas['ChangeRequestChange']
 export type ChangeRequestAction = 'update' | 'submit' | 'withdraw' | 'approve' | 'reject' | 'acknowledge'
 
 export type ChangeRequest = Narrow<ApiSchemas['ChangeRequestView'], { allowedActions: ChangeRequestAction[] }>
+
+/** One field of a change request, before and after; `before` is null where the change replaced nothing. */
+export type ChangedField = Pick<ApiSchemas['ChangeRequestFieldView'], 'field' | 'after'> & { before: ApiSchemas['ChangeRequestFieldView']['before'] | null }
+
+// ---- Edit ----
+
+/** What an edit would do (`POST .../edit/preview`): each field's rule, before and after, and the change's effect. */
+export type EditPreview = ApiSchemas['EditPreviewView']
+export type EditField = ApiSchemas['EditFieldView']
+export type EditCoverageSide = ApiSchemas['EditCoverageSide']
+export type EditSplit = ApiSchemas['EditSplitView']
+export type EditOptions = ApiSchemas['EditOptionsView']
+
+/** Only the fields to change; null clears the vessel or the remarks. */
+export type EditPayload = {
+  priority?: MedicalRequestPriority
+  requestingUnitId?: number | null
+  deploymentId?: number | null
+  remarks?: string | null
+  coverageType?: CoverageType
+  companySharePercent?: number
+}
+
+export type CreateChangeRequest = Omit<ApiSchemas['CreateChangeRequestInput'], 'kind' | 'payload'> & { kind: ChangeRequestKind; payload: EditPayload }
+export type UpdateChangeRequest = Omit<ApiSchemas['UpdateChangeRequestInput'], 'payload'> & { payload: EditPayload }
 
 export type StepDecision = 'approve' | 'reject' | 'acknowledge'
 

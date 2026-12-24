@@ -6,6 +6,11 @@ import type {
   ChangeRequestChange,
   ChangeRequestKind,
   ChangeRequestList,
+  CreateChangeRequest,
+  EditOptions,
+  EditPayload,
+  EditPreview,
+  UpdateChangeRequest,
 } from './types.ts'
 
 const API_BASE = '/api'
@@ -20,6 +25,15 @@ export interface ChangeRequestService {
   /** The request's change requests of one kind, newest first. Drafts are their author's only. */
   list(requestId: number, kind: ChangeRequestKind, signal?: AbortSignal): Promise<ChangeRequestList>
   get(changeRequestId: number, signal?: AbortSignal): Promise<ChangeRequest>
+  /** What an edit would do, without saving anything; no payload describes the form. Refused as the edit would be. */
+  previewEdit(requestId: number, payload: EditPayload | null, signal?: AbortSignal): Promise<EditPreview>
+  /** The Edit form's lists. Refused as the edit would be. */
+  editOptions(requestId: number, signal?: AbortSignal): Promise<EditOptions>
+  /** Creates a change request, as a draft or submitted at once. An edit of minor fields only is applied at once ('Applied'). */
+  create(requestId: number, input: CreateChangeRequest, idempotencyKey: string): Promise<ChangeRequestChange>
+  /** Changes the author's draft; `version` is the change request's. */
+  updateDraft(changeRequestId: number, input: UpdateChangeRequest): Promise<ChangeRequestChange>
+  submit(changeRequestId: number, input: { version: number; requestVersion: number }, idempotencyKey: string): Promise<ChangeRequestChange>
   /** Withdraws a draft or a pending change request; `version` is the change request's. */
   withdraw(changeRequestId: number, version: number): Promise<ChangeRequestChange>
   /** Decides the active step; `version` is the approval's. */
@@ -51,6 +65,25 @@ const decide = (instanceId: number, level: number, decision: string, body: unkno
 export const apiChangeRequestService: ChangeRequestService = {
   list: (requestId, kind, signal) => requestJson<ChangeRequestList>(`/${requestId}/change-requests`, { query: { kind }, signal }),
   get: (changeRequestId, signal) => requestJson<ChangeRequest>(`/change-requests/${changeRequestId}`, { base: API_BASE, signal }),
+  previewEdit: (requestId, payload, signal) =>
+    requestJson<EditPreview>(`/medical-requests/${requestId}/edit/preview`, { base: API_BASE, method: 'POST', body: { payload: payload ?? {} }, signal }),
+  editOptions: (requestId, signal) => requestJson<EditOptions>(`/medical-requests/${requestId}/edit/options`, { base: API_BASE, signal }),
+  create: (requestId, input, idempotencyKey) =>
+    requestJson<ChangeRequestChange>(`/medical-requests/${requestId}/change-requests`, {
+      base: API_BASE,
+      method: 'POST',
+      body: input,
+      headers: { 'Idempotency-Key': idempotencyKey },
+    }),
+  updateDraft: (changeRequestId, input) =>
+    requestJson<ChangeRequestChange>(`/change-requests/${changeRequestId}`, { base: API_BASE, method: 'PATCH', body: input }),
+  submit: (changeRequestId, input, idempotencyKey) =>
+    requestJson<ChangeRequestChange>(`/change-requests/${changeRequestId}/submit`, {
+      base: API_BASE,
+      method: 'POST',
+      body: input,
+      headers: { 'Idempotency-Key': idempotencyKey },
+    }),
   withdraw: (changeRequestId, version) =>
     requestJson<ChangeRequestChange>(`/change-requests/${changeRequestId}/withdraw`, { base: API_BASE, method: 'POST', body: { version } }),
   approve: (instanceId, level, input, key) => decide(instanceId, level, 'approve', input, key),
