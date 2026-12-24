@@ -18,7 +18,8 @@
   min-width: 0;
 }
 
-.action-page__main > *,
+/* Not a dialog: its own margin centers it. */
+.action-page__main > :not(dialog),
 .action-page__rail > * {
   margin: 0;
   min-width: 0;

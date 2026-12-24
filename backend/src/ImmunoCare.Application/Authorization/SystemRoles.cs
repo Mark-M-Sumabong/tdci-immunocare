@@ -14,8 +14,9 @@ public static class SystemRoles
     public const string CrewingOfficer = "CREWING-OFFICER";
     public const string Viewer = "VIEWER";
 
-    // Approvers and escalation recipients for request actions (medical-request-actions.md, decision 1). They hold only
-    // the view permissions: deciding a step needs the step's role, not a permission. Nobody is given them by the seed.
+    // Approvers and escalation recipients for request actions (medical-request-actions.md, decision 1). They hold
+    // the view permissions, and the three that receive escalations may resolve them: deciding a step needs the step's
+    // role, not a permission. Nobody is given them by the seed.
     public const string HrManager = "HR-MANAGER";
     public const string ManningManager = "MANNING-MANAGER";
     public const string TeamLead = "TEAM-LEAD";
@@ -35,7 +36,7 @@ public static class SystemRoles
             "Medical work: requests, approvals, crew medical records, PEME and certificates.",
             [
                 DashboardView,
-                MedicalRequestsView, MedicalRequestsCreate, MedicalRequestsApprove,
+                MedicalRequestsView, MedicalRequestsCreate, MedicalRequestsApprove, MedicalRequestsEscalate,
                 CrewRecordsView, CrewRecordsEdit,
                 ClinicsView,
                 PemeView, PemeManage,
@@ -48,7 +49,7 @@ public static class SystemRoles
             "Deployment work: requests and readiness, without access to crew medical records.",
             [
                 DashboardView,
-                MedicalRequestsView, MedicalRequestsCreate,
+                MedicalRequestsView, MedicalRequestsCreate, MedicalRequestsEscalate,
                 ClinicsView,
                 PemeView,
                 WorkforceView,
@@ -59,16 +60,16 @@ public static class SystemRoles
             "Viewer",
             "Read-only overview: the dashboard and reports.",
             [DashboardView, ReportsView]),
-        Approver(HrManager, "HR Manager", "Approves request changes and cancellations, and receives escalations."),
+        Approver(HrManager, "HR Manager", "Approves request changes and cancellations, and receives escalations.", MedicalRequestsResolveEscalation),
         Approver(ManningManager, "Manning Manager", "Approves cancellations after the HR Manager."),
-        Approver(TeamLead, "Team Lead", "Receives first-level escalations."),
-        Approver(OperationsHead, "Operations Head", "Receives third-level escalations."),
+        Approver(TeamLead, "Team Lead", "Receives first-level escalations.", MedicalRequestsResolveEscalation),
+        Approver(OperationsHead, "Operations Head", "Receives third-level escalations.", MedicalRequestsResolveEscalation),
         Approver(ClinicCoordinator, "Clinic Coordinator (internal)", "Records the clinic's acknowledgement of a cancellation."),
     ];
 
-    /// <summary>The request-action roles: the dashboard and the requests they are routed, read-only.</summary>
-    private static SystemRole Approver(string code, string name, string description) =>
-        new(code, name, description, [DashboardView, MedicalRequestsView]);
+    /// <summary>The request-action roles: the dashboard and the requests they are routed, with what else the role needs.</summary>
+    private static SystemRole Approver(string code, string name, string description, params string[] more) =>
+        new(code, name, description, [DashboardView, MedicalRequestsView, .. more]);
 
     public static SystemRole? Find(string code) =>
         All.FirstOrDefault(r => string.Equals(r.Code, code.Trim(), StringComparison.OrdinalIgnoreCase));

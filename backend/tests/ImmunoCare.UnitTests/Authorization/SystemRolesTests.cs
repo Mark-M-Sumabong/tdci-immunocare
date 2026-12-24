@@ -66,6 +66,18 @@ public sealed partial class SystemRolesTests
     }
 
     [Fact]
+    public void WhoCreatesRequests_MayEscalate_AndEveryLevelsRecipient_MayResolve()
+    {
+        Assert.Equal(Holders(Permissions.MedicalRequestsCreate), Holders(Permissions.MedicalRequestsEscalate));
+        Assert.Equal(
+            new[] { SystemRoles.Administrator, SystemRoles.HrManager, SystemRoles.OperationsHead, SystemRoles.TeamLead }.Order(),
+            Holders(Permissions.MedicalRequestsResolveEscalation));
+
+        static IEnumerable<string> Holders(string permission) =>
+            SystemRoles.All.Where(r => r.Permissions.Contains(permission)).Select(r => r.Code).Order();
+    }
+
+    [Fact]
     public void EveryRole_CanOpenTheDashboard()
     {
         Assert.All(SystemRoles.All, role => Assert.Contains(Permissions.DashboardView, role.Permissions));

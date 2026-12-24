@@ -216,11 +216,14 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
                 """));
         }
 
-        // The new roles see the requests they are routed, and nothing else.
-        Assert.Equal("dashboard.view,medical-requests.view", await database.ScalarAsync<string>($"""
+        // The new roles see the requests they are routed, and an escalation's recipients may resolve it; nothing else.
+        Assert.Equal("dashboard.view,medical-requests.resolve-escalation,medical-requests.view", await PermissionsOfAsync("HR-MANAGER"));
+        Assert.Equal("dashboard.view,medical-requests.view", await PermissionsOfAsync("MANNING-MANAGER"));
+
+        Task<string?> PermissionsOfAsync(string role) => database.ScalarAsync<string>($"""
             SELECT string_agg(p."Permission", ',' ORDER BY p."Permission") FROM "RolePermissions" p JOIN "Roles" r ON r."Id" = p."RoleId"
-            WHERE r."ClientId" = {database.DemoClientId} AND r."Code" = 'HR-MANAGER'
-            """));
+            WHERE r."ClientId" = {database.DemoClientId} AND r."Code" = '{role}'
+            """);
 
         // A client's own change survives the next sync.
         Assert.Null(await TestDatabase.TryExecuteAsync(database.OwnerConnectionString, $"""
