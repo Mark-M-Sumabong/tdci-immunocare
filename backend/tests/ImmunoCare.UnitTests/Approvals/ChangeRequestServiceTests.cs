@@ -24,7 +24,7 @@ public sealed class ChangeRequestServiceTests
     private static string Key() => Guid.NewGuid().ToString("D");
 
     private static CreateChangeRequestInput Create(bool submit = true, string kind = "Cancellation", string payload = "{\"ok\":true}") =>
-        new(kind, Payload(payload), "deployment-changed", "Vessel schedule moved", submit, RequestVersion: null);
+        new(kind, Payload(payload), "deployment-changed", "Vessel schedule moved", submit, World.DefaultTarget.Version);
 
     // Create, submit and the approval running.
 
@@ -177,6 +177,36 @@ public sealed class ChangeRequestServiceTests
     // Policy resolution through the service.
 
     [Fact]
+    public async Task AChangeThatNeedsNoApproval_IsAppliedOnSubmitting_WithoutAPolicy_AnApprovalOrNotices()
+    {
+        var world = new World();
+        world.Policies.Clear();
+        world.Handler.NeedsApproval = false;
+
+        var result = await world.As(Requester).CreateAsync(RequestId, Create(), Key(), default);
+
+        Assert.Equal((ChangeRequestOutcome.Done, ChangeRequestStatus.Applied, null), (result.Outcome, result.Value!.Status, result.Value.ApprovalInstanceId));
+        var changeRequest = world.Session.ChangeRequests.Single();
+        Assert.Equal((Requester, Requester, "{\"before\":true}"), (changeRequest.SubmittedBy, changeRequest.FinishedBy, changeRequest.Before));
+        Assert.Equal(1, world.Handler.Applied);
+        Assert.Empty(world.Session.Instances);
+        Assert.Empty(world.Session.Notifications);
+        Assert.Empty(world.Journal.Rows);
+    }
+
+    [Fact]
+    public async Task SubmittingWithoutTheRequestsVersion_IsRefused()
+    {
+        var world = new World();
+
+        var result = await world.As(Requester).CreateAsync(RequestId, Create() with { RequestVersion = null }, Key(), default);
+
+        Assert.Equal(ChangeRequestOutcome.Invalid, result.Outcome);
+        Assert.Equal([ChangeRequestFields.RequestVersion], result.Errors!.Keys);
+        Assert.False(world.Session.Committed);
+    }
+
+    [Fact]
     public async Task WithoutAMatchingPolicy_SubmittingIsRefused()
     {
         var world = new World();
@@ -212,7 +242,7 @@ public sealed class ChangeRequestServiceTests
         Assert.Empty(world.Journal.Rows);
 
         var revised = await world.As(Requester).UpdateDraftAsync(draft.Id, new(draft.Version, Payload("{\"ok\":true,\"v\":2}"), "other", "Changed plans"), default);
-        var submitted = await world.As(Requester).SubmitAsync(draft.Id, new(draft.Version, null), Key(), default);
+        var submitted = await world.As(Requester).SubmitAsync(draft.Id, new(draft.Version, World.DefaultTarget.Version), Key(), default);
 
         Assert.Equal(ChangeRequestOutcome.Done, revised.Outcome);
         Assert.Equal(("other", "Changed plans"), (draft.ReasonCode, draft.ReasonText));
@@ -325,7 +355,7 @@ public sealed class ChangeRequestServiceTests
     {
         public const int CancellationPolicyId = 3;
 
-        public static readonly ChangeRequestTarget DefaultTarget = new(RequestId, 1, MedicalRequestStage.Scheduled, 77);
+        public static readonly ChangeRequestTarget DefaultTarget = new(RequestId, 1, MedicalRequestStage.Scheduled, 77, Requester);
 
         public World()
         {
@@ -391,25 +421,28 @@ public sealed class ChangeRequestServiceTests
 
         public ApprovalActionType ActionType => action;
 
-        public string Permission => kind == ChangeRequestKind.Cancellation ? Permissions.MedicalRequestsCancel : Permissions.MedicalRequestsRequestReschedule;
+        public ChangeRequestAccess AccessFor(ChangeRequestTarget target) =>
+            new(kind == ChangeRequestKind.Cancellation ? Permissions.MedicalRequestsCancel : Permissions.MedicalRequestsRequestReschedule);
 
         public int PayloadVersion => 1;
 
-        public bool AllowsClosedRequest => false;
+        public bool AllowsStage(MedicalRequestStage stage) => !MedicalRequest.IsClosed(stage);
 
         public string? Conflict { get; set; }
 
+        public bool NeedsApproval { get; set; } = true;
+
         public int Applied { get; private set; }
 
-        public CheckedPayload? Check(JsonElement? payload, ChangeRequestTarget target, bool forSubmit, FieldErrors errors)
+        public Task<CheckedPayload?> CheckAsync(ChangeRequestDraft draft, FieldErrors errors, CancellationToken cancellationToken)
         {
-            if (payload is not { ValueKind: JsonValueKind.Object } value)
+            if (draft.Payload is not { ValueKind: JsonValueKind.Object } value)
             {
                 errors.Add(ChangeRequestFields.Payload, "Send the change.");
-                return null;
+                return Task.FromResult<CheckedPayload?>(null);
             }
 
-            return new CheckedPayload(value.GetRawText(), new ApprovalFacts());
+            return Task.FromResult<CheckedPayload?>(new CheckedPayload(value.GetRawText(), new ApprovalFacts(), NeedsApproval));
         }
 
         public Task<ApplyResult> ApplyAsync(IChangeRequestSession session, ChangeRequest changeRequest, ChangeRequestTarget target, int by, DateTimeOffset at, CancellationToken cancellationToken)

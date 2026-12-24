@@ -604,6 +604,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/medical-requests/{id}/edit/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["EditPreviewInput"];
+                    "text/json": null | components["schemas"]["EditPreviewInput"];
+                    "application/*+json": null | components["schemas"]["EditPreviewInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["EditPreviewView"];
+                        "application/json": components["schemas"]["EditPreviewView"];
+                        "text/json": components["schemas"]["EditPreviewView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/change-requests/{changeRequestId}": {
         parameters: {
             query?: never;
@@ -7785,6 +7874,11 @@ export interface components {
             /** Format: uint32 */
             approvalVersion: null | number;
         };
+        ChangeRequestFieldView: {
+            field: string;
+            before: null | components["schemas"]["EditValueView"];
+            after: components["schemas"]["EditValueView"];
+        };
         ChangeRequestFileView: {
             /** Format: int32 */
             attachmentId: number;
@@ -7831,6 +7925,7 @@ export interface components {
             payloadVersion: number;
             payload: components["schemas"]["JsonElement"];
             before: null | components["schemas"]["JsonElement"];
+            changes: components["schemas"]["ChangeRequestFieldView"][];
             reasonCode: null | string;
             reasonText: null | string;
             /** Format: date-time */
@@ -8122,6 +8217,8 @@ export interface components {
             status: "Covered" | "PartiallyCovered" | "ExceedsLimit" | "NotCovered";
         };
         /** @enum {unknown} */
+        CoverageStatus: "Covered" | "PartiallyCovered" | "ExceedsLimit" | "NotCovered";
+        /** @enum {unknown} */
         CoverageType: "CompanyCovered" | "PartiallyCovered" | "SelfPay" | null;
         CoverageView: {
             type: components["schemas"]["CoverageType"];
@@ -8381,6 +8478,16 @@ export interface components {
             deploymentId: null | number;
             remarks: null | string;
         };
+        EditCoverageSide: {
+            coverageType: null | components["schemas"]["CoverageType"];
+            /** Format: int32 */
+            companySharePercent: null | number;
+            differsFromPolicy: boolean;
+        };
+        EditCoverageView: {
+            before: components["schemas"]["EditCoverageSide"];
+            after: components["schemas"]["EditCoverageSide"];
+        };
         EditDetailsInput: {
             /** Format: uint32 */
             version: null | number;
@@ -8401,10 +8508,60 @@ export interface components {
             version: number;
             changedFields: string[];
         };
+        EditEstimateView: {
+            total: components["schemas"]["MoneyView"];
+            before: components["schemas"]["EditSplitView"];
+            after: components["schemas"]["EditSplitView"];
+            incomplete: boolean;
+        };
+        EditFieldView: {
+            field: string;
+            rule: components["schemas"]["EditRule"];
+            lock: null | components["schemas"]["EditLock"];
+            before: components["schemas"]["EditValueView"];
+            after: null | components["schemas"]["EditValueView"];
+            problem: null | string;
+        };
+        /** @enum {unknown} */
+        EditLock: "Reschedule" | "NewRequest" | "Calculated" | "Documents" | "Status" | null;
         EditMessageInput: {
             body: null | string;
             /** Format: uint32 */
             version: null | number;
+        };
+        EditPreviewInput: {
+            payload: null | components["schemas"]["JsonElement"];
+        };
+        EditPreviewView: {
+            /** Format: int32 */
+            requestId: number;
+            status: components["schemas"]["MedicalRequestStage"];
+            /** Format: uint32 */
+            version: number;
+            fields: components["schemas"]["EditFieldView"][];
+            hasChanges: boolean;
+            needsApproval: boolean;
+            changePending: boolean;
+            targetCompletion: components["schemas"]["EditTargetView"];
+            coverage: components["schemas"]["EditCoverageView"];
+            estimate: null | components["schemas"]["EditEstimateView"];
+        };
+        /** @enum {unknown} */
+        EditRule: "Minor" | "Material" | "Locked";
+        EditSplitView: {
+            company: components["schemas"]["MoneyView"];
+            crew: components["schemas"]["MoneyView"];
+            companyPercent: string;
+            status: components["schemas"]["CoverageStatus"];
+        };
+        EditTargetView: {
+            /** Format: date */
+            date: string;
+            basis: string;
+        };
+        EditValueView: {
+            value: null | string;
+            label?: null | string;
         };
         ExaminationProgressSection: {
             procedures: {
@@ -8677,6 +8834,10 @@ export interface components {
                 };
                 resolve: null | string;
             }[];
+        };
+        MoneyView: {
+            amount: string;
+            currency: string;
         };
         MonthAvailabilityView: {
             month: string;

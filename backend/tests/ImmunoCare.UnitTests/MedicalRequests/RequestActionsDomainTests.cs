@@ -185,4 +185,67 @@ public sealed class RequestActionsDomainTests
         Assert.Throws<ArgumentException>(() => Pending().EditDetails(Edit(key: Guid.Empty), Today));
         Assert.Empty(Pending().EditDetails(Edit(target: Today.AddDays(10)), Today));
     }
+
+    // ---- Edit after submission (Part 2, decisions 5 and 6) ----
+
+    private static RequestEdit Applied(MedicalRequest r, MedicalRequestPriority? priority = null, CoverageType? coverage = null, int? share = null, bool overridden = false, int by = Approver) =>
+        new(by, At, priority ?? r.Priority, r.RequestingUnitId, r.DeploymentId, r.Remarks, coverage ?? r.CoverageType, coverage is null ? r.CompanySharePercent : share, overridden, Key);
+
+    [Fact]
+    public void ApplyEdit_ChangesTheValues_KeepsTheStatusAndTarget_AndRecordsTheFields()
+    {
+        var request = Approved();
+        var target = request.TargetCompletionDate;
+
+        var changed = request.ApplyEdit(Applied(request, MedicalRequestPriority.Critical, CoverageType.PartiallyCovered, 60, overridden: true));
+
+        Assert.Equal(["priority", "coverageType", "companySharePercent"], changed);
+        Assert.Equal((MedicalRequestStage.Approved, MedicalRequestPriority.Critical, target), (request.Stage, request.Priority, request.TargetCompletionDate));
+        Assert.Equal((CoverageType.PartiallyCovered, 60, true), (request.CoverageType, request.CompanySharePercent, request.CoverageOverriddenFromPolicy));
+        var row = Assert.Single(request.DetailEdits);
+        Assert.Equal(("priority,coverageType,companySharePercent", Approver, At, Key), (row.ChangedFields, row.EditedBy, row.EditedAt, row.IdempotencyKey));
+    }
+
+    [Fact]
+    public void ApplyEdit_WithTheSameValues_WritesNothing_AndNeverClearsMissingCoverage()
+    {
+        var request = Approved();
+        Assert.Empty(request.ApplyEdit(Applied(request)));
+        Assert.Empty(request.DetailEdits);
+
+        // A request without coverage (from before Step 2 needed it) can still change its other fields.
+        request.CoverageType = null;
+        request.CompanySharePercent = null;
+        Assert.Equal(["priority"], request.ApplyEdit(Applied(request, MedicalRequestPriority.Critical)));
+        Assert.Null(request.CoverageType);
+    }
+
+    [Theory]
+    [InlineData(CoverageType.PartiallyCovered, null)]
+    [InlineData(CoverageType.PartiallyCovered, 0)]
+    [InlineData(CoverageType.PartiallyCovered, 100)]
+    [InlineData(CoverageType.SelfPay, 50)]
+    public void ApplyEdit_RefusesACoverageThatDoesntHoldTogether(CoverageType coverage, int? share)
+    {
+        var request = Approved();
+        request.CoverageType = CoverageType.CompanyCovered;
+        Assert.Throws<ArgumentException>(() => request.ApplyEdit(Applied(request, coverage: coverage, share: share)));
+    }
+
+    [Theory]
+    [InlineData(MedicalRequestStage.Draft)]
+    [InlineData(MedicalRequestStage.InProgress)]
+    [InlineData(MedicalRequestStage.ForReview)]
+    [InlineData(MedicalRequestStage.Completed)]
+    [InlineData(MedicalRequestStage.Rejected)]
+    [InlineData(MedicalRequestStage.Cancelled)]
+    public void CanEdit_EndsAtTheCheckIn(MedicalRequestStage stage) => Assert.False(MedicalRequest.CanEdit(stage));
+
+    [Fact]
+    public void ApplyEdit_OnACancelledRequest_IsRefused()
+    {
+        var request = Pending();
+        request.Cancel(Cancellation());
+        Assert.Throws<InvalidOperationException>(() => request.ApplyEdit(Applied(request, MedicalRequestPriority.Critical)));
+    }
 }

@@ -21,9 +21,12 @@ namespace ImmunoCare.IntegrationTests;
 /// real kinds come with Parts B to E). Create, submit, approve through three levels, reject, acknowledge and withdraw;
 /// self-approval; a conflicting change; the queue; another client's ids; and the journal rows, without their text.
 /// </summary>
-public sealed class ChangeRequestEndpointTests(ApiFactory factory) : IClassFixture<ApiFactory>
+public sealed partial class ChangeRequestEndpointTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private const string Secret = "Crew has hypertension";
+
+    /// <summary>The world's request 100.</summary>
+    private const uint RequestVersion = 7;
 
     private sealed record Host(WebApplicationFactory<Program> App, ChangeRequestWorld World, TestClock Clock) : IAsyncDisposable
     {
@@ -41,6 +44,7 @@ public sealed class ChangeRequestEndpointTests(ApiFactory factory) : IClassFixtu
             services.AddSingleton(world);
             services.AddSingleton<TimeProvider>(clock);
             services.AddScoped<IChangeRequestKindHandler, TestCancellationHandler>();
+            services.AddScoped<IRequestEditStore, WorldEditStore>();
             services.AddScoped<IChangeRequestStore, WorldChangeRequestStore>();
             services.AddScoped<IChangeRequestReadStore, WorldChangeRequestReads>();
             services.AddScoped<IApprovalQueueStore, WorldApprovalQueue>();
@@ -79,6 +83,7 @@ public sealed class ChangeRequestEndpointTests(ApiFactory factory) : IClassFixtu
         reasonCode = "deployment-changed",
         reasonText = Secret,
         submit,
+        requestVersion = RequestVersion,
     };
 
     /// <summary>Submits the test cancellation as the requester: its change request id, approval id and version.</summary>
@@ -201,7 +206,7 @@ public sealed class ChangeRequestEndpointTests(ApiFactory factory) : IClassFixtu
 
         var updated = await Json(await Send(client, HttpMethod.Patch, $"/api/change-requests/{id}",
             new { version = draft.GetProperty("version").GetUInt32(), payload = new { effective = "2026-12-30" }, reasonCode = "other", reasonText = "Changed" }));
-        var submitted = await Json(await Send(client, HttpMethod.Post, $"/api/change-requests/{id}/submit", new { version = updated.GetProperty("version").GetUInt32() }));
+        var submitted = await Json(await Send(client, HttpMethod.Post, $"/api/change-requests/{id}/submit", new { version = updated.GetProperty("version").GetUInt32(), requestVersion = RequestVersion }));
         var withdrawn = await Json(await Send(client, HttpMethod.Post, $"/api/change-requests/{id}/withdraw", new { version = submitted.GetProperty("version").GetUInt32() }));
 
         Assert.Equal(("PendingApproval", "Withdrawn"), (submitted.GetProperty("status").GetString(), withdrawn.GetProperty("status").GetString()));

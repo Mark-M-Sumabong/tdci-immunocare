@@ -34,6 +34,7 @@ public sealed record AcknowledgeStepInput(uint? Version, string? Source, int? Co
 public sealed class ChangeRequestsController(
     IChangeRequestCommands commands,
     IChangeRequestQueries queries,
+    IEditPreviews previews,
     IAccessLog accessLog,
     ILogger<ChangeRequestsController> logger) : ChangeRequestAnswers(accessLog, logger)
 {
@@ -48,7 +49,8 @@ public sealed class ChangeRequestsController(
 
     /// <summary>
     /// Creates a change request, as a draft or submitted at once (<c>submit</c>). Needs the kind's permission and the
-    /// <c>Idempotency-Key</c> header; <c>requestVersion</c> is the request's version when submitting.
+    /// <c>Idempotency-Key</c> header; <c>requestVersion</c>, the request's version, is required when submitting.
+    /// An edit of minor fields only is applied at once and answers <c>Applied</c>.
     /// </summary>
     [HttpPost("medical-requests/{id:int}/change-requests")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -65,6 +67,20 @@ public sealed class ChangeRequestsController(
             await commands.CreateAsync(id, input ?? new CreateChangeRequestInput(null, null, null, null, false, null), idempotencyKey, cancellationToken),
             "change-request",
             cancellationToken);
+
+    /// <summary>
+    /// What an edit would do, without saving anything: each field's rule in the request's status, before and after, the
+    /// target completion, the coverage and (with <c>medical-requests.view-cost</c>) the estimate's split. An empty
+    /// payload describes the form. Refused as the edit itself would be.
+    /// </summary>
+    [HttpPost("medical-requests/{id:int}/edit/preview")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<EditPreviewView>> PreviewEdit(int id, EditPreviewInput? input, CancellationToken cancellationToken) =>
+        await AnswerAsync(await previews.PreviewAsync(id, input ?? new EditPreviewInput(null), cancellationToken), "edit preview", cancellationToken);
 
     /// <summary>A change request with its approval progress, files and what the viewer may do.</summary>
     [HttpGet("change-requests/{changeRequestId:int}")]
@@ -212,6 +228,8 @@ public abstract class ChangeRequestAnswers(IAccessLog accessLog, ILogger logger)
     {
         [ChangeRequestCodes.StaleVersion] = ("Changed meanwhile", "This was changed since you opened it. Reload it and try again."),
         [ChangeRequestCodes.RequestClosed] = ("Request closed", "This request is closed."),
+        [ChangeRequestCodes.WrongStatus] = ("Not allowed now", "This request's status no longer allows this change. Reload it to see its status."),
+        [ChangeRequestCodes.CannotApply] = ("Can't be applied", "The request has changed and this no longer fits it. Reject it, or ask the requester to withdraw it."),
         [ChangeRequestCodes.NotDraft] = ("Already submitted", "Only a draft can be changed or submitted."),
         [ChangeRequestCodes.NotPending] = ("Already decided", "This change request can no longer be withdrawn."),
         [ChangeRequestCodes.DraftExists] = ("Draft exists", "You already have a draft of this kind for this request."),

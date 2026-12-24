@@ -535,6 +535,79 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
         return changed;
     }
 
+    /// <summary>The statuses whose requests an edit can change (Part 2, decision 5): from submission until the check-in.</summary>
+    public static bool CanEdit(MedicalRequestStage stage) =>
+        stage is MedicalRequestStage.PendingApproval or MedicalRequestStage.Approved or MedicalRequestStage.Scheduled;
+
+    /// <summary>
+    /// Applies an Edit change request (medical-request-actions.md, Part 2, decisions 5 and 6): priority, requesting unit,
+    /// deployment, remarks and coverage. The status, the target date and the schedule stay. Returns the changed fields'
+    /// names, and then one <see cref="MedicalRequestDetailEdit"/> row is added; nothing is written when nothing changed.
+    /// The application has already checked who may, the approval, and the references.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The request can't be edited in its status.</exception>
+    /// <exception cref="ArgumentException">A value is missing, unknown or too long.</exception>
+    public IReadOnlyList<string> ApplyEdit(RequestEdit edit)
+    {
+        if (!CanEdit(Stage))
+        {
+            throw new InvalidOperationException($"Request {RequestNumber} is {Stage}; it can't be edited.");
+        }
+
+        if (edit.EditedBy <= 0 || edit.IdempotencyKey == Guid.Empty)
+        {
+            throw new ArgumentException("The edit needs who made it and an idempotency key.", nameof(edit));
+        }
+
+        var remarks = MedicalRequestText.Normalize(edit.Remarks);
+        if (!Enum.IsDefined(edit.Priority) || edit.RequestingUnitId <= 0 || edit.DeploymentId <= 0 || remarks?.Length > RemarksMaxLength)
+        {
+            throw new ArgumentException("A detail is missing, unknown or too long.", nameof(edit));
+        }
+
+        var changed = new List<string>(6);
+        if (Priority != edit.Priority) changed.Add(MedicalRequestDetailEdit.Priority);
+        if (RequestingUnitId != edit.RequestingUnitId) changed.Add(MedicalRequestDetailEdit.RequestingUnitId);
+        if (DeploymentId != edit.DeploymentId) changed.Add(MedicalRequestDetailEdit.DeploymentId);
+        if (Remarks != remarks) changed.Add(MedicalRequestDetailEdit.Remarks);
+        if (CoverageType != edit.CoverageType) changed.Add(MedicalRequestDetailEdit.CoverageType);
+        if (CompanySharePercent != edit.CompanySharePercent) changed.Add(MedicalRequestDetailEdit.CompanySharePercent);
+        if (changed.Count == 0)
+        {
+            return changed;
+        }
+
+        if (MedicalRequestDetailEdit.ChangesCoverage(changed))
+        {
+            var partial = edit.CoverageType == Medical.CoverageType.PartiallyCovered;
+            if (edit.CoverageType is not { } coverage || !Enum.IsDefined(coverage)
+                || partial != edit.CompanySharePercent is not null
+                || edit.CompanySharePercent is < MinCompanySharePercent or > MaxCompanySharePercent)
+            {
+                throw new ArgumentException("The coverage is missing or its company share is out of range.", nameof(edit));
+            }
+
+            CoverageType = coverage;
+            CompanySharePercent = edit.CompanySharePercent;
+            CoverageOverriddenFromPolicy = edit.CoverageOverriddenFromPolicy;
+        }
+
+        Priority = edit.Priority;
+        RequestingUnitId = edit.RequestingUnitId;
+        DeploymentId = edit.DeploymentId;
+        Remarks = remarks;
+        DetailEdits.Add(new MedicalRequestDetailEdit
+        {
+            ClientId = ClientId,
+            MedicalRequestId = Id,
+            ChangedFields = string.Join(',', changed),
+            EditedBy = edit.EditedBy,
+            EditedAt = edit.EditedAt,
+            IdempotencyKey = edit.IdempotencyKey,
+        });
+        return changed;
+    }
+
     /// <summary>Whether the clinic's schedule was confirmed with <see cref="ConfirmSchedule"/> (S10).</summary>
     public bool IsScheduleConfirmed => Stage == MedicalRequestStage.Scheduled && ScheduleConfirmedAt is not null;
 
@@ -1171,6 +1244,22 @@ public sealed record RequestDetailsEdit(
     int RequestingUnitId,
     int? DeploymentId,
     string? Remarks,
+    Guid IdempotencyKey);
+
+/// <summary>The values an Edit change request leaves the request with (Part 2, decision 5); unchanged ones are sent as they are.</summary>
+/// <param name="EditedBy">Who applied it: the editor, or the final approver of a material change.</param>
+/// <param name="CoverageOverriddenFromPolicy">Used only when the coverage changes.</param>
+/// <param name="IdempotencyKey">New for each application; the command's own key is on the change request.</param>
+public sealed record RequestEdit(
+    int EditedBy,
+    DateTimeOffset EditedAt,
+    MedicalRequestPriority Priority,
+    int RequestingUnitId,
+    int? DeploymentId,
+    string? Remarks,
+    CoverageType? CoverageType,
+    int? CompanySharePercent,
+    bool CoverageOverriddenFromPolicy,
     Guid IdempotencyKey);
 
 /// <summary>The Step 1 details of a draft, already validated against the client's data.</summary>

@@ -87,11 +87,14 @@ public enum CostEstimateReason
     Approved,
     ClinicChanged,
     Backfilled,
+
+    /// <summary>An edit changed the coverage: the same prices, split again (request actions, decision 6).</summary>
+    CoverageChanged,
 }
 
 /// <summary>
 /// A request's cost estimate at one moment (C2): taken at Submit, re-priced and frozen at Approve, and taken again when
-/// Reschedule moves it to another clinic. Append-only; <see cref="IsCurrent"/> marks the latest. It keeps the policy's
+/// Reschedule moves it to another clinic or an edit changes the coverage. Append-only; <see cref="IsCurrent"/> marks the latest. It keeps the policy's
 /// name, version and limit as they were, so a later policy change never alters it.
 /// </summary>
 public sealed class MedicalRequestCostEstimate : AuditableEntity, IClientOwned

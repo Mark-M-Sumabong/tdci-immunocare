@@ -17,7 +17,8 @@ import {
 import type { ApprovalStep, ChangeRequestStatus, ChangeRequestSummary, ImpactCheck } from './types.ts'
 
 // The API client reads the page's address when it loads; these tests run without a browser.
-vi.hoisted(() => vi.stubGlobal('window', { location: { origin: 'http://localhost' } }))
+// sessionStorage too: without it the sign-in store falls back to localStorage, which Node 24 (CI) doesn't have.
+vi.hoisted(() => vi.stubGlobal('window', { location: { origin: 'http://localhost' }, sessionStorage: {} }))
 
 const step = (changes: Partial<ApprovalStep> = {}): ApprovalStep => ({
   level: 1,

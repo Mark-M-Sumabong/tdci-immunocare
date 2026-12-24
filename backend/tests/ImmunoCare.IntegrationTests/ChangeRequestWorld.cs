@@ -68,6 +68,21 @@ public sealed class ChangeRequestWorld
 
     public List<(int RequestId, string Code, IReadOnlyDictionary<string, object?> Parameters)> Journal { get; } = [];
 
+    /// <summary>Request 100's editable values; its stage, version and creator are those in <see cref="Requests"/>.</summary>
+    public EditableRequest Editable { get; set; } = new(
+        RequestId, MedicalRequestStage.Scheduled, 0, MedicalRequestPriority.Standard, 4, 11, "Night shift only", CoverageType.CompanyCovered, null,
+        new NamedReference(458, "Dela Cruz, Juan"), MedicalRequestKind.MedicalService, new NamedReference(1, "PEME"), new NamedReference(3, "Seafarer PEME"),
+        new NamedReference(5, "HealthFirst"), new DateOnly(2027, 1, 12), new TimeOnly(9, 0), new DateOnly(2027, 1, 20), Start.AddDays(-4), Start.AddDays(-3), 5,
+        new CoverageDefault(CoverageType.CompanyCovered, null, CoveragePolicySource.Client));
+
+    public List<RequestEdit> AppliedEdits { get; } = [];
+
+    public void SetStage(MedicalRequestStage stage)
+    {
+        var index = Requests.FindIndex(r => r.Id == RequestId);
+        Requests[index] = Requests[index] with { Stage = stage };
+    }
+
     public ChangeRequestWorld()
     {
         foreach (var clientId in new[] { Client, OtherClient })
@@ -101,7 +116,7 @@ public sealed class ChangeRequestWorld
 
     public ChangeRequestTarget? Target(int requestId, int clientId) =>
         Requests.Where(r => r.Id == requestId && r.ClientId == clientId)
-            .Select(r => new ChangeRequestTarget(r.Id, r.ClientId, r.Stage, r.Version))
+            .Select(r => new ChangeRequestTarget(r.Id, r.ClientId, r.Stage, r.Version, r.CreatedBy))
             .Cast<ChangeRequestTarget?>()
             .SingleOrDefault();
 
@@ -116,26 +131,61 @@ public sealed class TestCancellationHandler : IChangeRequestKindHandler
 
     public ApprovalActionType ActionType => ApprovalActionType.Cancellation;
 
-    public string Permission => Permissions.MedicalRequestsCancel;
+    public ChangeRequestAccess AccessFor(ChangeRequestTarget target) => new(Permissions.MedicalRequestsCancel);
 
     public int PayloadVersion => 1;
 
-    public bool AllowsClosedRequest => false;
+    public bool AllowsStage(MedicalRequestStage stage) => !MedicalRequest.IsClosed(stage);
 
-    public CheckedPayload? Check(JsonElement? payload, ChangeRequestTarget target, bool forSubmit, FieldErrors errors)
+    public Task<CheckedPayload?> CheckAsync(ChangeRequestDraft draft, FieldErrors errors, CancellationToken cancellationToken)
     {
-        if (payload is not { ValueKind: JsonValueKind.Object } value)
+        if (draft.Payload is not { ValueKind: JsonValueKind.Object } value)
         {
             errors.Add(ChangeRequestFields.Payload, "Send the change.");
-            return null;
+            return Task.FromResult<CheckedPayload?>(null);
         }
 
-        return new CheckedPayload(value.GetRawText(), new ApprovalFacts());
+        return Task.FromResult<CheckedPayload?>(new CheckedPayload(value.GetRawText(), new ApprovalFacts()));
     }
 
     public Task<ApplyResult> ApplyAsync(
         IChangeRequestSession session, ChangeRequest changeRequest, ChangeRequestTarget target, int by, DateTimeOffset at, CancellationToken cancellationToken) =>
         Task.FromResult(ApplyResult.Applied("""{"stage":"Scheduled"}"""));
+}
+
+/// <summary>Units 4 (active) and 9 (inactive); vessels 11, 12 and 13 (13 joins before the appointment).</summary>
+internal sealed class WorldEditStore(ChangeRequestWorld world, ICurrentClient currentClient) : IRequestEditStore
+{
+    public Task<EditableRequest?> FindAsync(int requestId, CancellationToken cancellationToken) =>
+        Task.FromResult(world.Target(requestId, currentClient.ClientId!.Value) is { } target
+            ? world.Editable with { Id = requestId, Stage = target.Stage, Version = target.Version }
+            : null);
+
+    public Task<EditReferences> ReferencesAsync(int requestId, int? requestingUnitId, int? deploymentId, CancellationToken cancellationToken) =>
+        Task.FromResult(new EditReferences(
+            requestingUnitId switch { 4 => "Crewing", 6 => "Operations", 9 => "Closed unit", _ => null },
+            requestingUnitId is 4 or 6,
+            deploymentId switch { 11 => "MV Aurora", 12 => "MV Borealis", 13 => "MV Early", _ => null },
+            deploymentId == 13 ? new DateOnly(2027, 1, 5) : new DateOnly(2027, 2, 1),
+            deploymentId is 11 or 12 or 13));
+
+    public Task<MedicalRequestCostEstimate?> EstimateAsync(int requestId, CancellationToken cancellationToken) =>
+        Task.FromResult<MedicalRequestCostEstimate?>(new MedicalRequestCostEstimate
+        {
+            ClientId = 1, MedicalRequestId = requestId, Total = 1500m, CompanyTotal = 1500m, CoverageType = CoverageType.CompanyCovered,
+            Items = [new() { Position = 1, ItemCode = "LAB", ItemName = "Laboratory", Price = 1500m, CompanyAmount = 1500m }],
+        });
+
+    public Task ApplyAsync(int requestId, RequestEdit edit, CancellationToken cancellationToken)
+    {
+        world.AppliedEdits.Add(edit);
+        world.Editable = world.Editable with
+        {
+            Priority = edit.Priority, RequestingUnitId = edit.RequestingUnitId, DeploymentId = edit.DeploymentId, Remarks = edit.Remarks,
+            CoverageType = edit.CoverageType, CompanySharePercent = edit.CompanySharePercent,
+        };
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class WorldChangeRequestStore(ChangeRequestWorld world, ICurrentClient currentClient, ICurrentUser currentUser, ICurrentPermissions permissions) : IChangeRequestStore

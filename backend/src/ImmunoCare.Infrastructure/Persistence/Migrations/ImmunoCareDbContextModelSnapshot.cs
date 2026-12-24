@@ -501,9 +501,9 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
 
                     b.ToTable("ChangeRequests", t =>
                         {
-                            t.HasCheckConstraint("CK_ChangeRequests_Approval", "\"Kind\" = 'Escalation' OR \"Status\" = 'Draft' OR \"Status\" = 'Withdrawn' OR \"ApprovalInstanceId\" IS NOT NULL");
+                            t.HasCheckConstraint("CK_ChangeRequests_Approval", "\"Kind\" = 'Escalation' OR (\"Kind\" = 'Edit' AND \"Status\" = 'Applied') OR \"Status\" = 'Draft' OR \"Status\" = 'Withdrawn' OR \"ApprovalInstanceId\" IS NOT NULL");
 
-                            t.HasCheckConstraint("CK_ChangeRequests_Draft", "(\"Status\" = 'Draft') = (\"SubmittedAt\" IS NULL)");
+                            t.HasCheckConstraint("CK_ChangeRequests_Draft", "CASE \"Status\" WHEN 'Draft' THEN \"SubmittedAt\" IS NULL WHEN 'Withdrawn' THEN TRUE ELSE \"SubmittedAt\" IS NOT NULL END");
 
                             t.HasCheckConstraint("CK_ChangeRequests_Finished", "(\"FinishedAt\" IS NULL) = (\"FinishedBy\" IS NULL)");
 

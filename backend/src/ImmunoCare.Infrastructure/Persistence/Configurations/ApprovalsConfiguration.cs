@@ -155,10 +155,15 @@ internal sealed class ChangeRequestConfiguration : IEntityTypeConfiguration<Chan
             t.HasCheckConstraint("CK_ChangeRequests_PayloadVersion", "\"PayloadVersion\" > 0");
             t.HasCheckConstraint("CK_ChangeRequests_Submitted", "(\"SubmittedAt\" IS NULL) = (\"SubmittedBy\" IS NULL)");
             t.HasCheckConstraint("CK_ChangeRequests_Finished", "(\"FinishedAt\" IS NULL) = (\"FinishedBy\" IS NULL)");
-            t.HasCheckConstraint("CK_ChangeRequests_Draft", "(\"Status\" = 'Draft') = (\"SubmittedAt\" IS NULL)");
+            // A draft has never been submitted; anything else has, except a draft withdrawn before it was.
+            t.HasCheckConstraint(
+                "CK_ChangeRequests_Draft",
+                "CASE \"Status\" WHEN 'Draft' THEN \"SubmittedAt\" IS NULL WHEN 'Withdrawn' THEN TRUE ELSE \"SubmittedAt\" IS NOT NULL END");
+
+            // Only an edit of minor fields is applied without an approval (decision 5).
             t.HasCheckConstraint(
                 "CK_ChangeRequests_Approval",
-                "\"Kind\" = 'Escalation' OR \"Status\" = 'Draft' OR \"Status\" = 'Withdrawn' OR \"ApprovalInstanceId\" IS NOT NULL");
+                "\"Kind\" = 'Escalation' OR (\"Kind\" = 'Edit' AND \"Status\" = 'Applied') OR \"Status\" = 'Draft' OR \"Status\" = 'Withdrawn' OR \"ApprovalInstanceId\" IS NOT NULL");
         });
     }
 }

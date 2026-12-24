@@ -700,7 +700,7 @@ Pure code with unit tests. Nothing is stored or served yet; A2 adds the tables, 
   - approve, reject and acknowledge.
 
   A missing permission and every 403 are logged as `access.denied` with the route and the reason, and a closed request's refusal as F2. These go to the access log, outside the command's transaction.
-- **Live but inert:** no kind has a handler yet, so creating a change request answers 400 (`kind`) until Parts B to E register theirs.
+- **Live but inert (until B1):** no kind had a handler in A2, so creating a change request answers 400 (`kind`) until Parts B to E register theirs.
 - **X-7** (who can open a request) is applied in:
   - `RequestDetailStore.FindAsync`, so the detail page and its tabs are readable, each tab still behind its own permission;
   - the change request reads and commands.
@@ -734,3 +734,26 @@ Pure code with unit tests. Nothing is stored or served yet; A2 adds the tables, 
 - **Rail:** the Request Timeline with the change under the milestone that was in progress when it was submitted, and the Next Action card.
 - **Texts owed from A1 and A2:** the Audit Trail's Actions category and its six events (kind and level only), and the Process Tracking sub-event rows (indented, not numbered).
 - **Tests:** 18 new frontend tests, 151 in all; type check, lint and build pass. The new pages were checked in a browser with made-up data: a rejection, a withdraw conflict, the unsaved-changes warning including Back, and desktop and phone widths. **Developer database:** migrated with the user's approval on 2026-12-24 (`--migrate`, the API stopped): `RequestActionApprovals`. Checked the same day against the real API: every tab of four requests (pending, approved, completed, cancelled), the Edit and Cancel dialogs, the Audit Trail's new filter, Process Tracking, and the four action pages, with no errors or failed requests. Not covered: the Reschedule dialog (none of the requests opened offered it; its code is unchanged) and a real approval (no kind has a handler before Part B). The audit category reads "Change Requests", since the filter's first choice is already "All Actions".
+
+### Module B1: Edit, backend (2026-12-24)
+
+- **Rules** (`ImmunoCare.Application/Approvals/RequestEdits.cs`): `EditMatrix` is decision 5's table, one cell per field and status. `EditRules.Evaluate` compares the asked-for values with the request and returns what changes, the problems by field, and whether any change is material. The preview, the submission and the final approval all use it.
+- **One way in:** `POST .../change-requests` with kind `Edit`. The payload holds only the fields to change.
+  - No material change: applied on submitting, with no approval, no approval notices and no Actions journal rows. The change request is kept, as `Applied`, and isn't a Process Tracking row.
+  - A material change: the whole edit waits, its minor fields too, then is applied by the final approval.
+- **Preview:** `POST medical-requests/{id}/edit/preview`. It saves nothing and needs the same access as the edit. It returns every field with its rule, before and after values and problem, the Target Completion, the coverage and, with ViewCost only, the estimate split again.
+- **Who:** while Pending Approval, the creator with `medical-requests.create` (as Part 1). Once approved, `medical-requests.edit`. From In Progress on: 409 `wrong-status`; closed: 409 `request-closed`.
+- **Applying** (`RequestEditStore`): only the changed fields are touched, and the rules run again. An edit that no longer fits answers the approver 409 `cannot-apply`; they can reject it, or the requester can withdraw it.
+  - It writes the `MedicalRequestDetailEdits` row, from which the version (`edited`, or `coverage-changed`) and the `request.edited` journal row follow, and the `MedicalRequestEdited` outbox row, all in one transaction.
+  - A coverage change adds a `CoverageChanged` estimate: the same prices, split again. It is frozen only when the estimate before it was.
+  - The version's actor is whoever applied it: the final approver for a material edit. The change request names the requester.
+- **Changed in A2's engine:**
+  - `requestVersion` is now required when submitting any change request (400 when missing).
+  - A request the caller can't see answers 404 before the permission is checked.
+  - Handlers now decide access and status themselves, check asynchronously, and can say that no approval is needed.
+  - `ChangeRequestView.changes` gives approvers the before and after values with names.
+- **Migration `EditChangeRequests`:** replaces two check constraints on `ChangeRequests`; no data changes. The idempotent script was generated and reviewed.
+  - `CK_ChangeRequests_Approval` lets an applied Edit have no approval.
+  - `CK_ChangeRequests_Draft` lets a draft that was never submitted be withdrawn. A2's constraint required a submission date, so it would have refused that.
+- **Left for B2:** `allowedActions` doesn't offer `edit` after approval yet. It must change together with the page; until then the button would open Part 1's dialog, which refuses approved requests.
+- **Tests:** every matrix cell, the payload, the rules and the preview (unit); the minor and material paths, refusals, permissions, ViewCost, stale versions, replay and drafts (endpoint); the rows written, the frozen prices, refusals that write nothing, and the migration down and up (database). Counts: unit 1,768, integration 545, database 221, frontend 151.

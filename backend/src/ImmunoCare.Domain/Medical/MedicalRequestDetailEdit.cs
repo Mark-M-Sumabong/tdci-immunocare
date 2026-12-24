@@ -3,10 +3,10 @@ using ImmunoCare.Domain.Common;
 namespace ImmunoCare.Domain.Medical;
 
 /// <summary>
-/// One edit of a request's details while it waits for approval (table <c>MedicalRequestDetailEdits</c>,
-/// medical-request-actions.md, E5): which fields changed, who and when, and the idempotency key. The values before
-/// and after are in the change history. Written by <see cref="MedicalRequest.EditDetails"/> in the same save;
-/// append-only. An edit that changes nothing writes no row.
+/// One applied edit of a request's details (table <c>MedicalRequestDetailEdits</c>, medical-request-actions.md, E5 and
+/// Part 2, decision 5): which fields changed, who and when, and an idempotency key. The values before and after are in
+/// the change history. Written by <see cref="MedicalRequest.EditDetails"/> and <see cref="MedicalRequest.ApplyEdit"/>
+/// in the same save; append-only. An edit that changes nothing writes no row.
 /// </summary>
 public sealed class MedicalRequestDetailEdit : AuditableEntity, IClientOwned
 {
@@ -18,6 +18,11 @@ public sealed class MedicalRequestDetailEdit : AuditableEntity, IClientOwned
     public const string RequestingUnitId = "requestingUnitId";
     public const string DeploymentId = "deploymentId";
     public const string Remarks = "remarks";
+    public const string CoverageType = "coverageType";
+    public const string CompanySharePercent = "companySharePercent";
+
+    /// <summary>Whether the changed fields include the coverage: the version is then <c>coverage-changed</c>.</summary>
+    public static bool ChangesCoverage(IEnumerable<string> fields) => fields.Any(f => f is CoverageType or CompanySharePercent);
 
     public int ClientId { get; set; }
 

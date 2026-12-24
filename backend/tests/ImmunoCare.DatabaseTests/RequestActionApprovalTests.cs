@@ -8,6 +8,7 @@ using ImmunoCare.Application.Authentication;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Domain.Approvals;
+using ImmunoCare.Domain.Medical;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ImmunoCare.DatabaseTests;
@@ -19,7 +20,7 @@ namespace ImmunoCare.DatabaseTests;
 /// the database's own rules; who may open a request (X-7); and the request approval staying off the engine (decision 2).
 /// </summary>
 [Collection(DatabaseCollection.Name)]
-public sealed class RequestActionApprovalTests(TestDatabase database) : IAsyncLifetime
+public sealed partial class RequestActionApprovalTests(TestDatabase database) : IAsyncLifetime
 {
     private const string UniqueViolation = "23505";
     private const string Secret = "Quillfeather";
@@ -171,7 +172,7 @@ public sealed class RequestActionApprovalTests(TestDatabase database) : IAsyncLi
         await using var scope = Demo(database.DemoUserId, Permissions.MedicalRequestsCancel);
         var result = await Commands(scope).CreateAsync(
             requestId,
-            new CreateChangeRequestInput("Cancellation", JsonDocument.Parse("""{"effective":"2026-12-29"}""").RootElement, "deployment-changed", Secret, true, null),
+            new CreateChangeRequestInput("Cancellation", JsonDocument.Parse("""{"effective":"2026-12-29"}""").RootElement, "deployment-changed", Secret, true, await VersionAsync(requestId)),
             key ?? Guid.NewGuid().ToString(),
             CancellationToken.None);
         Assert.True(result.Outcome == ChangeRequestOutcome.Done, $"{result.Outcome} {result.Code}");
@@ -315,11 +316,13 @@ public sealed class RequestActionApprovalTests(TestDatabase database) : IAsyncLi
     {
         var id = await ApprovedRequestAsync(3);
 
+        var version = await VersionAsync(id);
+
         async Task<ChangeRequestResult<ChangeRequestChange>> Submit(string key)
         {
             await using var scope = TestDatabase.Request(services, database.DemoClientId, database.DemoUserId);
             return await Commands(scope).CreateAsync(
-                id, new CreateChangeRequestInput("Cancellation", JsonDocument.Parse("{}").RootElement, "other", null, true, null), key, CancellationToken.None);
+                id, new CreateChangeRequestInput("Cancellation", JsonDocument.Parse("{}").RootElement, "other", null, true, version), key, CancellationToken.None);
         }
 
         granted.Set([Permissions.MedicalRequestsView, Permissions.MedicalRequestsCancel]);
@@ -461,14 +464,14 @@ public sealed class RequestActionApprovalTests(TestDatabase database) : IAsyncLi
 
         public ApprovalActionType ActionType => ApprovalActionType.Cancellation;
 
-        public string Permission => Permissions.MedicalRequestsCancel;
+        public ChangeRequestAccess AccessFor(ChangeRequestTarget target) => new(Permissions.MedicalRequestsCancel);
 
         public int PayloadVersion => 1;
 
-        public bool AllowsClosedRequest => false;
+        public bool AllowsStage(MedicalRequestStage stage) => !MedicalRequest.IsClosed(stage);
 
-        public CheckedPayload? Check(JsonElement? payload, ChangeRequestTarget target, bool forSubmit, FieldErrors errors) =>
-            payload is { ValueKind: JsonValueKind.Object } value ? new CheckedPayload(value.GetRawText(), new ApprovalFacts()) : null;
+        public Task<CheckedPayload?> CheckAsync(ChangeRequestDraft draft, FieldErrors errors, CancellationToken cancellationToken) =>
+            Task.FromResult(draft.Payload is { ValueKind: JsonValueKind.Object } value ? new CheckedPayload(value.GetRawText(), new ApprovalFacts()) : null);
 
         public Task<ApplyResult> ApplyAsync(
             IChangeRequestSession session, ChangeRequest changeRequest, ChangeRequestTarget target, int by, DateTimeOffset at, CancellationToken cancellationToken) =>

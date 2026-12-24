@@ -202,6 +202,9 @@ public static class DependencyInjection
         services.AddScoped<IChangeRequestCommands, ChangeRequestService>();
         services.AddScoped<IChangeRequestQueries, ChangeRequestQueryService>();
         services.AddScoped<IApprovalQueueQueries, ApprovalQueueService>();
+        services.AddScoped<IRequestEditStore, RequestEditStore>();
+        services.AddScoped<IChangeRequestKindHandler, EditChangeHandler>();
+        services.AddScoped<IEditPreviews, EditPreviewService>();
 
         // The My Requests list (medical-request-list.md). The access log is written by the API (L8).
         services.AddScoped<IRequestListStore, RequestListStore>();

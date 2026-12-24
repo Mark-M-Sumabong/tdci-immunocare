@@ -130,7 +130,7 @@ public static class RequestVersionChanges
     public const string ScheduleConfirmed = "schedule-confirmed";
     public const string Rescheduled = "rescheduled";
 
-    /// <summary>Reserved: no command changes coverage after submission today (section 1.2).</summary>
+    /// <summary>An edit that changes the coverage, alone or with other fields (request actions, decision 6).</summary>
     public const string CoverageChanged = "coverage-changed";
 }
 

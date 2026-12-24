@@ -85,7 +85,7 @@ internal sealed class ChangeRequestSession(ImmunoCareDbContext db, IDbContextTra
 
         var visible = await ChangeRequestVisibility.VisibleAsync(db, userId, canApprove, cancellationToken);
         return await visible.Where(r => r.Id == requestId)
-            .Select(r => new ChangeRequestTarget(r.Id, r.ClientId, r.Stage, r.Version))
+            .Select(r => new ChangeRequestTarget(r.Id, r.ClientId, r.Stage, r.Version, r.CreatedBy))
             .SingleOrDefaultAsync(cancellationToken);
     }
 
@@ -202,7 +202,7 @@ internal sealed class ChangeRequestReadStore(ImmunoCareDbContext db, ICurrentPer
     {
         var visible = await ChangeRequestVisibility.VisibleAsync(db, userId, permissions.Has(Permissions.MedicalRequestsApprove), cancellationToken);
         return await visible.Where(r => r.Id == requestId)
-            .Select(r => new ChangeRequestTarget(r.Id, r.ClientId, r.Stage, r.Version))
+            .Select(r => new ChangeRequestTarget(r.Id, r.ClientId, r.Stage, r.Version, r.CreatedBy))
             .SingleOrDefaultAsync(cancellationToken);
     }
 

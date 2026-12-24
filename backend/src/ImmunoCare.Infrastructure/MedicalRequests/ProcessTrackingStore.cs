@@ -62,10 +62,12 @@ internal sealed class ProcessTrackingStore(ImmunoCareDbContext db) : IProcessTra
             return null;
         }
 
-        // Request actions X-8: the submitted change requests, with who submitted them. Drafts are their author's only.
+        // Request actions X-8: the submitted change requests, with who submitted them. Drafts are their author's only, and
+        // an edit applied at once (no approval) was never a step in the process: it's in the versions and the audit trail.
         var changeRequests = await (
                 from c in db.ChangeRequests.AsNoTracking()
                 where c.MedicalRequestId == requestId && c.Status != ChangeRequestStatus.Draft && c.SubmittedAt != null
+                      && (c.ApprovalInstanceId != null || c.Kind == ChangeRequestKind.Escalation)
                 select new Application.Approvals.ChangeRequestFact(
                     c.Id,
                     c.Kind,

@@ -23,7 +23,8 @@ internal static class RequestVersionSync
         WHERE s."MedicalRequestId" = @RequestId
           AND (s."ToStatus" = 'PendingApproval' OR (s."FromStatus" = 'Approved' AND s."ToStatus" = 'Scheduled'))
         UNION ALL
-        SELECT 'edit:' || e."Id", e."EditedAt", e."Id", 1, e."EditedBy", 'edited', e."ChangedFields"
+        SELECT 'edit:' || e."Id", e."EditedAt", e."Id", 1, e."EditedBy",
+               CASE WHEN e."ChangedFields" ~ '(^|,)(coverageType|companySharePercent)(,|$)' THEN 'coverage-changed' ELSE 'edited' END, e."ChangedFields"
         FROM "MedicalRequestDetailEdits" e WHERE e."MedicalRequestId" = @RequestId
         UNION ALL
         SELECT 'schedule:' || c."Id", c."ChangedAt", c."Id", 2, c."ChangedBy", 'rescheduled',

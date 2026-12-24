@@ -122,8 +122,8 @@ public sealed record CostEstimateLine(
     PriceListItemKind Kind,
     bool IsConditional,
     decimal Price,
-    int PriceListItemId,
-    int PriceListVersion);
+    int? PriceListItemId,
+    int? PriceListVersion);
 
 /// <param name="UnpricedCount">Inclusions with no price at the clinic: the estimate is incomplete.</param>
 public sealed record CostEstimateLines(IReadOnlyList<CostEstimateLine> Lines, int UnpricedCount)
@@ -229,7 +229,8 @@ public sealed record CostEstimateInput(
 
 /// <summary>
 /// When estimate snapshots are taken (C2). Submit takes the first; Approve re-prices and freezes; a clinic change after
-/// approval takes a new frozen one with the approved coverage; nothing else changes a frozen estimate.
+/// approval takes a new frozen one with the approved coverage; an approved coverage change splits the frozen prices again;
+/// nothing else changes a frozen estimate.
 /// </summary>
 public static class CostEstimateSnapshots
 {
@@ -264,6 +265,40 @@ public static class CostEstimateSnapshots
             Policy = new CostPolicyTerms(current.CoveragePolicyId, current.PolicyName, current.PolicyVersion, current.LimitPerRequest),
         };
         return Take(CostEstimateReason.ClinicChanged, approved, current, frozenAt: current.FrozenAt is null ? null : input.At);
+    }
+
+    /// <summary>
+    /// An edit changed the coverage (request actions, decision 6): the same priced items, policy and limit, split again.
+    /// A frozen estimate stays frozen; one still waiting for approval is priced again then, as always. Null without an estimate.
+    /// </summary>
+    public static MedicalRequestCostEstimate? OnCoverageChanged(
+        MedicalRequestCostEstimate? current, CoverageType coverageType, int? companySharePercent, bool overriddenFromPolicy, DateTimeOffset at, int by)
+    {
+        if (current is null)
+        {
+            return null;
+        }
+
+        var input = new CostEstimateInput(
+            current.ClientId,
+            current.MedicalRequestId,
+            current.ClinicId,
+            current.ClinicName,
+            current.PackageId,
+            coverageType,
+            companySharePercent,
+            overriddenFromPolicy,
+            new CostPolicyTerms(current.CoveragePolicyId, current.PolicyName, current.PolicyVersion, current.LimitPerRequest),
+            new CostEstimateLines(
+                [.. current.Items.OrderBy(i => i.Position).Select(i =>
+                    new CostEstimateLine(i.ItemCode, i.ItemName, i.Kind, i.IsConditional, i.Price, i.PriceListItemId, i.PriceListVersion))],
+                current.UnpricedCount),
+            current.PricedOn,
+            at,
+            by);
+        var estimate = Take(CostEstimateReason.CoverageChanged, input, current, frozenAt: current.FrozenAt is null ? null : at);
+        estimate.Currency = current.Currency;
+        return estimate;
     }
 
     /// <summary>

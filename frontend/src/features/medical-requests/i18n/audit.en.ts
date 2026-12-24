@@ -79,6 +79,8 @@ export const auditTabEn = {
     requestingUnitId: 'requesting unit',
     deploymentId: 'deployment',
     remarks: 'remarks',
+    coverageType: 'coverage',
+    companySharePercent: 'company share',
     clinic: 'clinic',
     appointment: 'appointment',
   },
@@ -87,6 +89,7 @@ export const auditTabEn = {
     Approved: 'at approval',
     ClinicChanged: 'after a clinic change',
     Backfilled: 'from earlier history',
+    CoverageChanged: 'after a coverage change',
   },
   events: {
     unknown: { label: 'Other activity', detail: 'Details of this activity aren’t shown here.' },

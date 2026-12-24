@@ -25,6 +25,22 @@ internal static class CostEstimates
     public static Task WriteOnRescheduleAsync(ImmunoCareDbContext db, MedicalRequest request, DateTimeOffset at, int by, CancellationToken cancellationToken) =>
         WriteAsync(db, request, at, by, CostEstimateSnapshots.OnClinicChanged, cancellationToken);
 
+    /// <summary>
+    /// Adds the snapshot of a coverage change (request actions, decision 6); the caller's save writes it with the edit.
+    /// Nothing without an estimate.
+    /// </summary>
+    public static async Task AddOnCoverageChangedAsync(ImmunoCareDbContext db, MedicalRequest request, DateTimeOffset at, int by, CancellationToken cancellationToken)
+    {
+        var current = await db.MedicalRequestCostEstimates
+            .Include(e => e.Items)
+            .SingleOrDefaultAsync(e => e.ClientId == request.ClientId && e.MedicalRequestId == request.Id && e.IsCurrent, cancellationToken);
+        if (request.CoverageType is { } coverage
+            && CostEstimateSnapshots.OnCoverageChanged(current, coverage, request.CompanySharePercent, request.CoverageOverriddenFromPolicy, at, by) is { } estimate)
+        {
+            db.MedicalRequestCostEstimates.Add(estimate);
+        }
+    }
+
     private static async Task WriteAsync(
         ImmunoCareDbContext db,
         MedicalRequest request,

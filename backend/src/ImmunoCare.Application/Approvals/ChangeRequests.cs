@@ -89,6 +89,12 @@ public static class ChangeRequestCodes
     public const string NotApprover = "not-approver";
     public const string OwnChangeRequest = "own-change-request";
     public const string WrongStepKind = "wrong-step-kind";
+
+    /// <summary>The request is open, but past the statuses this kind of change allows.</summary>
+    public const string WrongStatus = "wrong-status";
+
+    /// <summary>At the final approval: the request has moved on, and the change no longer fits it.</summary>
+    public const string CannotApply = "cannot-apply";
 }
 
 public static class ChangeRequestFields
@@ -106,7 +112,8 @@ public static class ChangeRequestFields
 
 /// <summary>What the commands need about the request, read for update and only when the user may open it.</summary>
 /// <param name="Version">The request's concurrency token.</param>
-public sealed record ChangeRequestTarget(int RequestId, int ClientId, MedicalRequestStage Stage, uint Version)
+/// <param name="CreatedBy">Who created the request.</param>
+public sealed record ChangeRequestTarget(int RequestId, int ClientId, MedicalRequestStage Stage, uint Version, int? CreatedBy)
 {
     public bool Closed => Stage is MedicalRequestStage.Completed or MedicalRequestStage.Rejected or MedicalRequestStage.Cancelled;
 
@@ -116,7 +123,28 @@ public sealed record ChangeRequestTarget(int RequestId, int ClientId, MedicalReq
 }
 
 /// <summary>A payload checked by its kind's handler: the stored form, and what the policy's condition is evaluated against.</summary>
-public sealed record CheckedPayload(string Payload, ApprovalFacts Facts);
+/// <param name="NeedsApproval">False for a change applied as soon as it is submitted (an edit of minor fields).</param>
+public sealed record CheckedPayload(string Payload, ApprovalFacts Facts, bool NeedsApproval = true);
+
+/// <summary>What a kind's handler checks: the payload and reason as sent, trimmed.</summary>
+/// <param name="ForSubmit">A draft needs only a well-formed payload; submitting needs a complete, valid one.</param>
+public sealed record ChangeRequestDraft(JsonElement? Payload, string? ReasonCode, string? ReasonText, ChangeRequestTarget Target, bool ForSubmit);
+
+/// <summary>What someone needs to create and submit a change request on a request.</summary>
+/// <param name="CreatorOnly">Also only the person who created the request.</param>
+public sealed record ChangeRequestAccess(string Permission, bool CreatorOnly = false)
+{
+    /// <summary>The refusal for this user, or null when they may.</summary>
+    public ChangeRequestResult<T>? Refusal<T>(ChangeRequestTarget target, int userId, ICurrentPermissions permissions)
+        where T : class =>
+        !permissions.Has(Permission) ? ChangeRequestResult<T>.RefusedFor(Permission)
+        : CreatorOnly && target.CreatedBy != userId ? ChangeRequestResult<T>.Forbidden(ChangeRequestCodes.NotYours)
+        : null;
+}
+
+/// <summary>One field a change request changes, with names for ids.</summary>
+/// <param name="Before">Null when it isn't known (a rejected or withdrawn change).</param>
+public sealed record ChangeRequestFieldView(string Field, EditValueView? Before, EditValueView After);
 
 /// <summary>What applying produced: a conflict code that refuses the final approval, or the values replaced (JSON).</summary>
 public sealed record ApplyResult(string? ConflictCode, string? Before)
@@ -136,22 +164,26 @@ public interface IChangeRequestKindHandler
 
     ApprovalActionType ActionType { get; }
 
-    /// <summary>The permission needed to create and submit one.</summary>
-    string Permission { get; }
+    /// <summary>Who may create and submit one on this request.</summary>
+    ChangeRequestAccess AccessFor(ChangeRequestTarget target);
 
     int PayloadVersion { get; }
 
-    /// <summary>Whether a request in a closed status can take one (Reopen only).</summary>
-    bool AllowsClosedRequest { get; }
+    /// <summary>The request statuses that can take one; a closed status only for Reopen.</summary>
+    bool AllowsStage(MedicalRequestStage stage);
 
     /// <summary>
-    /// Checks the payload against the request. A draft (<paramref name="forSubmit"/> false) needs only a well-formed
-    /// payload; submitting needs a complete, valid one. Adds field errors and returns null when it isn't.
+    /// Checks the payload and reason against the request, inside the session's transaction. Adds field errors and
+    /// returns null when they aren't valid.
     /// </summary>
-    CheckedPayload? Check(JsonElement? payload, ChangeRequestTarget target, bool forSubmit, FieldErrors errors);
+    Task<CheckedPayload?> CheckAsync(ChangeRequestDraft draft, FieldErrors errors, CancellationToken cancellationToken);
 
-    /// <summary>Applies the change at the final approval, inside the session's transaction; nothing is saved on a conflict.</summary>
+    /// <summary>Applies the change at the final approval (or on submitting, when it needs none), inside the session's transaction; nothing is saved on a conflict.</summary>
     Task<ApplyResult> ApplyAsync(IChangeRequestSession session, ChangeRequest changeRequest, ChangeRequestTarget target, int by, DateTimeOffset at, CancellationToken cancellationToken);
+
+    /// <summary>The fields it changes, for the change request's page; none for a kind whose payload speaks for itself.</summary>
+    Task<IReadOnlyList<ChangeRequestFieldView>> DescribeAsync(ChangeRequest changeRequest, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<ChangeRequestFieldView>>([]);
 }
 
 /// <summary>The change request commands' database work (Infrastructure, Module A2): one unit of work for the session's client.</summary>
@@ -248,11 +280,6 @@ public sealed class ChangeRequestService(
             return ChangeRequestResult<ChangeRequestChange>.Invalid(errors);
         }
 
-        if (!permissions.Has(handler!.Permission))
-        {
-            return ChangeRequestResult<ChangeRequestChange>.RefusedFor(handler.Permission);
-        }
-
         await using var session = await store.BeginAsync(cancellationToken);
         if (await session.ChangeRequestByKeyAsync(key, cancellationToken) is { } earlier)
         {
@@ -267,12 +294,13 @@ public sealed class ChangeRequestService(
             return ChangeRequestResult<ChangeRequestChange>.NotFound;
         }
 
-        if (target.Closed && !handler.AllowsClosedRequest)
+        if (Refusal(handler!, target, userId) is { } refusal)
         {
-            return ChangeRequestResult<ChangeRequestChange>.Conflict(ChangeRequestCodes.RequestClosed, requestId);
+            return refusal;
         }
 
-        var payload = handler.Check(input.Payload, target, input.Submit, errors);
+        var payload = await handler!.CheckAsync(
+            new ChangeRequestDraft(input.Payload, Trimmed(input.ReasonCode), Trimmed(input.ReasonText), target, input.Submit), errors, cancellationToken);
         if (payload is null || !errors.IsEmpty)
         {
             return ChangeRequestResult<ChangeRequestChange>.Invalid(errors);
@@ -327,7 +355,8 @@ public sealed class ChangeRequestService(
             return ChangeRequestResult<ChangeRequestChange>.Conflict(ChangeRequestCodes.StaleVersion);
         }
 
-        var payload = handler!.Check(input.Payload, target!, forSubmit: false, errors);
+        var payload = await handler!.CheckAsync(
+            new ChangeRequestDraft(input.Payload, Trimmed(input.ReasonCode), Trimmed(input.ReasonText), target!, ForSubmit: false), errors, cancellationToken);
         if (payload is null || !errors.IsEmpty)
         {
             return ChangeRequestResult<ChangeRequestChange>.Invalid(errors);
@@ -366,11 +395,6 @@ public sealed class ChangeRequestService(
             return refusal;
         }
 
-        if (!permissions.Has(handler!.Permission))
-        {
-            return ChangeRequestResult<ChangeRequestChange>.RefusedFor(handler.Permission);
-        }
-
         if (changeRequest!.Status != ChangeRequestStatus.Draft)
         {
             return ChangeRequestResult<ChangeRequestChange>.Conflict(ChangeRequestCodes.NotDraft);
@@ -381,18 +405,20 @@ public sealed class ChangeRequestService(
             return ChangeRequestResult<ChangeRequestChange>.Conflict(ChangeRequestCodes.StaleVersion);
         }
 
-        if (target!.Closed && !handler.AllowsClosedRequest)
+        if (Refusal(handler!, target!, userId) is { } notAllowed)
         {
-            return ChangeRequestResult<ChangeRequestChange>.Conflict(ChangeRequestCodes.RequestClosed, target.RequestId);
+            return notAllowed;
         }
 
-        var payload = handler.Check(Parse(changeRequest.Payload), target, forSubmit: true, errors);
+        var payload = await handler!.CheckAsync(
+            new ChangeRequestDraft(Parse(changeRequest.Payload), changeRequest.ReasonCode, changeRequest.ReasonText, target!, ForSubmit: true), errors, cancellationToken);
         if (payload is null || !errors.IsEmpty)
         {
             return ChangeRequestResult<ChangeRequestChange>.Invalid(errors);
         }
 
-        return await SubmitCoreAsync(session, handler, changeRequest, target, payload, userId, key, input.RequestVersion, cancellationToken);
+        changeRequest.Revise(payload.Payload, changeRequest.ReasonCode, changeRequest.ReasonText);
+        return await SubmitCoreAsync(session, handler, changeRequest, target!, payload, userId, key, input.RequestVersion, cancellationToken);
     }
 
     public async Task<ChangeRequestResult<ChangeRequestChange>> WithdrawAsync(int changeRequestId, WithdrawChangeRequestInput input, CancellationToken cancellationToken)
@@ -536,7 +562,8 @@ public sealed class ChangeRequestService(
             return ChangeRequestResult<ChangeRequestChange>.Conflict(ChangeRequestCodes.StaleVersion);
         }
 
-        if (target.Closed && !handler.AllowsClosedRequest)
+        // A request past the kind's statuses can still have the change rejected; only applying it is refused.
+        if (target.Closed && !handler.AllowsStage(target.Stage))
         {
             return ChangeRequestResult<ChangeRequestChange>.Conflict(ChangeRequestCodes.RequestClosed, target.RequestId);
         }
@@ -603,7 +630,14 @@ public sealed class ChangeRequestService(
         uint? requestVersion,
         CancellationToken cancellationToken)
     {
-        if (requestVersion is not null && requestVersion != target.Version)
+        if (requestVersion is null)
+        {
+            var errors = new FieldErrors();
+            errors.Add(ChangeRequestFields.RequestVersion, MedicalRequestDraftValidator.VersionRequired);
+            return ChangeRequestResult<ChangeRequestChange>.Invalid(errors);
+        }
+
+        if (requestVersion != target.Version)
         {
             return ChangeRequestResult<ChangeRequestChange>.Conflict(ChangeRequestCodes.StaleVersion);
         }
@@ -611,6 +645,22 @@ public sealed class ChangeRequestService(
         if (ChangeRequestConflicts.Check(changeRequest.Kind, await session.UnfinishedAsync(target.RequestId, changeRequest.Id, cancellationToken)) is { } conflict)
         {
             return ChangeRequestResult<ChangeRequestChange>.Conflict(conflict);
+        }
+
+        var now = clock.GetUtcNow();
+        if (!payload.NeedsApproval)
+        {
+            // No approval, no notices: the change's own journal row and version record it, as for Part 1's edit.
+            var applied = await handler.ApplyAsync(session, changeRequest, target, userId, now, cancellationToken);
+            if (applied.ConflictCode is { } refused)
+            {
+                return ChangeRequestResult<ChangeRequestChange>.Conflict(refused, target.RequestId);
+            }
+
+            changeRequest.Submit(userId, now, submitKey);
+            changeRequest.Apply(userId, now, applied.Before);
+            await session.CommitAsync(cancellationToken);
+            return ChangeRequestResult<ChangeRequestChange>.Ok(Change(changeRequest, null));
         }
 
         var facts = payload.Facts with { RequestApproved = payload.Facts.RequestApproved || target.Approved };
@@ -625,7 +675,6 @@ public sealed class ChangeRequestService(
             return ChangeRequestResult<ChangeRequestChange>.Conflict(cannot);
         }
 
-        var now = clock.GetUtcNow();
         var instance = ApprovalInstance.Start(target.ClientId, target.RequestId, changeRequest.Id, policy.Id, [.. policy.Steps.Select(s => s.ToSpec())], now);
         session.Add(instance);
         await session.SaveAsync(cancellationToken);
@@ -637,6 +686,13 @@ public sealed class ChangeRequestService(
         await session.CommitAsync(cancellationToken);
         return ChangeRequestResult<ChangeRequestChange>.Ok(Change(changeRequest, instance));
     }
+
+    /// <summary>Who may, then the request's status: <c>request-closed</c>, or <c>wrong-status</c> when it is still open.</summary>
+    private ChangeRequestResult<ChangeRequestChange>? Refusal(IChangeRequestKindHandler handler, ChangeRequestTarget target, int userId) =>
+        handler.AccessFor(target).Refusal<ChangeRequestChange>(target, userId, permissions)
+        ?? (handler.AllowsStage(target.Stage)
+            ? null
+            : ChangeRequestResult<ChangeRequestChange>.Conflict(target.Closed ? ChangeRequestCodes.RequestClosed : ChangeRequestCodes.WrongStatus, target.RequestId));
 
     /// <summary>The change request when its requester is this user and they may still open the request.</summary>
     private async Task<(ChangeRequestResult<ChangeRequestChange>? Refusal, ChangeRequest? ChangeRequest, ChangeRequestTarget? Target, IChangeRequestKindHandler? Handler)> OwnAsync(

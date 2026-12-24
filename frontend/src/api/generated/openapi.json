@@ -908,6 +908,167 @@
         }
       }
     },
+    "/api/medical-requests/{id}/edit/preview": {
+      "post": {
+        "tags": [
+          "ChangeRequests"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EditPreviewInput"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EditPreviewInput"
+                  }
+                ]
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EditPreviewInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditPreviewView"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditPreviewView"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditPreviewView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/change-requests/{changeRequestId}": {
       "get": {
         "tags": [
@@ -13122,6 +13283,32 @@
           }
         }
       },
+      "ChangeRequestFieldView": {
+        "required": [
+          "field",
+          "before",
+          "after"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "before": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EditValueView"
+              }
+            ]
+          },
+          "after": {
+            "$ref": "#/components/schemas/EditValueView"
+          }
+        }
+      },
       "ChangeRequestFileView": {
         "required": [
           "attachmentId",
@@ -13265,6 +13452,7 @@
           "payloadVersion",
           "payload",
           "before",
+          "changes",
           "reasonCode",
           "reasonText",
           "createdAt",
@@ -13310,6 +13498,12 @@
                 "$ref": "#/components/schemas/JsonElement"
               }
             ]
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChangeRequestFieldView"
+            }
           },
           "reasonCode": {
             "type": [
@@ -14494,6 +14688,14 @@
           }
         }
       },
+      "CoverageStatus": {
+        "enum": [
+          "Covered",
+          "PartiallyCovered",
+          "ExceedsLimit",
+          "NotCovered"
+        ]
+      },
       "CoverageType": {
         "enum": [
           "CompanyCovered",
@@ -15508,6 +15710,51 @@
           }
         }
       },
+      "EditCoverageSide": {
+        "required": [
+          "coverageType",
+          "companySharePercent",
+          "differsFromPolicy"
+        ],
+        "type": "object",
+        "properties": {
+          "coverageType": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CoverageType"
+              }
+            ]
+          },
+          "companySharePercent": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "differsFromPolicy": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EditCoverageView": {
+        "required": [
+          "before",
+          "after"
+        ],
+        "type": "object",
+        "properties": {
+          "before": {
+            "$ref": "#/components/schemas/EditCoverageSide"
+          },
+          "after": {
+            "$ref": "#/components/schemas/EditCoverageSide"
+          }
+        }
+      },
       "EditDetailsInput": {
         "required": [
           "version",
@@ -15589,6 +15836,87 @@
           }
         }
       },
+      "EditEstimateView": {
+        "required": [
+          "total",
+          "before",
+          "after",
+          "incomplete"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "$ref": "#/components/schemas/MoneyView"
+          },
+          "before": {
+            "$ref": "#/components/schemas/EditSplitView"
+          },
+          "after": {
+            "$ref": "#/components/schemas/EditSplitView"
+          },
+          "incomplete": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EditFieldView": {
+        "required": [
+          "field",
+          "rule",
+          "lock",
+          "before",
+          "after",
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/EditRule"
+          },
+          "lock": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EditLock"
+              }
+            ]
+          },
+          "before": {
+            "$ref": "#/components/schemas/EditValueView"
+          },
+          "after": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EditValueView"
+              }
+            ]
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "EditLock": {
+        "enum": [
+          "Reschedule",
+          "NewRequest",
+          "Calculated",
+          "Documents",
+          "Status",
+          null
+        ]
+      },
       "EditMessageInput": {
         "required": [
           "body",
@@ -15608,6 +15936,149 @@
               "integer"
             ],
             "format": "uint32"
+          }
+        }
+      },
+      "EditPreviewInput": {
+        "required": [
+          "payload"
+        ],
+        "type": "object",
+        "properties": {
+          "payload": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          }
+        }
+      },
+      "EditPreviewView": {
+        "required": [
+          "requestId",
+          "status",
+          "version",
+          "fields",
+          "hasChanges",
+          "needsApproval",
+          "changePending",
+          "targetCompletion",
+          "coverage",
+          "estimate"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MedicalRequestStage"
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EditFieldView"
+            }
+          },
+          "hasChanges": {
+            "type": "boolean"
+          },
+          "needsApproval": {
+            "type": "boolean"
+          },
+          "changePending": {
+            "type": "boolean"
+          },
+          "targetCompletion": {
+            "$ref": "#/components/schemas/EditTargetView"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/EditCoverageView"
+          },
+          "estimate": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EditEstimateView"
+              }
+            ]
+          }
+        }
+      },
+      "EditRule": {
+        "enum": [
+          "Minor",
+          "Material",
+          "Locked"
+        ]
+      },
+      "EditSplitView": {
+        "required": [
+          "company",
+          "crew",
+          "companyPercent",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "company": {
+            "$ref": "#/components/schemas/MoneyView"
+          },
+          "crew": {
+            "$ref": "#/components/schemas/MoneyView"
+          },
+          "companyPercent": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CoverageStatus"
+          }
+        }
+      },
+      "EditTargetView": {
+        "required": [
+          "date",
+          "basis"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "basis": {
+            "type": "string"
+          }
+        }
+      },
+      "EditValueView": {
+        "required": [
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -16760,6 +17231,21 @@
                 }
               }
             }
+          }
+        }
+      },
+      "MoneyView": {
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
           }
         }
       },

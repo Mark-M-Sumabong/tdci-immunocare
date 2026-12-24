@@ -48,6 +48,7 @@ public sealed record ApprovalProgressView(int InstanceId, uint Version, [propert
 public sealed record ChangeRequestFileView(int AttachmentId, string FileName, string ContentType, long SizeBytes, DateTimeOffset UploadedAt);
 
 /// <summary>A change request in full: what it asks, why, what it replaced, and where its approval stands.</summary>
+/// <param name="Changes">The fields it changes, before and after, with names (Edit).</param>
 /// <param name="AllowedActions">
 /// What the viewer may do: <c>update</c> and <c>submit</c> (their draft), <c>withdraw</c>, and <c>approve</c>,
 /// <c>reject</c> or <c>acknowledge</c> (their step).
@@ -60,6 +61,7 @@ public sealed record ChangeRequestView(
     int PayloadVersion,
     JsonElement Payload,
     JsonElement? Before,
+    IReadOnlyList<ChangeRequestFieldView> Changes,
     string? ReasonCode,
     string? ReasonText,
     DateTimeOffset CreatedAt,
@@ -130,6 +132,7 @@ public interface IChangeRequestQueries
 }
 
 public sealed class ChangeRequestQueryService(
+    IEnumerable<IChangeRequestKindHandler> handlers,
     IChangeRequestReadStore store,
     IWorkingCalendars calendars,
     ICurrentClient currentClient,
@@ -249,6 +252,7 @@ public sealed class ChangeRequestQueryService(
             changeRequest.PayloadVersion,
             Parse(changeRequest.Payload)!.Value,
             Parse(changeRequest.Before),
+            handlers.FirstOrDefault(h => h.Kind == changeRequest.Kind) is { } handler ? await handler.DescribeAsync(changeRequest, cancellationToken) : [],
             changeRequest.ReasonCode,
             changeRequest.ReasonText,
             changeRequest.CreatedAt,
