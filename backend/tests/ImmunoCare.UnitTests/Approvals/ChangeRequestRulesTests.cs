@@ -192,7 +192,7 @@ public sealed class ChangeRequestRulesTests
 
             var instance = ApprovalInstance.Start(1, 100, id, 1, [new ApprovalStepSpec(1, ApproverKind.Role, role, null, ApprovalStepMode.AnyOne, ApprovalStepKind.Approve, 8)], at);
             instance.Id = id;
-            return new ApprovalQueueFact(instance, changeRequest, $"REQ-{id}", "Juan Dela Cruz", "Ana Reyes");
+            return new ApprovalQueueFact(instance, changeRequest, new ApprovalQueueSubject($"REQ-{id}", 7, "Juan Dela Cruz", "Ana Reyes", "Crew unavailable"));
         }
 
         var facts = new[]
@@ -204,12 +204,13 @@ public sealed class ChangeRequestRulesTests
             Fact(5, "HR-MANAGER", submitter: 10, Now, Withdrawn),
         };
 
-        var items = ApprovalQueue.Pending(new Approver(20, new HashSet<string> { "HR-MANAGER" }), facts, calendar, Now.AddHours(9));
+        var items = ApprovalQueue.Pending(new Approver(20, new HashSet<string> { "HR-MANAGER" }), facts, [], calendar, Now.AddHours(9));
 
         Assert.Equal([2, 1], items.Select(i => i.ChangeRequestId));
         Assert.True(items[0].Overdue); // due Monday 17:00, read at 18:00
         Assert.False(items[1].Overdue);
         Assert.Equal(("REQ-2", "crew-unavailable"), (items[0].RequestNumber, items[0].ReasonCode));
+        Assert.Equal((ApprovalAsk.Approve, "Crew unavailable"), (items[0].Ask, items[0].ReasonName));
     }
 
     // Process Tracking sub-events (X-8).

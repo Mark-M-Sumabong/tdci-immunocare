@@ -329,11 +329,52 @@ internal sealed class ApprovalQueueStore(ImmunoCareDbContext db, Application.Med
                     Instance = i,
                     ChangeRequest = c,
                     Number = r.SubmissionNumber ?? r.RequestNumber,
+                    r.CrewMemberId,
                     Crew = r.CrewMember.GivenName + " " + r.CrewMember.FamilyName,
                     SubmittedByName = db.Users.Where(u => u.Id == c.SubmittedBy).Select(u => u.DisplayName).FirstOrDefault(),
                 })
             .ToListAsync(cancellationToken);
-        return [.. rows.Select(r => new ApprovalQueueFact(r.Instance, r.ChangeRequest, r.Number, r.Crew, r.SubmittedByName))];
+        var reasons = await ReasonNamesAsync(rows.Count > 0, cancellationToken);
+        return [.. rows.Select(r => new ApprovalQueueFact(
+            r.Instance, r.ChangeRequest, new ApprovalQueueSubject(r.Number, r.CrewMemberId, r.Crew, r.SubmittedByName, ReasonName(reasons, r.ChangeRequest))))];
+    }
+
+    public async Task<IReadOnlyList<EscalationQueueFact>> EscalationsAsync(Approver approver, CancellationToken cancellationToken)
+    {
+        // Any level that named this person; ApprovalQueue.Pending keeps the escalations they have now.
+        var codes = approver.RoleCodes.ToArray();
+        var userId = approver.UserId;
+        var rows = await (
+                from c in db.ChangeRequests.AsNoTracking()
+                where c.Kind == ChangeRequestKind.Escalation
+                      && (c.Status == ChangeRequestStatus.Open || c.Status == ChangeRequestStatus.InReview)
+                      && db.EscalationEvents.Any(e => e.ChangeRequestId == c.Id
+                          && (e.RecipientUserId == userId || (e.RecipientRoleCode != null && codes.Contains(e.RecipientRoleCode))))
+                join r in db.MedicalRequests.AsNoTracking() on c.MedicalRequestId equals r.Id
+                select new
+                {
+                    ChangeRequest = c,
+                    Number = r.SubmissionNumber ?? r.RequestNumber,
+                    r.CrewMemberId,
+                    Crew = r.CrewMember.GivenName + " " + r.CrewMember.FamilyName,
+                    SubmittedByName = db.Users.Where(u => u.Id == c.SubmittedBy).Select(u => u.DisplayName).FirstOrDefault(),
+                })
+            .ToListAsync(cancellationToken);
+        if (rows.Count == 0)
+        {
+            return [];
+        }
+
+        var ids = rows.Select(r => r.ChangeRequest.Id).ToList();
+        var assigned = (await db.EscalationEvents.AsNoTracking()
+                .Where(e => ids.Contains(e.ChangeRequestId) && (e.Kind == EscalationEventKind.Opened || e.Kind == EscalationEventKind.EscalatedFurther))
+                .ToListAsync(cancellationToken))
+            .ToLookup(e => e.ChangeRequestId);
+        var reasons = await ReasonNamesAsync(true, cancellationToken);
+        return [.. rows.Select(r => new EscalationQueueFact(
+            r.ChangeRequest,
+            EscalationAssignment.Current(assigned[r.ChangeRequest.Id])!,
+            new ApprovalQueueSubject(r.Number, r.CrewMemberId, r.Crew, r.SubmittedByName, ReasonName(reasons, r.ChangeRequest))))];
     }
 
     public async Task<IReadOnlyList<ApprovalDecidedItem>> DecidedByAsync(int userId, int limit, CancellationToken cancellationToken) =>
@@ -343,7 +384,8 @@ internal sealed class ApprovalQueueStore(ImmunoCareDbContext db, Application.Med
                join c in db.ChangeRequests on i.ChangeRequestId equals c.Id
                join r in db.MedicalRequests on i.MedicalRequestId equals r.Id
                orderby d.DecidedAt descending, d.Id descending
-               select new ApprovalDecidedItem(i.Id, d.Level, d.Decision, c.Id, c.Kind, r.Id, r.SubmissionNumber ?? r.RequestNumber, d.DecidedAt))
+               select new ApprovalDecidedItem(i.Id, d.Level, d.Decision, c.Id, c.Kind, r.Id, r.SubmissionNumber ?? r.RequestNumber, r.CrewMemberId,
+                   r.CrewMember.GivenName + " " + r.CrewMember.FamilyName, d.DecidedAt))
             .Take(limit)
             .ToListAsync(cancellationToken);
 
@@ -351,4 +393,37 @@ internal sealed class ApprovalQueueStore(ImmunoCareDbContext db, Application.Med
         ChangeRequestVisibility.RoleCodesAsync(db, userId, cancellationToken);
 
     public Task<Application.MedicalRequests.WorkingCalendar> CalendarAsync(CancellationToken cancellationToken) => calendars.GetAsync(cancellationToken);
+
+    /// <summary>Every reason's name by kind and code, deactivated ones too. A few short lists, read only when there is something to name.</summary>
+    private async Task<IReadOnlyDictionary<(ChangeRequestKind, string), string>> ReasonNamesAsync(bool needed, CancellationToken cancellationToken)
+    {
+        var names = new Dictionary<(ChangeRequestKind, string), string>();
+        if (!needed)
+        {
+            return names;
+        }
+
+        foreach (var r in await db.ChangeReasons.AsNoTracking().Select(r => new { r.Set, r.Code, r.Name }).ToListAsync(cancellationToken))
+        {
+            if (Enum.TryParse<ChangeRequestKind>(r.Set.ToString(), out var kind))
+            {
+                names[(kind, r.Code)] = r.Name;
+            }
+        }
+
+        foreach (var r in await db.RescheduleReasons.AsNoTracking().Select(r => new { r.Code, r.Name }).ToListAsync(cancellationToken))
+        {
+            names[(ChangeRequestKind.Reschedule, r.Code)] = r.Name;
+        }
+
+        foreach (var r in await db.CancelReasons.AsNoTracking().Select(r => new { r.Code, r.Name }).ToListAsync(cancellationToken))
+        {
+            names[(ChangeRequestKind.Cancellation, r.Code)] = r.Name;
+        }
+
+        return names;
+    }
+
+    private static string? ReasonName(IReadOnlyDictionary<(ChangeRequestKind, string), string> names, ChangeRequest change) =>
+        change.ReasonCode is { } code ? names.GetValueOrDefault((change.Kind, code), code) : null;
 }

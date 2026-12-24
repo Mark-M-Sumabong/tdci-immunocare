@@ -81,6 +81,47 @@ public sealed partial class ChangeRequestEndpointTests
         Assert.True((await Escalate(Escalator(host))).IsSuccessStatusCode);
     }
 
+    /// <summary>X-12: what the queue holds for a user, as "Kind Ask Level overdue".</summary>
+    private static async Task<string[]> Waiting(HttpClient client) =>
+        [.. (await Json(await client.GetAsync("/api/approvals/mine"))).GetProperty("pending").EnumerateArray().Select(i =>
+            $"{i.GetProperty("kind").GetString()} {i.GetProperty("ask").GetString()} {i.GetProperty("level").GetInt32()}{(i.GetProperty("overdue").GetBoolean() ? " overdue" : "")}")];
+
+    [Fact]
+    public async Task TheQueue_HoldsAnEscalation_ForWhoHasItNow_UntilItIsResolved()
+    {
+        await using var host = Start();
+        var id = await EscalatedAsync(host);
+
+        Assert.Equal(["Escalation Acknowledge 1"], await Waiting(Resolver(host, TeamLead)));
+        Assert.Empty(await Waiting(Resolver(host, HrManager)));
+        Assert.Empty(await Waiting(Resolver(host, Requester)));
+        Assert.Empty(await Waiting(As(host, TeamLead))); // without the permission they couldn't act on it
+
+        await Json(await Act(host, TeamLead, id, "acknowledge"));
+        host.Clock.Now = ChangeRequestWorld.Start.AddHours(9);
+        Assert.Equal(["Escalation Resolve 1 overdue"], await Waiting(Resolver(host, TeamLead)));
+
+        await Json(await Act(host, TeamLead, id, "escalate-further", Secret));
+        Assert.Empty(await Waiting(Resolver(host, TeamLead)));
+        var raw = (await Json(await Resolver(host, HrManager).GetAsync("/api/approvals/mine"))).GetRawText();
+        Assert.DoesNotContain(Secret, raw, StringComparison.Ordinal);
+        Assert.Equal(["Escalation Acknowledge 2"], await Waiting(Resolver(host, HrManager)));
+
+        await Json(await Act(host, HrManager, id, "resolve", "Done"));
+        Assert.Empty(await Waiting(Resolver(host, HrManager)));
+    }
+
+    [Fact]
+    public async Task TheQueue_PutsTheEarliestDueFirst_StepsAndEscalationsTogether()
+    {
+        await using var host = Start();
+        await EscalatedAsync(host, level: 2);
+        host.Clock.Now = ChangeRequestWorld.Start.AddMinutes(30);
+        await SubmitAsync(host);
+
+        Assert.Equal(["Escalation Acknowledge 2", "Cancellation Approve 1"], await Waiting(Resolver(host, HrManager)));
+    }
+
     [Fact]
     public async Task EscalatingFurther_GivesItToTheNextLevel_WithANewDeadline()
     {

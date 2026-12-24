@@ -28,6 +28,23 @@ public sealed partial class RequestActionApprovalTests
         Assert.True((await InboxAsync(approverId)).Items[0] is { Kind: NotificationKind.ApprovalRequested, AwaitsYou: true });
     }
 
+    /// <summary>The escalation in the queue of whoever has it, by its reason's name (X-12); nobody else sees it there.</summary>
+    private async Task AssertEscalatedToAsync(int escalation, ApprovalAsk ask, int recipientId, params int[] others)
+    {
+        foreach (var userId in others.Prepend(recipientId))
+        {
+            await using var scope = Demo(userId, Permissions.MedicalRequestsResolveEscalation);
+            var queue = (await scope.ServiceProvider.GetRequiredService<IApprovalQueueQueries>().MineAsync(null, CancellationToken.None))!;
+            var item = queue.Pending.SingleOrDefault(i => i.ChangeRequestId == escalation);
+            Assert.Equal(userId == recipientId ? ask : null, item?.Ask);
+            if (item is not null)
+            {
+                Assert.Equal((null, ChangeRequestKind.Escalation), (item.InstanceId, item.Kind));
+                Assert.NotEqual(item.ReasonCode, item.ReasonName);
+            }
+        }
+    }
+
     [DatabaseFact]
     public async Task OneRequest_IsEdited_Rescheduled_Escalated_Cancelled_AndReopened()
     {
@@ -65,9 +82,12 @@ public sealed partial class RequestActionApprovalTests
 
         // Escalate: raised at Level 2, acknowledged, moved up to Level 3 and resolved there.
         var escalation = await EscalatedRequestAsync(id, level: 2);
+        await AssertEscalatedToAsync(escalation, ApprovalAsk.Acknowledge, hrManagerId, operationsHeadId, database.DemoUserId);
         Assert.Equal(ChangeRequestStatus.InReview, (await ActAsync(hrManagerId, escalation, (c, v, k) => c.AcknowledgeAsync(escalation, v, k, default))).Value!.Status);
+        await AssertEscalatedToAsync(escalation, ApprovalAsk.Resolve, hrManagerId, operationsHeadId);
         Assert.Equal(ChangeRequestStatus.Open, (await ActAsync(hrManagerId, escalation, (c, v, k) => c.EscalateFurtherAsync(escalation, v, Secret, k, default))).Value!.Status);
         Assert.Equal(1, (await InboxAsync(database.DemoUserId)).Items.Count(i => i.RequestId == id && i.Kind == NotificationKind.EscalationUpdated));
+        await AssertEscalatedToAsync(escalation, ApprovalAsk.Acknowledge, operationsHeadId, hrManagerId);
         Assert.Equal(ChangeRequestStatus.Resolved, (await ActAsync(operationsHeadId, escalation, (c, v, k) => c.ResolveAsync(escalation, v, Secret, k, default))).Value!.Status);
 
         // The bell shows an escalation's latest update once, and reading it leaves none of the older ones behind.

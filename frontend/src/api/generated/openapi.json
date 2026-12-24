@@ -13689,6 +13689,13 @@
           }
         }
       },
+      "ApprovalAsk": {
+        "enum": [
+          "Approve",
+          "Acknowledge",
+          "Resolve"
+        ]
+      },
       "ApprovalDecidedItem": {
         "required": [
           "instanceId",
@@ -13698,6 +13705,7 @@
           "kind",
           "requestId",
           "requestNumber",
+          "crewName",
           "decidedAt"
         ],
         "type": "object",
@@ -13725,6 +13733,9 @@
             "format": "int32"
           },
           "requestNumber": {
+            "type": "string"
+          },
+          "crewName": {
             "type": "string"
           },
           "decidedAt": {
@@ -13787,13 +13798,14 @@
           "instanceId",
           "instanceVersion",
           "level",
-          "stepKind",
+          "ask",
           "changeRequestId",
           "kind",
           "requestId",
           "requestNumber",
           "crewName",
           "reasonCode",
+          "reasonName",
           "submittedBy",
           "submittedByName",
           "submittedAt",
@@ -13803,19 +13815,25 @@
         "type": "object",
         "properties": {
           "instanceId": {
-            "type": "integer",
+            "type": [
+              "null",
+              "integer"
+            ],
             "format": "int32"
           },
           "instanceVersion": {
-            "type": "integer",
+            "type": [
+              "null",
+              "integer"
+            ],
             "format": "uint32"
           },
           "level": {
             "type": "integer",
             "format": "int32"
           },
-          "stepKind": {
-            "$ref": "#/components/schemas/ApprovalStepKind"
+          "ask": {
+            "$ref": "#/components/schemas/ApprovalAsk"
           },
           "changeRequestId": {
             "type": "integer",
@@ -13835,6 +13853,12 @@
             "type": "string"
           },
           "reasonCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reasonName": {
             "type": [
               "null",
               "string"

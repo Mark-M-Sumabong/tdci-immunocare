@@ -8390,6 +8390,8 @@ export interface components {
             startTime: string;
             timeZoneId: string;
         };
+        /** @enum {unknown} */
+        ApprovalAsk: "Approve" | "Acknowledge" | "Resolve";
         ApprovalDecidedItem: {
             /** Format: int32 */
             instanceId: number;
@@ -8402,6 +8404,7 @@ export interface components {
             /** Format: int32 */
             requestId: number;
             requestNumber: string;
+            crewName: string;
             /** Format: date-time */
             decidedAt: string;
         };
@@ -8421,12 +8424,12 @@ export interface components {
         };
         ApprovalQueueItem: {
             /** Format: int32 */
-            instanceId: number;
+            instanceId: null | number;
             /** Format: uint32 */
-            instanceVersion: number;
+            instanceVersion: null | number;
             /** Format: int32 */
             level: number;
-            stepKind: components["schemas"]["ApprovalStepKind"];
+            ask: components["schemas"]["ApprovalAsk"];
             /** Format: int32 */
             changeRequestId: number;
             kind: components["schemas"]["ChangeRequestKind"];
@@ -8435,6 +8438,7 @@ export interface components {
             requestNumber: string;
             crewName: string;
             reasonCode: null | string;
+            reasonName: null | string;
             /** Format: int32 */
             submittedBy: null | number;
             submittedByName: null | string;

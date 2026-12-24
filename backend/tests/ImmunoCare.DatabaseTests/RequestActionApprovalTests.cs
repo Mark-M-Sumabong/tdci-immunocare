@@ -267,6 +267,8 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
             var mine = await scope.ServiceProvider.GetRequiredService<IApprovalQueueQueries>().MineAsync(null, CancellationToken.None);
             var item = Assert.Single(mine!.Pending, i => i.InstanceId == instanceId);
             Assert.Equal((1, ChangeRequestKind.Cancellation, "deployment-changed"), (item.Level, item.Kind, item.ReasonCode));
+            Assert.Equal(await database.ScalarAsync<string>($"""SELECT "Name" FROM "CancelReasons" WHERE "ClientId" = {database.DemoClientId} AND "Code" = 'deployment-changed'"""), item.ReasonName);
+            Assert.Equal(await database.ScalarAsync<int>($"""SELECT "CrewMemberId" FROM "MedicalRequests" WHERE "Id" = {id}"""), item.CrewId);
         }
 
         Assert.Equal(ChangeRequestOutcome.Done,

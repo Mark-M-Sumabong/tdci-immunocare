@@ -256,12 +256,30 @@ public sealed class ApprovalsController(
     IAccessLog accessLog,
     ILogger<ApprovalsController> logger) : ChangeRequestAnswers(accessLog, logger)
 {
-    /// <summary>The steps waiting for the user (<c>pending</c>, the default), most urgent first, or their last 50 decisions (<c>decided</c>).</summary>
+    /// <summary>The approval steps and escalations waiting for the user (<c>pending</c>, the default), the earliest due first, or their last 50 decisions (<c>decided</c>).</summary>
     [HttpGet("mine")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<ApprovalQueuePage>> Mine([FromQuery] string? status, CancellationToken cancellationToken) =>
-        await queue.MineAsync(status, cancellationToken) is { } page ? Ok(page) : NotFoundProblem();
+    public async Task<ActionResult<ApprovalQueuePage>> Mine([FromQuery] string? status, CancellationToken cancellationToken)
+    {
+        if (await queue.MineAsync(status, cancellationToken) is not { } page)
+        {
+            return NotFoundProblem();
+        }
+
+        // Fail closed, as the request lists (X-13): nothing is returned without a record of whose names were shown.
+        var crew = page.Pending.Select(i => i.CrewId).Concat(page.Decided.Select(i => i.CrewId)).Distinct().Order().ToList();
+        var name = status == ApprovalQueueService.Decided ? ApprovalQueueService.Decided : ApprovalQueueService.Pending;
+        var count = page.Pending.Count + page.Decided.Count;
+        await accessLog.RecordAsync(
+            new AccessEntry(
+                AccessEvents.RequestsListed,
+                SubjectType: crew.Count > 0 ? SubjectTypes.CrewMember : null,
+                SubjectIds: crew.Count > 0 ? crew : null,
+                Detail: string.Create(CultureInfo.InvariantCulture, $"changes, {name}: {count} {(count == 1 ? "item" : "items")}")),
+            cancellationToken);
+        return Ok(page);
+    }
 
     /// <summary>Approves the active step. <c>version</c> is the approval's; needs the <c>Idempotency-Key</c> header.</summary>
     [HttpPost("{instanceId:int}/steps/{level:int}/approve")]

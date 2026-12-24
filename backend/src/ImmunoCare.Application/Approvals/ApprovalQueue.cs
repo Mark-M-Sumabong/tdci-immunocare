@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using ImmunoCare.Application.Abstractions;
+using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Domain.Approvals;
 
@@ -7,23 +8,46 @@ namespace ImmunoCare.Application.Approvals;
 
 // The approvals queue (decision 4) and the Process Tracking sub-event rows (X-8). Pure where they can be.
 
-/// <summary>One pending approval with what the queue shows about it, read across the client's requests.</summary>
-public sealed record ApprovalQueueFact(ApprovalInstance Instance, ChangeRequest ChangeRequest, string RequestNumber, string CrewName, string? SubmittedByName);
+/// <summary>What the queue shows about a change request besides the change itself.</summary>
+/// <param name="CrewId">For the access log.</param>
+/// <param name="ReasonName">The reason's name, even if it was deactivated since; its code when it is gone.</param>
+public sealed record ApprovalQueueSubject(string RequestNumber, int CrewId, string CrewName, string? SubmittedByName, string? ReasonName);
+
+/// <summary>One pending approval, read across the client's requests.</summary>
+public sealed record ApprovalQueueFact(ApprovalInstance Instance, ChangeRequest ChangeRequest, ApprovalQueueSubject Subject);
+
+/// <summary>One open escalation and who has it now (X-12).</summary>
+public sealed record EscalationQueueFact(ChangeRequest ChangeRequest, EscalationAssignment Assignment, ApprovalQueueSubject Subject);
+
+/// <summary>What is asked of the user: an approval step's kind, or the next answer to an escalation.</summary>
+public enum ApprovalAsk
+{
+    Approve,
+
+    /// <summary>The clinic's answer to a cancellation, or an escalation nobody has acknowledged yet.</summary>
+    Acknowledge,
+
+    /// <summary>An escalation that was acknowledged.</summary>
+    Resolve,
+}
 
 /// <summary>
-/// A step waiting for the user: never the reason's text, nothing clinical, no amounts (decision 4).
+/// An approval step or an escalation waiting for the user: never the reason's text, nothing clinical, no amounts (decision 4).
 /// </summary>
+/// <param name="InstanceId">The approval; null for an escalation, which has none.</param>
 public sealed record ApprovalQueueItem(
-    int InstanceId,
-    uint InstanceVersion,
+    int? InstanceId,
+    uint? InstanceVersion,
     int Level,
-    [property: JsonConverter(typeof(JsonStringEnumConverter<ApprovalStepKind>))] ApprovalStepKind StepKind,
+    [property: JsonConverter(typeof(JsonStringEnumConverter<ApprovalAsk>))] ApprovalAsk Ask,
     int ChangeRequestId,
     [property: JsonConverter(typeof(JsonStringEnumConverter<ChangeRequestKind>))] ChangeRequestKind Kind,
     int RequestId,
     string RequestNumber,
+    [property: JsonIgnore] int CrewId,
     string CrewName,
     string? ReasonCode,
+    string? ReasonName,
     int? SubmittedBy,
     string? SubmittedByName,
     DateTimeOffset? SubmittedAt,
@@ -39,18 +63,21 @@ public sealed record ApprovalDecidedItem(
     [property: JsonConverter(typeof(JsonStringEnumConverter<ChangeRequestKind>))] ChangeRequestKind Kind,
     int RequestId,
     string RequestNumber,
+    [property: JsonIgnore] int CrewId,
+    string CrewName,
     DateTimeOffset DecidedAt);
 
 public static class ApprovalQueue
 {
     public const int DecidedLimit = 50;
 
-    /// <summary>The steps active now that <paramref name="approver"/> may decide, most urgent first.</summary>
-    public static IReadOnlyList<ApprovalQueueItem> Pending(Approver approver, IEnumerable<ApprovalQueueFact> facts, WorkingCalendar calendar, DateTimeOffset now)
+    /// <summary>The steps active now that <paramref name="approver"/> may decide and the escalations they have, the earliest due first.</summary>
+    public static IReadOnlyList<ApprovalQueueItem> Pending(
+        Approver approver, IEnumerable<ApprovalQueueFact> facts, IEnumerable<EscalationQueueFact> escalations, WorkingCalendar calendar, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(approver);
         ArgumentNullException.ThrowIfNull(calendar);
-        return facts
+        var steps = facts
             .Where(f => f.Instance.Current is { } step
                 && f.ChangeRequest.Status == ChangeRequestStatus.PendingApproval
                 && f.ChangeRequest.Requester != approver.UserId
@@ -59,27 +86,44 @@ public static class ApprovalQueue
             {
                 var step = f.Instance.Current!;
                 var due = ApprovalEngine.DueAt(f.Instance, calendar)!.Value;
-                return new ApprovalQueueItem(
-                    f.Instance.Id,
-                    f.Instance.Version,
-                    step.Level,
-                    step.Kind,
-                    f.ChangeRequest.Id,
-                    f.ChangeRequest.Kind,
-                    f.ChangeRequest.MedicalRequestId,
-                    f.RequestNumber,
-                    f.CrewName,
-                    f.ChangeRequest.ReasonCode,
-                    f.ChangeRequest.SubmittedBy,
-                    f.SubmittedByName,
-                    f.ChangeRequest.SubmittedAt,
-                    due,
-                    now > due);
-            })
+                var ask = step.Kind == ApprovalStepKind.Acknowledge ? ApprovalAsk.Acknowledge : ApprovalAsk.Approve;
+                return Item(f.ChangeRequest, f.Subject, step.Level, ask, due, now > due) with { InstanceId = f.Instance.Id, InstanceVersion = f.Instance.Version };
+            });
+        var raised = escalations
+            .Where(f => f.ChangeRequest is { IsEscalation: true, IsOpen: true }
+                && f.ChangeRequest.Requester != approver.UserId
+                && f.Assignment.IsRecipient(approver))
+            .Select(f => Item(
+                f.ChangeRequest,
+                f.Subject,
+                f.Assignment.Level,
+                f.ChangeRequest.Status == ChangeRequestStatus.InReview ? ApprovalAsk.Resolve : ApprovalAsk.Acknowledge,
+                f.Assignment.DueAt,
+                EscalationRules.IsOverdue(f.ChangeRequest.Status, f.Assignment.DueAt, now)));
+        return steps.Concat(raised)
             .OrderBy(i => i.DueAt)
-            .ThenBy(i => i.InstanceId)
+            .ThenBy(i => i.ChangeRequestId)
             .ToList();
     }
+
+    private static ApprovalQueueItem Item(ChangeRequest change, ApprovalQueueSubject subject, int level, ApprovalAsk ask, DateTimeOffset due, bool overdue) => new(
+        null,
+        null,
+        level,
+        ask,
+        change.Id,
+        change.Kind,
+        change.MedicalRequestId,
+        subject.RequestNumber,
+        subject.CrewId,
+        subject.CrewName,
+        change.ReasonCode,
+        subject.ReasonName,
+        change.SubmittedBy,
+        subject.SubmittedByName,
+        change.SubmittedAt,
+        due,
+        overdue);
 }
 
 /// <summary>The queue's reads (Infrastructure, Module A2), for the session's client.</summary>
@@ -90,6 +134,12 @@ public interface IApprovalQueueStore
     /// number and crew name. <see cref="ApprovalQueue.Pending"/> then keeps the ones whose active step is theirs.
     /// </summary>
     Task<IReadOnlyList<ApprovalQueueFact>> PendingAsync(Approver approver, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The open escalations that were ever raised to this person. <see cref="ApprovalQueue.Pending"/> then keeps the ones
+    /// they have now.
+    /// </summary>
+    Task<IReadOnlyList<EscalationQueueFact>> EscalationsAsync(Approver approver, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<ApprovalDecidedItem>> DecidedByAsync(int userId, int limit, CancellationToken cancellationToken);
 
@@ -107,7 +157,8 @@ public interface IApprovalQueueQueries
     Task<ApprovalQueuePage?> MineAsync(string? status, CancellationToken cancellationToken);
 }
 
-public sealed class ApprovalQueueService(IApprovalQueueStore store, ICurrentClient currentClient, ICurrentUser currentUser, TimeProvider clock) : IApprovalQueueQueries
+public sealed class ApprovalQueueService(
+    IApprovalQueueStore store, ICurrentClient currentClient, ICurrentUser currentUser, ICurrentPermissions permissions, TimeProvider clock) : IApprovalQueueQueries
 {
     public const string Pending = "pending";
     public const string Decided = "decided";
@@ -126,8 +177,11 @@ public sealed class ApprovalQueueService(IApprovalQueueStore store, ICurrentClie
 
         var approver = new Approver(userId, await store.RoleCodesAsync(userId, cancellationToken));
         var calendar = await store.CalendarAsync(cancellationToken);
-        var pending = ApprovalQueue.Pending(approver, await store.PendingAsync(approver, cancellationToken), calendar, clock.GetUtcNow());
-        return new ApprovalQueuePage(pending, []);
+        var steps = await store.PendingAsync(approver, cancellationToken);
+
+        // Acting on an escalation needs its permission too, so without it none waits for the user.
+        var escalations = permissions.Has(Permissions.MedicalRequestsResolveEscalation) ? await store.EscalationsAsync(approver, cancellationToken) : [];
+        return new ApprovalQueuePage(ApprovalQueue.Pending(approver, steps, escalations, calendar, clock.GetUtcNow()), []);
     }
 }
 

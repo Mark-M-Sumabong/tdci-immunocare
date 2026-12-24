@@ -979,3 +979,53 @@ All of it is seeded per client, added when missing and never overwritten.
 ### Results
 
 Unit 1,862, integration 583, database 242, frontend 208: all pass, as do the checks above.
+
+## 16. The approvals page for changes (2026-12-25)
+
+**Status:** design approved 2026-12-25 with every recommendation. G1 (backend) built the same day; G2 (the page) is next.
+
+Approvers reach a change request only through the bell. This page lists what waits for them.
+
+### What is there
+
+- `GET /api/approvals/mine?status=pending|decided` works and is tested, but no screen calls it.
+- The **Approvals** menu item needs `medical-requests.approve`. The HR Manager, Manning Manager, Clinic Coordinator, Team Lead and Operations Head don't have it, so the people who decide changes have no Approvals page at all.
+- **Escalations aren't in `approvals/mine`.** The Team Lead and the Operations Head receive only escalations; without them their page would always be empty.
+- The answer has the reason's code but not its name, and `decided` has no crew name.
+- The answer names crew members, but reading it isn't in the access log. The two request lists are.
+
+### Decisions
+
+- **P1. One Approvals menu item, two views.** "New requests" is today's page at its address; "Changes" is at `/medical-requests/approvals/changes`. Each view is offered only to those who may use it.
+- **P2. Who sees it.** New requests: `medical-requests.approve`, as now. Changes: `medical-requests.view`, as the endpoint already asks. No role gets a new permission. Of the standard roles with `view`, only the Crewing Officer never has anything to decide; they see an empty page with an explanation. Someone without `approve` opens Changes directly.
+- **P3. What Changes lists.** Approval steps and open escalations waiting for the user, in one list, the earliest due first and overdue ones marked. Never the user's own.
+- **P4. Columns.** Request and crew member, what is asked (kind, level, "Approve", "Acknowledge" or "Resolve"), the reason's name, who submitted it and when, due. No written text, clinical details or amounts.
+- **P5. No deciding from the list**, as on New requests (A5). A row opens the change's page, and Back to Approvals returns to Changes.
+- **P6. Waiting and Decided.** Decided shows the user's last 50 decisions on approvals. An escalation's history stays on its own page.
+- **P7. No filters, search or paging yet.** A person's list is short, and the endpoint returns all of it.
+- **P8. Reading the list is written to the access log**, with the crew members as subjects, like the other lists.
+
+### Changes to what exists
+
+| Id | Change |
+|---|---|
+| X-11 | The Approvals menu item also shows for `medical-requests.view` |
+| X-12 | `approvals/mine` also returns open escalations assigned to the user; items gain the reason's name, and decided ones the crew name |
+| X-13 | Reading `approvals/mine` is written to the access log |
+
+No migration, new permission or dependency.
+
+### Modules
+
+- **G1, backend:** X-12 and X-13, with unit, endpoint and database tests.
+- **G2, frontend:** the two views, the menu and the address, the way back, tests, and a browser check.
+
+### Built: G1, the backend (2026-12-25)
+
+- **One list, sorted by the server** (P3). `pending` holds approval steps and escalations together. An escalation has no approval, so its `instanceId` and `instanceVersion` are null.
+- **`ask` replaces `stepKind`:** `Approve`, `Acknowledge` or `Resolve`. An open escalation asks to be acknowledged, an acknowledged one to be resolved. No screen used `stepKind`.
+- **Who sees an escalation:** whoever has it now. Not its requester, its CCs, or a level it has moved on from. Acting on one also needs `medical-requests.resolve-escalation`, so without it none is listed.
+- **`reasonName`** is found even for a deactivated reason; a reason that is gone shows its code. The written text is never sent.
+- **`decided`** items gain `crewName`.
+- **The access log** (X-13): `medical-requests.listed`, with the crew members as subjects and a detail such as "changes, pending: 3 items". If it can't be written, the list isn't returned, as with the other lists.
+- **Tests:** 1,862 unit, 585 integration, 242 database and 208 frontend pass. No model changes, so no migration.

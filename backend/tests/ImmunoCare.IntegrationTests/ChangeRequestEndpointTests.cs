@@ -256,6 +256,14 @@ public sealed partial class ChangeRequestEndpointTests(ApiFactory factory) : ICl
         var decided = await Json(await As(host, HrManager).GetAsync("/api/approvals/mine?status=decided"));
         Assert.Equal("Approved", Assert.Single(decided.GetProperty("decided").EnumerateArray()).GetProperty("decision").GetString());
         Assert.Single((await Json(await As(host, ManningManager).GetAsync("/api/approvals/mine"))).GetProperty("pending").EnumerateArray());
+
+        // X-13: each reading is logged with the crew it named, or without any when the list was empty. The id itself isn't sent.
+        var read = host.Log.Entries.Where(e => e.Event == AccessEvents.RequestsListed).ToList();
+        Assert.Equal(["changes, pending: 1 item", "changes, pending: 0 items", "changes, pending: 0 items", "changes, decided: 1 item", "changes, pending: 1 item"], read.Select(e => e.Detail));
+        Assert.Equal([WorldApprovalQueue.CrewId], read[0].SubjectIds!);
+        Assert.Null(read[1].SubjectIds);
+        Assert.Equal([WorldApprovalQueue.CrewId], read[3].SubjectIds!);
+        Assert.DoesNotContain("crewId", hr.GetRawText(), StringComparison.Ordinal);
     }
 
     [Fact]

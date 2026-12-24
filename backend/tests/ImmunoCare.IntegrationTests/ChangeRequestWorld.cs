@@ -476,7 +476,16 @@ internal sealed class WorldApprovalQueue(ChangeRequestWorld world, ICurrentClien
     public Task<IReadOnlyList<ApprovalQueueFact>> PendingAsync(Approver approver, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<ApprovalQueueFact>>([.. world.Instances
             .Where(i => i.ClientId == ClientId && i.IsPending)
-            .Select(i => new ApprovalQueueFact(i, world.ChangeRequests.Single(c => c.Id == i.ChangeRequestId), $"IMC-REQ-{i.MedicalRequestId}", "Juan Dela Cruz", null))]);
+            .Select(i => new ApprovalQueueFact(i, world.ChangeRequests.Single(c => c.Id == i.ChangeRequestId), Subject(i.MedicalRequestId)))]);
+
+    public Task<IReadOnlyList<EscalationQueueFact>> EscalationsAsync(Approver approver, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<EscalationQueueFact>>([.. world.ChangeRequests
+            .Where(c => c.ClientId == ClientId && c is { IsEscalation: true, IsOpen: true })
+            .Select(c => new EscalationQueueFact(c, EscalationAssignment.Current(world.EscalationEvents.Where(e => e.ChangeRequestId == c.Id))!, Subject(c.MedicalRequestId)))]);
+
+    private static ApprovalQueueSubject Subject(int requestId) => new($"IMC-REQ-{requestId}", CrewId, "Juan Dela Cruz", null, "A reason");
+
+    public const int CrewId = 77;
 
     public Task<IReadOnlyList<ApprovalDecidedItem>> DecidedByAsync(int userId, int limit, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<ApprovalDecidedItem>>([.. world.Decisions
@@ -487,7 +496,7 @@ internal sealed class WorldApprovalQueue(ChangeRequestWorld world, ICurrentClien
             {
                 var instance = world.Instances.Single(i => i.Id == d.InstanceId);
                 var changeRequest = world.ChangeRequests.Single(c => c.Id == instance.ChangeRequestId);
-                return new ApprovalDecidedItem(instance.Id, d.Level, d.Decision, changeRequest.Id, changeRequest.Kind, instance.MedicalRequestId, $"IMC-REQ-{instance.MedicalRequestId}", d.DecidedAt);
+                return new ApprovalDecidedItem(instance.Id, d.Level, d.Decision, changeRequest.Id, changeRequest.Kind, instance.MedicalRequestId, $"IMC-REQ-{instance.MedicalRequestId}", CrewId, "Juan Dela Cruz", d.DecidedAt);
             })]);
 
     public Task<IReadOnlySet<string>> RoleCodesAsync(int userId, CancellationToken cancellationToken) => Task.FromResult(world.RolesOf(userId, ClientId));
