@@ -75,6 +75,12 @@ describe('currentChangeRequest', () => {
     expect(currentChangeRequest([summary(4, 'Draft'), summary(3, 'Rejected'), summary(2, 'Applied')])?.id).toBe(3)
     expect(currentChangeRequest([summary(4, 'Draft')])).toBeNull()
   })
+
+  it('skips a draft that was discarded, but not a change that was withdrawn', () => {
+    const discarded = { ...summary(4, 'Withdrawn'), submittedAt: null }
+    expect(currentChangeRequest([discarded, summary(3, 'Resolved')])?.id).toBe(3)
+    expect(currentChangeRequest([{ ...discarded, submittedAt: '2026-12-24T01:00:00Z' }, summary(3, 'Resolved')])?.id).toBe(4)
+  })
 })
 
 describe('nextStep', () => {

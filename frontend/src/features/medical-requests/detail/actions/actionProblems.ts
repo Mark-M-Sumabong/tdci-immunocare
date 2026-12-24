@@ -17,6 +17,7 @@ const FORBIDDEN_TEXTS: Record<string, string> = {
   'own-change-request': 'ownChangeRequest',
   'not-approver': 'notApprover',
   'not-yours': 'notYours',
+  'not-recipient': 'notRecipient',
 }
 
 /** Maps a change request command's refusal (medical-request-actions.md, section 11) to what a dialog shows. */

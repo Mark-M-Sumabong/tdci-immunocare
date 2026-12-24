@@ -18,7 +18,16 @@ export type ChangeReasons = ApiSchemas['ChangeReasonsView']
 export type ChangeRequestChange = ApiSchemas['ChangeRequestChange']
 
 /** What the viewer may do on a change request. */
-export type ChangeRequestAction = 'update' | 'submit' | 'withdraw' | 'approve' | 'reject' | 'acknowledge'
+export type ChangeRequestAction =
+  | 'update'
+  | 'submit'
+  | 'withdraw'
+  | 'approve'
+  | 'reject'
+  | 'acknowledge'
+  | 'add-note'
+  | 'resolve'
+  | 'escalate-further'
 
 export type ChangeRequest = Narrow<ApiSchemas['ChangeRequestView'], { allowedActions: ChangeRequestAction[] }>
 
@@ -54,11 +63,30 @@ export type ReschedulePreview = ApiSchemas['ReschedulePreviewView']
 /** The slot asked for. A draft may be incomplete. */
 export type ReschedulePayload = { clinicId: number | null; appointmentDate: string | null; appointmentStartTime: string | null }
 
+// ---- Escalate ----
+
+export type EscalationPriority = ApiSchemas['EscalationPriority']
+/** The level to start at and how urgent it is. */
+export type EscalationPayload = { level: number; priority: EscalationPriority }
+/** Every level's people and deadline, and the impact now (`POST .../escalate/preview`). */
+export type EscalationPreview = ApiSchemas['EscalationPreviewView']
+export type EscalationLevel = ApiSchemas['EscalationLevelView']
+export type EscalationParty = ApiSchemas['EscalationPartyView']
+export type EscalationPerson = ApiSchemas['EscalationPersonView']
+export type EscalationImpact = ApiSchemas['EscalationImpactView']
+export type EscalationRisk = ApiSchemas['EscalationRiskView']
+export type EscalationEvent = ApiSchemas['EscalationEventView']
+/** A submitted escalation: who has it, by when they must answer, and what happened. */
+export type Escalation = ApiSchemas['EscalationView']
+
+/** What a change request asks for, by kind. */
+export type ChangeRequestPayload = EditPayload | ReschedulePayload | EscalationPayload
+
 export type CreateChangeRequest = Omit<ApiSchemas['CreateChangeRequestInput'], 'kind' | 'payload'> & {
   kind: ChangeRequestKind
-  payload: EditPayload | ReschedulePayload
+  payload: ChangeRequestPayload
 }
-export type UpdateChangeRequest = Omit<ApiSchemas['UpdateChangeRequestInput'], 'payload'> & { payload: EditPayload | ReschedulePayload }
+export type UpdateChangeRequest = Omit<ApiSchemas['UpdateChangeRequestInput'], 'payload'> & { payload: ChangeRequestPayload }
 
 export type StepDecision = 'approve' | 'reject' | 'acknowledge'
 

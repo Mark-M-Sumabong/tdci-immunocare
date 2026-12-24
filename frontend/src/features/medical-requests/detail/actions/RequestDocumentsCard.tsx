@@ -16,6 +16,8 @@ import { at } from './actionText.ts'
 
 type RequestDocumentsCardProps = {
   title: string
+  /** Under the title; by default that files don't wait for the change's approval. */
+  note?: string
   detail: RequestDetail
   service: RequestDetailService
   /** After a file was added or replaced: the page loads the request again, keeping the form. */
@@ -23,10 +25,10 @@ type RequestDocumentsCardProps = {
 }
 
 /**
- * Edit's Updated Documents and Reschedule's Related Documents: the request's documents with the Documents tab's own
+ * Edit's Updated Documents, Reschedule's Related Documents and Escalate's Attachments: the request's documents with the Documents tab's own
  * Attach and Replace. They apply at once and are reviewed there; they are never part of the change waiting for approval.
  */
-export function RequestDocumentsCard({ title, detail, service, onChanged }: RequestDocumentsCardProps) {
+export function RequestDocumentsCard({ title, note = at('edit.documents.note'), detail, service, onChanged }: RequestDocumentsCardProps) {
   const documents = useDocumentsTab(detail.id, true, false, service)
   const viewer = useDocumentViewer(detail.id, service)
   const [mode, setMode] = useState<FileDialogMode | null>(null)
@@ -59,7 +61,7 @@ export function RequestDocumentsCard({ title, detail, service, onChanged }: Requ
         ) : undefined
       }
     >
-      <p className="action-page__muted">{at('edit.documents.note')}</p>
+      <p className="action-page__muted">{note}</p>
       {done ? <SuccessBanner key={done.at} title={docText(`done.${done.key}`)} headingLevel={3} /> : null}
       {state.kind === 'loading' ? (
         <p role="status">{at('loading')}</p>

@@ -24,8 +24,11 @@ type ReasonDialogProps<Result> = {
    * key, so its 400 error shows on the control.
    */
   choice?: { kind: 'select' | 'pills'; label: string; field: string; options: readonly ReasonChoice[]; placeholder?: string }
-  /** The text area. `required` makes it always required; otherwise only a chosen option's `requiresText` does. */
-  text: { label: string; field: string; required?: boolean }
+  /**
+   * The text area. `required` makes it always required; otherwise only a chosen option's `requiresText` does.
+   * `missing` is what a required one says when it is empty; by default it asks for a reason.
+   */
+  text: { label: string; field: string; required?: boolean; missing?: string }
   /**
    * Sends the command. `idempotencyKey` is a UUID per attempt, reused when the last attempt got no answer, so a retry
    * never acts twice. `text` is null when left empty.
@@ -87,7 +90,7 @@ export function ReasonDialog<Result = ReviewDone>({
       missing[choice.field] = docText('reasonDialog.choiceRequired')
     }
     if (textRequired && trimmed === '') {
-      missing[text.field] = docText('reasonDialog.textRequired')
+      missing[text.field] = text.missing ?? docText('reasonDialog.textRequired')
     }
     if (Object.keys(missing).length > 0) {
       setFieldErrors(missing)

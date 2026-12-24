@@ -16,6 +16,8 @@ export const requestDetailEn = {
   copy: 'Copy request ID {{number}}',
   copied: 'Copied',
   copyFailed: 'Couldn’t copy. Select the ID and copy it.',
+  /** The header's badge while an escalation is open. */
+  escalated: 'Escalated (L{{level}})',
   statusPrefix: 'Status:',
   clearancePrefix: 'Medical clearance:',
   /** Completed, Rejected or Cancelled (F2): the header's read-only indicator. */

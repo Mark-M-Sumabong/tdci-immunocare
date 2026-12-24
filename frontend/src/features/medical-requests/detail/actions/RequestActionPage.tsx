@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CircleAlert, Sparkles } from 'lucide-react'
+import { CircleAlert, Sparkles, TriangleAlert, Undo2 } from 'lucide-react'
 import { InfoCallout } from '../../../../components/feedback/InfoCallout.tsx'
 import { SuccessBanner } from '../../../../components/feedback/SuccessBanner.tsx'
 import { ActionCard } from '../../../../components/layout/ActionCard.tsx'
@@ -15,6 +15,7 @@ import { ActionPageLayout } from './ActionPageLayout.tsx'
 import { ApprovalProgress } from './ApprovalProgress.tsx'
 import { ChangeLogCard } from './ChangeLogCard.tsx'
 import { ChangeRequestStatusBanner } from './ChangeRequestStatusBanner.tsx'
+import { ConfirmCommandDialog } from './ConfirmCommandDialog.tsx'
 import { NotifyCrewButton } from './NotifyCrewButton.tsx'
 import { RelatedDocumentsCard } from './RelatedDocumentsCard.tsx'
 import { RequestDocumentsCard } from './RequestDocumentsCard.tsx'
@@ -25,6 +26,10 @@ import { apiChangeRequestService, type ChangeRequestService } from './changeRequ
 import { EditFooter } from './edit/EditFooter.tsx'
 import { EditRequestForm } from './edit/EditRequestForm.tsx'
 import { useEditRequest } from './edit/useEditRequest.ts'
+import { EscalateFooter } from './escalate/EscalateFooter.tsx'
+import { EscalateForm } from './escalate/EscalateForm.tsx'
+import { EscalationView, type EscalationDone } from './escalate/EscalationView.tsx'
+import { useEscalate } from './escalate/useEscalate.ts'
 import { RescheduleFooter } from './reschedule/RescheduleFooter.tsx'
 import { RescheduleForm } from './reschedule/RescheduleForm.tsx'
 import { crewMessage } from './reschedule/rescheduleForm.ts'
@@ -33,7 +38,10 @@ import type { ChangeRequest, StepDecision } from './types.ts'
 import { useChangeReasons, useChangeRequest, useRejectionReasons } from './useChangeRequest.ts'
 
 /** What just happened on the page, for its banner. */
-type Done = StepDecision | 'withdraw' | 'updated' | 'submitted' | 'draft' | 'crewNotified'
+type Done = StepDecision | EscalationDone | 'withdraw' | 'updated' | 'submitted' | 'draft' | 'crewNotified' | 'escalated' | 'escalationWithdrawn'
+
+/** The reason list each page's change request uses. */
+const REASON_SETS = { edit: 'edit', reschedule: 'reschedule', escalate: 'escalation', cancel: null } as const
 
 type RequestActionPageProps = {
   id: number
@@ -48,8 +56,9 @@ type RequestActionPageProps = {
 
 /**
  * `/medical-requests/{id}/edit`, `/reschedule`, `/escalate` and `/cancel` (medical-request-actions.md, Part 2). Before
- * submitting: the action's form (Edit's or Reschedule's; Parts D and E add theirs, and until then a note that the page isn't ready). After: where the
- * change stands, its approval with the viewer's own buttons, and its files, for its author and for its approvers.
+ * submitting: the action's form (Part E adds Cancel's, and until then a note that the page isn't ready). After: where the
+ * change stands, its approval or the escalation with the viewer's own buttons, and its files, for its author and for
+ * whoever acts on it.
  */
 export function RequestActionPage({
   id,
@@ -75,6 +84,9 @@ export function RequestActionPage({
   const changeRequest = loadedChange.state.kind === 'loaded' ? loadedChange.state.value : null
   const reasons = useRejectionReasons(Boolean(changeRequest?.approval), changeRequestService)
   const [done, setDone] = useState<{ what: Done; at: number } | null>(null)
+  // The last escalation is finished and shown; this opens the form for a new one.
+  const [escalatingAgain, setEscalatingAgain] = useState(false)
+  const [withdrawing, setWithdrawing] = useState(false)
 
   const reload = () => {
     frame.refresh()
@@ -83,6 +95,7 @@ export function RequestActionPage({
   }
   const finish = (what: Done) => {
     setDone({ what, at: Date.now() })
+    setEscalatingAgain(false)
     reload()
   }
 
@@ -91,6 +104,9 @@ export function RequestActionPage({
   const open = loadedChange.state.kind === 'loaded' && !submitted && detail !== null && detail.allowedActions.includes(action)
   const editing = open && action === 'edit'
   const rescheduling = open && action === 'reschedule'
+  // A finished escalation stays readable, with its resolution, until its viewer starts a new one.
+  const ended = action === 'escalate' && (changeRequest?.status === 'Resolved' || changeRequest?.status === 'Closed')
+  const escalating = open && action === 'escalate' && (!ended || escalatingAgain)
   const edit = useEditRequest({ requestId: id, enabled: editing, service: changeRequestService, onDone: finish, onChanged: reload })
   const reschedule = useReschedule({
     requestId: id,
@@ -100,11 +116,20 @@ export function RequestActionPage({
     onDone: finish,
     onChanged: reload,
   })
+  const escalate = useEscalate({
+    requestId: id,
+    version: detail?.version ?? null,
+    enabled: escalating,
+    service: changeRequestService,
+    onDone: finish,
+    onChanged: reload,
+  })
   // Beside an open form, a finished change shows only when it has just finished here, or was rejected and may be sent again.
   const showing = done !== null && done.what !== 'draft' && done.what !== 'crewNotified'
-  const shown = !(editing || rescheduling) || showing || changeRequest?.status === 'Rejected' ? changeRequest : null
-  const reasonSet = action === 'edit' || action === 'reschedule' ? action : null
-  const changeReasons = useChangeReasons(reasonSet ?? 'edit', reasonSet !== null && (shown?.changes.length ?? 0) > 0, changeRequestService)
+  const shown = !(editing || rescheduling || escalating) || showing || changeRequest?.status === 'Rejected' ? changeRequest : null
+  const reasonSet = REASON_SETS[action]
+  const changeReasons = useChangeReasons(reasonSet ?? 'edit', reasonSet !== null && ((shown?.changes.length ?? 0) > 0 || Boolean(shown?.escalation)), changeRequestService)
+  const reasonNames = changeReasons.state.kind === 'loaded' ? changeReasons.state.value : []
 
   if (!detail) {
     return (
@@ -118,11 +143,13 @@ export function RequestActionPage({
   const timeline = sections.flatMap((section) => (section.type === 'requestTimeline' ? [section.data.items] : []))[0]
   const nextAction = sections.flatMap((section) => (section.type === 'nextAction' ? [section.data] : []))[0]
   // A change applied without an approval is an ordinary edit: the versions list it, not the timeline.
-  const subEvent = changeRequest?.submittedAt && (changeRequest.approval || submitted) ? changeRequest : null
+  const subEvent = changeRequest?.submittedAt && (changeRequest.approval || changeRequest.escalation || submitted) ? changeRequest : null
   // The same rule as the Communication tab's Send Update to Crew.
   const canNotifyCrew =
     !detail.closed && detail.visibleTabs.includes('notes') && hasPermission(user.permissions, Permission.MedicalRequestsSendExternalUpdate)
   const canReschedule = detail.allowedActions.includes('reschedule')
+  const canEscalate = detail.allowedActions.includes('escalate')
+  const canWithdrawEscalation = submitted?.kind === 'Escalation' && submitted.allowedActions.includes('withdraw')
 
   return (
     <ActionPageLayout
@@ -130,7 +157,7 @@ export function RequestActionPage({
       action={action}
       from={from}
       detail={detail}
-      dirty={(editing && edit.dirty) || (rescheduling && reschedule.dirty)}
+      dirty={(editing && edit.dirty) || (rescheduling && reschedule.dirty) || (escalating && escalate.dirty)}
       footer={
         editing ? (
           <EditFooter edit={edit} />
@@ -141,6 +168,27 @@ export function RequestActionPage({
             ) : null}
             {rescheduling ? <RescheduleFooter reschedule={reschedule} /> : null}
           </div>
+        ) : escalating ? (
+          <div className="request-detail__footer-actions">
+            <EscalateFooter escalate={escalate} />
+          </div>
+        ) : canWithdrawEscalation ? (
+          <button type="button" className="button request-detail__action--danger" onClick={() => setWithdrawing(true)}>
+            <Undo2 size={16} aria-hidden="true" />
+            {at('escalate.withdraw.submit')}
+          </button>
+        ) : open && ended ? (
+          <button
+            type="button"
+            className="button button--primary"
+            onClick={() => {
+              setDone(null)
+              setEscalatingAgain(true)
+            }}
+          >
+            <TriangleAlert size={16} aria-hidden="true" />
+            {at('escalate.again')}
+          </button>
         ) : undefined
       }
       rail={
@@ -176,7 +224,21 @@ export function RequestActionPage({
             />
           ) : null}
           {shown && shown.changes.length > 0 && reasonSet ? (
-            <RequestedChangesCard changeRequest={shown} reasons={changeReasons.state.kind === 'loaded' ? changeReasons.state.value : []} />
+            <RequestedChangesCard changeRequest={shown} reasons={reasonNames} />
+          ) : null}
+          {shown?.escalation && !escalating ? (
+            <EscalationView
+              detail={detail}
+              changeRequest={shown}
+              escalation={shown.escalation}
+              reasons={reasonNames}
+              service={changeRequestService}
+              onDone={finish}
+              onChanged={reload}
+            />
+          ) : null}
+          {submitted?.kind === 'Escalation' && detail.visibleTabs.includes('documents') ? (
+            <RequestDocumentsCard title={at('escalate.documents.title')} note={at('escalate.documents.note')} detail={detail} service={service} onChanged={reload} />
           ) : null}
           {submitted?.kind === 'Reschedule' ? (
             <InfoCallout title={at('reschedule.waiting')}>
@@ -227,7 +289,7 @@ export function RequestActionPage({
           ) : rescheduling ? (
             reschedule.source ? (
               <>
-                <RescheduleForm detail={detail} reschedule={reschedule} />
+                <RescheduleForm detail={detail} reschedule={reschedule} onEscalate={canEscalate ? () => navigate(appPaths.requestAction(id, 'escalate', from)) : undefined} />
                 {detail.visibleTabs.includes('documents') ? (
                   <RequestDocumentsCard title={at('documents.title')} detail={detail} service={service} onChanged={reload} />
                 ) : null}
@@ -235,16 +297,40 @@ export function RequestActionPage({
             ) : (
               <LoadProblem loaded={reschedule.loaded} />
             )
-          ) : submitted ? null : detail.allowedActions.includes(action) ? (
-            // TODO(actions): the action's form, in its part (D: escalate, E: cancel).
+          ) : escalating ? (
+            escalate.source ? (
+              <>
+                <EscalateForm detail={detail} escalate={escalate} />
+                {detail.visibleTabs.includes('documents') ? (
+                  <RequestDocumentsCard title={at('escalate.documents.title')} note={at('escalate.documents.note')} detail={detail} service={service} onChanged={reload} />
+                ) : null}
+              </>
+            ) : (
+              <LoadProblem loaded={escalate.loaded} />
+            )
+          ) : submitted || ended ? null : detail.allowedActions.includes(action) ? (
+            // TODO(actions): Cancel's form, in Part E.
             <InfoCallout title={at('notReady.title')}>
-              <p>{at(action === 'escalate' ? 'notReady.escalate' : 'notReady.text')}</p>
+              <p>{at('notReady.text')}</p>
             </InfoCallout>
           ) : changeRequest ? null : (
             <InfoCallout title={at('notAvailable.title')}>
               <p>{at('notAvailable.text')}</p>
             </InfoCallout>
           )}
+          {withdrawing && changeRequest ? (
+            <ConfirmCommandDialog
+              texts="escalate.withdraw"
+              tone="danger"
+              send={() => changeRequestService.withdraw(changeRequest.id, changeRequest.version)}
+              onClose={() => setWithdrawing(false)}
+              onDone={() => {
+                setWithdrawing(false)
+                finish('escalationWithdrawn')
+              }}
+              onChanged={reload}
+            />
+          ) : null}
         </>
       )}
     </ActionPageLayout>

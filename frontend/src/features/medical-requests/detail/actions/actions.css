@@ -196,3 +196,66 @@
   margin: 0;
   padding-inline-start: 18px;
 }
+
+/* Escalate */
+.escalation__heading {
+  margin: 14px 0 6px;
+  font-size: 14px;
+}
+
+.escalation__due {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.escalation__people,
+.escalation__events {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.escalation__people li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.escalation__person {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.escalation__events li {
+  display: grid;
+  gap: 2px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.escalation__events li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.escalation__events p {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+/* The chosen priority stands out; its name says it too. */
+.escalation__priority--high .radio-group__option--checked {
+  border-color: #92400e;
+  background: #92400e;
+}
+
+.escalation__priority--critical .radio-group__option--checked {
+  border-color: var(--red-600);
+  background: var(--red-600);
+}

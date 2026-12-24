@@ -48,9 +48,9 @@ export function isOpen(status: ChangeRequestStatus): boolean {
   return OPEN.includes(status)
 }
 
-/** The change request an action page shows: the open one, else the last finished one. Drafts belong to the form. */
+/** The change request an action page shows: the open one, else the last finished one. Drafts belong to the form, and a discarded one was never sent. */
 export function currentChangeRequest(items: readonly ChangeRequestSummary[]): ChangeRequestSummary | null {
-  return items.find((item) => isOpen(item.status)) ?? items.find((item) => item.status !== 'Draft') ?? null
+  return items.find((item) => isOpen(item.status)) ?? items.find((item) => item.status !== 'Draft' && !(item.status === 'Withdrawn' && item.submittedAt === null)) ?? null
 }
 
 const BANNER_TONES: Record<ChangeRequestStatus, CalloutTone> = {
@@ -69,16 +69,33 @@ export function bannerTone(status: ChangeRequestStatus): CalloutTone {
   return BANNER_TONES[status]
 }
 
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
+
+/** Display values with their ISO dates written out. */
+export function displayParams(params: Record<string, string> | undefined): Record<string, string> {
+  return Object.fromEntries(Object.entries(params ?? {}).map(([name, value]) => [name, ISO_DATE.test(value) ? formatDate(value) : value]))
+}
+
 type NextStep = { heading: string; description: string; tone: 'accent' | 'info' | 'danger' | 'warning' }
 
 /** The Next Action card once a change request is submitted: the viewer's own decision, who it waits for, or how it ended. */
-export function nextStep(changeRequest: Pick<ChangeRequest, 'kind' | 'status' | 'approval'>): NextStep {
+export function nextStep(changeRequest: Pick<ChangeRequest, 'kind' | 'status' | 'approval'> & Partial<Pick<ChangeRequest, 'escalation' | 'allowedActions'>>): NextStep {
   const kind = at(`kinds.${changeRequest.kind}`)
   const text = (key: string, tone: NextStep['tone'], options?: Record<string, unknown>): NextStep => ({
     heading: at(`next.${key}.heading`, { kind, ...options }),
     description: at(`next.${key}.description`, { kind, ...options }),
     tone,
   })
+  const { escalation, allowedActions = [] } = changeRequest
+  if (escalation && isOpen(changeRequest.status)) {
+    const tone = escalation.overdue ? 'warning' : null
+    const params = { recipient: escalation.recipient.label, level: escalation.level, due: formatMoment(escalation.dueAt) }
+    return allowedActions.includes('acknowledge')
+      ? text('yourEscalation', tone ?? 'accent', params)
+      : allowedActions.includes('resolve')
+        ? text('yourResolution', tone ?? 'accent', params)
+        : text(changeRequest.status, tone ?? 'info', params)
+  }
   if (changeRequest.status !== 'PendingApproval') {
     return text(changeRequest.status, changeRequest.status === 'Rejected' ? 'danger' : 'info')
   }
@@ -125,13 +142,11 @@ export function subEventParent(timeline: readonly Pick<OverviewTimelineItem, 'ke
 
 // ---- Impact check ----
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
-
 const IMPACT_ORDER: Record<ImpactStatus, number> = { fail: 0, warn: 1, pass: 2 }
 
 /** A check's message; a rule this screen doesn't know still shows how it came out, so a failure is never hidden. */
 export function impactText(check: ImpactCheck): string {
-  const params = Object.fromEntries(Object.entries(check.params ?? {}).map(([name, value]) => [name, ISO_DATE.test(value) ? formatDate(value) : value]))
+  const params = displayParams(check.params)
   const key = `impact.checks.${check.key}.${check.status}`
   const why = params.reason ? `${key}-${params.reason}` : key
   return has(why) ? at(why, params) : has(key) ? at(key, params) : at(`impact.unknown.${check.status}`)

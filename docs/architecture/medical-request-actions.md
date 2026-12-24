@@ -1,6 +1,6 @@
 # Medical requests: request actions
 
-**Part 2 (sections 8 to 13), 2026-12-24:** Edit, Reschedule, Escalate, Cancel and Reopen with an approval engine. Module 0 (audit, decisions and contract) **approved 2026-12-24** with every recommendation (Q1 to Q8 yes). Modules A1 (domain and application), A2 (tables, seed, endpoints, migration) and A3 (frontend foundation) built 2026-12-24 (section 14): Part A is complete. Parts B (Edit) and C (Reschedule) and Module D1 (Escalate backend) followed the same day. Part 1 (sections 1 to 7) is the earlier, simpler Cancel and Edit, built 2026-12-10 to 2026-12-14; Part 2 replaces parts of it, listed in section 9.
+**Part 2 (sections 8 to 13), 2026-12-24:** Edit, Reschedule, Escalate, Cancel and Reopen with an approval engine. Module 0 (audit, decisions and contract) **approved 2026-12-24** with every recommendation (Q1 to Q8 yes). Modules A1 (domain and application), A2 (tables, seed, endpoints, migration) and A3 (frontend foundation) built 2026-12-24 (section 14): Part A is complete. Parts B (Edit), C (Reschedule) and D (Escalate) followed the same day. Part 1 (sections 1 to 7) is the earlier, simpler Cancel and Edit, built 2026-12-10 to 2026-12-14; Part 2 replaces parts of it, listed in section 9.
 
 ---
 
@@ -832,5 +832,21 @@ Pure code with unit tests. Nothing is stored or served yet; A2 adds the tables, 
 - **Journal:** `escalation.opened`, `.acknowledged`, `.note-added`, `.escalated-further`, `.resolved`, `.withdrawn` and `.closed`, projected from the events, with ids, the level and the reason's code. Notes, summaries and every change request's reason text show as "(changed)" in the change history.
 - **For the page:** `allowedActions.escalate`, `escalationLevel` on the request for the "Escalated (L2)" badge, and an `escalation` section on the change request.
 - **Migration `EscalationChangeRequests`:** the two tables and the append-only trigger. The events' ids start after the last one in the journal, so a rollback and a new start lose no journal rows. The idempotent script was generated and reviewed.
-- **Before go-live:** both permissions are granted to no role, so nobody can escalate or answer one until an administrator grants them.
+- **Before go-live:** both permissions are granted to no role. Only Administrator has them (it has every permission by definition), so nobody else can escalate or answer an escalation until an administrator grants them.
 - **Tests:** the matrix, deadlines, overdue at its boundary, the payload and the impact (unit); the way through the levels, who may act, withdrawing, an escalation beside an open reschedule, the preview and the outbox (endpoint); the journal, notices, Process Tracking row, who may open the request, closing on rejection, cancellation and finalization, two recipients racing, and the migration down and up (database). Counts: unit 1,837, integration 563, database 232, frontend 179. Release build, type check, lint and frontend build pass. Not checked in a browser: there is no page before D2.
+
+### Module D2: the Escalate page (2026-12-24)
+
+- **The page** (`detail/actions/escalate/`): Escalation Details, Escalation Workflow & Approval, SLA & Risk Impact, Escalation Recipients & Notification and Attachments (Optional), with Save as Draft and Submit Escalation in the footer. The rules are pure functions in `escalationForm.ts`; levels, people, deadlines and the impact come from the server's preview.
+- **Level:** a level nobody else holds can't be chosen and says so. The form starts at the lowest level that reaches someone, which is Level 1 unless nobody holds it.
+- **Submitting:** the form is checked, the server previews once more, and a confirmation names the level, the priority, the CCs and the deadline. A retry after no answer keeps its Idempotency-Key.
+- **After submitting:** the same page is read by the author, the recipients and the CCs: who was notified or has acknowledged, the details, every update with its note, the workflow, and the impact while it is open. Withdraw Escalation is in the footer.
+- **Recipients** get Acknowledge, Add Note, Resolve and Escalate Further beside the people and the deadline. The server's `allowedActions` decides which. Overdue shows in the banner, beside the deadline and in the Next Action.
+- **The workflow** goes back from Review & Action to Escalation when it moves up a level, until the new recipient acknowledges. A withdrawn or closed escalation ends as stopped.
+- **A finished escalation stays on the page** with its resolution, which is shown nowhere else in words. Escalate Again opens a new form, for whoever may escalate. After a withdrawal the form opens at once.
+- **On the request:** the header badge "Escalated (L2)" on every page of the request, and a callout on the request page that opens the escalation.
+- **From Reschedule:** where the impact check suggests escalating (from the second reschedule), a button opens this page.
+- **Attachments** are the request's own documents, saved at once, as on the Reschedule page.
+- **Also changed:** a discarded draft no longer hides the last finished change on an action page (all kinds). Withdrawing and acknowledging share one dialog, `ConfirmCommandDialog`.
+- **Not built: the header bell.** Notices are saved for recipients and CCs, but the bell in `TopBar.tsx` is a placeholder with a fixed number, and `GET me/notifications` answers for one request at a time. Until it is built, a recipient learns of an escalation only by opening the request.
+- **Tests:** the form's rules, the impact's and risks' texts, the people's states, the workflow at every status and the Next Action. Counts: frontend 190; the backend didn't change. Type check, lint and frontend build pass. In a browser, the form ran against the real API as an administrator. The rest was checked with made-up answers: a draft, submitting, a lost answer and its retry, an overdue escalation, a stale version, acknowledging, a note, escalating further, resolving, escalating again and withdrawing, at desktop and phone widths. Not yet done: a real escalation between two people.

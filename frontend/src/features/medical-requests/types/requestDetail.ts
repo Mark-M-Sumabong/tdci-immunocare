@@ -133,6 +133,8 @@ export type RequestDetail = {
   finalized?: true
   /** An Edit, Reschedule or Cancellation waiting for approval, to link to its page. Absent otherwise. */
   pendingChange?: ChangeRequestKind
+  /** The level of its open escalation. Absent when none is open. */
+  escalationLevel?: number
 }
 
 // ---- Results & Clearance (section 12) ----

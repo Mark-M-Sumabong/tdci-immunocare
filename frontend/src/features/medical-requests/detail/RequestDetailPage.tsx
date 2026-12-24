@@ -311,6 +311,7 @@ export function RequestDetailPage({
           ) : null}
           <RequestSummary detail={detail} />
           {detail.pendingChange ? <PendingChangeCallout requestId={id} kind={detail.pendingChange} from={from} /> : null}
+          {detail.escalationLevel ? <PendingChangeCallout requestId={id} kind="Escalation" level={detail.escalationLevel} from={from} /> : null}
           <RoutedTabs
             label={dt('tabs.label')}
             activeId={activeTab}

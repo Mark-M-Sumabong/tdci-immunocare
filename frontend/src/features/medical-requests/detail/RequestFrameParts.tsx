@@ -41,6 +41,7 @@ export function HeaderMeta({ detail }: { detail: RequestDetail }) {
         failedLabel={dt('copyFailed')}
       />
       <StatusBadge label={statusLabel(detail.status)} tone={headerStatusTone(detail)} prefix={dt('statusPrefix')} />
+      {detail.escalationLevel ? <StatusBadge label={dt('escalated', { level: detail.escalationLevel })} tone="danger" /> : null}
       {/* Only sent to viewers who may see the outcome (R3). */}
       {detail.outcome ? (
         <StatusBadge
@@ -88,7 +89,7 @@ type HeaderActionsProps = {
  * The viewer's allowed actions, in a fixed order (section 9.2, A4). Approve, Reject, Confirm Schedule, Check In,
  * Update Progress and Upload Document open their dialogs.
  * Record Results & Clearance and Finalize & Release open their dialogs too.
- * Edit and Reschedule open their action pages; Cancel its dialog, until its page ships (medical-request-actions.md, X-9).
+ * Edit, Reschedule and Escalate open their action pages; Cancel its dialog, until its page ships (medical-request-actions.md, X-9).
  */
 export function HeaderActions({ actions, current, onSelect }: HeaderActionsProps) {
   const ordered = REQUEST_ACTION_ORDER.filter((action) => action === current || actions.includes(action))

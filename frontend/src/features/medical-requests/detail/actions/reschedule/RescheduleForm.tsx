@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CalendarCheck, CalendarClock, CalendarSearch, RefreshCw, Wallet } from 'lucide-react'
+import { CalendarCheck, CalendarClock, CalendarSearch, RefreshCw, TriangleAlert, Wallet } from 'lucide-react'
 import { Panel } from '../../../../../components/Panel.tsx'
 import { addMonths, monthOf } from '../../../../../components/calendar/calendarDates.ts'
 import { SlotPicker } from '../../../../../components/calendar/SlotPicker.tsx'
@@ -21,8 +21,15 @@ import type { RescheduleState } from './useReschedule.ts'
 
 const MONTHS_AHEAD = 12
 
+type RescheduleFormProps = {
+  detail: RequestDetail
+  reschedule: RescheduleState
+  /** Opens the Escalate page, which the check of repeated reschedules suggests; left out where it isn't offered. */
+  onEscalate?: () => void
+}
+
 /** The appointment held now, the clinic's live calendar, the new slot with its reason, and what the move would affect. */
-export function RescheduleForm({ detail, reschedule }: { detail: RequestDetail; reschedule: RescheduleState }) {
+export function RescheduleForm({ detail, reschedule, onEscalate }: RescheduleFormProps) {
   const [choosingClinic, setChoosingClinic] = useState(false)
   const { source, form, held, calendar, errors, impact } = reschedule
   if (!source || !form) {
@@ -176,6 +183,14 @@ export function RescheduleForm({ detail, reschedule }: { detail: RequestDetail; 
       </Panel>
 
       <ImpactChecklist title={at('reschedule.impactTitle')} checks={impact.preview?.checks ?? null} checking={impact.checking} error={impact.error} />
+      {onEscalate && impact.preview?.checks.some((check) => check.key === 'reschedule-count' && check.status !== 'pass') ? (
+        <div>
+          <button type="button" className="button button--small" onClick={onEscalate}>
+            <TriangleAlert size={14} aria-hidden="true" />
+            {at('reschedule.escalate')}
+          </button>
+        </div>
+      ) : null}
       {impact.preview?.needsReconfirmation ? (
         <InfoCallout tone="warning" title={at('reschedule.reconfirm.title')}>
           <p>{at('reschedule.reconfirm.text')}</p>
