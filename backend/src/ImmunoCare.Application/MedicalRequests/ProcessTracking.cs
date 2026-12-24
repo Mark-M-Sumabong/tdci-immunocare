@@ -436,9 +436,13 @@ public static class ProcessTrackingBuilder
             return new(steps);
         }
 
-        // Each sub-event follows its step; one whose step isn't shown (or was submitted after the last) goes at the end.
-        var subEvents = Approvals.ChangeRequestSubEvents.Rows(changeRequests);
+        // Each sub-event follows its step. One without a step (or whose step isn't shown) follows the step the request
+        // stopped at, as a reopening does, else the last.
         var keys = steps.Select(r => r.Key).ToHashSet(StringComparer.Ordinal);
+        var stoppedAt = steps.Find(r => r.Status == ProcessStepStatus.Cancelled)?.Key;
+        var subEvents = Approvals.ChangeRequestSubEvents.Rows(changeRequests)
+            .Select(e => e.ParentKey is { } parent && keys.Contains(parent) ? e : e with { ParentKey = stoppedAt })
+            .ToList();
         var rows = new List<ProcessTrackingRowView>();
         foreach (var step in steps)
         {
@@ -446,7 +450,7 @@ public static class ProcessTrackingBuilder
             rows.AddRange(subEvents.Where(e => e.ParentKey == step.Key));
         }
 
-        rows.AddRange(subEvents.Where(e => e.ParentKey is null || !keys.Contains(e.ParentKey)));
+        rows.AddRange(subEvents.Where(e => e.ParentKey is null));
         return new(rows);
     }
 

@@ -33,6 +33,8 @@ const step = (changes: Partial<ApprovalStep> = {}): ApprovalStep => ({
   decidedAt: null,
   decidedByName: null,
   reasonCode: null,
+  note: null,
+  source: null,
   canDecide: false,
   ...changes,
 })

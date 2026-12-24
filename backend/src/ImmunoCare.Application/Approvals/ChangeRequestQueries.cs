@@ -42,6 +42,8 @@ public sealed record ApprovalStepView(
     DateTimeOffset? DecidedAt,
     string? DecidedByName,
     string? ReasonCode,
+    string? Note,
+    [property: JsonConverter(typeof(JsonStringEnumConverter<AcknowledgementSource>))] AcknowledgementSource? Source,
     bool CanDecide);
 
 public sealed record ApprovalProgressView(int InstanceId, uint Version, [property: JsonConverter(typeof(JsonStringEnumConverter<ApprovalInstanceStatus>))] ApprovalInstanceStatus Status, int CurrentLevel, IReadOnlyList<ApprovalStepView> Steps);
@@ -258,6 +260,8 @@ public sealed class ChangeRequestQueryService(
                     state.DecidedAt,
                     state.DecidedBy is { } by ? names.GetValueOrDefault(by) : null,
                     decided?.Decision == ApprovalDecisionKind.Rejected ? decided.ReasonCode : null,
+                    decided?.Note,
+                    decided?.Source,
                     canDecide);
             }).ToList();
             approval = new ApprovalProgressView(instance.Id, instance.Version, instance.Status, instance.CurrentLevel, steps);

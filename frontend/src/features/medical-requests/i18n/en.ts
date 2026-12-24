@@ -12,6 +12,7 @@ export const medicalRequestsEn = {
   create: {
     title: 'Create Medical Request',
     subtitle: 'Prepare a medical request for a crew member. You can save it as a draft and finish it later.',
+    reopenedFrom: 'Reopened from {{number}}, which was cancelled. Add a clinic, an appointment and the documents, then submit it.',
     railLabel: 'Request summary and recommendations',
     progressLabel: 'Request progress',
     stepOf: 'Step {{current}} of {{total}}',

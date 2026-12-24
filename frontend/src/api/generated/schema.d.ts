@@ -8353,6 +8353,8 @@ export interface components {
             /** Format: uint32 */
             version: null | number;
         };
+        /** @enum {unknown} */
+        AcknowledgementSource: "Email" | "Phone" | "InPerson" | null;
         AcknowledgeStepInput: {
             /** Format: uint32 */
             version: null | number;
@@ -8467,6 +8469,8 @@ export interface components {
             decidedAt: null | string;
             decidedByName: null | string;
             reasonCode: null | string;
+            note: null | string;
+            source: null | components["schemas"]["AcknowledgementSource"];
             canDecide: boolean;
         };
         ApproveInput: {
@@ -9575,6 +9579,7 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             modifiedAt: null | string;
+            reopenedFromNumber?: null | string;
             services?: components["schemas"]["SelectedServiceView"][];
             otherServiceText?: null | string;
             package?: null | components["schemas"]["NamedReference"];

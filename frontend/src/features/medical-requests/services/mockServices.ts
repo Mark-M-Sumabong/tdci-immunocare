@@ -137,6 +137,7 @@ export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } 
       remarks: input.remarks,
       createdAt,
       modifiedAt,
+      reopenedFromNumber: null,
       services: services.map((s) => ({ serviceTypeId: s.id, code: s.code, name: s.name })),
       otherServiceText: serviceCoverage.otherServiceText,
       package: pkg && { id: pkg.id, name: pkg.name },

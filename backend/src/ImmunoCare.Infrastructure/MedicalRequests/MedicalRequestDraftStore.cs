@@ -115,6 +115,10 @@ internal sealed class MedicalRequestDraftStore(
                         .Where(d => d.Id == r.DeploymentId)
                         .Select(d => new { d.Id, VesselName = d.Vessel.Name, d.JoiningDate, d.Status })
                         .SingleOrDefault(),
+                    ReopenedFromNumber = db.MedicalRequests
+                        .Where(c => c.Id == r.ReopenedFromId)
+                        .Select(c => c.SubmissionNumber ?? c.RequestNumber)
+                        .SingleOrDefault(),
                 })
             .SingleOrDefaultAsync(cancellationToken);
         if (row is null)
@@ -140,7 +144,10 @@ internal sealed class MedicalRequestDraftStore(
             draft.TargetCompletionDate,
             draft.Remarks,
             draft.CreatedAt,
-            draft.ModifiedAt);
+            draft.ModifiedAt)
+        {
+            ReopenedFromNumber = row.ReopenedFromNumber,
+        };
     }
 
     /// <summary>The current user's requests (none without a signed-in user).</summary>

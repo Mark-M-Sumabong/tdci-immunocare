@@ -13549,6 +13549,14 @@
           }
         }
       },
+      "AcknowledgementSource": {
+        "enum": [
+          "Email",
+          "Phone",
+          "InPerson",
+          null
+        ]
+      },
       "AcknowledgeStepInput": {
         "required": [
           "version",
@@ -13912,6 +13920,8 @@
           "decidedAt",
           "decidedByName",
           "reasonCode",
+          "note",
+          "source",
           "canDecide"
         ],
         "type": "object",
@@ -13972,6 +13982,22 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AcknowledgementSource"
+              }
             ]
           },
           "canDecide": {
@@ -18427,6 +18453,12 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "reopenedFromNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "services": {
             "type": "array",

@@ -125,6 +125,8 @@ export type DraftView = DraftSaved & {
   remarks: string | null
   createdAt: string
   modifiedAt: string | null
+  /** The cancelled request it was copied from by a reopening. */
+  reopenedFromNumber: string | null
   // Step 2 (section 11.5).
   services: SelectedService[]
   otherServiceText: string | null

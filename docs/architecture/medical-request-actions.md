@@ -1,6 +1,6 @@
 # Medical requests: request actions
 
-**Part 2 (sections 8 to 13), 2026-12-24:** Edit, Reschedule, Escalate, Cancel and Reopen with an approval engine. Module 0 (audit, decisions and contract) **approved 2026-12-24** with every recommendation (Q1 to Q8 yes). Modules A1 (domain and application), A2 (tables, seed, endpoints, migration) and A3 (frontend foundation) built 2026-12-24 (section 14): Part A is complete. Parts B (Edit), C (Reschedule) and D (Escalate) followed the same day. Part E (Cancel and Reopen: E1 backend, E2 pages) and F1 (the header bell) too. The final verification is in section 15; its walk in the browser with one user per role is still to do. Part 1 (sections 1 to 7) is the earlier, simpler Cancel and Edit, built 2026-12-10 to 2026-12-14; Part 2 replaces parts of it, listed in section 9.
+**Part 2 (sections 8 to 13), 2026-12-24:** Edit, Reschedule, Escalate, Cancel and Reopen with an approval engine. Module 0 (audit, decisions and contract) **approved 2026-12-24** with every recommendation (Q1 to Q8 yes). Modules A1 (domain and application), A2 (tables, seed, endpoints, migration) and A3 (frontend foundation) built 2026-12-24 (section 14): Part A is complete. Parts B (Edit), C (Reschedule) and D (Escalate) followed the same day. Part E (Cancel and Reopen: E1 backend, E2 pages) and F1 (the header bell) too. The final verification, with a walk in the browser by one user per role, is in section 15. Part 1 (sections 1 to 7) is the earlier, simpler Cancel and Edit, built 2026-12-10 to 2026-12-14; Part 2 replaces parts of it, listed in section 9.
 
 ---
 
@@ -710,7 +710,7 @@ Pure code with unit tests. Nothing is stored or served yet; A2 adds the tables, 
   - the change request reads and commands.
 
   The other commands' stores keep decision 8's rule, so a named approver can read but can't act beyond their own step.
-- **X-8:** the Process Tracking store returns the submitted change requests. Each row sits under the step in progress when it was submitted (`ParentStepKey`); after the last step, or when that step isn't shown, it goes at the end.
+- **X-8:** the Process Tracking store returns the submitted change requests. Each row sits under the step in progress when it was submitted (`ParentStepKey`); without one, or when that step isn't shown, it goes under the step the request stopped at, else at the end (section 15).
 - **Kept unchanged:**
   - The Communication tab's notification list shows only its own three kinds. Approval notices are for the queue and the future bell.
   - Approve and reject create no approval and no change request (database test).
@@ -914,9 +914,29 @@ Pure code with unit tests. Nothing is stored or served yet; A2 adds the tables, 
 | Cost amounts hidden without ViewCost, clinical threads without clinical access | Endpoint tests of each part |
 | Another company finds nothing | Journey |
 
-### Still to do: the walk in the browser
+### The walk in the browser
 
-It needs an HR Manager, a Manning Manager and a Clinic Coordinator on the development database who didn't submit the change. It includes one real cancellation and its reopening.
+On the development database, 2026-12-24 and 25, with a real user per role: one scheduled request, already edited, rescheduled and escalated during its modules, was cancelled and reopened.
+
+- **Cancel:** submitted by the requester, approved by the HR Manager and the Manning Manager, acknowledged by the Clinic Coordinator. The request closed, its SLA Not Applicable. Due times skipped the holiday and the weekend.
+- **The bell:** each approver was told only when their step came up, and the notice led to the page; the requester got the outcomes.
+- **Reopen:** approved by the HR Manager. The new draft has the details, services, package, coverage and remarks; the clinic, appointment and documents are empty.
+- **Audit Trail:** every step with its person, role and time, and only the reason's name: no justification, note or acknowledgement text.
+
+Booking the released slot again was not tried there; the database tests cover it.
+
+It found four things, all fixed (no schema change):
+
+| Found | Now |
+|---|---|
+| An approver's note and how the clinic confirmed were saved but shown nowhere, though the dialog says everyone sees the note | Under the step in Approval Progress (`ApprovalStepView.Note`, `Source`) |
+| Several updates of one escalation read the same on the bell | Only the latest is listed and counted; reading it marks the older ones read |
+| Process Tracking listed a Reopen Request after the last step | Under the step the request stopped at |
+| A reopened draft's form didn't say where it came from | "Reopened from IMC-REQ-…" above the step (`MedicalRequestDraftView.ReopenedFromNumber`) |
+
+### Open question: two document types
+
+Previous Medical Record and Vaccination Record are "Standard" documents, so an approver without clinical access can open them. Recommended before go-live: class both as clinical. Submitters and verifiers would then need clinical access to work with them, so the medical officer should decide. Not changed.
 
 ### CI's checks, run locally
 
@@ -958,4 +978,4 @@ All of it is seeded per client, added when missing and never overwritten.
 
 ### Results
 
-Unit 1,861, integration 583, database 242, frontend 208: all pass, as do the checks above.
+Unit 1,862, integration 583, database 242, frontend 208: all pass, as do the checks above.

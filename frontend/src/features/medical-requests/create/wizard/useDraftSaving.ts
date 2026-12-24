@@ -42,6 +42,8 @@ export type DraftSaving = {
   saving: boolean
   /** When the draft was last saved in this visit. */
   savedAt: Date | null
+  /** For a draft made by a reopening: the cancelled request's number. */
+  reopenedFrom: string | null
   problem: DraftProblem | null
   dismissProblem: () => void
   /**
@@ -104,6 +106,7 @@ export function useDraftSaving(initialDraftId: number | null, onLoaded?: (view: 
   const [loading, setLoading] = useState(initialDraftId !== null)
   const [saving, setSaving] = useState(false)
   const [savedAt, setSavedAt] = useState<Date | null>(null)
+  const [reopenedFrom, setReopenedFrom] = useState<string | null>(null)
   const [problem, setProblem] = useState<DraftProblem | null>(null)
   const [loadRequest, setLoadRequest] = useState<{ id: number; attempt: number } | null>(
     initialDraftId === null ? null : { id: initialDraftId, attempt: 0 },
@@ -127,6 +130,7 @@ export function useDraftSaving(initialDraftId: number | null, onLoaded?: (view: 
         latest.current.form.setSaved(identityOf(view))
         latest.current.form.clinicSchedule.setWarnings(view.scheduleWarnings)
         latest.current.onLoaded?.(view)
+        setReopenedFrom(view.reopenedFromNumber)
         setProblem(null)
         setLoading(false)
       },
@@ -269,6 +273,7 @@ export function useDraftSaving(initialDraftId: number | null, onLoaded?: (view: 
     loading,
     saving,
     savedAt,
+    reopenedFrom,
     problem,
     dismissProblem: () => setProblem(null),
     save,

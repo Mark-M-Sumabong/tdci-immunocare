@@ -204,6 +204,7 @@ export function MedicalRequestWizard({ wizard, onCancel, initialDraftId, canSave
         format={(current, total) => t('medicalRequests.create.stepOf', { current, total })}
         detail={steps[wizard.currentIndex].label}
       />
+      {drafts.reopenedFrom ? <p className="create-request__notice">{t('medicalRequests.create.reopenedFrom', { number: drafts.reopenedFrom })}</p> : null}
       {drafts.problem ? (
         <div className={`create-request__problem create-request__problem--${drafts.problem.kind}`} role="alert">
           <CircleAlert size={18} aria-hidden="true" />

@@ -46,6 +46,11 @@
   color: var(--muted);
 }
 
+.approval-progress__note {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 .approval-progress__decide {
   display: flex;
   flex-wrap: wrap;

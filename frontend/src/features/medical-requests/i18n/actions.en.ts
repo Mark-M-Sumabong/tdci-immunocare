@@ -490,6 +490,8 @@ export const actionsEn = {
     },
     due: 'Due {{time}}',
     reason: 'Reason: {{reason}}',
+    confirmedBy: { Email: 'Clinic confirmed by email', Phone: 'Clinic confirmed by phone', InPerson: 'Clinic confirmed in person' },
+    note: 'Note: {{note}}',
     yourStep: 'Level {{level}} is waiting for you.',
     actions: 'Your decision',
     approve: 'Approve',

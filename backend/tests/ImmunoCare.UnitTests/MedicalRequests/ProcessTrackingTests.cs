@@ -268,6 +268,24 @@ public sealed class ProcessTrackingTests
     }
 
     [Fact]
+    public void AReopening_FollowsTheStepTheRequestStoppedAt()
+    {
+        Application.Approvals.ChangeRequestFact[] changes =
+        [
+            new(1, Domain.Approvals.ChangeRequestKind.Cancellation, Domain.Approvals.ChangeRequestStatus.Applied, RequestMilestones.MedicalExamination, ScheduledAt, CheckedInAt, "Ana", null),
+            new(2, Domain.Approvals.ChangeRequestKind.Reopen, Domain.Approvals.ChangeRequestStatus.PendingApproval, null, CheckedInAt, null, "Ana", null),
+        ];
+        var tab = ProcessTrackingBuilder.Build(new ProcessTrackingFacts(
+            new OverviewFacts(CancelledAfterScheduling(), AsApprover, Calendar, Now, [], Names, ApproverRoles, []), DraftCreated, null, Roles, changes));
+
+        var rows = Section<ProcessTrackingDetailsSection>(tab, ProcessTrackingSectionTypes.ProcessTrackingDetails).Rows;
+
+        Assert.Equal((ProcessStepStatus.Cancelled, RequestMilestones.MedicalExamination), (rows[3].Status, rows[3].Key));
+        Assert.Equal(["change-request-1", "change-request-2"], rows.Skip(4).Take(2).Select(r => r.Key));
+        Assert.Equal(RequestMilestones.MedicalExamination, rows[5].ParentKey);
+    }
+
+    [Fact]
     public void TheStepInProgress_StartsWhenThePreviousOneWasCompleted()
     {
         var rows = Rows(At(MedicalRequestStage.Scheduled));

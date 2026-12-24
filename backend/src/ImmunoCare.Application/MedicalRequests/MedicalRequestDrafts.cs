@@ -67,6 +67,9 @@ public sealed record MedicalRequestDraftView(
     DateTimeOffset CreatedAt,
     DateTimeOffset? ModifiedAt)
 {
+    /// <summary>The number of the cancelled request this draft was copied from (medical-request-actions.md, decision 16).</summary>
+    public string? ReopenedFromNumber { get; init; }
+
     // Step 2 (section 11.5): filled by WithServiceCoverage; empty for a draft whose Step 2 isn't started.
     public IReadOnlyList<SelectedServiceView> Services { get; init; } = [];
 

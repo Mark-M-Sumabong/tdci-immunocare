@@ -44,6 +44,8 @@ const columns = (reasons: readonly ChangeReason[] | null): DataColumn<ApprovalSt
         <span className="approval-progress__approver">
           <StatusBadge label={badge.label} tone={badge.tone} />
           {reason ? <span className="approval-progress__detail">{at('approval.reason', { reason })}</span> : null}
+          {step.source ? <span className="approval-progress__detail">{at(`approval.confirmedBy.${step.source}`)}</span> : null}
+          {step.note ? <span className="approval-progress__detail approval-progress__note">{at('approval.note', { note: step.note })}</span> : null}
         </span>
       )
     },

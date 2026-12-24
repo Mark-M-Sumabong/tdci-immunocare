@@ -42,7 +42,12 @@ internal sealed class NotificationInboxStore(ImmunoCareDbContext db) : INotifica
     {
         var mine = db.InAppNotifications.Where(n => n.UserId == userId && n.ReadAt == null);
         var chosen = ids?.Distinct().ToList();
-        mine = chosen is not null ? mine.Where(n => chosen.Contains(n.Id)) : mine.Where(n => n.Id <= upTo);
+        // An escalation's older updates aren't shown, so they go with the one that is.
+        mine = chosen is not null
+            ? mine.Where(n => chosen.Contains(n.Id)
+                || (n.Kind == NotificationKind.EscalationUpdated && db.InAppNotifications.Any(
+                    k => chosen.Contains(k.Id) && k.UserId == userId && k.Kind == n.Kind && k.ChangeRequestId == n.ChangeRequestId && k.Id > n.Id)))
+            : mine.Where(n => n.Id <= upTo);
         await mine.ExecuteUpdateAsync(
             set => set
                 .SetProperty(n => n.ReadAt, now)
@@ -56,14 +61,17 @@ internal sealed class NotificationInboxStore(ImmunoCareDbContext db) : INotifica
 
     /// <summary>
     /// The user's own notices, without those that lead nowhere: a request they can no longer open, or messages they may
-    /// not see.
+    /// not see. Of an escalation's updates only the latest: each reads as the escalation stands now, so older ones would
+    /// only repeat it.
     /// </summary>
     private async Task<IQueryable<InAppNotification>> VisibleAsync(InboxViewer viewer, CancellationToken cancellationToken)
     {
         var (userId, clinical) = (viewer.UserId, viewer.CanViewClinical);
         var requests = await ChangeRequestVisibility.VisibleAsync(db, userId, viewer.CanApprove, cancellationToken);
         var notices = db.InAppNotifications.AsNoTracking()
-            .Where(n => n.UserId == userId && requests.Any(r => r.Id == n.MedicalRequestId));
+            .Where(n => n.UserId == userId && requests.Any(r => r.Id == n.MedicalRequestId)
+                && (n.Kind != NotificationKind.EscalationUpdated || !db.InAppNotifications.Any(
+                    later => later.UserId == userId && later.Kind == n.Kind && later.ChangeRequestId == n.ChangeRequestId && later.Id > n.Id)));
         return viewer.CanViewCommunication
             ? notices.Where(n => n.ThreadId == null
                 || db.CommunicationThreads.Any(t => t.Id == n.ThreadId && (clinical || t.Sensitivity == ThreadSensitivity.Standard)))

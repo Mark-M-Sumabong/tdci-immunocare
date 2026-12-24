@@ -67,7 +67,16 @@ public sealed partial class RequestActionApprovalTests
         var escalation = await EscalatedRequestAsync(id, level: 2);
         Assert.Equal(ChangeRequestStatus.InReview, (await ActAsync(hrManagerId, escalation, (c, v, k) => c.AcknowledgeAsync(escalation, v, k, default))).Value!.Status);
         Assert.Equal(ChangeRequestStatus.Open, (await ActAsync(hrManagerId, escalation, (c, v, k) => c.EscalateFurtherAsync(escalation, v, Secret, k, default))).Value!.Status);
+        Assert.Equal(1, (await InboxAsync(database.DemoUserId)).Items.Count(i => i.RequestId == id && i.Kind == NotificationKind.EscalationUpdated));
         Assert.Equal(ChangeRequestStatus.Resolved, (await ActAsync(operationsHeadId, escalation, (c, v, k) => c.ResolveAsync(escalation, v, Secret, k, default))).Value!.Status);
+
+        // The bell shows an escalation's latest update once, and reading it leaves none of the older ones behind.
+        var updates = await CountAsync($"""SELECT count(*) FROM "InAppNotifications" WHERE "UserId" = {database.DemoUserId} AND "ChangeRequestId" = {escalation} AND "Kind" = 'EscalationUpdated'""");
+        Assert.True(updates > 1, $"{updates} updates");
+        var latest = Assert.Single((await InboxAsync(database.DemoUserId)).Items, i => i.RequestId == id && i.Kind == NotificationKind.EscalationUpdated);
+        Assert.Equal(ChangeRequestStatus.Resolved, latest.ChangeStatus);
+        await MarkReadAsync(database.DemoUserId, new InboxReadInput([latest.Id], null));
+        Assert.Equal(0L, await CountAsync($"""SELECT count(*) FROM "InAppNotifications" WHERE "UserId" = {database.DemoUserId} AND "ChangeRequestId" = {escalation} AND "Kind" = 'EscalationUpdated' AND "ReadAt" IS NULL"""));
 
         // Cancel: each level in turn, then the clinic's acknowledgement.
         var cancellation = await SubmitCancellationAsync(id);
@@ -78,8 +87,14 @@ public sealed partial class RequestActionApprovalTests
         await DecideAsync(manningManagerId, steps, 2, ApprovalDecisionKind.Approved, new(await InstanceVersionAsync(steps)));
         await AssertWaitsForAsync(steps, coordinatorId, hrManagerId, manningManagerId);
         Assert.Equal(1L, await HoldersAsync(to));
-        var last = await DecideAsync(coordinatorId, steps, 3, ApprovalDecisionKind.Acknowledged, new(await InstanceVersionAsync(steps), Source: "Email"));
+        var last = await DecideAsync(coordinatorId, steps, 3, ApprovalDecisionKind.Acknowledged, new(await InstanceVersionAsync(steps), Note: "The clinic knows", Source: "Email"));
         Assert.Equal(ChangeRequestStatus.Applied, last.Value!.Status);
+        await using (var scope = Demo(database.DemoUserId))
+        {
+            var view = (await scope.ServiceProvider.GetRequiredService<IChangeRequestQueries>().GetAsync(cancellation.ChangeRequestId, CancellationToken.None))!;
+            Assert.Equal([(null, null), (null, null), ("The clinic knows", AcknowledgementSource.Email)], view.Approval!.Steps.Select(s => (s.Note, s.Source)));
+        }
+
         Assert.StartsWith("Cancelled ", await StateAsync(id), StringComparison.Ordinal);
         Assert.Equal(0L, await HoldersAsync(to));
         Assert.Equal("Cancelled:none", await database.ScalarAsync<string>(
@@ -90,7 +105,13 @@ public sealed partial class RequestActionApprovalTests
         var reopening = (await ReopenAsync(id)).Value!;
         await AssertWaitsForAsync(reopening.ApprovalInstanceId!.Value, hrManagerId, manningManagerId);
         Assert.Equal(ChangeRequestStatus.Applied, (await ApproveChangeAsync(reopening.ApprovalInstanceId.Value)).Value!.Status);
-        Assert.NotNull((await DataAsync(id, database.DemoUserId)).ReopenedAs);
+        var copy = (await DataAsync(id, database.DemoUserId)).ReopenedAs!;
+        await using (var scope = Demo(database.DemoUserId, Permissions.MedicalRequestsCreate))
+        {
+            var draft = (await scope.ServiceProvider.GetRequiredService<IMedicalRequestDrafts>().GetAsync(copy.Id, CancellationToken.None))!;
+            Assert.StartsWith("IMC-REQ-", draft.ReopenedFromNumber, StringComparison.Ordinal);
+        }
+
         Assert.StartsWith("Cancelled ", await StateAsync(id), StringComparison.Ordinal);
 
         await AssertWhatTheJourneyLeftAsync(id, [material.ChangeRequestId, escalation, cancellation.ChangeRequestId, reopening.ChangeRequestId]);
