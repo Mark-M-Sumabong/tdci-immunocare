@@ -98,6 +98,14 @@ public sealed class ChangeRequestWorld
 
     public List<(ScheduleChangeDetails Change, OutboxEvent Outbox)> Moves { get; } = [];
 
+    /// <summary>What an approved cancellation of request 100 wrote.</summary>
+    public List<(RequestCancellation Cancellation, OutboxEvent Outbox)> Cancellations { get; } = [];
+
+    /// <summary>When request 100 was cancelled, and the copies made of it: whose, and as of which day.</summary>
+    public DateTimeOffset? CancelledAt { get; set; }
+
+    public List<(int RequesterId, DateOnly Today)> Reopened { get; } = [];
+
     public void SetStage(MedicalRequestStage stage)
     {
         var index = Requests.FindIndex(r => r.Id == RequestId);
@@ -147,35 +155,6 @@ public sealed class ChangeRequestWorld
 
     public IReadOnlySet<string> RolesOf(int userId, int clientId) =>
         Users.TryGetValue(userId, out var user) && user.ClientId == clientId ? user.Roles : new HashSet<string>();
-}
-
-/// <summary>A Cancellation kind for the tests: any JSON object is valid; applying it counts and records a before value.</summary>
-public sealed class TestCancellationHandler : IChangeRequestKindHandler
-{
-    public ChangeRequestKind Kind => ChangeRequestKind.Cancellation;
-
-    public ApprovalActionType? ActionType => ApprovalActionType.Cancellation;
-
-    public ChangeRequestAccess AccessFor(ChangeRequestTarget target) => new(Permissions.MedicalRequestsCancel);
-
-    public int PayloadVersion => 1;
-
-    public bool AllowsStage(MedicalRequestStage stage) => !MedicalRequest.IsClosed(stage);
-
-    public Task<CheckedPayload?> CheckAsync(ChangeRequestDraft draft, FieldErrors errors, CancellationToken cancellationToken)
-    {
-        if (draft.Payload is not { ValueKind: JsonValueKind.Object } value)
-        {
-            errors.Add(ChangeRequestFields.Payload, "Send the change.");
-            return Task.FromResult<CheckedPayload?>(null);
-        }
-
-        return Task.FromResult<CheckedPayload?>(new CheckedPayload(value.GetRawText(), new ApprovalFacts()));
-    }
-
-    public Task<ApplyResult> ApplyAsync(
-        IChangeRequestSession session, ChangeRequest changeRequest, ChangeRequestTarget target, int by, DateTimeOffset at, CancellationToken cancellationToken) =>
-        Task.FromResult(ApplyResult.Applied("""{"stage":"Scheduled"}"""));
 }
 
 /// <summary>The Edit form's lists; nothing else is asked for.</summary>
@@ -404,6 +383,54 @@ internal sealed class WorldChangeRequestReads(ChangeRequestWorld world, ICurrent
 
     public Task<IReadOnlyList<RescheduleReasonView>> RescheduleReasonsAsync(CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<RescheduleReasonView>>([new("crew-unavailable", "Crew unavailable"), new("other", "Other")]);
+
+    public Task<IReadOnlyList<CancelReasonView>> CancelReasonsAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<CancelReasonView>>([.. StandardLookups.CancelReasons.Select(r => new CancelReasonView(r.Code, r.Name, CancelReason.NeedsNote(r.Code)))]);
+}
+
+/// <summary>Request 100 at HealthFirst, on its appointment; applying records it and moves the stage.</summary>
+internal sealed class WorldCancellationStore(ChangeRequestWorld world, ICurrentClient currentClient) : IRequestCancellationStore
+{
+    public Task<CancellableRequest?> FindAsync(int requestId, CancellationToken cancellationToken)
+    {
+        var request = world.Requests.SingleOrDefault(r => r.Id == requestId && r.ClientId == currentClient.ClientId);
+        return Task.FromResult(request.Id == 0 ? null : new CancellableRequest(
+            request.Id, request.ClientId, 458, request.Stage, request.Version, "HealthFirst", world.Held.Date, world.Held.StartTime));
+    }
+
+    public Task<bool> IsActiveReasonAsync(string reasonCode, CancellationToken cancellationToken) =>
+        Task.FromResult(StandardLookups.CancelReasons.Any(r => r.Code == reasonCode));
+
+    public Task<IReadOnlyList<ApprovalPolicy>> PoliciesAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<ApprovalPolicy>>([.. world.Policies.Where(p => p.ClientId == currentClient.ClientId && p.ActionType == ApprovalActionType.Cancellation)]);
+
+    public Task ApplyAsync(int requestId, RequestCancellation cancellation, OutboxEvent outbox, CancellationToken cancellationToken)
+    {
+        world.Cancellations.Add((cancellation, outbox));
+        world.CancelledAt = cancellation.CancelledAt;
+        world.SetStage(MedicalRequestStage.Cancelled);
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class WorldReopenStore(ChangeRequestWorld world, ICurrentClient currentClient) : IRequestReopenStore
+{
+    private static readonly ReopenedRequest Copy = new(300, "MR-2026-000300");
+
+    public Task<ReopenableRequest?> FindAsync(int requestId, CancellationToken cancellationToken)
+    {
+        var request = world.Requests.SingleOrDefault(r => r.Id == requestId && r.ClientId == currentClient.ClientId);
+        return Task.FromResult(request.Id == 0 ? null : new ReopenableRequest(request.Id, request.Stage, world.CancelledAt, world.Reopened.Count > 0 ? Copy : null));
+    }
+
+    public Task<bool> IsActiveReasonAsync(string reasonCode, CancellationToken cancellationToken) =>
+        Task.FromResult(StandardApprovals.Reasons.Any(r => r.Set == ChangeReasonSet.Reopen && r.Code == reasonCode));
+
+    public Task<ReopenedRequest> ReopenAsync(int requestId, int requesterId, DateOnly clientToday, CancellationToken cancellationToken)
+    {
+        world.Reopened.Add((requesterId, clientToday));
+        return Task.FromResult(Copy);
+    }
 }
 
 internal sealed class WorldApprovalQueue(ChangeRequestWorld world, ICurrentClient currentClient) : IApprovalQueueStore

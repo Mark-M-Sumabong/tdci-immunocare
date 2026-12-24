@@ -22,6 +22,7 @@ namespace ImmunoCare.Application.MedicalRequests;
 /// <param name="CanEdit">Holds <c>medical-requests.edit</c> (medical-request-actions.md, Part 2, decision 5): Edit once approved.</param>
 /// <param name="CanRequestReschedule">Holds <c>medical-requests.request-reschedule</c> (the same, decision 7): asking for a reschedule.</param>
 /// <param name="CanEscalate">Holds <c>medical-requests.escalate</c> (the same, decision 11).</param>
+/// <param name="CanReopen">Holds <c>medical-requests.reopen</c> (the same, decision 16).</param>
 public sealed record RequestViewerContext(
     bool IsCreator,
     bool IsSubmitter,
@@ -42,7 +43,8 @@ public sealed record RequestViewerContext(
     bool CanViewCommunication = false,
     bool CanEdit = false,
     bool CanRequestReschedule = false,
-    bool CanEscalate = false);
+    bool CanEscalate = false,
+    bool CanReopen = false);
 
 /// <summary>What the scheduling and examination actions depend on (S12, M13).</summary>
 /// <param name="Confirmed">A Scheduled request confirmed with Confirm Schedule (S10).</param>
@@ -56,6 +58,7 @@ public sealed record RequestViewerContext(
 /// <param name="ReschedulePending">The change waiting is a Reschedule: the appointment isn't confirmed meanwhile.</param>
 /// <param name="HasAppointment">It holds a clinic, date and time that a reschedule can move.</param>
 /// <param name="EscalationOpen">An escalation is open: there is one at a time.</param>
+/// <param name="Reopenable">A cancelled request still in time to reopen, without a copy or a pending reopening (decision 16).</param>
 public sealed record RequestSchedulingFacts(
     bool Confirmed,
     int RescheduleCount,
@@ -69,7 +72,8 @@ public sealed record RequestSchedulingFacts(
     bool ChangePending = false,
     bool HasAppointment = false,
     bool ReschedulePending = false,
-    bool EscalationOpen = false)
+    bool EscalationOpen = false,
+    bool Reopenable = false)
 {
     public static readonly RequestSchedulingFacts None = new(false, 0, SchedulingSettings.DefaultMaxReschedules, false);
 }
@@ -117,6 +121,9 @@ public enum RequestAction
 
     [JsonStringEnumMemberName("cancel")]
     Cancel,
+
+    [JsonStringEnumMemberName("reopen")]
+    Reopen,
 }
 
 /// <summary>Which actions a viewer may take on a request (medical-request-detail.md, decision 3 and section 9, A4). The one place this is decided.</summary>
@@ -185,6 +192,12 @@ public static class RequestActionPolicy
         if (MedicalRequest.CanCancel(stage) && (owner || viewer.CanApprove))
         {
             actions.Add(RequestAction.Cancel);
+        }
+
+        // Part 2, decision 16. The copy is the requester's own draft, so they must be able to create requests.
+        if (stage == MedicalRequestStage.Cancelled && viewer.CanReopen && viewer.CanCreate && scheduling.Reopenable)
+        {
+            actions.Add(RequestAction.Reopen);
         }
 
         return actions;

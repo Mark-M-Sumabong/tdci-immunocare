@@ -34,6 +34,9 @@ public sealed record ResolveEscalationInput(uint? Version, string? Summary);
 /// <summary>Body of <c>POST /api/escalations/{changeRequestId}/escalate-further</c>; the note is optional.</summary>
 public sealed record EscalateFurtherInput(uint? Version, string? Note);
 
+/// <summary>Body of <c>POST /api/medical-requests/{id}/reopen</c>; <c>version</c> is the cancelled request's.</summary>
+public sealed record ReopenRequestInput(string? ReasonCode, string? ReasonText, uint? Version);
+
 /// <summary>
 /// Change requests (medical-request-actions.md, Part 2, decision 3 and section 11). The services decide every rule: who
 /// may open the request (X-7), the permissions of each kind, drafts, conflicts, versions and keys. This controller only
@@ -50,6 +53,7 @@ public sealed class ChangeRequestsController(
     IEditPreviews previews,
     IReschedulePreviews reschedules,
     IEscalationPreviews escalations,
+    ICancellationPreviews cancellations,
     IAccessLog accessLog,
     ILogger<ChangeRequestsController> logger) : ChangeRequestAnswers(accessLog, logger)
 {
@@ -144,6 +148,44 @@ public sealed class ChangeRequestsController(
     public async Task<ActionResult<EscalationPreviewView>> PreviewEscalation(int id, CancellationToken cancellationToken) =>
         await AnswerAsync(await escalations.PreviewAsync(id, cancellationToken), "escalate preview", cancellationToken);
 
+    /// <summary>
+    /// What cancelling an approved request would do, without saving anything (decision 14): the five impact lines, the
+    /// effective dates that can be chosen and the approval steps it would start. Refused as the cancellation itself would be.
+    /// </summary>
+    [HttpPost("medical-requests/{id:int}/cancel/preview")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<CancellationPreviewView>> PreviewCancellation(int id, CancellationToken cancellationToken) =>
+        await AnswerAsync(await cancellations.PreviewAsync(id, cancellationToken), "cancel preview", cancellationToken);
+
+    /// <summary>
+    /// Asks to reopen a cancelled request (decision 16): creates and submits a Reopen change request. Once approved, a new
+    /// draft copied from it is the requester's to complete. Needs <c>medical-requests.reopen</c>,
+    /// <c>medical-requests.create</c> and the <c>Idempotency-Key</c> header. 409 <c>reopen-expired</c> or
+    /// <c>already-reopened</c> when it is too late.
+    /// </summary>
+    [HttpPost("medical-requests/{id:int}/reopen")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ChangeRequestChange>> Reopen(
+        int id,
+        ReopenRequestInput? input,
+        [FromHeader(Name = SubmissionController.IdempotencyKeyHeader)] string? idempotencyKey,
+        CancellationToken cancellationToken) =>
+        await AnswerAsync(
+            await commands.CreateAsync(
+                id,
+                new CreateChangeRequestInput(nameof(ChangeRequestKind.Reopen), null, input?.ReasonCode, input?.ReasonText, Submit: true, input?.Version),
+                idempotencyKey,
+                cancellationToken),
+            "reopen",
+            cancellationToken);
+
     /// <summary>A change request with its approval progress, files and what the viewer may do.</summary>
     [HttpGet("change-requests/{changeRequestId:int}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -193,7 +235,7 @@ public sealed class ChangeRequestsController(
             "change-request withdraw",
             cancellationToken);
 
-    /// <summary>A reason list: <c>edit</c>, <c>reschedule</c>, <c>escalation</c> or <c>rejection</c>, active reasons in order.</summary>
+    /// <summary>A reason list: <c>edit</c>, <c>reschedule</c>, <c>escalation</c>, <c>cancellation</c>, <c>reopen</c> or <c>rejection</c>, active reasons in order.</summary>
     [HttpGet("change-reasons/{set}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -363,6 +405,8 @@ public abstract class ChangeRequestAnswers(IAccessLog accessLog, ILogger logger)
         [ChangeRequestCodes.WrongStatus] = ("Not allowed now", "This request's status no longer allows this change. Reload it to see its status."),
         [ChangeRequestCodes.CannotApply] = ("Can't be applied", "The request has changed and this no longer fits it. Reject it, or ask the requester to withdraw it."),
         [ChangeRequestCodes.NoAppointment] = ("No appointment", "This request has no appointment to move."),
+        [ChangeRequestCodes.ReopenExpired] = ("Too late to reopen", "This request was cancelled too long ago to reopen. Create a new request instead."),
+        [ChangeRequestCodes.AlreadyReopened] = ("Already reopened", "This request was already reopened as a new one."),
         [SchedulingCodes.SlotTaken] = ("Slot taken", "This appointment is no longer available. Reject the request, or ask the requester to withdraw it and choose another."),
         [ChangeRequestCodes.NotDraft] = ("Already submitted", "Only a draft can be changed or submitted."),
         [ChangeRequestCodes.NotPending] = ("Already decided", "This change request can no longer be withdrawn."),

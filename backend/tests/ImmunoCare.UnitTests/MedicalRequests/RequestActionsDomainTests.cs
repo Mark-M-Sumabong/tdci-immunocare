@@ -112,6 +112,77 @@ public sealed class RequestActionsDomainTests
         Pending().Cancel(Cancellation(note: new string('x', 500)));
     }
 
+    // ---- With an approval, and reopening (Part 2, decisions 13 to 16) ----
+
+    private static MedicalRequest At_(MedicalRequestStage stage)
+    {
+        var request = Pending();
+        request.Stage = stage;
+        return request;
+    }
+
+    [Theory]
+    [InlineData(MedicalRequestStage.PendingApproval, false)]
+    [InlineData(MedicalRequestStage.Approved, true)]
+    [InlineData(MedicalRequestStage.Scheduled, true)]
+    [InlineData(MedicalRequestStage.InProgress, true)]
+    [InlineData(MedicalRequestStage.ForReview, false)]
+    [InlineData(MedicalRequestStage.Completed, false)]
+    [InlineData(MedicalRequestStage.Cancelled, false)]
+    public void ACancellationWithAnApproval_IsFromTheApprovalUntilTheResults(MedicalRequestStage stage, bool allowed) =>
+        Assert.Equal(allowed, MedicalRequest.CanCancelWithApproval(stage));
+
+    [Fact]
+    public void OnceTheExaminationStarted_OnlyAnApprovedCancellation_WithANote_EndsTheRequest()
+    {
+        Assert.Throws<InvalidOperationException>(() => At_(MedicalRequestStage.InProgress).Cancel(Cancellation(note: "Vessel sold.")));
+        Assert.Throws<ArgumentException>(() => At_(MedicalRequestStage.InProgress).Cancel(Cancellation(note: null) with { Approved = true }));
+        Assert.Throws<InvalidOperationException>(() => At_(MedicalRequestStage.ForReview).Cancel(Cancellation(note: "Vessel sold.") with { Approved = true }));
+
+        var request = At_(MedicalRequestStage.InProgress);
+        request.Cancel(Cancellation(note: "Vessel sold.") with { Approved = true });
+
+        Assert.Equal((MedicalRequestStage.Cancelled, MedicalRequestStage.InProgress), (request.Stage, request.StatusHistory[^1].FromStatus));
+    }
+
+    [Fact]
+    public void AMedicalReason_NeedsANote_ThatSaysNoMore()
+    {
+        Assert.Throws<ArgumentException>(() => Pending().Cancel(Cancellation(code: CancelReason.MedicalReasonCode, note: null)));
+        Pending().Cancel(Cancellation(code: CancelReason.MedicalReasonCode, note: "The crew member asked to stop."));
+    }
+
+    [Fact]
+    public void Reopening_CopiesTheDetails_ButNoAppointment_AndLeavesTheCancelledRequestAsItIs()
+    {
+        var cancelled = Pending();
+        cancelled.Id = 231;
+        cancelled.ClientId = 1;
+        cancelled.Services.Add(new MedicalRequestService { ClientId = 1, ServiceTypeId = 4, OtherText = "Audiometry" });
+        cancelled.PackageId = 6;
+        (cancelled.CoverageType, cancelled.CompanySharePercent) = (CoverageType.PartiallyCovered, 60);
+        cancelled.Cancel(Cancellation());
+        var target = cancelled.TargetCompletionDate;
+
+        var copy = MedicalRequest.Reopen("MR-2026-000300", cancelled, Today);
+
+        Assert.Equal((MedicalRequestStage.Draft, 231, 1, "MR-2026-000300"), (copy.Stage, copy.ReopenedFromId, copy.ClientId, copy.RequestNumber));
+        Assert.Equal(
+            (cancelled.CrewMemberId, cancelled.PurposeId, cancelled.RequestType, cancelled.Priority, cancelled.RequestingUnitId, cancelled.DeploymentId, cancelled.Remarks, target),
+            (copy.CrewMemberId, copy.PurposeId, copy.RequestType, copy.Priority, copy.RequestingUnitId, copy.DeploymentId, copy.Remarks, copy.TargetCompletionDate));
+        Assert.Equal((cancelled.CoverageType, cancelled.PackageId, cancelled.CompanySharePercent), (copy.CoverageType, copy.PackageId, copy.CompanySharePercent));
+        Assert.Equal([(4, "Audiometry")], copy.Services.Select(s => (s.ServiceTypeId, s.OtherText!)));
+        Assert.Null(copy.ClinicId);
+        Assert.Null(copy.AppointmentDate);
+        Assert.Null(copy.CancelledAt);
+        Assert.Empty(copy.StatusHistory);
+        Assert.Equal(MedicalRequestStage.Cancelled, cancelled.Stage);
+
+        // A target date that has passed becomes the day it is reopened.
+        Assert.Equal(target.AddDays(4), MedicalRequest.Reopen("MR-2026-000301", cancelled, target.AddDays(4)).TargetCompletionDate);
+        Assert.Throws<InvalidOperationException>(() => MedicalRequest.Reopen("MR-2026-000302", Pending(), Today));
+    }
+
     // ---- Edit after submission (Part 2, decisions 5 and 6) ----
 
     private static RequestEdit Applied(MedicalRequest r, MedicalRequestPriority? priority = null, CoverageType? coverage = null, int? share = null, bool overridden = false, int by = Approver) =>

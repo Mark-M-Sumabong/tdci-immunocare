@@ -135,6 +135,7 @@ public sealed class SubmissionDomainTests
     [InlineData(MedicalRequestStage.Scheduled, MedicalRequestStage.InProgress)]
     [InlineData(MedicalRequestStage.Scheduled, MedicalRequestStage.Cancelled)]
     [InlineData(MedicalRequestStage.InProgress, MedicalRequestStage.ForReview)]
+    [InlineData(MedicalRequestStage.InProgress, MedicalRequestStage.Cancelled)]
     [InlineData(MedicalRequestStage.ForReview, MedicalRequestStage.Completed)]
     public void TheLifecycle_MovesForward(MedicalRequestStage from, MedicalRequestStage to) =>
         Assert.True(MedicalRequest.CanTransition(from, to));
@@ -147,7 +148,6 @@ public sealed class SubmissionDomainTests
     [InlineData(MedicalRequestStage.Draft, MedicalRequestStage.Completed)]
     [InlineData(MedicalRequestStage.Approved, MedicalRequestStage.Rejected)]
     [InlineData(MedicalRequestStage.PendingApproval, MedicalRequestStage.PendingApproval)]
-    [InlineData(MedicalRequestStage.InProgress, MedicalRequestStage.Cancelled)]
     [InlineData(MedicalRequestStage.Completed, MedicalRequestStage.Cancelled)]
     [InlineData(MedicalRequestStage.Rejected, MedicalRequestStage.Approved)]
     [InlineData(MedicalRequestStage.Cancelled, MedicalRequestStage.PendingApproval)]

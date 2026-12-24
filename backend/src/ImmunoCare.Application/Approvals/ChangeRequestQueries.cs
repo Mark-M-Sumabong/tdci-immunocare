@@ -139,6 +139,9 @@ public interface IChangeRequestReadStore
 
     /// <summary>The client's active reschedule reasons, in their order.</summary>
     Task<IReadOnlyList<RescheduleReasonView>> RescheduleReasonsAsync(CancellationToken cancellationToken);
+
+    /// <summary>The client's active cancel reasons, in their order.</summary>
+    Task<IReadOnlyList<CancelReasonView>> CancelReasonsAsync(CancellationToken cancellationToken);
 }
 
 public interface IChangeRequestQueries
@@ -149,7 +152,7 @@ public interface IChangeRequestQueries
     /// <summary>One change request; null when it can't be seen (another client's, someone else's draft, or its request can't be opened).</summary>
     Task<ChangeRequestView?> GetAsync(int changeRequestId, CancellationToken cancellationToken);
 
-    /// <summary><c>set</c> is <c>edit</c>, <c>escalation</c> or <c>rejection</c>; null for an unknown list.</summary>
+    /// <summary><c>set</c> is <c>edit</c>, <c>reschedule</c>, <c>escalation</c>, <c>cancellation</c>, <c>reopen</c> or <c>rejection</c>; null for an unknown list.</summary>
     Task<ChangeReasonsView?> ReasonsAsync(string? set, CancellationToken cancellationToken);
 }
 
@@ -165,6 +168,9 @@ public sealed class ChangeRequestQueryService(
 {
     /// <summary>The reschedule reasons' name in <c>change-reasons/{set}</c>.</summary>
     public const string RescheduleSet = "reschedule";
+
+    /// <summary>The cancel reasons' name in <c>change-reasons/{set}</c>.</summary>
+    public const string CancellationSet = "cancellation";
 
     public async Task<ChangeRequestListView?> ListAsync(int requestId, string? kind, string? status, CancellationToken cancellationToken)
     {
@@ -356,6 +362,13 @@ public sealed class ChangeRequestQueryService(
         {
             return new ChangeReasonsView([.. (await store.RescheduleReasonsAsync(cancellationToken))
                 .Select(r => new ChangeReasonView(r.Code, r.Name, r.Code == ChangeReason.OtherCode))]);
+        }
+
+        // The cancel reasons too (medical-request-actions.md, C3).
+        if (UserId() is not null && string.Equals(set, CancellationSet, StringComparison.OrdinalIgnoreCase))
+        {
+            return new ChangeReasonsView([.. (await store.CancelReasonsAsync(cancellationToken))
+                .Select(r => new ChangeReasonView(r.Code, r.Name, r.RequiresNote))]);
         }
 
         if (UserId() is null || !Enum.TryParse<ChangeReasonSet>(set, ignoreCase: true, out var parsed) || !Enum.IsDefined(parsed)

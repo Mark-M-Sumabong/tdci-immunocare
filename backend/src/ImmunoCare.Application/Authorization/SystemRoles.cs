@@ -36,7 +36,7 @@ public static class SystemRoles
             "Medical work: requests, approvals, crew medical records, PEME and certificates.",
             [
                 DashboardView,
-                MedicalRequestsView, MedicalRequestsCreate, MedicalRequestsApprove, MedicalRequestsEscalate,
+                MedicalRequestsView, MedicalRequestsCreate, MedicalRequestsApprove, MedicalRequestsEscalate, MedicalRequestsRequestReschedule,
                 CrewRecordsView, CrewRecordsEdit,
                 ClinicsView,
                 PemeView, PemeManage,
@@ -49,7 +49,7 @@ public static class SystemRoles
             "Deployment work: requests and readiness, without access to crew medical records.",
             [
                 DashboardView,
-                MedicalRequestsView, MedicalRequestsCreate, MedicalRequestsEscalate,
+                MedicalRequestsView, MedicalRequestsCreate, MedicalRequestsEscalate, MedicalRequestsRequestReschedule,
                 ClinicsView,
                 PemeView,
                 WorkforceView,

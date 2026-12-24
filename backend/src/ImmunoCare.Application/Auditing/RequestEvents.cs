@@ -69,6 +69,7 @@ public static class RequestEventCodes
     public const string EscalationResolved = "escalation.resolved";
     public const string EscalationWithdrawn = "escalation.withdrawn";
     public const string EscalationClosed = "escalation.closed";
+    public const string RequestReopened = "request.reopened";
 }
 
 /// <summary>The journal's parameter names (A2). Values are ids, codes, dates (<c>yyyy-MM-dd</c>), times (<c>HH:mm</c>) and counts only.</summary>
@@ -231,6 +232,7 @@ public static class RequestEventCatalog
         new(RequestEventCodes.EscalationResolved, RequestEventCategory.Actions, EventSensitivity.Standard, "Escalation resolved", AccessAction.Update),
         new(RequestEventCodes.EscalationWithdrawn, RequestEventCategory.Actions, EventSensitivity.Standard, "Escalation withdrawn", AccessAction.Update),
         new(RequestEventCodes.EscalationClosed, RequestEventCategory.Actions, EventSensitivity.Standard, "Escalation closed with the request", AccessAction.Update),
+        new(RequestEventCodes.RequestReopened, RequestEventCategory.Actions, EventSensitivity.Standard, "Request reopened", AccessAction.Create),
     ];
 
     private static readonly Dictionary<string, RequestEventDefinition> ByCode = All.ToDictionary(d => d.Code, StringComparer.Ordinal);

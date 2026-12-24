@@ -82,6 +82,13 @@ internal sealed class MedicalRequestConfiguration : IEntityTypeConfiguration<Med
             .HasPrincipalKey(r => new { r.ClientId, r.Id })
             .OnDelete(DeleteBehavior.Restrict);
 
+        // Reopen (Part 2, decision 16): the cancelled request it was copied from, copied once.
+        builder.HasOne<MedicalRequest>().WithMany()
+            .HasForeignKey(r => new { r.ClientId, r.ReopenedFromId })
+            .HasPrincipalKey(r => new { r.ClientId, r.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(r => new { r.ClientId, r.ReopenedFromId }).IsUnique().HasFilter("\"ReopenedFromId\" IS NOT NULL");
+
         // PostgreSQL's xmin system column: changes on every update, so a stale save is detected.
         builder.Property(r => r.Version).IsRowVersion();
 

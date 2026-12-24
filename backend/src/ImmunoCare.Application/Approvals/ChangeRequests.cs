@@ -98,6 +98,12 @@ public static class ChangeRequestCodes
 
     /// <summary>A reschedule of a request that has no appointment, or an unconfirmed one from before confirmations.</summary>
     public const string NoAppointment = "no-appointment";
+
+    /// <summary>The time to reopen a cancelled request has passed (decision 16).</summary>
+    public const string ReopenExpired = "reopen-expired";
+
+    /// <summary>The cancelled request already has its copy.</summary>
+    public const string AlreadyReopened = "already-reopened";
 }
 
 public static class ChangeRequestFields
@@ -127,7 +133,8 @@ public sealed record ChangeRequestTarget(int RequestId, int ClientId, MedicalReq
 
 /// <summary>A payload checked by its kind's handler: the stored form, and what the policy's condition is evaluated against.</summary>
 /// <param name="NeedsApproval">False for a change applied as soon as it is submitted (an edit of minor fields).</param>
-public sealed record CheckedPayload(string Payload, ApprovalFacts Facts, bool NeedsApproval = true);
+/// <param name="Conflict">A valid payload the request can't take now, as a 409's code; nothing is saved.</param>
+public sealed record CheckedPayload(string Payload, ApprovalFacts Facts, bool NeedsApproval = true, string? Conflict = null);
 
 /// <summary>What a kind's handler checks: the payload and reason as sent, trimmed.</summary>
 /// <param name="ForSubmit">A draft needs only a well-formed payload; submitting needs a complete, valid one.</param>
@@ -135,12 +142,14 @@ public sealed record ChangeRequestDraft(JsonElement? Payload, string? ReasonCode
 
 /// <summary>What someone needs to create and submit a change request on a request.</summary>
 /// <param name="CreatorOnly">Also only the person who created the request.</param>
-public sealed record ChangeRequestAccess(string Permission, bool CreatorOnly = false)
+/// <param name="AlsoNeeds">A second permission it needs.</param>
+public sealed record ChangeRequestAccess(string Permission, bool CreatorOnly = false, string? AlsoNeeds = null)
 {
     /// <summary>The refusal for this user, or null when they may.</summary>
     public ChangeRequestResult<T>? Refusal<T>(ChangeRequestTarget target, int userId, ICurrentPermissions permissions)
         where T : class =>
         !permissions.Has(Permission) ? ChangeRequestResult<T>.RefusedFor(Permission)
+        : AlsoNeeds is { } other && !permissions.Has(other) ? ChangeRequestResult<T>.RefusedFor(other)
         : CreatorOnly && target.CreatedBy != userId ? ChangeRequestResult<T>.Forbidden(ChangeRequestCodes.NotYours)
         : null;
 }
@@ -319,6 +328,11 @@ public sealed class ChangeRequestService(
             return ChangeRequestResult<ChangeRequestChange>.Invalid(errors);
         }
 
+        if (payload.Conflict is { } conflict)
+        {
+            return ChangeRequestResult<ChangeRequestChange>.Conflict(conflict, requestId);
+        }
+
         if (!input.Submit && await session.HasDraftAsync(requestId, kind, userId, exceptId: 0, cancellationToken))
         {
             return ChangeRequestResult<ChangeRequestChange>.Conflict(ChangeRequestCodes.DraftExists);
@@ -428,6 +442,11 @@ public sealed class ChangeRequestService(
         if (payload is null || !errors.IsEmpty)
         {
             return ChangeRequestResult<ChangeRequestChange>.Invalid(errors);
+        }
+
+        if (payload.Conflict is { } conflict)
+        {
+            return ChangeRequestResult<ChangeRequestChange>.Conflict(conflict, target!.RequestId);
         }
 
         changeRequest.Revise(payload.Payload, changeRequest.ReasonCode, changeRequest.ReasonText);

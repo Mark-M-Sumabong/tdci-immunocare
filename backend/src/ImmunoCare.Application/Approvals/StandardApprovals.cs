@@ -42,6 +42,12 @@ public static class StandardApprovals
         new(ChangeReasonSet.Rejection, "schedule-conflict", "Conflicts with the schedule", 30),
         new(ChangeReasonSet.Rejection, "not-in-policy", "Not allowed by policy", 40),
         new(ChangeReasonSet.Rejection, ChangeReason.OtherCode, "Other", 90),
+
+        // Why a cancelled request is reopened (decision 16).
+        new(ChangeReasonSet.Reopen, "cancelled-in-error", "Cancelled in error", 10),
+        new(ChangeReasonSet.Reopen, "deployment-reinstated", "Deployment reinstated", 20),
+        new(ChangeReasonSet.Reopen, "crew-available-again", "Crew member available again", 30),
+        new(ChangeReasonSet.Reopen, ChangeReason.OtherCode, "Other", 90),
     ];
 
     public static readonly IReadOnlyList<StandardPolicy> Policies =

@@ -43,7 +43,8 @@ public sealed partial class ChangeRequestEndpointTests(ApiFactory factory) : ICl
         {
             services.AddSingleton(world);
             services.AddSingleton<TimeProvider>(clock);
-            services.AddScoped<IChangeRequestKindHandler, TestCancellationHandler>();
+            services.AddScoped<IRequestCancellationStore, WorldCancellationStore>();
+            services.AddScoped<IRequestReopenStore, WorldReopenStore>();
             services.AddScoped<IRequestEditStore, WorldEditStore>();
             services.AddScoped<IRequestRescheduleStore, WorldRescheduleStore>();
             services.AddScoped<IScheduleOptionsStore, WorldRescheduleStore>();
@@ -84,14 +85,14 @@ public sealed partial class ChangeRequestEndpointTests(ApiFactory factory) : ICl
     private static object CancellationBody(bool submit = true) => new
     {
         kind = "Cancellation",
-        payload = new { effective = "2026-12-29" },
+        payload = new { effectiveDate = "2026-12-29" },
         reasonCode = "deployment-changed",
         reasonText = Secret,
         submit,
         requestVersion = RequestVersion,
     };
 
-    /// <summary>Submits the test cancellation as the requester: its change request id, approval id and version.</summary>
+    /// <summary>Submits a cancellation as the requester: its change request id, approval id and version.</summary>
     private static async Task<(int ChangeRequestId, int InstanceId, uint Version)> SubmitAsync(Host host)
     {
         var change = await Json(await Send(RequesterClient(host), HttpMethod.Post, $"/api/medical-requests/{RequestId}/change-requests", CancellationBody()));
@@ -210,7 +211,7 @@ public sealed partial class ChangeRequestEndpointTests(ApiFactory factory) : ICl
         Assert.Equal(HttpStatusCode.NotFound, (await As(host, HrManager, Permissions.MedicalRequestsApprove).GetAsync($"/api/change-requests/{id}")).StatusCode);
 
         var updated = await Json(await Send(client, HttpMethod.Patch, $"/api/change-requests/{id}",
-            new { version = draft.GetProperty("version").GetUInt32(), payload = new { effective = "2026-12-30" }, reasonCode = "other", reasonText = "Changed" }));
+            new { version = draft.GetProperty("version").GetUInt32(), payload = new { effectiveDate = "2026-12-30" }, reasonCode = "other", reasonText = "Changed" }));
         var submitted = await Json(await Send(client, HttpMethod.Post, $"/api/change-requests/{id}/submit", new { version = updated.GetProperty("version").GetUInt32(), requestVersion = RequestVersion }));
         var withdrawn = await Json(await Send(client, HttpMethod.Post, $"/api/change-requests/{id}/withdraw", new { version = submitted.GetProperty("version").GetUInt32() }));
 

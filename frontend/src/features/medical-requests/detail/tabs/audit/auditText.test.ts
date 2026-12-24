@@ -71,6 +71,7 @@ describe('eventDetail', () => {
   it('uses the shorter form when an optional value is absent, never an empty placeholder', () => {
     expect(eventDetail(row('request.cancelled', { reason: 'Crew unavailable' }))).toBe('Cancelled: Crew unavailable')
     expect(eventDetail(row('request.cancelled'))).toBe('Cancelled')
+    expect(eventDetail(row('request.reopened', { number: 'MR-2026-000300' }))).toBe('Reopened as MR-2026-000300')
     expect(eventDetail(row('approval.rejected', { hasReason: 'true' }))).toBe('Rejected (reason recorded)')
     expect(eventDetail(row('approval.rejected', { hasReason: 'false' }))).toBe('Rejected')
     expect(eventDetail(row('schedule.confirmed', { clinic: '', date: '2026-12-07', time: '08:30' }))).toBe('Confirmed at — on Dec 7, 2026 at 8:30 AM')

@@ -53,6 +53,24 @@ public sealed class RequestDetailServiceTests
     private static readonly RequestViewerContext AsRequester = new(true, true, true, false, false);
 
     [Fact]
+    public void ACancelledRequest_OffersReopen_InTime_WithBothPermissions_AndOnlyOnce()
+    {
+        var cancelled = Data() with { Stage = MedicalRequestStage.Cancelled, Cancellation = new CancellationData(Submitted.AddDays(1), 5, "other", "Other") };
+        var viewer = AsRequester with { CanCreate = true, CanReopen = true };
+
+        IReadOnlyList<RequestAction> Offered(RequestDetailData data, RequestViewerContext who, int days) =>
+            RequestDetailBuilder.Detail(data, who, Calendar, Submitted.AddDays(1 + days)).AllowedActions;
+
+        Assert.Equal([RequestAction.Reopen], Offered(cancelled, viewer, 30));
+        Assert.Empty(Offered(cancelled, viewer, 31));
+        Assert.Empty(Offered(cancelled, viewer with { CanReopen = false }, 1));
+        Assert.Empty(Offered(cancelled, viewer with { CanCreate = false }, 1));
+        Assert.Empty(Offered(cancelled with { ReopenPending = true }, viewer, 1));
+        Assert.Empty(Offered(cancelled with { ReopenedAs = new RequestLinkView(8, "MR-1", true) }, viewer, 1));
+        Assert.Empty(Offered(cancelled with { Cancellation = null }, viewer, 1));
+    }
+
+    [Fact]
     public void TheDetail_HasTheHeaderStripAndTracker()
     {
         var detail = RequestDetailBuilder.Detail(Data(), AsRequester, Calendar, Submitted.AddHours(1));

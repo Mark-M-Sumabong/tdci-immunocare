@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using ImmunoCare.Application.Abstractions;
+using ImmunoCare.Application.Approvals;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.Storage;
 using ImmunoCare.Domain.Approvals;
@@ -18,6 +19,9 @@ namespace ImmunoCare.Application.MedicalRequests;
 /// <param name="Schedule">The requested appointment's other details, for the Approved layout.</param>
 /// <param name="Version">The request's concurrency token (frame change F1).</param>
 /// <param name="EscalationLevel">The open escalation's level (medical-request-actions.md, Part 2, decision 11); null without one.</param>
+/// <param name="ReopenedFrom">The cancelled request it was copied from (decision 16).</param>
+/// <param name="ReopenedAs">The request copied from it.</param>
+/// <param name="ReopenPending">A Reopen change request waits for approval.</param>
 public sealed record RequestDetailData(
     int Id,
     MedicalRequestStage Stage,
@@ -52,7 +56,14 @@ public sealed record RequestDetailData(
     FinalizationData? Finalization = null,
     CancellationData? Cancellation = null,
     ChangeRequestKind? PendingChange = null,
-    int? EscalationLevel = null);
+    int? EscalationLevel = null,
+    RequestLinkView? ReopenedFrom = null,
+    RequestLinkView? ReopenedAs = null,
+    bool ReopenPending = false);
+
+/// <summary>The other request of a reopened pair.</summary>
+/// <param name="CanOpen">The viewer may open it; a draft is its creator's only.</param>
+public sealed record RequestLinkView(int Id, string Number, bool CanOpen);
 
 /// <summary>A cancellation made with Cancel (medical-request-actions.md, C6); a request cancelled before has none.</summary>
 /// <param name="ReasonName">The reason's name, even if it was deactivated since; its code when the reason is gone.</param>
@@ -234,6 +245,8 @@ public sealed record MilestoneView(string Key, MilestoneState State, DateTimeOff
 
 /// <param name="PendingChange">The Edit, Reschedule or Cancellation waiting for approval, to link to its page; left out without one.</param>
 /// <param name="EscalationLevel">The open escalation's level, for the "Escalated (L2)" badge; left out without one.</param>
+/// <param name="ReopenedFrom">The cancelled request it was copied from; left out for every other request.</param>
+/// <param name="ReopenedAs">For a cancelled request, its copy; left out without one.</param>
 public sealed record RequestDetailView(
     int Id,
     [property: JsonConverter(typeof(JsonStringEnumConverter<MedicalRequestStage>))] MedicalRequestStage Status,
@@ -254,7 +267,9 @@ public sealed record RequestDetailView(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Finalized = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull), JsonConverter(typeof(JsonStringEnumConverter<ChangeRequestKind>))]
     ChangeRequestKind? PendingChange = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? EscalationLevel = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? EscalationLevel = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RequestLinkView? ReopenedFrom = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RequestLinkView? ReopenedAs = null);
 
 /// <summary>A draft's answer: only enough for the client to open it in the wizard.</summary>
 public sealed record DraftReferenceView(
@@ -354,7 +369,8 @@ public sealed class RequestDetailService(
     TimeProvider clock,
     IProcessTrackingStore processTracking,
     ISlaPerformanceStore slaPerformance,
-    ICostCoverageStore costCoverage) : IRequestDetails
+    ICostCoverageStore costCoverage,
+    ReopenSettings? reopening = null) : IRequestDetails
 {
     public async Task<RequestDetailOutcome?> GetAsync(int requestId, CancellationToken cancellationToken)
     {
@@ -369,7 +385,7 @@ public sealed class RequestDetailService(
         }
 
         var calendar = await calendars.GetAsync(cancellationToken);
-        var detail = RequestDetailBuilder.Detail(data, viewer, calendar, clock.GetUtcNow(), scheduling.MaxReschedules);
+        var detail = RequestDetailBuilder.Detail(data, viewer, calendar, clock.GetUtcNow(), scheduling.MaxReschedules, reopening);
         return new RequestDetailOutcome(detail, null, data.Crew.Id);
     }
 
@@ -586,7 +602,8 @@ public sealed class RequestDetailService(
             CanViewCommunication: permissions.Has(Permissions.MedicalRequestsViewCommunication),
             CanEdit: permissions.Has(Permissions.MedicalRequestsEdit),
             CanRequestReschedule: permissions.Has(Permissions.MedicalRequestsRequestReschedule),
-            CanEscalate: permissions.Has(Permissions.MedicalRequestsEscalate));
+            CanEscalate: permissions.Has(Permissions.MedicalRequestsEscalate),
+            CanReopen: permissions.Has(Permissions.MedicalRequestsReopen));
         return viewer;
     }
 
@@ -622,7 +639,8 @@ public static class RequestDetailBuilder
         RequestViewerContext viewer,
         WorkingCalendar calendar,
         DateTimeOffset now,
-        int maxReschedules = SchedulingSettings.DefaultMaxReschedules)
+        int maxReschedules = SchedulingSettings.DefaultMaxReschedules,
+        ReopenSettings? reopening = null)
     {
         var sla = Sla(data, calendar, now);
         var milestones = RequestWorkflow.Build(data.Stage, data.RequestedAt, data.History, data.AppointmentDate)
@@ -641,15 +659,21 @@ public static class RequestDetailBuilder
             Target(data, calendar),
             SlaView.From(sla),
             milestones,
-            RequestActionPolicy.Allowed(data.Stage, viewer, Scheduling(data, now, maxReschedules)),
+            RequestActionPolicy.Allowed(data.Stage, viewer, Scheduling(data, now, maxReschedules) with { Reopenable = Reopenable(data, calendar, reopening ?? new ReopenSettings(), now) }),
             RequestDetailTabs.Visible(viewer),
             data.Version,
             data.Results is { } results && ClearanceAccess.CanSeeOutcome(viewer) ? new OutcomeView(results.MedicalResult, results.Clearance) : null,
             Closed: MedicalRequest.IsClosed(data.Stage),
             Finalized: data.Finalization is not null,
             PendingChange: data.PendingChange,
-            EscalationLevel: data.EscalationLevel);
+            EscalationLevel: data.EscalationLevel,
+            ReopenedFrom: data.ReopenedFrom,
+            ReopenedAs: data.ReopenedAs);
     }
+
+    private static bool Reopenable(RequestDetailData data, WorkingCalendar calendar, ReopenSettings settings, DateTimeOffset now) =>
+        data is { Stage: MedicalRequestStage.Cancelled, ReopenPending: false, ReopenedAs: null, Cancellation.CancelledAt: var cancelledAt }
+        && calendar.DateOf(now) <= ReopenRules.LastDay(cancelledAt, calendar, settings);
 
     /// <summary>What the scheduling and examination actions depend on (S12, M13).</summary>
     public static RequestSchedulingFacts Scheduling(RequestDetailData data, DateTimeOffset now, int maxReschedules)

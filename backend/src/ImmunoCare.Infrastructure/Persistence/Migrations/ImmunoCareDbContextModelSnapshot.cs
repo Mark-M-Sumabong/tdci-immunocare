@@ -3347,6 +3347,9 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<int?>("ReopenedFromId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("RequestNumber")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -3444,6 +3447,10 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.HasIndex("ClientId", "PackageId");
 
                     b.HasIndex("ClientId", "PurposeId");
+
+                    b.HasIndex("ClientId", "ReopenedFromId")
+                        .IsUnique()
+                        .HasFilter("\"ReopenedFromId\" IS NOT NULL");
 
                     b.HasIndex("ClientId", "RequestNumber")
                         .IsUnique();
@@ -6839,6 +6846,12 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("ClientId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("ImmunoCare.Domain.Medical.MedicalRequest", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "ReopenedFromId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("ImmunoCare.Domain.Medical.RequestingUnit", null)
                         .WithMany()

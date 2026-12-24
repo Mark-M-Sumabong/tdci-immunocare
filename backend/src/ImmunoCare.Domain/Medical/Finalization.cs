@@ -122,7 +122,7 @@ public sealed class CrewMedicalClearance : AuditableEntity, IClientOwned
 
     public int RecordedBy { get; set; }
 
-    /// <summary>A later finalization of the same crew member and purpose replaced it (or, later, a Reopen: TODO(reopen)).</summary>
+    /// <summary>A later finalization of the same crew member and purpose replaced it.</summary>
     public bool Superseded { get; set; }
 }
 

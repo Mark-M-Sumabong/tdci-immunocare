@@ -181,7 +181,17 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
             finalization,
             cancellation,
             pendingChange,
-            escalationLevel);
+            escalationLevel,
+            request.ReopenedFromId is { } fromId ? await LinkAsync(db.MedicalRequests.Where(r => r.Id == fromId)) : null,
+            request.Stage == MedicalRequestStage.Cancelled ? await LinkAsync(db.MedicalRequests.Where(r => r.ReopenedFromId == requestId)) : null,
+            request.Stage == MedicalRequestStage.Cancelled && await db.ChangeRequests.AsNoTracking().AnyAsync(
+                c => c.MedicalRequestId == requestId && c.Kind == ChangeRequestKind.Reopen && c.Status == ChangeRequestStatus.PendingApproval, cancellationToken));
+
+        // Decision 16: both ways, by number; CanOpen says whether to link it.
+        Task<RequestLinkView?> LinkAsync(IQueryable<MedicalRequest> other) =>
+            other.AsNoTracking()
+                .Select(r => new RequestLinkView(r.Id, r.SubmissionNumber ?? r.RequestNumber, visible.Any(v => v.Id == r.Id)))
+                .SingleOrDefaultAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<RequestDocumentData>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken) =>

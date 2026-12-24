@@ -57,12 +57,43 @@ internal sealed class RequestActionStore(ImmunoCareDbContext db, ICurrentClient 
         db.MedicalRequests.AsNoTracking()
             .AnyAsync(r => r.Id == requestId && (r.CreatedBy == viewerUserId || (viewerCanApprove && r.Stage != MedicalRequestStage.Draft)), cancellationToken);
 
-    public async Task<IReadOnlyList<CancelReasonView>> CancelReasonsAsync(CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<CancelReasonView>> CancelReasonsAsync(CancellationToken cancellationToken) => ReasonsAsync(db, cancellationToken);
+
+    /// <summary>The client's active cancel reasons, in order; shared with the request actions' reason lists.</summary>
+    internal static async Task<IReadOnlyList<CancelReasonView>> ReasonsAsync(ImmunoCareDbContext db, CancellationToken cancellationToken) =>
         await db.CancelReasons.AsNoTracking()
             .Where(r => r.IsActive)
             .OrderBy(r => r.SortOrder).ThenBy(r => r.Name)
-            .Select(r => new CancelReasonView(r.Code, r.Name, r.Code == CancelReason.OtherCode))
+            .Select(r => new CancelReasonView(r.Code, r.Name, CancelReason.NeedsNote(r.Code)))
             .ToListAsync(cancellationToken);
+}
+
+/// <summary>What cancelling writes, for the immediate cancellation and an approved one (Part 2, decision 15).</summary>
+internal static class RequestCancellations
+{
+    /// <summary>
+    /// Inside the caller's transaction: the request with its status history, which frees its slot; its open escalation
+    /// closed; the outbox message; and its SLA outcome (SLA tab, C1). Costs are left as they are: an estimate has no
+    /// status, and there is no cancellation policy to charge.
+    /// </summary>
+    public static async Task ApplyAsync(
+        ImmunoCareDbContext db, MedicalRequest request, RequestCancellation cancellation, OutboxEvent outbox, CancellationToken cancellationToken)
+    {
+        request.Cancel(cancellation);
+        await OpenEscalations.CloseAsync(db, request.Id, cancellation.CancelledBy, cancellation.CancelledAt, cancellationToken);
+        db.OutboxMessages.Add(new OutboxMessage
+        {
+            ClientId = request.ClientId,
+            Type = outbox.Type,
+            PayloadVersion = outbox.PayloadVersion,
+            Payload = outbox.Payload,
+            OccurredAt = cancellation.CancelledAt,
+        });
+
+        // The change history (the request's update, the history and outbox inserts) is written in this same save.
+        await db.SaveChangesAsync(cancellationToken);
+        await SlaOutcomes.WriteAsync(db, request, cancellation.CancelledAt, cancellationToken);
+    }
 }
 
 /// <summary>One Cancel transaction; disposing it without committing rolls everything back.</summary>
@@ -84,31 +115,12 @@ internal sealed class RequestActionSession(
 
     public async Task<uint> CommitCancelAsync(RequestCancellation cancellation, OutboxEvent outbox, CancellationToken cancellationToken)
     {
-        request.Cancel(cancellation);
-        await OpenEscalations.CloseAsync(db, request.Id, cancellation.CancelledBy, cancellation.CancelledAt, cancellationToken);
-        await SaveAsync(outbox, cancellation.CancelledAt, cancellationToken);
-        return request.Version;
-    }
-
-    /// <summary>The request's SLA outcome is written in the same transaction (SLA tab, C1).</summary>
-    private async Task SaveAsync(OutboxEvent outbox, DateTimeOffset occurredAt, CancellationToken cancellationToken)
-    {
         // The row is locked, so the version can't have moved; the UPDATE still carries "WHERE xmin = version".
         db.Entry(request).Property(r => r.Version).OriginalValue = State.Version;
-        db.OutboxMessages.Add(new OutboxMessage
-        {
-            ClientId = request.ClientId,
-            Type = outbox.Type,
-            PayloadVersion = outbox.PayloadVersion,
-            Payload = outbox.Payload,
-            OccurredAt = occurredAt,
-        });
-
-        // The change history (the request's update, the history and outbox inserts) is written in this same save.
-        await db.SaveChangesAsync(cancellationToken);
-        await SlaOutcomes.WriteAsync(db, request, occurredAt, cancellationToken);
+        await RequestCancellations.ApplyAsync(db, request, cancellation, outbox, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         committed = true;
+        return request.Version;
     }
 
     public async ValueTask DisposeAsync()

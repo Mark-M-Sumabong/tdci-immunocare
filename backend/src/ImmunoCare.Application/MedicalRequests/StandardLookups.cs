@@ -68,7 +68,8 @@ public static class StandardLookups
 
     /// <summary>
     /// Why a request was cancelled (medical-request-actions.md, C3). TODO(product-review): the codes and names are a
-    /// proposal, marked for review. "other" needs a note. Added for existing clients by the RequestActionsData migration.
+    /// proposal, marked for review. "other" and "medical-reason-generic" need a note. Existing clients got them from the
+    /// RequestActionsData migration, and the medical reason (request actions, X-10) from the start-up sync.
     /// </summary>
     public static readonly IReadOnlyList<StandardUnit> CancelReasons =
     [
@@ -76,6 +77,7 @@ public static class StandardLookups
         new("deployment-changed", "Deployment changed", 20),
         new("duplicate-request", "Duplicate request", 30),
         new("no-longer-required", "No longer required", 40),
+        new(CancelReason.MedicalReasonCode, "Medical reason", 50),
         new(CancelReason.OtherCode, "Other", 90),
     ];
 

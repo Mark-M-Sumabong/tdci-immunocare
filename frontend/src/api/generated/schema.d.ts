@@ -1012,6 +1012,169 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/medical-requests/{id}/cancel/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CancellationPreviewView"];
+                        "application/json": components["schemas"]["CancellationPreviewView"];
+                        "text/json": components["schemas"]["CancellationPreviewView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medical-requests/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["ReopenRequestInput"];
+                    "text/json": null | components["schemas"]["ReopenRequestInput"];
+                    "application/*+json": null | components["schemas"]["ReopenRequestInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ChangeRequestChange"];
+                        "application/json": components["schemas"]["ChangeRequestChange"];
+                        "text/json": components["schemas"]["ChangeRequestChange"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/change-requests/{changeRequestId}": {
         parameters: {
             query?: never;
@@ -8279,6 +8442,30 @@ export interface components {
             reasonCode: null | string;
             note: null | string;
         };
+        CancellationPreviewView: {
+            /** Format: int32 */
+            requestId: number;
+            status: components["schemas"]["MedicalRequestStage"];
+            /** Format: uint32 */
+            version: number;
+            checks: components["schemas"]["ImpactCheckView"][];
+            chargesMayApply: boolean;
+            /** Format: date */
+            earliestEffectiveDate: string;
+            /** Format: date */
+            latestEffectiveDate: null | string;
+            steps: components["schemas"]["CancellationStepView"][];
+            changePending: boolean;
+        };
+        CancellationStepView: {
+            /** Format: int32 */
+            level: number;
+            kind: components["schemas"]["ApprovalStepKind"];
+            approverLabel: string;
+            /** Format: int32 */
+            dueWorkingHours: number;
+            hasApprover: boolean;
+        };
         CancelReasonView: {
             code: string;
             name: string;
@@ -9722,6 +9909,12 @@ export interface components {
                 sample: number;
                 notEnoughData: boolean;
             };
+        };
+        ReopenRequestInput: {
+            reasonCode: null | string;
+            reasonText: null | string;
+            /** Format: uint32 */
+            version: null | number;
         };
         RequestComponentView: {
             name: string;

@@ -304,6 +304,9 @@ internal sealed class ChangeRequestReadStore(ImmunoCareDbContext db, ICurrentPer
 
     public Task<IReadOnlyList<RescheduleReasonView>> RescheduleReasonsAsync(CancellationToken cancellationToken) =>
         ScheduleOptionsStore.ReasonsAsync(db, cancellationToken);
+
+    public Task<IReadOnlyList<CancelReasonView>> CancelReasonsAsync(CancellationToken cancellationToken) =>
+        RequestActionStore.ReasonsAsync(db, cancellationToken);
 }
 
 /// <summary>The approvals queue's reads (decision 4).</summary>

@@ -273,8 +273,8 @@ public sealed class RequestActionsTests(TestDatabase database) : IAsyncLifetime
         await using (var scope = Demo())
         {
             var reasons = await Actions(scope.ServiceProvider, Permissions.MedicalRequestsCreate).CancelReasonsAsync(id, CancellationToken.None);
-            Assert.Equal(["crew-unavailable", "deployment-changed", "duplicate-request", "no-longer-required", "other"], reasons!.Select(r => r.Code));
-            Assert.Equal(["other"], reasons!.Where(r => r.RequiresNote).Select(r => r.Code));
+            Assert.Equal(["crew-unavailable", "deployment-changed", "duplicate-request", "no-longer-required", "medical-reason-generic", "other"], reasons!.Select(r => r.Code));
+            Assert.Equal(["medical-reason-generic", "other"], reasons!.Where(r => r.RequiresNote).Select(r => r.Code));
         }
 
         await using (var scope = Demo(crewingOfficerId))
@@ -284,7 +284,7 @@ public sealed class RequestActionsTests(TestDatabase database) : IAsyncLifetime
 
         foreach (var client in new[] { database.DemoClientId, database.NewClientId })
         {
-            Assert.Equal(5L, await database.ScalarAsync<long>($"""SELECT count(*) FROM "CancelReasons" WHERE "ClientId" = {client} AND "IsActive" """));
+            Assert.Equal(6L, await database.ScalarAsync<long>($"""SELECT count(*) FROM "CancelReasons" WHERE "ClientId" = {client} AND "IsActive" """));
         }
     }
 

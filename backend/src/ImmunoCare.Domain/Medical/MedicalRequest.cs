@@ -198,6 +198,9 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
     /// <summary>A <see cref="CancelReason"/> code, set with <see cref="CancelledAt"/>. The note is in the status history.</summary>
     public string? CancelReasonCode { get; set; }
 
+    /// <summary>The cancelled request this one was copied from (Part 2, decision 16); null for every other request.</summary>
+    public int? ReopenedFromId { get; set; }
+
     /// <summary>Each edit of the details while waiting for approval, oldest first (E5).</summary>
     public List<MedicalRequestDetailEdit> DetailEdits { get; set; } = [];
 
@@ -218,6 +221,35 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
         var request = new MedicalRequest { RequestNumber = requestNumber, Stage = MedicalRequestStage.Draft };
         request.Apply(details, clientToday);
         return request;
+    }
+
+    /// <summary>
+    /// Reopens a cancelled request (medical-request-actions.md, Part 2, decision 16): a new draft with its details,
+    /// services and coverage, linked to it. The clinic, the appointment and the documents aren't copied, and the
+    /// cancelled request doesn't change. A target date that has passed becomes today, for the requester to choose again.
+    /// </summary>
+    /// <param name="cancelled">With its <see cref="Services"/> loaded.</param>
+    /// <exception cref="InvalidOperationException">The request isn't cancelled.</exception>
+    public static MedicalRequest Reopen(string requestNumber, MedicalRequest cancelled, DateOnly clientToday)
+    {
+        if (cancelled.Stage != MedicalRequestStage.Cancelled)
+        {
+            throw new InvalidOperationException($"Request {cancelled.RequestNumber} is {cancelled.Stage}, not cancelled; it can't be reopened.");
+        }
+
+        var draft = CreateDraft(
+            requestNumber,
+            new MedicalRequestDraftDetails(
+                cancelled.RequestType, cancelled.RequestTypeOtherText, cancelled.CrewMemberId, cancelled.PurposeId, cancelled.Type,
+                cancelled.DeploymentId, cancelled.Priority, cancelled.RequestingUnitId,
+                cancelled.TargetCompletionDate > clientToday ? cancelled.TargetCompletionDate : clientToday, cancelled.Remarks),
+            clientToday);
+        draft.ClientId = cancelled.ClientId;
+        draft.ReopenedFromId = cancelled.Id;
+        draft.UpdateServiceCoverage(new ServiceCoverageDetails(
+            [.. cancelled.Services.Select(s => new SelectedService(s.ServiceTypeId, s.OtherText))],
+            cancelled.PackageId, cancelled.CoverageType, cancelled.CompanySharePercent, cancelled.CoverageOverriddenFromPolicy));
+        return draft;
     }
 
     /// <summary>Replaces every Step 1 detail of a draft. Only drafts can be changed this way.</summary>
@@ -338,7 +370,7 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
     /// <summary>
     /// The status transitions a request may make (medical-request-detail.md, decision 1). Used now: submission
     /// (Draft → PendingApproval) and the approval decision (→ Approved or Rejected, section 9); the others are here so
-    /// later workflows (results, clearance, cancelling) only add a method, not a rule; the clinic's confirmation is Approved → Scheduled (section 10), the check-in Scheduled → InProgress (section 11). Cancelling is possible until the examination starts.
+    /// later workflows (results, clearance, cancelling) only add a method, not a rule; the clinic's confirmation is Approved → Scheduled (section 10), the check-in Scheduled → InProgress (section 11). Cancelling is possible until the results are recorded; once the examination has started, only with an approval.
     /// </summary>
     private static readonly HashSet<(MedicalRequestStage From, MedicalRequestStage To)> Transitions =
     [
@@ -354,6 +386,8 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
         (MedicalRequestStage.Scheduled, MedicalRequestStage.Approved),
         (MedicalRequestStage.Scheduled, MedicalRequestStage.Cancelled),
         (MedicalRequestStage.InProgress, MedicalRequestStage.ForReview),
+        // Only by an approved cancellation (request actions, X-6): Cancel refuses it otherwise.
+        (MedicalRequestStage.InProgress, MedicalRequestStage.Cancelled),
         (MedicalRequestStage.ForReview, MedicalRequestStage.Completed),
     ];
 
@@ -365,7 +399,7 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
 
     /// <summary>
     /// Closed requests are read-only (F2): Completed, Rejected and Cancelled. Every command that changes a submitted
-    /// request refuses them. TODO(reopen): Completed → ForReview under its own permission.
+    /// request refuses them, except Reopen, which copies a Cancelled one and leaves it as it is (<see cref="Reopen"/>).
     /// </summary>
     public static bool IsClosed(MedicalRequestStage stage) =>
         stage is MedicalRequestStage.Completed or MedicalRequestStage.Rejected or MedicalRequestStage.Cancelled;
@@ -434,8 +468,13 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
     public static bool CanCancel(MedicalRequestStage stage) =>
         stage is MedicalRequestStage.PendingApproval or MedicalRequestStage.Approved or MedicalRequestStage.Scheduled;
 
+    /// <summary>The stages a cancellation that needs an approval can be asked for in (Part 2, decision 13): from the approval until the results.</summary>
+    public static bool CanCancelWithApproval(MedicalRequestStage stage) =>
+        stage is MedicalRequestStage.Approved or MedicalRequestStage.Scheduled or MedicalRequestStage.InProgress;
+
     /// <summary>
-    /// Cancels the request (medical-request-actions.md, C4): Pending Approval, Approved or Scheduled → Cancelled, with
+    /// Cancels the request (medical-request-actions.md, C4): Pending Approval, Approved, Scheduled or, with an approval
+    /// and a note, In Progress → Cancelled, with
     /// who, when and the reason code on the request and a history entry holding the note and the idempotency key. The
     /// clinic slot is released because a cancelled request no longer holds one (<see cref="HoldsSlot"/>). The
     /// application has already checked the permission, the reason and the version; these checks make an invalid
@@ -445,9 +484,9 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
     /// <exception cref="ArgumentException">A detail is missing or malformed, or the note is too long.</exception>
     public void Cancel(RequestCancellation cancellation)
     {
-        if (!CanCancel(Stage))
+        if (!(CanCancel(Stage) || (cancellation.Approved && CanCancelWithApproval(Stage))))
         {
-            throw new InvalidOperationException($"Request {RequestNumber} is {Stage}; only a request waiting for approval, approved or scheduled can be cancelled.");
+            throw new InvalidOperationException($"Request {RequestNumber} is {Stage}; it can't be cancelled.");
         }
 
         if (cancellation.CancelledBy <= 0 || cancellation.IdempotencyKey == Guid.Empty)
@@ -461,9 +500,9 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
         }
 
         var note = MedicalRequestText.Normalize(cancellation.Note);
-        if (cancellation.ReasonCode == CancelReason.OtherCode && note is null)
+        if (note is null && (CancelReason.NeedsNote(cancellation.ReasonCode) || Stage == MedicalRequestStage.InProgress))
         {
-            throw new ArgumentException("A cancellation for another reason needs a note.", nameof(cancellation));
+            throw new ArgumentException("This cancellation needs a note.", nameof(cancellation));
         }
 
         TransitionTo(MedicalRequestStage.Cancelled, cancellation.CancelledAt, cancellation.CancelledBy, note, cancellation.IdempotencyKey);
@@ -1177,7 +1216,9 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
 }
 
 /// <summary>A cancellation (medical-request-actions.md, C3): who, when, a <see cref="CancelReason"/> code and an optional note.</summary>
-public sealed record RequestCancellation(int CancelledBy, DateTimeOffset CancelledAt, string ReasonCode, string? Note, Guid IdempotencyKey);
+/// <param name="Approved">An approved Cancellation change request, which can also end a request whose examination has started.</param>
+public sealed record RequestCancellation(
+    int CancelledBy, DateTimeOffset CancelledAt, string ReasonCode, string? Note, Guid IdempotencyKey, bool Approved = false);
 
 /// <summary>The values an Edit change request leaves the request with (Part 2, decision 5); unchanged ones are sent as they are.</summary>
 /// <param name="EditedBy">Who applied it: the editor, or the final approver of a material change.</param>

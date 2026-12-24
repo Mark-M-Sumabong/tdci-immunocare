@@ -66,9 +66,10 @@ public sealed partial class SystemRolesTests
     }
 
     [Fact]
-    public void WhoCreatesRequests_MayEscalate_AndEveryLevelsRecipient_MayResolve()
+    public void WhoCreatesRequests_MayEscalateAndAskToReschedule_AndEveryLevelsRecipient_MayResolve()
     {
         Assert.Equal(Holders(Permissions.MedicalRequestsCreate), Holders(Permissions.MedicalRequestsEscalate));
+        Assert.Equal(Holders(Permissions.MedicalRequestsCreate), Holders(Permissions.MedicalRequestsRequestReschedule));
         Assert.Equal(
             new[] { SystemRoles.Administrator, SystemRoles.HrManager, SystemRoles.OperationsHead, SystemRoles.TeamLead }.Order(),
             Holders(Permissions.MedicalRequestsResolveEscalation));

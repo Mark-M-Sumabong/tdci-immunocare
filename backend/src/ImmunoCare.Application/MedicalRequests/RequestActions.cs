@@ -181,7 +181,7 @@ public sealed class RequestActionService(
         {
             errors.Add(ActionFields.ReasonCode, ChooseReason);
         }
-        else if (code == CancelReason.OtherCode && note is null)
+        else if (CancelReason.NeedsNote(code) && note is null)
         {
             errors.Add(ActionFields.Note, NoteRequired);
         }

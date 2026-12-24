@@ -218,6 +218,20 @@ public static class DependencyInjection
         services.AddScoped<IChangeRequestKindHandler, EscalationChangeHandler>();
         services.AddScoped<IEscalationPreviews, EscalationPreviewService>();
         services.AddScoped<IEscalationCommands, EscalationService>();
+        services.AddScoped<IRequestCancellationStore, RequestCancellationStore>();
+        services.AddScoped<IChangeRequestKindHandler, CancellationChangeHandler>();
+        services.AddScoped<ICancellationPreviews, CancellationPreviewService>();
+
+        // Reopen:WithinDays limits how long after its cancellation a request can be reopened (decision 16).
+        var reopenSettings = configuration.GetSection(ReopenSettings.Section).Get<ReopenSettings>() ?? new ReopenSettings();
+        if (reopenSettings.WithinDays < 0)
+        {
+            throw new InvalidOperationException($"{ReopenSettings.Section}:WithinDays must be 0 or more.");
+        }
+
+        services.AddSingleton(reopenSettings);
+        services.AddScoped<IRequestReopenStore, RequestReopenStore>();
+        services.AddScoped<IChangeRequestKindHandler, ReopenChangeHandler>();
 
         // The My Requests list (medical-request-list.md). The access log is written by the API (L8).
         services.AddScoped<IRequestListStore, RequestListStore>();

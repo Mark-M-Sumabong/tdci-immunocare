@@ -29,7 +29,7 @@ Only the connection string is required. Addresses that are set must parse, and `
 ### 1.3 Checked elsewhere (unchanged)
 
 These checks stay where the settings are read, so every command gets them:
-- `MedicalRequests:MinDaysBeforeJoining`, `Scheduling:MaxReschedules` and `Scheduling:MinRescheduleNoticeWorkingDays` (default 1) must be 0 or more (Infrastructure).
+- `MedicalRequests:MinDaysBeforeJoining`, `Scheduling:MaxReschedules` and `Scheduling:MinRescheduleNoticeWorkingDays` (default 1), and `Reopen:WithinDays` (default 30), must be 0 or more (Infrastructure).
 - `Attachments:Storage:Provider` must be a known provider (Infrastructure).
 - A certificate that is set but can't be read fails when it is loaded.
 

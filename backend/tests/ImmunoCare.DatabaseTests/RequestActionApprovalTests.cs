@@ -15,7 +15,7 @@ namespace ImmunoCare.DatabaseTests;
 
 /// <summary>
 /// Request actions, Module A2 (medical-request-actions.md, Part 2): the approval and change request tables and stores on a
-/// real PostgreSQL as the API's runtime account, with a test Cancellation kind (the real kinds come with Parts B to E).
+/// real PostgreSQL as the API's runtime account.
 /// The seed; a cancellation through three levels with its journal, notices and Process Tracking row; two submits racing;
 /// the database's own rules; who may open a request (X-7); and the request approval staying off the engine (decision 2).
 /// </summary>
@@ -46,7 +46,6 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
         services = TestDatabase.Services(database.RuntimeConnectionString, s =>
         {
             s.AddSingleton<ICurrentPermissions>(granted);
-            s.AddScoped<IChangeRequestKindHandler, TestCancellationHandler>();
         });
         var demo = database.DemoClientId;
         crewMemberId = await database.ScalarAsync<int>($"""SELECT min("Id") FROM "CrewMembers" WHERE "ClientId" = {demo} AND "IsActive" """);
@@ -171,12 +170,16 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
         return id;
     }
 
+    /// <summary>A cancellation effective today, on the client's calendar.</summary>
+    private static JsonElement EffectiveToday(bool chargesAcknowledged = false) => JsonDocument.Parse(new CancellationChange(
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Asia/Manila")).DateTime), chargesAcknowledged).ToJson()).RootElement;
+
     private async Task<ChangeRequestChange> SubmitCancellationAsync(int requestId, string? key = null)
     {
         await using var scope = Demo(database.DemoUserId, Permissions.MedicalRequestsCancel);
         var result = await Commands(scope).CreateAsync(
             requestId,
-            new CreateChangeRequestInput("Cancellation", JsonDocument.Parse("""{"effective":"2026-12-29"}""").RootElement, "deployment-changed", Secret, true, await VersionAsync(requestId)),
+            new CreateChangeRequestInput("Cancellation", EffectiveToday(), "deployment-changed", Secret, true, await VersionAsync(requestId)),
             key ?? Guid.NewGuid().ToString(),
             CancellationToken.None);
         Assert.True(result.Outcome == ChangeRequestOutcome.Done, $"{result.Outcome} {result.Code}");
@@ -333,7 +336,7 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
         {
             await using var scope = TestDatabase.Request(services, database.DemoClientId, database.DemoUserId);
             return await Commands(scope).CreateAsync(
-                id, new CreateChangeRequestInput("Cancellation", JsonDocument.Parse("{}").RootElement, "other", null, true, version), key, CancellationToken.None);
+                id, new CreateChangeRequestInput("Cancellation", EffectiveToday(), "deployment-changed", null, true, version), key, CancellationToken.None);
         }
 
         granted.Set([Permissions.MedicalRequestsView, Permissions.MedicalRequestsCancel]);
@@ -466,27 +469,6 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
         // And the tables work again for the runtime account.
         var id = await ApprovedRequestAsync(8);
         Assert.Equal(ChangeRequestStatus.PendingApproval, (await SubmitCancellationAsync(id)).Status);
-    }
-
-    /// <summary>A Cancellation kind for the tests: any JSON object; applying it changes nothing (Part E applies for real).</summary>
-    private sealed class TestCancellationHandler : IChangeRequestKindHandler
-    {
-        public ChangeRequestKind Kind => ChangeRequestKind.Cancellation;
-
-        public ApprovalActionType? ActionType => ApprovalActionType.Cancellation;
-
-        public ChangeRequestAccess AccessFor(ChangeRequestTarget target) => new(Permissions.MedicalRequestsCancel);
-
-        public int PayloadVersion => 1;
-
-        public bool AllowsStage(MedicalRequestStage stage) => !MedicalRequest.IsClosed(stage);
-
-        public Task<CheckedPayload?> CheckAsync(ChangeRequestDraft draft, FieldErrors errors, CancellationToken cancellationToken) =>
-            Task.FromResult(draft.Payload is { ValueKind: JsonValueKind.Object } value ? new CheckedPayload(value.GetRawText(), new ApprovalFacts()) : null);
-
-        public Task<ApplyResult> ApplyAsync(
-            IChangeRequestSession session, ChangeRequest changeRequest, ChangeRequestTarget target, int by, DateTimeOffset at, CancellationToken cancellationToken) =>
-            Task.FromResult(ApplyResult.Applied("""{"stage":"Approved"}"""));
     }
 
     private sealed class Granted(params string[] permissions) : ICurrentPermissions

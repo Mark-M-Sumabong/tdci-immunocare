@@ -98,6 +98,7 @@ export const auditTabEn = {
       edited: { label: 'Request details updated', detail: 'Changed {{fields}}', generic: 'Request details updated' },
       cancelled: { label: 'Request cancelled', detail: 'Cancelled: {{reason}}', detail_brief: 'Cancelled', generic: 'Request cancelled' },
       finalized: { label: 'Request finalized', detail: 'Finalized: {{clearance}}', detail_brief: 'Finalized', generic: 'Request finalized' },
+      reopened: { label: 'Request reopened', detail: 'Reopened as {{number}}', generic: 'Request reopened' },
     },
     approval: {
       approved: { label: 'Request approved', detail: 'Approved', generic: 'Request approved' },

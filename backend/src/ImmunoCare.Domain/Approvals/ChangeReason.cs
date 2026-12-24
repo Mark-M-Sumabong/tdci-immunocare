@@ -13,6 +13,9 @@ public enum ChangeReasonSet
 
     /// <summary>Why an approver rejects a change request's step.</summary>
     Rejection,
+
+    /// <summary>Why a cancelled request is reopened (decision 16).</summary>
+    Reopen,
 }
 
 /// <summary>
