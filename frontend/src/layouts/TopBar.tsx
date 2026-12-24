@@ -1,4 +1,4 @@
-import { Menu, MessageSquare, Search, ShieldPlus, X } from 'lucide-react'
+import { Menu, Search, ShieldPlus, X } from 'lucide-react'
 import { Permission, hasPermission } from '../auth/permissions.ts'
 import { useSession } from '../auth/sessionContext.ts'
 import { NotificationBell } from '../features/notifications/NotificationBell.tsx'
@@ -72,9 +72,6 @@ export function TopBar({ sidebarOpen, onToggleSidebar, health, onRecheckHealth }
 
         {/* Every notice is about a medical request. */}
         {hasPermission(user.permissions, Permission.MedicalRequestsView) ? <NotificationBell /> : null}
-        <button type="button" className="icon-button icon-button--secondary" aria-label="Messages">
-          <MessageSquare size={20} aria-hidden="true" />
-        </button>
 
         <UserMenu />
       </div>

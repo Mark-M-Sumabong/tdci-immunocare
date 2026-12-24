@@ -1,6 +1,6 @@
 # Medical requests: request actions
 
-**Part 2 (sections 8 to 13), 2026-12-24:** Edit, Reschedule, Escalate, Cancel and Reopen with an approval engine. Module 0 (audit, decisions and contract) **approved 2026-12-24** with every recommendation (Q1 to Q8 yes). Modules A1 (domain and application), A2 (tables, seed, endpoints, migration) and A3 (frontend foundation) built 2026-12-24 (section 14): Part A is complete. Parts B (Edit), C (Reschedule) and D (Escalate) followed the same day. Part E (Cancel and Reopen: E1 backend, E2 pages) and F1 (the header bell) too. Part 1 (sections 1 to 7) is the earlier, simpler Cancel and Edit, built 2026-12-10 to 2026-12-14; Part 2 replaces parts of it, listed in section 9.
+**Part 2 (sections 8 to 13), 2026-12-24:** Edit, Reschedule, Escalate, Cancel and Reopen with an approval engine. Module 0 (audit, decisions and contract) **approved 2026-12-24** with every recommendation (Q1 to Q8 yes). Modules A1 (domain and application), A2 (tables, seed, endpoints, migration) and A3 (frontend foundation) built 2026-12-24 (section 14): Part A is complete. Parts B (Edit), C (Reschedule) and D (Escalate) followed the same day. Part E (Cancel and Reopen: E1 backend, E2 pages) and F1 (the header bell) too. The final verification is in section 15; its walk in the browser with one user per role is still to do. Part 1 (sections 1 to 7) is the earlier, simpler Cancel and Edit, built 2026-12-10 to 2026-12-14; Part 2 replaces parts of it, listed in section 9.
 
 ---
 
@@ -891,5 +891,71 @@ Pure code with unit tests. Nothing is stored or served yet; A2 adds the tables, 
 - **Left out, of the list and the count:** notices about a request the user can no longer open (the request page's rule), about messages without the communication permission, and about Clinical threads without clinical access.
 - **Marking read** is one bulk update of the user's own rows. It is personal state: not in the journal or the change history.
 - **No migration.** The unread index existed since the communication module.
-- **Not built:** email or push notices, deleting notices, and the Messages button next to the bell, still a placeholder.
+- **Not built:** email or push notices, or deleting notices. The Messages button next to the bell, a placeholder, was removed in the final verification.
 - **Tests:** unit 1,861, integration 583, database 241, frontend 208. Release build, type check, lint and frontend build pass. In a browser: the real API's two notices for a Medical Officer; every kind of notice, older pages, opening, marking, a failing API and phone width with made-up answers.
+
+## 15. Final verification (2026-12-24)
+
+### One request through everything
+
+`RequestActionsJourneyTests` takes **one request** through the whole feature on PostgreSQL, with a user per role. The other tests cover each step's own rules; this one shows they work together.
+
+| Check | Covered by |
+|---|---|
+| A minor edit applies at once; a material one waits for the HR Manager, then writes a new estimate | Journey |
+| A reschedule frees the old slot and takes the new one; a second request can't have the same last place | Journey, and `RequestRescheduleTests` with two approvals at the same moment |
+| Escalate at Level 2, acknowledge, Level 3, resolve | Journey |
+| An escalation goes overdue | `RequestEscalationEndpointTests` |
+| Cancel: Level 1, Level 2, the clinic's acknowledgement; slot released, no SLA result, read-only | Journey |
+| Reopen within the limit, and refused after it | Journey; `RequestCancellationTests` |
+| `approvals/mine` and the bell show each step to its approver only | Journey |
+| Journal, Process Tracking rows, versions and outcome notices | Journey: the exact list of each |
+| Written text stays out of the journal and the outbox | Journey |
+| Cost amounts hidden without ViewCost, clinical threads without clinical access | Endpoint tests of each part |
+| Another company finds nothing | Journey |
+
+### Still to do: the walk in the browser
+
+It needs an HR Manager, a Manning Manager and a Clinic Coordinator on the development database who didn't submit the change. It includes one real cancellation and its reopening.
+
+### CI's checks, run locally
+
+Backend and frontend, as in `ci.yml`: vulnerable packages, Release build, every suite, model changes against migrations, the idempotent script, generated API types, lint, tests, build. The container image is built by CI only (no Docker on the development machine).
+
+### Schema
+
+Five migrations: `RequestActionApprovals`, `EditChangeRequests`, `RescheduleChangeRequests`, `EscalationChangeRequests`, `RequestReopen`. Endpoints are in section 11, permissions in section 10.
+
+### For business review
+
+All of it is seeded per client, added when missing and never overwritten.
+
+| What | Value now |
+|---|---|
+| Material edit | HR Manager, 16 working hours |
+| Reschedule | HR Manager, 8 working hours |
+| Cancellation after approval | HR Manager, Manning Manager, then the Clinic Coordinator's acknowledgement; 8 working hours each |
+| Reopen | HR Manager, 16 working hours |
+| Escalation levels | Team Lead 8 h; HR Manager 8 h (CC Team Lead); Operations Head 4 h (CC HR Manager) |
+| Working day for due times | 08:00 to 17:00, client time |
+| Reschedule notice and limit | 1 working day; 3 reschedules |
+| Time to reopen | 30 days |
+| Edit reasons | Deployment changed, Priority changed, Coverage correction, Data entry error, Other |
+| Escalation reasons | Risk of SLA delay, Clinic unresponsive, Document issue, Other |
+| Rejection reasons | Insufficient justification, Information missing, Conflicts with the schedule, Not allowed by policy, Other |
+| Reopen reasons | Cancelled in error, Deployment reinstated, Crew member available again, Other |
+| Cancel reasons | Part 1's list plus Medical reason, without details |
+
+### Open TODOs
+
+- A screen for change requests waiting for approval: `approvals/mine` has no page, and approvers come in through the bell.
+- Admin screens for approval policies and escalation levels.
+- Files on a change request (`TODO(change-request-files)`).
+- Cancelling single procedures, and clinic cancellation charges.
+- A server-made Cancellation Summary (`TODO(pdf)`).
+- The clinic portal and crew app; email and SMS sending.
+- Moving the request's own approval onto the engine (decision 2).
+
+### Results
+
+Unit 1,861, integration 583, database 242, frontend 208: all pass, as do the checks above.

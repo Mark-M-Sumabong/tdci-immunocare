@@ -40,7 +40,7 @@ Module 1 builds the frame that every ImmunoCare screen sits inside: the top bar,
 | Search box | Visual only for now. Placeholder: "Search crew, request, medical record…". |
 | API status pill | Calls `GET /api/health` when the page loads. It shows **Checking API…** (orange), **API online** (green) or **API offline** (red). Click it to check again. When the API is offline, hover over the pill to see the reason. |
 | Notifications bell | The user's unread notices and a panel with them (since 2026-12-24, [Module F1](../architecture/medical-request-actions.md)). Hidden without `medical-requests.view`. |
-| Messages button | Visual only. Hidden below 480px. |
+| Messages button | Removed 2026-12-24: it did nothing, and the bell already leads to messages. |
 | User button | Shows the hard-coded user "Admin User / HR / System Admin" with the initials "AU". Visual only. |
 
 ### 2.2 Sidebar
@@ -89,7 +89,7 @@ Module 1 builds the frame that every ImmunoCare screen sits inside: the top bar,
 | 1200px or less | Dashboard widgets take half the width each. Pipeline and Active Cases take the full width. |
 | 960px or less | Sidebar becomes a slide-in panel opened from the ☰ button, with a dark backdrop. Clicking the backdrop or choosing a menu item closes it. SYNAPSE mark, search box and user name hidden. |
 | 720px or less | Every dashboard widget takes the full width. |
-| 480px or less | Messages button hidden. Product name shrunk to 17px. |
+| 480px or less | Product name shrunk to 17px. |
 
 Module 1 was checked in the browser at 1440px (desktop) and 375px (phone).
 
