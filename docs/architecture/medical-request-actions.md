@@ -1,6 +1,6 @@
 # Medical requests: request actions
 
-**Part 2 (sections 8 to 13), 2026-12-24:** Edit, Reschedule, Escalate, Cancel and Reopen with an approval engine. Module 0 (audit, decisions and contract) **approved 2026-12-24** with every recommendation (Q1 to Q8 yes). Modules A1 (domain and application), A2 (tables, seed, endpoints, migration) and A3 (frontend foundation) built 2026-12-24 (section 14): Part A is complete. Parts B (Edit), C (Reschedule) and D (Escalate) followed the same day. Part E (Cancel and Reopen: E1 backend, E2 pages) too. Part 1 (sections 1 to 7) is the earlier, simpler Cancel and Edit, built 2026-12-10 to 2026-12-14; Part 2 replaces parts of it, listed in section 9.
+**Part 2 (sections 8 to 13), 2026-12-24:** Edit, Reschedule, Escalate, Cancel and Reopen with an approval engine. Module 0 (audit, decisions and contract) **approved 2026-12-24** with every recommendation (Q1 to Q8 yes). Modules A1 (domain and application), A2 (tables, seed, endpoints, migration) and A3 (frontend foundation) built 2026-12-24 (section 14): Part A is complete. Parts B (Edit), C (Reschedule) and D (Escalate) followed the same day. Part E (Cancel and Reopen: E1 backend, E2 pages) and F1 (the header bell) too. Part 1 (sections 1 to 7) is the earlier, simpler Cancel and Edit, built 2026-12-10 to 2026-12-14; Part 2 replaces parts of it, listed in section 9.
 
 ---
 
@@ -617,7 +617,7 @@ All endpoints are under `/api`, need `medical-requests.view`, resolve the client
 
 **Process Tracking `subEvent` rows:** `{ kind: "subEvent", parentKey, key, name, status, owner, at, remark }`, e.g. "Reschedule Request (In Process)" under the step that was active.
 
-**Notifications:** new in-app kinds `ApprovalRequested` (the active step's approvers), `ApprovalDecided` (the requester), `EscalationRaised` (recipients and CCs) and `EscalationUpdated`. They are written for the future header bell; `approvals/mine` is the working inbox.
+**Notifications:** new in-app kinds `ApprovalRequested` (the active step's approvers), `ApprovalDecided` (the requester), `EscalationRaised` (recipients and CCs) and `EscalationUpdated`. The header bell shows them (Module F1); `approvals/mine` is the working inbox.
 
 **Outbox** (ids and codes only): the existing `MedicalRequestRescheduled`, `MedicalRequestCancelled` and `MedicalRequestEdited`, plus `ChangeRequestSubmitted` and `EscalationOpened` for the clinic or crew only where a policy says so (none in the seed).
 
@@ -877,5 +877,19 @@ Pure code with unit tests. Nothing is stored or served yet; A2 adds the tables, 
 - **Reopen** is a dialog, on the request page and the Cancel page. Its approval shows on the Cancel page, and `pendingChange` is `Reopen` while it waits, so an approver is led there. Afterwards both requests link to each other.
 - **PDF:** the button opens the print dialog (decision 17, `TODO(pdf)`).
 - **For business review:** the 30 days to reopen and the four reopen reasons.
-- **Not built:** the header bell, so approvers still learn of a cancellation only by opening the request. It comes next.
+- **Left for F1, done there:** the header bell. Until then approvers learned of a cancellation only by opening the request.
 - **Tests:** unit 1,861, integration 575, database 239, frontend 195. Release build, type check, lint and frontend build pass. In a browser, as a Medical Officer, against the real API: the form and its preview on an approved request, a request waiting for approval, and one cancelled earlier. Submitting, waiting, applied and reopened were checked with made-up answers; the real path is covered by the endpoint and database tests. No request was cancelled or reopened in the development database.
+
+### Module F1: the header bell (2026-12-24)
+
+- **The bell** (`features/notifications/`) replaces the placeholder with its fixed "12". It shows the unread count and a panel of notices, newest first, 20 at a time. Opening one marks it read and leads to what it is about: the action's page, the request once nothing is left there, or the Notes & Communication tab. "Mark all as read" marks what the panel's newest notice and older ones cover, so one that arrives meanwhile stays unread.
+- **When it looks:** at once, every minute while the page is on screen, when the user comes back to it, and when the panel opens. There is no push.
+- **Endpoints:** `GET me/notifications/inbox?before=` answers `{ unread, items, nextBefore }`; `POST me/notifications/inbox/read` takes `{ ids }` (at most 100) or `{ upTo }` and answers `{ unread }`. Both need `medical-requests.view`. The Communication tab's `GET me/notifications?requestId=` and its read command are unchanged; both share the same read state.
+- **Why its own read command:** the tab's needs `medical-requests.view-communication`, which the approver roles (HR Manager, Team Lead and others) don't have.
+- **What a notice holds:** its kind, the request's number, the change's kind and its status **now**, and who wrote a message. Never a reason, a thread's subject, a message or the crew member's name, so reading the bell isn't logged.
+- **`awaitsYou`** uses the queue's rule: "needs your decision" shows only while the active step is the user's. After that the same notice says it no longer needs them.
+- **Left out, of the list and the count:** notices about a request the user can no longer open (the request page's rule), about messages without the communication permission, and about Clinical threads without clinical access.
+- **Marking read** is one bulk update of the user's own rows. It is personal state: not in the journal or the change history.
+- **No migration.** The unread index existed since the communication module.
+- **Not built:** email or push notices, deleting notices, and the Messages button next to the bell, still a placeholder.
+- **Tests:** unit 1,861, integration 583, database 241, frontend 208. Release build, type check, lint and frontend build pass. In a browser: the real API's two notices for a Medical Officer; every kind of notice, older pages, opening, marking, a failing API and phone width with made-up answers.

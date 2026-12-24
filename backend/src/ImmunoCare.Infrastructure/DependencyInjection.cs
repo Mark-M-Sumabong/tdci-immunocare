@@ -197,6 +197,8 @@ public static class DependencyInjection
         services.AddScoped<ICommunicationReadStore, CommunicationReadStore>();
         services.AddScoped<ICommunicationCommands, CommunicationService>();
         services.AddScoped<ICommunicationQueries, CommunicationQueryService>();
+        services.AddScoped<INotificationInboxStore, NotificationInboxStore>();
+        services.AddScoped<INotificationInbox, NotificationInboxService>();
         services.AddScoped<ICommunicationFileStore, CommunicationFileStore>();
         services.AddScoped<ICommunicationFiles, CommunicationFileService>();
 

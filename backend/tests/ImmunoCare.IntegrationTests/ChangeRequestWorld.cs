@@ -3,6 +3,7 @@ using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Approvals;
 using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.Authorization;
+using ImmunoCare.Application.Communication;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Deployments;
@@ -292,6 +293,7 @@ internal sealed class WorldChangeRequestSession(ChangeRequestWorld world, int cl
                 world.Outbox.Add(o);
                 break;
             case InAppNotification n:
+                n.Id = world.NextId();
                 world.Notifications.Add(n);
                 break;
             default:
@@ -431,6 +433,40 @@ internal sealed class WorldReopenStore(ChangeRequestWorld world, ICurrentClient 
         world.Reopened.Add((requesterId, clientToday));
         return Task.FromResult(Copy);
     }
+}
+
+internal sealed class WorldInbox(ChangeRequestWorld world, ICurrentClient currentClient) : INotificationInboxStore
+{
+    private IEnumerable<InAppNotification> Visible(InboxViewer viewer) => world.Notifications.Where(n =>
+        n.ClientId == currentClient.ClientId && n.UserId == viewer.UserId
+        && world.CanOpen(n.MedicalRequestId, n.ClientId, viewer.UserId, viewer.CanApprove)
+        && (n.ThreadId is null || viewer.CanViewCommunication));
+
+    public Task<IReadOnlyList<InboxFact>> ReadAsync(InboxViewer viewer, int? before, int limit, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<InboxFact>>([.. Visible(viewer)
+            .Where(n => before is null || n.Id < before)
+            .OrderByDescending(n => n.Id)
+            .Take(limit)
+            .Select(n =>
+            {
+                var change = world.ChangeRequests.SingleOrDefault(c => c.Id == n.ChangeRequestId);
+                return new InboxFact(n, $"IMC-REQ-{n.MedicalRequestId}", change, world.Instances.SingleOrDefault(i => i.Id == change?.ApprovalInstanceId), "Somebody");
+            })]);
+
+    public Task<int> UnreadAsync(InboxViewer viewer, CancellationToken cancellationToken) => Task.FromResult(Visible(viewer).Count(n => n.ReadAt is null));
+
+    public Task MarkReadAsync(int userId, IReadOnlyCollection<int>? ids, int? upTo, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        foreach (var n in world.Notifications.Where(n => n.UserId == userId && n.ReadAt is null && (ids?.Contains(n.Id) ?? n.Id <= upTo)))
+        {
+            n.ReadAt = now;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlySet<string>> RoleCodesAsync(int userId, CancellationToken cancellationToken) =>
+        Task.FromResult(world.RolesOf(userId, currentClient.ClientId!.Value));
 }
 
 internal sealed class WorldApprovalQueue(ChangeRequestWorld world, ICurrentClient currentClient) : IApprovalQueueStore

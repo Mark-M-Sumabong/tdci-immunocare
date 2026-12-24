@@ -39,7 +39,7 @@ Module 1 builds the frame that every ImmunoCare screen sits inside: the top bar,
 | ImmunoCare® name and tagline | "Medical Management & Workforce Readiness Intelligence". The tagline is hidden below 1280px. |
 | Search box | Visual only for now. Placeholder: "Search crew, request, medical record…". |
 | API status pill | Calls `GET /api/health` when the page loads. It shows **Checking API…** (orange), **API online** (green) or **API offline** (red). Click it to check again. When the API is offline, hover over the pill to see the reason. |
-| Notifications bell | Shows a static "12" badge. Visual only. |
+| Notifications bell | The user's unread notices and a panel with them (since 2026-12-24, [Module F1](../architecture/medical-request-actions.md)). Hidden without `medical-requests.view`. |
 | Messages button | Visual only. Hidden below 480px. |
 | User button | Shows the hard-coded user "Admin User / HR / System Admin" with the initials "AU". Visual only. |
 

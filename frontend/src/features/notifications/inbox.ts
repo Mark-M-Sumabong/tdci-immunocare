@@ -1,0 +1,89 @@
+import { appPaths } from '../../routes/appRoute.ts'
+import { t } from '../../i18n/i18n.ts'
+import type { ChangeRequestKind, ChangeRequestStatus } from '../medical-requests/detail/actions/types.ts'
+import { pageOfKind } from '../medical-requests/detail/actions/actionPages.ts'
+
+export type InboxKind =
+  | 'Mention'
+  | 'ApproverNotified'
+  | 'Broadcast'
+  | 'ApprovalRequested'
+  | 'ApprovalDecided'
+  | 'EscalationRaised'
+  | 'EscalationUpdated'
+
+/** One notice in the header bell. The API sends codes, the request's number and, for a message, who wrote it. */
+export type InboxItem = {
+  id: number
+  kind: InboxKind
+  requestId: number
+  requestNumber: string
+  changeKind: ChangeRequestKind | null
+  /** Where the change stands now, not when the notice was written. */
+  changeStatus: ChangeRequestStatus | null
+  /** For ApprovalRequested: the step waiting now is still the user's to decide. */
+  awaitsYou: boolean
+  byName: string | null
+  createdAt: string
+  read: boolean
+}
+
+/** `unread` counts every unread notice, not only these; `nextBefore` leads to older ones, null on the last page. */
+export type Inbox = { unread: number; items: InboxItem[]; nextBefore: number | null }
+
+const text = (key: string, options?: Record<string, unknown>) => t(`notifications.${key}`, options)
+
+/** What a notice says. */
+export function inboxText(item: InboxItem): string {
+  const change = item.changeKind ? text(`changes.${item.changeKind}`) : ''
+  switch (item.kind) {
+    case 'ApprovalRequested':
+      return text(item.awaitsYou ? 'texts.awaitsYou' : 'texts.ApprovalRequested', { change })
+    case 'ApprovalDecided':
+      return text(`texts.ApprovalDecided.${item.changeStatus === 'Applied' || item.changeStatus === 'Rejected' ? item.changeStatus : 'other'}`, { change })
+    case 'EscalationRaised':
+      return text(`texts.EscalationRaised.${item.changeStatus === 'Open' || item.changeStatus === 'InReview' ? 'open' : 'ended'}`)
+    case 'EscalationUpdated':
+      return text(
+        `texts.EscalationUpdated.${item.changeStatus === 'Open' || item.changeStatus === 'InReview' || item.changeStatus === 'Resolved' ? item.changeStatus : 'other'}`,
+      )
+    default:
+      return text(`texts.${item.kind}`, { name: item.byName ?? text('someone') })
+  }
+}
+
+/**
+ * Where a notice leads: a message to the Notes & Communication tab, a change to its action page. An edit or a reschedule
+ * that is applied, and any withdrawn change, has nothing left there, so it leads to the request.
+ */
+export function inboxPath(item: InboxItem): string {
+  if (!item.changeKind) {
+    return appPaths.requestTab(item.requestId, 'notes')
+  }
+  const done =
+    item.changeStatus === 'Withdrawn' ? item.changeKind !== 'Reopen' : item.changeStatus === 'Applied' && (item.changeKind === 'Edit' || item.changeKind === 'Reschedule')
+  return done ? appPaths.request(item.requestId) : appPaths.requestAction(item.requestId, pageOfKind(item.changeKind))
+}
+
+/** The first page read again: older notices the user already loaded stay below it. */
+export function refreshInbox(current: Inbox | null, first: Inbox): Inbox {
+  const last = first.items.at(-1)
+  // The first page is the whole list, or so much is new that it no longer reaches what was loaded.
+  if (!current || !last || first.nextBefore === null || (current.items[0]?.id ?? 0) < last.id) {
+    return first
+  }
+  const older = current.items.filter((item) => item.id < last.id)
+  return older.length === 0 ? first : { ...first, items: [...first.items, ...older], nextBefore: current.nextBefore }
+}
+
+/** The next page added below. */
+export function appendInbox(current: Inbox, next: Inbox): Inbox {
+  const known = new Set(current.items.map((item) => item.id))
+  return { ...next, items: [...current.items, ...next.items.filter((item) => !known.has(item.id))] }
+}
+
+/** Marked read on the screen: one notice, or every one up to an id. `unread` is the API's answer. */
+export function markInbox(current: Inbox, which: { id: number } | { upTo: number }, unread: number): Inbox {
+  const marked = (item: InboxItem) => ('id' in which ? item.id === which.id : item.id <= which.upTo)
+  return { ...current, unread, items: current.items.map((item) => (marked(item) && !item.read ? { ...item, read: true } : item)) }
+}

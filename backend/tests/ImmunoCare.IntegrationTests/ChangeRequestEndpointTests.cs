@@ -5,6 +5,7 @@ using ImmunoCare.Api.Controllers;
 using ImmunoCare.Application.Approvals;
 using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.Authorization;
+using ImmunoCare.Application.Communication;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Communication;
@@ -54,6 +55,7 @@ public sealed partial class ChangeRequestEndpointTests(ApiFactory factory) : ICl
             services.AddScoped<IChangeRequestStore, WorldChangeRequestStore>();
             services.AddScoped<IChangeRequestReadStore, WorldChangeRequestReads>();
             services.AddScoped<IApprovalQueueStore, WorldApprovalQueue>();
+            services.AddScoped<INotificationInboxStore, WorldInbox>();
             services.AddScoped<IRequestJournal, WorldActionJournal>();
             services.AddScoped<IWorkingCalendars, WorldManilaCalendar>();
         }));

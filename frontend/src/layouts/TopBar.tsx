@@ -1,4 +1,7 @@
-import { Bell, Menu, MessageSquare, Search, ShieldPlus, X } from 'lucide-react'
+import { Menu, MessageSquare, Search, ShieldPlus, X } from 'lucide-react'
+import { Permission, hasPermission } from '../auth/permissions.ts'
+import { useSession } from '../auth/sessionContext.ts'
+import { NotificationBell } from '../features/notifications/NotificationBell.tsx'
 import type { ApiHealth } from '../hooks/useApiHealth.ts'
 import { UserMenu } from './UserMenu.tsx'
 
@@ -16,6 +19,7 @@ const healthLabel: Record<ApiHealth['kind'], string> = {
 }
 
 export function TopBar({ sidebarOpen, onToggleSidebar, health, onRecheckHealth }: TopBarProps) {
+  const { user } = useSession()
   return (
     <header className="topbar">
       <button
@@ -66,10 +70,8 @@ export function TopBar({ sidebarOpen, onToggleSidebar, health, onRecheckHealth }
           <span className="api-status__label">{healthLabel[health.kind]}</span>
         </button>
 
-        <button type="button" className="icon-button" aria-label="Notifications, 12 unread">
-          <Bell size={20} aria-hidden="true" />
-          <span className="badge" aria-hidden="true">12</span>
-        </button>
+        {/* Every notice is about a medical request. */}
+        {hasPermission(user.permissions, Permission.MedicalRequestsView) ? <NotificationBell /> : null}
         <button type="button" className="icon-button icon-button--secondary" aria-label="Messages">
           <MessageSquare size={20} aria-hidden="true" />
         </button>

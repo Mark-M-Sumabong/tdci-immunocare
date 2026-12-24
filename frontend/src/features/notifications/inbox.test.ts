@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest'
+import { appendInbox, inboxPath, inboxText, markInbox, refreshInbox, type Inbox, type InboxItem } from './inbox.ts'
+
+const item = (id: number, changes: Partial<InboxItem> = {}): InboxItem => ({
+  id,
+  kind: 'ApprovalRequested',
+  requestId: 7,
+  requestNumber: 'IMC-REQ-2026-000007',
+  changeKind: 'Cancellation',
+  changeStatus: 'PendingApproval',
+  awaitsYou: true,
+  byName: null,
+  createdAt: '2026-12-24T01:00:00Z',
+  read: false,
+  ...changes,
+})
+const inbox = (ids: number[], nextBefore: number | null, unread = ids.length): Inbox => ({ unread, items: ids.map((id) => item(id)), nextBefore })
+const ids = (value: Inbox) => value.items.map((i) => i.id)
+
+describe('inboxText', () => {
+  it('says whether an approval still waits for the user', () => {
+    expect(inboxText(item(1))).toBe('Cancellation Request needs your decision')
+    expect(inboxText(item(1, { awaitsYou: false }))).toBe('Cancellation Request no longer needs you')
+  })
+
+  it('tells the requester how it ended', () => {
+    expect(inboxText(item(1, { kind: 'ApprovalDecided', changeKind: 'Edit', changeStatus: 'Applied' }))).toBe('Your Edit Request was approved and applied')
+    expect(inboxText(item(1, { kind: 'ApprovalDecided', changeKind: 'Reopen', changeStatus: 'Rejected' }))).toBe('Your Reopen Request was rejected')
+  })
+
+  it('has a text for every kind and status, without a missing key', () => {
+    for (const kind of ['Mention', 'ApproverNotified', 'Broadcast', 'ApprovalRequested', 'ApprovalDecided', 'EscalationRaised', 'EscalationUpdated'] as const) {
+      for (const changeStatus of ['PendingApproval', 'Applied', 'Rejected', 'Withdrawn', 'Open', 'InReview', 'Resolved', 'Closed', null] as const) {
+        const said = inboxText(item(1, { kind, changeStatus }))
+        expect(said).not.toMatch(/notifications\.|\{\{/)
+      }
+    }
+    expect(inboxText(item(1, { kind: 'Mention', changeKind: null, changeStatus: null, byName: null }))).toBe('Someone mentioned you')
+  })
+})
+
+describe('inboxPath', () => {
+  it.each([
+    ['a waiting cancellation', item(1), '/medical-requests/7/cancel'],
+    ['a reopening', item(1, { changeKind: 'Reopen', changeStatus: 'Applied' }), '/medical-requests/7/cancel'],
+    ['an escalation', item(1, { kind: 'EscalationRaised', changeKind: 'Escalation', changeStatus: 'Open' }), '/medical-requests/7/escalate'],
+    ['a rejected edit', item(1, { kind: 'ApprovalDecided', changeKind: 'Edit', changeStatus: 'Rejected' }), '/medical-requests/7/edit'],
+    ['an applied reschedule', item(1, { kind: 'ApprovalDecided', changeKind: 'Reschedule', changeStatus: 'Applied' }), '/medical-requests/7'],
+    ['a withdrawn cancellation', item(1, { changeStatus: 'Withdrawn' }), '/medical-requests/7'],
+    ['a mention', item(1, { kind: 'Mention', changeKind: null, changeStatus: null }), '/medical-requests/7/notes'],
+  ])('%s', (_, value, path) => {
+    expect(inboxPath(value)).toBe(path)
+  })
+})
+
+describe('the loaded pages', () => {
+  it('keeps older notices when the first page is read again', () => {
+    const loaded = appendInbox(inbox([9, 8, 7], 7), inbox([6, 5], null))
+    expect(ids(loaded)).toEqual([9, 8, 7, 6, 5])
+    const again = refreshInbox(loaded, inbox([10, 9, 8], 8, 6))
+    expect(ids(again)).toEqual([10, 9, 8, 7, 6, 5])
+    expect([again.nextBefore, again.unread]).toEqual([null, 6])
+  })
+
+  it('takes the first page alone when nothing older was loaded, or it is the whole list', () => {
+    expect(refreshInbox(null, inbox([2, 1], 1))).toEqual(inbox([2, 1], 1))
+    expect(refreshInbox(inbox([3, 2], 2), inbox([4, 3, 2], 2))).toEqual(inbox([4, 3, 2], 2))
+    // Too much is new to join the two without a gap.
+    expect(refreshInbox(inbox([3, 2], 2), inbox([8, 7], 7))).toEqual(inbox([8, 7], 7))
+    expect(ids(refreshInbox(inbox([3, 2, 1], null), inbox([3], null)))).toEqual([3])
+  })
+
+  it('marks one, or everything up to what was seen', () => {
+    expect(markInbox(inbox([3, 2, 1], null), { id: 2 }, 2).items.map((i) => i.read)).toEqual([false, true, false])
+    const all = markInbox(inbox([3, 2, 1], null), { upTo: 2 }, 1)
+    expect([all.unread, ...all.items.map((i) => i.read)]).toEqual([1, false, true, true])
+  })
+})

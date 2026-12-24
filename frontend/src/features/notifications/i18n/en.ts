@@ -1,0 +1,47 @@
+/** English texts of the header bell, under `notifications.*`. */
+export const notificationsEn = {
+  title: 'Notifications',
+  open_zero: 'Notifications, none unread',
+  open_one: 'Notifications, {{count}} unread',
+  open_other: 'Notifications, {{count}} unread',
+  openUnknown: 'Notifications',
+  loading: 'Loading notifications…',
+  failed: 'Notifications couldn’t be loaded. {{message}}',
+  retry: 'Try again',
+  none: 'You have no notifications.',
+  markAll: 'Mark all as read',
+  markFailed: 'They couldn’t be marked as read. Try again.',
+  more: 'Show older',
+  loadingMore: 'Loading…',
+  unread: 'Unread',
+  someone: 'Someone',
+  changes: {
+    Edit: 'Edit Request',
+    Reschedule: 'Reschedule Request',
+    Escalation: 'Escalation',
+    Cancellation: 'Cancellation Request',
+    Reopen: 'Reopen Request',
+  },
+  texts: {
+    awaitsYou: '{{change}} needs your decision',
+    ApprovalRequested: '{{change}} no longer needs you',
+    ApprovalDecided: {
+      Applied: 'Your {{change}} was approved and applied',
+      Rejected: 'Your {{change}} was rejected',
+      other: 'Your {{change}} was decided',
+    },
+    EscalationRaised: {
+      open: 'A request was escalated to you, or you were copied in',
+      ended: 'An escalation you were told about has ended',
+    },
+    EscalationUpdated: {
+      Open: 'An escalation was updated and waits for a response',
+      InReview: 'An escalation is being looked at',
+      Resolved: 'An escalation was resolved',
+      other: 'An escalation has ended',
+    },
+    Mention: '{{name}} mentioned you',
+    ApproverNotified: '{{name}} notified the approvers',
+    Broadcast: '{{name}} sent a message to the team',
+  },
+}

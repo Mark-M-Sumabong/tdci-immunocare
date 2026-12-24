@@ -1,5 +1,6 @@
 import i18next, { type TOptions } from 'i18next'
 import { medicalRequestsEn } from '../features/medical-requests/i18n/en.ts'
+import { notificationsEn } from '../features/notifications/i18n/en.ts'
 import { appEn } from './app.en.ts'
 
 /**
@@ -20,6 +21,7 @@ void i18n.init({
       translation: {
         app: appEn,
         medicalRequests: medicalRequestsEn,
+        notifications: notificationsEn,
       },
     },
   },

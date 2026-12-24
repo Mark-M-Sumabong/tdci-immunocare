@@ -6236,6 +6236,121 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/notifications/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    before?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["InboxView"];
+                        "application/json": components["schemas"]["InboxView"];
+                        "text/json": components["schemas"]["InboxView"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/notifications/inbox/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["InboxReadInput"];
+                    "text/json": null | components["schemas"]["InboxReadInput"];
+                    "application/*+json": null | components["schemas"]["InboxReadInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["InboxUnreadView"];
+                        "application/json": components["schemas"]["InboxUnreadView"];
+                        "text/json": components["schemas"]["InboxUnreadView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/medical-requests/{id}/cancel-reasons": {
         parameters: {
             query?: never;
@@ -9335,6 +9450,37 @@ export interface components {
         };
         /** @enum {unknown} */
         ImpactStatus: "pass" | "warn" | "fail";
+        InboxItemView: {
+            /** Format: int32 */
+            id: number;
+            kind: components["schemas"]["NotificationKind"];
+            /** Format: int32 */
+            requestId: number;
+            requestNumber: string;
+            changeKind: null | components["schemas"]["ChangeRequestKind"];
+            changeStatus: null | components["schemas"]["ChangeRequestStatus"];
+            awaitsYou: boolean;
+            byName: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            read: boolean;
+        };
+        InboxReadInput: {
+            ids: null | number[];
+            /** Format: int32 */
+            upTo: null | number;
+        };
+        InboxUnreadView: {
+            /** Format: int32 */
+            unread: number;
+        };
+        InboxView: {
+            /** Format: int32 */
+            unread: number;
+            items: components["schemas"]["InboxItemView"][];
+            /** Format: int32 */
+            nextBefore: null | number;
+        };
         InitialDocumentsSection: {
             documents: {
                 /** Format: int32 */
@@ -9616,6 +9762,8 @@ export interface components {
             /** Format: uint32 */
             version: number;
         };
+        /** @enum {unknown} */
+        NotificationKind: "Mention" | "ApproverNotified" | "Broadcast" | "ApprovalRequested" | "ApprovalDecided" | "EscalationRaised" | "EscalationUpdated";
         NotificationReadChange: {
             /** Format: int32 */
             id: number;
