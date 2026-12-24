@@ -176,6 +176,16 @@ export const auditTabEn = {
       },
       applied: { label: 'Change applied', detail: '{{kind}} approved and applied', detail_brief: 'Applied', generic: 'Change applied' },
     },
+    /** Escalations: the level only. A note or a resolution's summary is on the escalation itself, never here. */
+    escalation: {
+      opened: { label: 'Request escalated', detail: 'Escalated to level {{level}}', generic: 'Request escalated' },
+      acknowledged: { label: 'Escalation acknowledged', detail: 'Acknowledged at level {{level}}', generic: 'Escalation acknowledged' },
+      'note-added': { label: 'Escalation note added', detail: 'Note added at level {{level}}', generic: 'Escalation note added' },
+      'escalated-further': { label: 'Escalated further', detail: 'Escalated further to level {{level}}', generic: 'Escalated further' },
+      resolved: { label: 'Escalation resolved', detail: 'Resolved at level {{level}}', generic: 'Escalation resolved' },
+      withdrawn: { label: 'Escalation withdrawn', detail: 'Withdrawn at level {{level}}', generic: 'Escalation withdrawn' },
+      closed: { label: 'Escalation closed', detail: 'Closed with the request, at level {{level}}', generic: 'Escalation closed' },
+    },
     /** Part B. Never the message or note text: the journal keeps only ids, kinds and counts. A Clinical thread's rows are generic without clinical access. */
     communication: {
       'thread-created': {

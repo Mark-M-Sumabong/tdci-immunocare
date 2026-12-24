@@ -68,6 +68,13 @@ public sealed class RequestJournalTests
         { RequestEventCodes.ChangeRequestStepRejected, EventSensitivity.Standard, """{"changeRequestId":9,"kind":"Cancellation","level":2,"reasonCode":"insufficient-justification"}""" },
         { RequestEventCodes.ChangeRequestStepAcknowledged, EventSensitivity.Standard, """{"changeRequestId":9,"kind":"Cancellation","level":3}""" },
         { RequestEventCodes.ChangeRequestApplied, EventSensitivity.Standard, """{"changeRequestId":9,"kind":"Edit"}""" },
+        { RequestEventCodes.EscalationOpened, EventSensitivity.Standard, """{"changeRequestId":9,"level":1,"reasonCode":"clinic-unresponsive"}""" },
+        { RequestEventCodes.EscalationAcknowledged, EventSensitivity.Standard, """{"changeRequestId":9,"level":1}""" },
+        { RequestEventCodes.EscalationNoteAdded, EventSensitivity.Standard, """{"changeRequestId":9,"level":1}""" },
+        { RequestEventCodes.EscalationEscalatedFurther, EventSensitivity.Standard, """{"changeRequestId":9,"level":1}""" },
+        { RequestEventCodes.EscalationResolved, EventSensitivity.Standard, """{"changeRequestId":9,"level":1}""" },
+        { RequestEventCodes.EscalationWithdrawn, EventSensitivity.Standard, """{"changeRequestId":9,"level":1}""" },
+        { RequestEventCodes.EscalationClosed, EventSensitivity.Standard, """{"changeRequestId":9,"level":1}""" },
     };
 
     [Fact]

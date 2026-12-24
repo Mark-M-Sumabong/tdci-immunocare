@@ -214,6 +214,10 @@ public static class DependencyInjection
         services.AddScoped<RescheduleImpact>();
         services.AddScoped<IChangeRequestKindHandler, RescheduleChangeHandler>();
         services.AddScoped<IReschedulePreviews, ReschedulePreviewService>();
+        services.AddScoped<EscalationImpact>();
+        services.AddScoped<IChangeRequestKindHandler, EscalationChangeHandler>();
+        services.AddScoped<IEscalationPreviews, EscalationPreviewService>();
+        services.AddScoped<IEscalationCommands, EscalationService>();
 
         // The My Requests list (medical-request-list.md). The access log is written by the API (L8).
         services.AddScoped<IRequestListStore, RequestListStore>();

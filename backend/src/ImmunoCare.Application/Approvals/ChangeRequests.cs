@@ -158,14 +158,15 @@ public sealed record ApplyResult(string? ConflictCode, string? Before)
 }
 
 /// <summary>
-/// One kind of change request (Edit, Reschedule, Cancellation, Reopen): its payload, permission and what applying it
+/// One kind of change request (Edit, Reschedule, Escalation, Cancellation, Reopen): its payload, permission and what applying it
 /// does. Registered by Parts B to E; a kind without a handler can't be created.
 /// </summary>
 public interface IChangeRequestKindHandler
 {
     ChangeRequestKind Kind { get; }
 
-    ApprovalActionType ActionType { get; }
+    /// <summary>What its approval policies are for; null for Escalation, which isn't approved.</summary>
+    ApprovalActionType? ActionType { get; }
 
     /// <summary>Who may create and submit one on this request.</summary>
     ChangeRequestAccess AccessFor(ChangeRequestTarget target);
@@ -224,6 +225,14 @@ public interface IChangeRequestSession : IAsyncDisposable
     /// <summary>The active users of the client who fit a step.</summary>
     Task<IReadOnlyList<int>> ApproverUserIdsAsync(ApprovalStepSpec step, CancellationToken cancellationToken);
 
+    /// <summary>The client's active escalation levels.</summary>
+    Task<IReadOnlyList<EscalationLevel>> EscalationLevelsAsync(CancellationToken cancellationToken);
+
+    /// <summary>What happened to an escalation, oldest first.</summary>
+    Task<IReadOnlyList<EscalationEvent>> EscalationEventsAsync(int changeRequestId, CancellationToken cancellationToken);
+
+    Task<EscalationEvent?> EscalationEventByKeyAsync(Guid key, CancellationToken cancellationToken);
+
     void Add(object entity);
 
     Task SaveAsync(CancellationToken cancellationToken);
@@ -249,6 +258,7 @@ public sealed class ChangeRequestService(
     IEnumerable<IChangeRequestKindHandler> handlers,
     IChangeRequestStore store,
     IRequestJournal journal,
+    IWorkingCalendars calendars,
     ICurrentClient currentClient,
     ICurrentUser currentUser,
     ICurrentPermissions permissions,
@@ -465,7 +475,14 @@ public sealed class ChangeRequestService(
 
         var wasDraft = changeRequest.Status == ChangeRequestStatus.Draft;
         changeRequest.Withdraw(userId, now);
-        if (!wasDraft)
+        if (!wasDraft && changeRequest.IsEscalation)
+        {
+            // Its events are journalled from their own table; who had it is told that they no longer do.
+            var assignment = EscalationAssignment.Current(await session.EscalationEventsAsync(changeRequest.Id, cancellationToken));
+            session.Add(EscalationEvent.Of(changeRequest, EscalationEventKind.Withdrawn, userId, now));
+            await EscalationLifecycle.NotifyAsync(session, changeRequest, assignment, ended: true, userId, cancellationToken);
+        }
+        else if (!wasDraft)
         {
             Journal(changeRequest, RequestEventCodes.ChangeRequestWithdrawn);
         }
@@ -651,6 +668,18 @@ public sealed class ChangeRequestService(
         }
 
         var now = clock.GetUtcNow();
+        if (changeRequest.IsEscalation)
+        {
+            if (await EscalationLifecycle.OpenAsync(
+                    session, changeRequest, target, userId, submitKey, await calendars.GetAsync(cancellationToken), now, cancellationToken) is { } cannotOpen)
+            {
+                return ChangeRequestResult<ChangeRequestChange>.Conflict(cannotOpen);
+            }
+
+            await session.CommitAsync(cancellationToken);
+            return ChangeRequestResult<ChangeRequestChange>.Ok(Change(changeRequest, null));
+        }
+
         if (!payload.NeedsApproval)
         {
             // No approval, no notices: the change's own journal row and version record it, as for Part 1's edit.
@@ -667,7 +696,8 @@ public sealed class ChangeRequestService(
         }
 
         var facts = payload.Facts with { RequestApproved = payload.Facts.RequestApproved || target.Approved };
-        var policy = ApprovalEngine.Resolve(await session.PoliciesAsync(handler.ActionType, cancellationToken), handler.ActionType, facts);
+        var action = handler.ActionType ?? throw new InvalidOperationException($"{handler.Kind} has no approval policies.");
+        var policy = ApprovalEngine.Resolve(await session.PoliciesAsync(action, cancellationToken), action, facts);
         if (policy is null)
         {
             return ChangeRequestResult<ChangeRequestChange>.Conflict(ApprovalEngine.NoPolicy);
@@ -724,7 +754,7 @@ public sealed class ChangeRequestService(
         Notify(session, changeRequest, NotificationKind.ApprovalRequested, [.. userIds.Where(id => id != changeRequest.Requester).Cast<int?>()]);
     }
 
-    private static void Notify(IChangeRequestSession session, ChangeRequest changeRequest, NotificationKind kind, IEnumerable<int?> userIds)
+    internal static void Notify(IChangeRequestSession session, ChangeRequest changeRequest, NotificationKind kind, IEnumerable<int?> userIds)
     {
         foreach (var userId in userIds.OfType<int>().Distinct())
         {
@@ -751,10 +781,10 @@ public sealed class ChangeRequestService(
 
     private int? UserId() => currentClient.ClientId is null ? null : currentUser.UserId;
 
-    private static ChangeRequestChange Change(ChangeRequest changeRequest, ApprovalInstance? instance) =>
+    internal static ChangeRequestChange Change(ChangeRequest changeRequest, ApprovalInstance? instance) =>
         new(changeRequest.Id, changeRequest.Status, changeRequest.Version, changeRequest.ApprovalInstanceId, instance?.Version);
 
-    private static Guid Key(string? idempotencyKey, FieldErrors errors)
+    internal static Guid Key(string? idempotencyKey, FieldErrors errors)
     {
         if (Guid.TryParseExact(idempotencyKey, "D", out var key))
         {

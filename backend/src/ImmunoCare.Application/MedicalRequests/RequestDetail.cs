@@ -17,6 +17,7 @@ namespace ImmunoCare.Application.MedicalRequests;
 /// <param name="PackageTurnaroundWorkingDays">The package's typical turnaround, for the estimated completion.</param>
 /// <param name="Schedule">The requested appointment's other details, for the Approved layout.</param>
 /// <param name="Version">The request's concurrency token (frame change F1).</param>
+/// <param name="EscalationLevel">The open escalation's level (medical-request-actions.md, Part 2, decision 11); null without one.</param>
 public sealed record RequestDetailData(
     int Id,
     MedicalRequestStage Stage,
@@ -50,7 +51,8 @@ public sealed record RequestDetailData(
     ResultsData? Results = null,
     FinalizationData? Finalization = null,
     CancellationData? Cancellation = null,
-    ChangeRequestKind? PendingChange = null);
+    ChangeRequestKind? PendingChange = null,
+    int? EscalationLevel = null);
 
 /// <summary>A cancellation made with Cancel (medical-request-actions.md, C6); a request cancelled before has none.</summary>
 /// <param name="ReasonName">The reason's name, even if it was deactivated since; its code when the reason is gone.</param>
@@ -231,6 +233,7 @@ public sealed record OutcomeView(
 public sealed record MilestoneView(string Key, MilestoneState State, DateTimeOffset? ActualAt, DateOnly? ExpectedOn);
 
 /// <param name="PendingChange">The Edit, Reschedule or Cancellation waiting for approval, to link to its page; left out without one.</param>
+/// <param name="EscalationLevel">The open escalation's level, for the "Escalated (L2)" badge; left out without one.</param>
 public sealed record RequestDetailView(
     int Id,
     [property: JsonConverter(typeof(JsonStringEnumConverter<MedicalRequestStage>))] MedicalRequestStage Status,
@@ -250,7 +253,8 @@ public sealed record RequestDetailView(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Closed = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Finalized = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull), JsonConverter(typeof(JsonStringEnumConverter<ChangeRequestKind>))]
-    ChangeRequestKind? PendingChange = null);
+    ChangeRequestKind? PendingChange = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? EscalationLevel = null);
 
 /// <summary>A draft's answer: only enough for the client to open it in the wizard.</summary>
 public sealed record DraftReferenceView(
@@ -581,7 +585,8 @@ public sealed class RequestDetailService(
             CanViewAccessLog: permissions.Has(Permissions.MedicalRequestsViewAccessLog),
             CanViewCommunication: permissions.Has(Permissions.MedicalRequestsViewCommunication),
             CanEdit: permissions.Has(Permissions.MedicalRequestsEdit),
-            CanRequestReschedule: permissions.Has(Permissions.MedicalRequestsRequestReschedule));
+            CanRequestReschedule: permissions.Has(Permissions.MedicalRequestsRequestReschedule),
+            CanEscalate: permissions.Has(Permissions.MedicalRequestsEscalate));
         return viewer;
     }
 
@@ -642,7 +647,8 @@ public static class RequestDetailBuilder
             data.Results is { } results && ClearanceAccess.CanSeeOutcome(viewer) ? new OutcomeView(results.MedicalResult, results.Clearance) : null,
             Closed: MedicalRequest.IsClosed(data.Stage),
             Finalized: data.Finalization is not null,
-            PendingChange: data.PendingChange);
+            PendingChange: data.PendingChange,
+            EscalationLevel: data.EscalationLevel);
     }
 
     /// <summary>What the scheduling and examination actions depend on (S12, M13).</summary>
@@ -663,7 +669,8 @@ public static class RequestDetailBuilder
             Clearance: data.Stage == MedicalRequestStage.ForReview ? data.Results?.Clearance : null,
             ChangePending: data.PendingChange is not null,
             HasAppointment: data is { AppointmentDate: not null, Schedule: { ClinicId: not null, StartTime: not null } },
-            ReschedulePending: data.PendingChange == ChangeRequestKind.Reschedule);
+            ReschedulePending: data.PendingChange == ChangeRequestKind.Reschedule,
+            EscalationOpen: data.EscalationLevel is not null);
     }
 
     /// <summary>The timeline card: the workflow milestones with who did each and the card's wording of their state.</summary>

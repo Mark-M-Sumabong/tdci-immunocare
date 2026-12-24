@@ -26,7 +26,8 @@ internal sealed class RequestRescheduleStore(ImmunoCareDbContext db) : IRequestR
                     Request = r,
                     p.SlaTargetWorkingDays,
                     ClinicName = r.Clinic == null ? null : r.Clinic.Name,
-                    JoiningDate = db.CrewDeployments.Where(d => d.Id == r.DeploymentId).Select(d => (DateOnly?)d.JoiningDate).FirstOrDefault(),
+                    Deployment = db.CrewDeployments.Where(d => d.Id == r.DeploymentId)
+                        .Select(d => new { JoiningDate = (DateOnly?)d.JoiningDate, VesselName = d.Vessel.Name }).FirstOrDefault(),
                     Steps = db.MedicalRequestProcessSnapshots.Where(s => s.MedicalRequestId == r.Id).Select(s => s.Steps).FirstOrDefault(),
                 })
             .SingleOrDefaultAsync(cancellationToken);
@@ -58,14 +59,16 @@ internal sealed class RequestRescheduleStore(ImmunoCareDbContext db) : IRequestR
                 request.RescheduleCount,
                 request.PackageId,
                 services,
-                row.JoiningDate),
+                row.Deployment?.JoiningDate),
             row.ClinicName,
             request.PurposeId,
             row.SlaTargetWorkingDays,
             request.RequestedAt,
             request.CreatedAt,
             history,
-            ProcessSnapshotJson.Read(row.Steps));
+            ProcessSnapshotJson.Read(row.Steps),
+            row.Deployment?.VesselName,
+            request.ResultsRecordedAt);
     }
 
     public Task<ClinicFacts?> ClinicAsync(int clinicId, CancellationToken cancellationToken) => ClinicQueries.FactsAsync(db, clinicId, cancellationToken);

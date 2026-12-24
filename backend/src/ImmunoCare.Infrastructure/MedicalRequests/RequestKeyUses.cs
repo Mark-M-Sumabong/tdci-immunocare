@@ -55,11 +55,13 @@ internal static class RequestKeyUses
             return KeyUse.DocumentReview;
         }
 
-        // Request actions (decision 3): a change request created or submitted with this key, or a decision on one.
+        // Request actions (decision 3): a change request created or submitted with this key, a decision on one, or an escalation's event.
         if (await db.ChangeRequests.AsNoTracking()
                 .AnyAsync(c => c.MedicalRequestId == requestId && (c.IdempotencyKey == idempotencyKey || c.SubmitIdempotencyKey == idempotencyKey), cancellationToken)
             || await db.ApprovalStepDecisions.AsNoTracking()
-                .AnyAsync(d => d.IdempotencyKey == idempotencyKey && db.ApprovalInstances.Any(i => i.Id == d.InstanceId && i.MedicalRequestId == requestId), cancellationToken))
+                .AnyAsync(d => d.IdempotencyKey == idempotencyKey && db.ApprovalInstances.Any(i => i.Id == d.InstanceId && i.MedicalRequestId == requestId), cancellationToken)
+            || await db.EscalationEvents.AsNoTracking()
+                .AnyAsync(e => e.MedicalRequestId == requestId && e.IdempotencyKey == idempotencyKey, cancellationToken))
         {
             return KeyUse.ChangeRequest;
         }

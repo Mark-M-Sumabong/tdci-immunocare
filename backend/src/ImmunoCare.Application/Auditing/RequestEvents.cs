@@ -62,6 +62,13 @@ public static class RequestEventCodes
     public const string ChangeRequestStepRejected = "change-request.step-rejected";
     public const string ChangeRequestStepAcknowledged = "change-request.step-acknowledged";
     public const string ChangeRequestApplied = "change-request.applied";
+    public const string EscalationOpened = "escalation.opened";
+    public const string EscalationAcknowledged = "escalation.acknowledged";
+    public const string EscalationNoteAdded = "escalation.note-added";
+    public const string EscalationEscalatedFurther = "escalation.escalated-further";
+    public const string EscalationResolved = "escalation.resolved";
+    public const string EscalationWithdrawn = "escalation.withdrawn";
+    public const string EscalationClosed = "escalation.closed";
 }
 
 /// <summary>The journal's parameter names (A2). Values are ids, codes, dates (<c>yyyy-MM-dd</c>), times (<c>HH:mm</c>) and counts only.</summary>
@@ -217,6 +224,13 @@ public static class RequestEventCatalog
         new(RequestEventCodes.ChangeRequestStepRejected, RequestEventCategory.Actions, EventSensitivity.Standard, "Change request rejected", AccessAction.Approve),
         new(RequestEventCodes.ChangeRequestStepAcknowledged, RequestEventCategory.Actions, EventSensitivity.Standard, "Change request acknowledged", AccessAction.Approve),
         new(RequestEventCodes.ChangeRequestApplied, RequestEventCategory.Actions, EventSensitivity.Standard, "Change applied", AccessAction.Update),
+        new(RequestEventCodes.EscalationOpened, RequestEventCategory.Actions, EventSensitivity.Standard, "Escalation opened", AccessAction.Create),
+        new(RequestEventCodes.EscalationAcknowledged, RequestEventCategory.Actions, EventSensitivity.Standard, "Escalation acknowledged", AccessAction.Approve),
+        new(RequestEventCodes.EscalationNoteAdded, RequestEventCategory.Actions, EventSensitivity.Standard, "Escalation note added", AccessAction.Create),
+        new(RequestEventCodes.EscalationEscalatedFurther, RequestEventCategory.Actions, EventSensitivity.Standard, "Escalated further", AccessAction.Update),
+        new(RequestEventCodes.EscalationResolved, RequestEventCategory.Actions, EventSensitivity.Standard, "Escalation resolved", AccessAction.Update),
+        new(RequestEventCodes.EscalationWithdrawn, RequestEventCategory.Actions, EventSensitivity.Standard, "Escalation withdrawn", AccessAction.Update),
+        new(RequestEventCodes.EscalationClosed, RequestEventCategory.Actions, EventSensitivity.Standard, "Escalation closed with the request", AccessAction.Update),
     ];
 
     private static readonly Dictionary<string, RequestEventDefinition> ByCode = All.ToDictionary(d => d.Code, StringComparer.Ordinal);

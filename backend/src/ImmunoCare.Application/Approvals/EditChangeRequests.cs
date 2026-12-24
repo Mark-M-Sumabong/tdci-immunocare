@@ -36,7 +36,7 @@ public sealed class EditChangeHandler(IRequestEditStore store, IChangeRequestRea
 {
     public ChangeRequestKind Kind => ChangeRequestKind.Edit;
 
-    public ApprovalActionType ActionType => ApprovalActionType.Edit;
+    public ApprovalActionType? ActionType => ApprovalActionType.Edit;
 
     public int PayloadVersion => 1;
 

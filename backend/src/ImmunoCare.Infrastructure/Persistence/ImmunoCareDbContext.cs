@@ -228,6 +228,10 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
 
     public DbSet<ChangeReason> ChangeReasons => Set<ChangeReason>();
 
+    public DbSet<EscalationLevel> EscalationLevels => Set<EscalationLevel>();
+
+    public DbSet<EscalationEvent> EscalationEvents => Set<EscalationEvent>();
+
     /// <summary>Read by the query filters each time a query runs.</summary>
     private int? CurrentClientId => currentClient.ClientId;
 

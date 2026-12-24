@@ -109,6 +109,13 @@ internal sealed class StandardLookupSync(ImmunoCareDbContext db) : IStandardLook
             .Where(p => !policyActions.Contains(p.ActionType))
             .Select(p => StandardApprovals.ToPolicy(p, clientId)));
 
+        // The escalation matrix (decision 10): only for a client without one. Adding a level to a matrix the client
+        // shortened would change where its escalations go.
+        if (!await db.EscalationLevels.IgnoreQueryFilters().AnyAsync(l => l.ClientId == clientId, cancellationToken))
+        {
+            db.EscalationLevels.AddRange(StandardApprovals.EscalationLevels.Select(l => StandardApprovals.ToLevel(l, clientId)));
+        }
+
         await db.SaveChangesAsync(cancellationToken);
 
         // The process definition (process tracking, D1) needs the purposes saved above.

@@ -122,10 +122,12 @@ public sealed record RescheduleChange(int? ClinicId, DateOnly? Date, TimeOnly? S
     }.ToJsonString();
 }
 
-/// <summary>The request as a reschedule finds it (Infrastructure, read inside the caller's unit of work).</summary>
+/// <summary>The request as a reschedule, or an escalation's impact, finds it (Infrastructure, read inside the caller's unit of work).</summary>
 /// <param name="Slot">Its status, appointment, services, joining date and count.</param>
 /// <param name="CreatedAt">The draft's creation, for the step durations.</param>
 /// <param name="Steps">The process snapshot; null uses the standard one.</param>
+/// <param name="VesselName">The deployment's vessel, for an escalation's risks.</param>
+/// <param name="ResultsRecordedAt">When the SLA stopped; no reschedule happens after it.</param>
 public sealed record ReschedulableRequest(
     SchedulingState Slot,
     string? ClinicName,
@@ -134,7 +136,9 @@ public sealed record ReschedulableRequest(
     DateTimeOffset? RequestedAt,
     DateTimeOffset CreatedAt,
     IReadOnlyList<StatusChangeView> History,
-    IReadOnlyList<ProcessStep>? Steps)
+    IReadOnlyList<ProcessStep>? Steps,
+    string? VesselName = null,
+    DateTimeOffset? ResultsRecordedAt = null)
 {
     /// <summary>The slot it holds; null when there is nothing a reschedule can move (older data without an appointment or a confirmation).</summary>
     public AppointmentSlot? Held =>

@@ -557,6 +557,167 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.ToTable("ChangeRequestAttachments");
                 });
 
+            modelBuilder.Entity("ImmunoCare.Domain.Approvals.EscalationEvent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("ActedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ActedBy")
+                        .HasColumnType("integer");
+
+                    b.PrimitiveCollection<string[]>("CcRoleCodes")
+                        .HasColumnType("text[]");
+
+                    b.Property<int>("ChangeRequestId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("DueAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("IdempotencyKey")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MedicalRequestId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("RecipientKind")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("RecipientRoleCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int?>("RecipientUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId", "ActedBy");
+
+                    b.HasIndex("ClientId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("IX_EscalationEvents_IdempotencyKey")
+                        .HasFilter("\"IdempotencyKey\" IS NOT NULL");
+
+                    b.HasIndex("ClientId", "MedicalRequestId");
+
+                    b.HasIndex("ClientId", "ChangeRequestId", "ActedAt");
+
+                    b.ToTable("EscalationEvents", t =>
+                        {
+                            t.HasCheckConstraint("CK_EscalationEvents_Assignment", "CASE WHEN \"Kind\" IN ('Opened', 'EscalatedFurther') THEN \"RecipientKind\" IS NOT NULL AND \"CcRoleCodes\" IS NOT NULL AND \"DueAt\" IS NOT NULL AND (\"RecipientRoleCode\" IS NULL) <> (\"RecipientUserId\" IS NULL) ELSE \"RecipientKind\" IS NULL AND \"RecipientRoleCode\" IS NULL AND \"RecipientUserId\" IS NULL AND \"CcRoleCodes\" IS NULL AND \"DueAt\" IS NULL END");
+
+                            t.HasCheckConstraint("CK_EscalationEvents_Level", "\"Level\" > 0");
+
+                            t.HasCheckConstraint("CK_EscalationEvents_Text", "\"Kind\" NOT IN ('NoteAdded', 'Resolved') OR length(btrim(\"Text\")) > 0 AND \"Text\" IS NOT NULL");
+                        });
+                });
+
+            modelBuilder.Entity("ImmunoCare.Domain.Approvals.EscalationLevel", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.PrimitiveCollection<string[]>("CcRoleCodes")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<int>("Level")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("NeedsBusinessReview")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("RecipientKind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("RecipientRoleCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int?>("RecipientUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ResponseWorkingHours")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("SendsOutboxEvent")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId", "Level")
+                        .IsUnique();
+
+                    b.ToTable("EscalationLevels", t =>
+                        {
+                            t.HasCheckConstraint("CK_EscalationLevels_Level", "\"Level\" > 0");
+
+                            t.HasCheckConstraint("CK_EscalationLevels_Recipient", "\"RecipientKind\" IN ('Role', 'User') AND (\"RecipientKind\" = 'Role') = (\"RecipientRoleCode\" IS NOT NULL) AND (\"RecipientKind\" = 'User') = (\"RecipientUserId\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_EscalationLevels_Response", "\"ResponseWorkingHours\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("ImmunoCare.Domain.Auditing.AccessLog", b =>
                 {
                     b.Property<long>("Id")
@@ -5905,6 +6066,45 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ClientId", "MedicalRequestId", "AttachmentId")
                         .HasPrincipalKey("ClientId", "MedicalRequestId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ImmunoCare.Domain.Approvals.EscalationEvent", b =>
+                {
+                    b.HasOne("ImmunoCare.Domain.Clients.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ImmunoCare.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "ActedBy")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ImmunoCare.Domain.Approvals.ChangeRequest", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "ChangeRequestId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ImmunoCare.Domain.Medical.MedicalRequest", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "MedicalRequestId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ImmunoCare.Domain.Approvals.EscalationLevel", b =>
+                {
+                    b.HasOne("ImmunoCare.Domain.Clients.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

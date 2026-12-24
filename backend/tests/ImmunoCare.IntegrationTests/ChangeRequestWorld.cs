@@ -8,6 +8,7 @@ using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Deployments;
 using ImmunoCare.Domain.Communication;
 using ImmunoCare.Domain.Medical;
+using ImmunoCare.Domain.Messaging;
 
 namespace ImmunoCare.IntegrationTests;
 
@@ -26,6 +27,8 @@ public sealed class ChangeRequestWorld
     public const int ManningManager = 30;
     public const int ClinicCoordinator = 40;
     public const int Bystander = 50;
+    public const int TeamLead = 60;
+    public const int OperationsHead = 70;
     public const int OtherClientUser = 90;
 
     /// <summary>A Scheduled request of client 1, created by <see cref="Requester"/>.</summary>
@@ -54,6 +57,8 @@ public sealed class ChangeRequestWorld
         [ManningManager] = (Client, "Manny Manning", [SystemRoles.ManningManager]),
         [ClinicCoordinator] = (Client, "Cora Coordinator", [SystemRoles.ClinicCoordinator]),
         [Bystander] = (Client, "Bea Bystander", []),
+        [TeamLead] = (Client, "Tala Lead", [SystemRoles.TeamLead]),
+        [OperationsHead] = (Client, "Omar Head", [SystemRoles.OperationsHead]),
         [OtherClientUser] = (OtherClient, "Olga Other", [SystemRoles.HrManager]),
     };
 
@@ -66,6 +71,12 @@ public sealed class ChangeRequestWorld
     public List<ApprovalStepDecision> Decisions { get; } = [];
 
     public List<InAppNotification> Notifications { get; } = [];
+
+    public List<EscalationLevel> Levels { get; } = [];
+
+    public List<EscalationEvent> EscalationEvents { get; } = [];
+
+    public List<OutboxMessage> Outbox { get; } = [];
 
     public List<(int RequestId, string Code, IReadOnlyDictionary<string, object?> Parameters)> Journal { get; } = [];
 
@@ -103,12 +114,14 @@ public sealed class ChangeRequestWorld
                 policy.Id = NextId();
                 Policies.Add(policy);
             }
+
+            Levels.AddRange(StandardApprovals.EscalationLevels.Select(l => StandardApprovals.ToLevel(l, clientId)));
         }
     }
 
     public int NextId() => Interlocked.Increment(ref nextId);
 
-    /// <summary>Decision 8 plus X-7: the creator; once submitted, an approver; or someone named on one of its approvals.</summary>
+    /// <summary>Decision 8 plus X-7: the creator; once submitted, an approver; or someone named on one of its approvals or escalations.</summary>
     public bool CanOpen(int requestId, int clientId, int userId, bool canApprove)
     {
         var request = Requests.SingleOrDefault(r => r.Id == requestId && r.ClientId == clientId);
@@ -121,7 +134,9 @@ public sealed class ChangeRequestWorld
         return request.CreatedBy == userId
             || (request.Stage != MedicalRequestStage.Draft
                 && (canApprove || Instances.Any(i => i.MedicalRequestId == requestId && i.ClientId == clientId
-                    && (i.ApproverUserIds.Contains(userId) || i.ApproverRoleCodes.Any(roles.Contains)))));
+                    && (i.ApproverUserIds.Contains(userId) || i.ApproverRoleCodes.Any(roles.Contains)))
+                    || EscalationEvents.Any(e => e.MedicalRequestId == requestId && e.ClientId == clientId
+                        && (e.RecipientUserId == userId || (e.RecipientRoleCode is { } role && roles.Contains(role)) || e.CcRoleCodes?.Any(roles.Contains) == true))));
     }
 
     public ChangeRequestTarget? Target(int requestId, int clientId) =>
@@ -139,7 +154,7 @@ public sealed class TestCancellationHandler : IChangeRequestKindHandler
 {
     public ChangeRequestKind Kind => ChangeRequestKind.Cancellation;
 
-    public ApprovalActionType ActionType => ApprovalActionType.Cancellation;
+    public ApprovalActionType? ActionType => ApprovalActionType.Cancellation;
 
     public ChangeRequestAccess AccessFor(ChangeRequestTarget target) => new(Permissions.MedicalRequestsCancel);
 
@@ -263,6 +278,15 @@ internal sealed class WorldChangeRequestSession(ChangeRequestWorld world, int cl
             .Where(u => u.Value.ClientId == clientId && ApprovalEngine.Fits(step, new Approver(u.Key, u.Value.Roles)))
             .Select(u => u.Key)]);
 
+    public Task<IReadOnlyList<EscalationLevel>> EscalationLevelsAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<EscalationLevel>>([.. world.Levels.Where(l => l.ClientId == clientId && l.IsActive)]);
+
+    public Task<IReadOnlyList<EscalationEvent>> EscalationEventsAsync(int changeRequestId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<EscalationEvent>>([.. world.EscalationEvents.Where(e => e.ClientId == clientId && e.ChangeRequestId == changeRequestId)]);
+
+    public Task<EscalationEvent?> EscalationEventByKeyAsync(Guid key, CancellationToken cancellationToken) =>
+        Task.FromResult(world.EscalationEvents.SingleOrDefault(e => e.ClientId == clientId && e.IdempotencyKey == key));
+
     public void Add(object entity)
     {
         switch (entity)
@@ -280,6 +304,13 @@ internal sealed class WorldChangeRequestSession(ChangeRequestWorld world, int cl
             case ApprovalStepDecision d:
                 d.Id = world.NextId();
                 world.Decisions.Add(d);
+                break;
+            case EscalationEvent e:
+                e.Id = world.NextId();
+                world.EscalationEvents.Add(e);
+                break;
+            case OutboxMessage o:
+                world.Outbox.Add(o);
                 break;
             case InAppNotification n:
                 world.Notifications.Add(n);
@@ -348,6 +379,23 @@ internal sealed class WorldChangeRequestReads(ChangeRequestWorld world, ICurrent
         Task.FromResult<IReadOnlyDictionary<int, string>>(world.Users
             .Where(u => u.Value.ClientId == ClientId && userIds.Contains(u.Key))
             .ToDictionary(u => u.Key, u => u.Value.Name));
+
+    public Task<IReadOnlyList<int>> ApproverUserIdsAsync(ApprovalStepSpec step, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<int>>([.. world.Users
+            .Where(u => u.Value.ClientId == ClientId && ApprovalEngine.Fits(step, new Approver(u.Key, u.Value.Roles)))
+            .Select(u => u.Key)]);
+
+    public Task<IReadOnlyList<EscalationLevel>> EscalationLevelsAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<EscalationLevel>>([.. world.Levels.Where(l => l.ClientId == ClientId && l.IsActive)]);
+
+    public Task<IReadOnlyList<EscalationEvent>> EscalationEventsAsync(int changeRequestId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<EscalationEvent>>([.. world.EscalationEvents.Where(e => e.ClientId == ClientId && e.ChangeRequestId == changeRequestId)]);
+
+    public Task<IReadOnlyDictionary<int, DateTimeOffset>> EscalationNoticesAsync(int changeRequestId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<int, DateTimeOffset>>(world.Notifications
+            .Where(n => n.ChangeRequestId == changeRequestId && n.Kind == NotificationKind.EscalationRaised)
+            .GroupBy(n => n.UserId)
+            .ToDictionary(g => g.Key, g => g.Max(n => n.CreatedAt)));
 
     public Task<IReadOnlyList<ChangeReason>> ReasonsAsync(ChangeReasonSet set, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<ChangeReason>>([.. StandardApprovals.Reasons

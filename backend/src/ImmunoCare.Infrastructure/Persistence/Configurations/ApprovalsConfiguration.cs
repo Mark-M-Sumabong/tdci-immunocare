@@ -177,6 +177,52 @@ internal static class ChangeRequestIndexes
     public const string OneDraft = "IX_ChangeRequests_OneDraft";
 }
 
+internal sealed class EscalationLevelConfiguration : IEntityTypeConfiguration<EscalationLevel>
+{
+    public void Configure(EntityTypeBuilder<EscalationLevel> builder)
+    {
+        builder.HasIndex(l => new { l.ClientId, l.Level }).IsUnique();
+        builder.Property(l => l.RecipientRoleCode).HasMaxLength(ApprovalPolicyStep.RoleCodeMaxLength);
+        builder.Property(l => l.IsActive).HasDefaultValue(true);
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint("CK_EscalationLevels_Level", "\"Level\" > 0");
+            t.HasCheckConstraint("CK_EscalationLevels_Response", "\"ResponseWorkingHours\" > 0");
+            t.HasCheckConstraint(
+                "CK_EscalationLevels_Recipient",
+                "\"RecipientKind\" IN ('Role', 'User') AND (\"RecipientKind\" = 'Role') = (\"RecipientRoleCode\" IS NOT NULL) AND (\"RecipientKind\" = 'User') = (\"RecipientUserId\" IS NOT NULL)");
+        });
+    }
+}
+
+internal sealed class EscalationEventConfiguration : IEntityTypeConfiguration<EscalationEvent>
+{
+    public void Configure(EntityTypeBuilder<EscalationEvent> builder)
+    {
+        builder.ReferencesChangeRequest(e => new { e.ClientId, e.ChangeRequestId });
+        builder.ReferencesRequest(e => new { e.ClientId, e.MedicalRequestId });
+        builder.ReferencesUser(e => new { e.ClientId, e.ActedBy });
+        builder.HasIndex(e => new { e.ClientId, e.ChangeRequestId, e.ActedAt });
+
+        // Who may open the request (X-7) looks for its escalations' recipients.
+        builder.HasIndex(e => new { e.ClientId, e.MedicalRequestId });
+        builder.HasIdempotencyKey(e => new { e.ClientId, e.IdempotencyKey }, "EscalationEvents");
+
+        builder.Property(e => e.Text).HasMaxLength(EscalationEvent.TextMaxLength);
+        builder.Property(e => e.RecipientRoleCode).HasMaxLength(ApprovalPolicyStep.RoleCodeMaxLength);
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint("CK_EscalationEvents_Level", "\"Level\" > 0");
+
+            // Opening and moving up name the recipients and the deadline; nothing else does.
+            t.HasCheckConstraint(
+                "CK_EscalationEvents_Assignment",
+                "CASE WHEN \"Kind\" IN ('Opened', 'EscalatedFurther') THEN \"RecipientKind\" IS NOT NULL AND \"CcRoleCodes\" IS NOT NULL AND \"DueAt\" IS NOT NULL AND (\"RecipientRoleCode\" IS NULL) <> (\"RecipientUserId\" IS NULL) ELSE \"RecipientKind\" IS NULL AND \"RecipientRoleCode\" IS NULL AND \"RecipientUserId\" IS NULL AND \"CcRoleCodes\" IS NULL AND \"DueAt\" IS NULL END");
+            t.HasCheckConstraint("CK_EscalationEvents_Text", "\"Kind\" NOT IN ('NoteAdded', 'Resolved') OR length(btrim(\"Text\")) > 0 AND \"Text\" IS NOT NULL");
+        });
+    }
+}
+
 internal sealed class ChangeReasonConfiguration : IEntityTypeConfiguration<ChangeReason>
 {
     public void Configure(EntityTypeBuilder<ChangeReason> builder)

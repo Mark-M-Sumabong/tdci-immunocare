@@ -11,6 +11,7 @@ namespace ImmunoCare.Application.Approvals;
 // its approval progress, and the reason lists. Drafts are their creator's only.
 
 /// <summary>A row of a request's change requests. Never the reason's text: that is on the change request itself.</summary>
+/// <param name="CurrentLevel">The approval step waiting, or the open escalation's level; null once finished.</param>
 public sealed record ChangeRequestSummaryView(
     int Id,
     [property: JsonConverter(typeof(JsonStringEnumConverter<ChangeRequestKind>))] ChangeRequestKind Kind,
@@ -51,8 +52,10 @@ public sealed record ChangeRequestFileView(int AttachmentId, string FileName, st
 /// <param name="Changes">The fields it changes, before and after, with names (Edit).</param>
 /// <param name="AllowedActions">
 /// What the viewer may do: <c>update</c> and <c>submit</c> (their draft), <c>withdraw</c>, and <c>approve</c>,
-/// <c>reject</c> or <c>acknowledge</c> (their step).
+/// <c>reject</c> or <c>acknowledge</c> (their step). An escalation's recipient: <c>acknowledge</c>, <c>add-note</c>,
+/// <c>resolve</c> and <c>escalate-further</c>.
 /// </param>
+/// <param name="Escalation">Only for a submitted escalation.</param>
 public sealed record ChangeRequestView(
     int Id,
     int RequestId,
@@ -73,7 +76,8 @@ public sealed record ChangeRequestView(
     uint Version,
     ApprovalProgressView? Approval,
     IReadOnlyList<ChangeRequestFileView> Attachments,
-    IReadOnlyList<string> AllowedActions);
+    IReadOnlyList<string> AllowedActions,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] EscalationView? Escalation = null);
 
 public sealed record ChangeReasonView(string Code, string Name, bool RequiresNote);
 
@@ -87,6 +91,9 @@ public static class ChangeRequestActions
     public const string Approve = "approve";
     public const string Reject = "reject";
     public const string Acknowledge = "acknowledge";
+    public const string AddNote = "add-note";
+    public const string Resolve = "resolve";
+    public const string EscalateFurther = "escalate-further";
 }
 
 /// <summary>The reads (Infrastructure, Module A2), for the session's client.</summary>
@@ -94,7 +101,7 @@ public interface IChangeRequestReadStore
 {
     /// <summary>
     /// The request when <paramref name="userId"/> may open it: decision 8 of the detail doc, plus a user named on a step
-    /// of one of its approvals (X-7). Null otherwise.
+    /// of one of its approvals, or told of one of its escalations (X-7). Null otherwise.
     /// </summary>
     Task<ChangeRequestTarget?> RequestAsync(int requestId, int userId, CancellationToken cancellationToken);
 
@@ -114,6 +121,18 @@ public interface IChangeRequestReadStore
     Task<IReadOnlyDictionary<string, string>> RoleNamesAsync(CancellationToken cancellationToken);
 
     Task<IReadOnlyDictionary<int, string>> UserNamesAsync(IReadOnlyCollection<int> userIds, CancellationToken cancellationToken);
+
+    /// <summary>The active users of the client who fit a step.</summary>
+    Task<IReadOnlyList<int>> ApproverUserIdsAsync(ApprovalStepSpec step, CancellationToken cancellationToken);
+
+    /// <summary>The client's active escalation levels.</summary>
+    Task<IReadOnlyList<EscalationLevel>> EscalationLevelsAsync(CancellationToken cancellationToken);
+
+    /// <summary>What happened to an escalation, oldest first.</summary>
+    Task<IReadOnlyList<EscalationEvent>> EscalationEventsAsync(int changeRequestId, CancellationToken cancellationToken);
+
+    /// <summary>When each user was last told that an escalation was raised to them.</summary>
+    Task<IReadOnlyDictionary<int, DateTimeOffset>> EscalationNoticesAsync(int changeRequestId, CancellationToken cancellationToken);
 
     /// <summary>The active reasons of a list, in order.</summary>
     Task<IReadOnlyList<ChangeReason>> ReasonsAsync(ChangeReasonSet set, CancellationToken cancellationToken);
@@ -137,6 +156,7 @@ public interface IChangeRequestQueries
 public sealed class ChangeRequestQueryService(
     IEnumerable<IChangeRequestKindHandler> handlers,
     IChangeRequestReadStore store,
+    EscalationImpact impact,
     IWorkingCalendars calendars,
     ICurrentClient currentClient,
     ICurrentUser currentUser,
@@ -174,7 +194,8 @@ public sealed class ChangeRequestQueryService(
             c.SubmittedAt,
             c.SubmittedBy is { } by ? names.GetValueOrDefault(by) : null,
             c.FinishedAt,
-            c.ApprovalInstanceId is { } id && instances.TryGetValue(id, out var instance) && instance.IsPending ? instance.CurrentLevel : null,
+            c is { IsEscalation: true, IsOpen: true } ? c.EscalationLevel
+                : c.ApprovalInstanceId is { } id && instances.TryGetValue(id, out var instance) && instance.IsPending ? instance.CurrentLevel : null,
             c.Version))]);
     }
 
@@ -193,9 +214,11 @@ public sealed class ChangeRequestQueryService(
             : null;
         var decisions = instance is null ? [] : await store.DecisionsAsync(instance.Id, cancellationToken);
         var approver = new Approver(userId, await store.RoleCodesAsync(userId, cancellationToken));
+        var events = changeRequest is { IsEscalation: true, EscalationLevel: not null } ? await store.EscalationEventsAsync(changeRequest.Id, cancellationToken) : [];
         var named = new[] { changeRequest.CreatedBy, changeRequest.SubmittedBy, changeRequest.FinishedBy }
             .Concat(decisions.Select(d => (int?)d.DecidedBy))
             .Concat(instance?.Steps.Select(s => s.UserId) ?? [])
+            .Concat(events.Select(e => (int?)e.ActedBy))
             .OfType<int>()
             .Distinct()
             .ToList();
@@ -238,6 +261,9 @@ public sealed class ChangeRequestQueryService(
             }
         }
 
+        var escalation = EscalationAssignment.Current(events) is { } assignment
+            ? await EscalationAsync(changeRequest, assignment, events, approver, names, allowed, cancellationToken)
+            : null;
         var own = changeRequest.Requester == userId;
         if (changeRequest.Status == ChangeRequestStatus.Draft && own)
         {
@@ -270,7 +296,57 @@ public sealed class ChangeRequestQueryService(
             changeRequest.Version,
             approval,
             await store.AttachmentsAsync(changeRequest.Id, cancellationToken),
-            allowed);
+            allowed,
+            escalation);
+    }
+
+    /// <summary>The escalation's own part, adding to <paramref name="allowed"/> what its recipient may do.</summary>
+    private async Task<EscalationView> EscalationAsync(
+        ChangeRequest changeRequest,
+        EscalationAssignment assignment,
+        IReadOnlyList<EscalationEvent> events,
+        Approver viewer,
+        IReadOnlyDictionary<int, string> names,
+        List<string> allowed,
+        CancellationToken cancellationToken)
+    {
+        var next = changeRequest.IsOpen ? EscalationRules.Next(await store.EscalationLevelsAsync(cancellationToken), assignment.Level)?.Level : null;
+        if (changeRequest.IsOpen && permissions.Has(Permissions.MedicalRequestsResolveEscalation) && assignment.IsRecipient(viewer))
+        {
+            if (changeRequest.Status == ChangeRequestStatus.Open)
+            {
+                allowed.Add(ChangeRequestActions.Acknowledge);
+            }
+
+            allowed.AddRange([ChangeRequestActions.AddNote, ChangeRequestActions.Resolve]);
+            if (next is not null)
+            {
+                allowed.Add(ChangeRequestActions.EscalateFurther);
+            }
+        }
+
+        var notified = await store.EscalationNoticesAsync(changeRequest.Id, cancellationToken);
+        var acknowledged = events
+            .Where(e => e.Kind == EscalationEventKind.Acknowledged && e.Level == assignment.Level)
+            .ToDictionary(e => e.ActedBy, e => e.ActedAt);
+        var parties = new EscalationParties(store);
+        var cc = new List<EscalationPartyView>();
+        foreach (var step in assignment.Cc)
+        {
+            cc.Add(await parties.ViewAsync(step, notified, null, cancellationToken));
+        }
+
+        return new EscalationView(
+            assignment.Level,
+            EscalationRequest.Stored(changeRequest.Payload).Priority,
+            await parties.ViewAsync(assignment.Recipient, notified, acknowledged, cancellationToken),
+            cc,
+            assignment.AssignedAt,
+            assignment.DueAt,
+            EscalationRules.IsOverdue(changeRequest.Status, assignment.DueAt, clock.GetUtcNow()),
+            next,
+            [.. events.Select(e => new EscalationEventView(e.Kind, e.Level, e.ActedAt, Name(e.ActedBy, names), e.Text))],
+            changeRequest.IsOpen ? (await impact.ReadAsync(changeRequest.MedicalRequestId, cancellationToken))?.Impact : null);
     }
 
     public async Task<ChangeReasonsView?> ReasonsAsync(string? set, CancellationToken cancellationToken)

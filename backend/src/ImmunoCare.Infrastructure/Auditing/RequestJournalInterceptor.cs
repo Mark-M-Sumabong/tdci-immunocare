@@ -1,6 +1,7 @@
 using System.Data.Common;
 using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Auditing;
+using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Auditing;
 using ImmunoCare.Domain.Common;
 using ImmunoCare.Domain.Medical;
@@ -62,6 +63,7 @@ internal sealed class RequestJournalInterceptor(
         [typeof(MedicalRequestDocumentReview)] = HistoryKind.Review,
         [typeof(MedicalRequestAttachment)] = HistoryKind.Upload,
         [typeof(MedicalRequestCostEstimate)] = HistoryKind.Estimate,
+        [typeof(EscalationEvent)] = HistoryKind.Escalation,
     };
 
     private static readonly HashSet<HistoryKind> VersionKinds = [HistoryKind.Status, HistoryKind.Edit, HistoryKind.Schedule];

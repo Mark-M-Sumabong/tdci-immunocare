@@ -2,6 +2,7 @@ using System.Data.Common;
 using System.Globalization;
 using Dapper;
 using ImmunoCare.Application.Auditing;
+using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Auditing;
 using ImmunoCare.Domain.Medical;
 
@@ -18,6 +19,7 @@ internal enum HistoryKind
     Review,
     Upload,
     Estimate,
+    Escalation,
 }
 
 /// <summary>
@@ -135,6 +137,18 @@ internal static class JournalProjection
             }
         }
 
+        if (scope.Includes(HistoryKind.Escalation))
+        {
+            foreach (var x in await QueryAsync<EscalationRow>(connection, transaction, scope, HistoryKind.Escalation, EscalationSql, cancellationToken))
+            {
+                // Ids, the level and the reason's code only: never a note or a summary.
+                var draft = RequestEventDraft.Of(x.MedicalRequestId, FromEscalation(x.Kind),
+                    (EventParams.ChangeRequestId, x.ChangeRequestId), (EventParams.Level, x.Level),
+                    (EventParams.ReasonCode, x.Kind == nameof(EscalationEventKind.Opened) ? x.ReasonCode : null));
+                events.Add(new PendingEvent(x.ClientId, draft, x.ActedBy, Utc(x.ActedAt), ChannelOf(x.ActedBy), backfilled, Key(HistoryKind.Escalation, x.Id)));
+            }
+        }
+
         return events.OrderBy(e => e.At).ThenBy(e => e.SourceKey, StringComparer.Ordinal).ToList();
     }
 
@@ -165,6 +179,17 @@ internal static class JournalProjection
             _ => null,
         };
     }
+
+    private static string FromEscalation(string kind) => Enum.Parse<EscalationEventKind>(kind) switch
+    {
+        EscalationEventKind.Opened => RequestEventCodes.EscalationOpened,
+        EscalationEventKind.Acknowledged => RequestEventCodes.EscalationAcknowledged,
+        EscalationEventKind.NoteAdded => RequestEventCodes.EscalationNoteAdded,
+        EscalationEventKind.EscalatedFurther => RequestEventCodes.EscalationEscalatedFurther,
+        EscalationEventKind.Resolved => RequestEventCodes.EscalationResolved,
+        EscalationEventKind.Withdrawn => RequestEventCodes.EscalationWithdrawn,
+        _ => RequestEventCodes.EscalationClosed,
+    };
 
     private static RequestEventDraft? FromReview(ReviewRow d) => Enum.Parse<DocumentReviewAction>(d.Action) switch
     {
@@ -317,6 +342,14 @@ internal static class JournalProjection
         ORDER BY x."Id" {limit}
         """;
 
+    private const string EscalationSql = """
+        SELECT x."Id", x."ClientId", x."MedicalRequestId", x."ChangeRequestId", x."Kind", x."Level", c."ReasonCode", x."ActedBy", x."ActedAt"
+        FROM "EscalationEvents" x
+        JOIN "ChangeRequests" c ON c."Id" = x."ChangeRequestId"
+        WHERE {where} AND {missing}
+        ORDER BY x."Id" {limit}
+        """;
+
     // Dapper maps by column name and type: dates are cast to timestamp (DateTime) and times to interval (TimeSpan) in the SQL.
     private sealed record StatusRow(
         int Id, int ClientId, int MedicalRequestId, string? FromStatus, string ToStatus, DateTime ChangedAt, int? ChangedBy, bool HasNote,
@@ -339,6 +372,9 @@ internal static class JournalProjection
         string? Code, int ActedBy, DateTime ActedAt, int? DocumentTypeId, string? Sensitivity);
 
     private sealed record UploadRow(int Id, int ClientId, int MedicalRequestId, int DocumentTypeId, string Sensitivity, string Stage, int? CreatedBy, DateTime CreatedAt);
+
+    private sealed record EscalationRow(
+        int Id, int ClientId, int MedicalRequestId, int ChangeRequestId, string Kind, int Level, string? ReasonCode, int ActedBy, DateTime ActedAt);
 
     private sealed record EstimateRow(int Id, int ClientId, int MedicalRequestId, string Reason, decimal Total, string Currency, int? TakenBy, DateTime TakenAt);
 }

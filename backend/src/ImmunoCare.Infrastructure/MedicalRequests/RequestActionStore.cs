@@ -2,6 +2,7 @@ using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Domain.Messaging;
+using ImmunoCare.Infrastructure.Approvals;
 using ImmunoCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -84,6 +85,7 @@ internal sealed class RequestActionSession(
     public async Task<uint> CommitCancelAsync(RequestCancellation cancellation, OutboxEvent outbox, CancellationToken cancellationToken)
     {
         request.Cancel(cancellation);
+        await OpenEscalations.CloseAsync(db, request.Id, cancellation.CancelledBy, cancellation.CancelledAt, cancellationToken);
         await SaveAsync(outbox, cancellation.CancelledAt, cancellationToken);
         return request.Version;
     }

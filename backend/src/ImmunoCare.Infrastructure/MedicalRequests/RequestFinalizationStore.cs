@@ -2,6 +2,7 @@ using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Domain.Messaging;
+using ImmunoCare.Infrastructure.Approvals;
 using ImmunoCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -145,6 +146,7 @@ internal sealed class RequestFinalizationSession(
         // The row is locked, so the version can't have moved; the UPDATE still carries "WHERE xmin = version".
         db.Entry(request).Property(r => r.Version).OriginalValue = State.Version;
         var clearance = request.Finalize(record);
+        await OpenEscalations.CloseAsync(db, request.Id, record.FinalizedBy, record.FinalizedAt, cancellationToken);
 
         // One current clearance per crew member and purpose (F3): the earlier one is superseded in the same save. The
         // unique filtered index refuses a second current row if two requests of the same crew member race.

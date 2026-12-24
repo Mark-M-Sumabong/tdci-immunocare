@@ -80,12 +80,19 @@ public sealed class RequestDetailRulesTests
             MedicalRequestStage.PendingApproval, new RequestViewerContext(false, false, true, false, true)));
 
     [Fact]
-    public void Escalate_IsNeverOffered_UntilNotificationsExist()
+    public void Escalate_NeedsItsPermission_AnOpenRequest_AndNoOpenEscalation_ButNotAFreeChange()
     {
+        var escalator = Creator with { CanEscalate = true };
         foreach (var stage in Enum.GetValues<MedicalRequestStage>())
         {
             Assert.DoesNotContain(RequestAction.Escalate, RequestActionPolicy.Allowed(stage, CreatorWhoApproves));
+            Assert.Equal(RequestActionPolicy.IsOpen(stage), RequestActionPolicy.Allowed(stage, escalator).Contains(RequestAction.Escalate));
+            Assert.DoesNotContain(RequestAction.Escalate, RequestActionPolicy.Allowed(stage, escalator, RequestSchedulingFacts.None with { EscalationOpen = true }));
         }
+
+        // X-5: beside a reschedule that waits for approval.
+        Assert.Contains(RequestAction.Escalate, RequestActionPolicy.Allowed(
+            MedicalRequestStage.Scheduled, escalator, RequestSchedulingFacts.None with { ChangePending = true, ReschedulePending = true }));
     }
 
     [Fact]

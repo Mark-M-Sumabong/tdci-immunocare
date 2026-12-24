@@ -411,7 +411,7 @@ public sealed class ChangeRequestServiceTests
         public ChangeRequestService As(int userId)
         {
             Session.CurrentUser = userId;
-            return new([Handler, RescheduleHandler], new FakeStore(Session), Journal, new FakeClient(), new FakeUser(userId), new FakePermissions(Granted), new FixedClock(Now));
+            return new([Handler, RescheduleHandler], new FakeStore(Session), Journal, new FakeCalendars(), new FakeClient(), new FakeUser(userId), new FakePermissions(Granted), new FixedClock(Now));
         }
     }
 
@@ -419,7 +419,7 @@ public sealed class ChangeRequestServiceTests
     {
         public ChangeRequestKind Kind => kind;
 
-        public ApprovalActionType ActionType => action;
+        public ApprovalActionType? ActionType => action;
 
         public ChangeRequestAccess AccessFor(ChangeRequestTarget target) =>
             new(kind == ChangeRequestKind.Cancellation ? Permissions.MedicalRequestsCancel : Permissions.MedicalRequestsRequestReschedule);
@@ -502,6 +502,12 @@ public sealed class ChangeRequestServiceTests
         public Task<IReadOnlyList<int>> ApproverUserIdsAsync(ApprovalStepSpec step, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<int>>([.. world.Roles.Where(r => ApprovalEngine.Fits(step, new Approver(r.Key, r.Value))).Select(r => r.Key)]);
 
+        public Task<IReadOnlyList<EscalationLevel>> EscalationLevelsAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<EscalationEvent>> EscalationEventsAsync(int changeRequestId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<EscalationEvent?> EscalationEventByKeyAsync(Guid key, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public int? CurrentUser { get; set; }
 
         public void Add(object entity)
@@ -547,6 +553,12 @@ public sealed class ChangeRequestServiceTests
         public List<RequestEventDraft> Rows { get; } = [];
 
         public void Append(RequestEventDraft draft) => Rows.Add(draft);
+    }
+
+    private sealed class FakeCalendars : IWorkingCalendars
+    {
+        public Task<WorkingCalendar> GetAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(new WorkingCalendar(TimeZoneInfo.FindSystemTimeZoneById("Asia/Manila"), []));
     }
 
     private sealed class FakeClient : ICurrentClient

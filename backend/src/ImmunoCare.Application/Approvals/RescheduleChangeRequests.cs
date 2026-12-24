@@ -113,7 +113,7 @@ public sealed class RescheduleChangeHandler(IRequestRescheduleStore store, Resch
 {
     public ChangeRequestKind Kind => ChangeRequestKind.Reschedule;
 
-    public ApprovalActionType ActionType => ApprovalActionType.Reschedule;
+    public ApprovalActionType? ActionType => ApprovalActionType.Reschedule;
 
     public int PayloadVersion => 1;
 

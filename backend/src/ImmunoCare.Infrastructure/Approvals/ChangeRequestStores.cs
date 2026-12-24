@@ -13,7 +13,8 @@ namespace ImmunoCare.Infrastructure.Approvals;
 
 /// <summary>
 /// Who may open a request (decision 8 of the detail doc, widened by X-7): its creator; once submitted, anyone who can
-/// approve; and anyone named on a step of one of its approvals, by role or by name. Shared by every request-actions store.
+/// approve; anyone named on a step of one of its approvals, by role or by name; and anyone an escalation of it was raised
+/// to, or copied to. Shared by every request-actions store.
 /// </summary>
 internal static class ChangeRequestVisibility
 {
@@ -27,8 +28,21 @@ internal static class ChangeRequestVisibility
             || (r.Stage != MedicalRequestStage.Draft
                 && (canApprove
                     || db.ApprovalInstances.Any(i => i.MedicalRequestId == r.Id
-                        && (i.ApproverUserIds.Contains(userId) || i.ApproverRoleCodes.Any(c => codes.Contains(c)))))));
+                        && (i.ApproverUserIds.Contains(userId) || i.ApproverRoleCodes.Any(c => codes.Contains(c))))
+                    || db.EscalationEvents.Any(e => e.MedicalRequestId == r.Id
+                        && (e.RecipientUserId == userId
+                            || (e.RecipientRoleCode != null && codes.Contains(e.RecipientRoleCode))
+                            || (e.CcRoleCodes != null && e.CcRoleCodes.Any(c => codes.Contains(c))))))));
     }
+
+    public static async Task<IReadOnlyList<EscalationLevel>> EscalationLevelsAsync(ImmunoCareDbContext db, CancellationToken cancellationToken) =>
+        await db.EscalationLevels.AsNoTracking().Where(l => l.IsActive).OrderBy(l => l.Level).ToListAsync(cancellationToken);
+
+    public static async Task<IReadOnlyList<EscalationEvent>> EscalationEventsAsync(ImmunoCareDbContext db, int changeRequestId, CancellationToken cancellationToken) =>
+        await db.EscalationEvents.AsNoTracking()
+            .Where(e => e.ChangeRequestId == changeRequestId)
+            .OrderBy(e => e.ActedAt).ThenBy(e => e.Id)
+            .ToListAsync(cancellationToken);
 
     public static async Task<IReadOnlySet<string>> RoleCodesAsync(ImmunoCareDbContext db, int userId, CancellationToken cancellationToken) =>
         (await db.UserRoles.AsNoTracking()
@@ -158,6 +172,18 @@ internal sealed class ChangeRequestSession(ImmunoCareDbContext db, IDbContextTra
     public Task<IReadOnlyList<int>> ApproverUserIdsAsync(ApprovalStepSpec step, CancellationToken cancellationToken) =>
         ChangeRequestVisibility.ApproverUserIdsAsync(db, step, cancellationToken);
 
+    public Task<IReadOnlyList<EscalationLevel>> EscalationLevelsAsync(CancellationToken cancellationToken) =>
+        ChangeRequestVisibility.EscalationLevelsAsync(db, cancellationToken);
+
+    public Task<IReadOnlyList<EscalationEvent>> EscalationEventsAsync(int changeRequestId, CancellationToken cancellationToken) =>
+        ChangeRequestVisibility.EscalationEventsAsync(db, changeRequestId, cancellationToken);
+
+    public async Task<EscalationEvent?> EscalationEventByKeyAsync(Guid key, CancellationToken cancellationToken)
+    {
+        await KeyLockAsync(key, cancellationToken);
+        return await db.EscalationEvents.AsNoTracking().SingleOrDefaultAsync(e => e.IdempotencyKey == key, cancellationToken);
+    }
+
     public void Add(object entity) => db.Add(entity);
 
     public Task SaveAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
@@ -253,6 +279,22 @@ internal sealed class ChangeRequestReadStore(ImmunoCareDbContext db, ICurrentPer
             ? new Dictionary<int, string>()
             : await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName, cancellationToken);
     }
+
+    public Task<IReadOnlyList<int>> ApproverUserIdsAsync(ApprovalStepSpec step, CancellationToken cancellationToken) =>
+        ChangeRequestVisibility.ApproverUserIdsAsync(db, step, cancellationToken);
+
+    public Task<IReadOnlyList<EscalationLevel>> EscalationLevelsAsync(CancellationToken cancellationToken) =>
+        ChangeRequestVisibility.EscalationLevelsAsync(db, cancellationToken);
+
+    public Task<IReadOnlyList<EscalationEvent>> EscalationEventsAsync(int changeRequestId, CancellationToken cancellationToken) =>
+        ChangeRequestVisibility.EscalationEventsAsync(db, changeRequestId, cancellationToken);
+
+    public async Task<IReadOnlyDictionary<int, DateTimeOffset>> EscalationNoticesAsync(int changeRequestId, CancellationToken cancellationToken) =>
+        await db.InAppNotifications.AsNoTracking()
+            .Where(n => n.ChangeRequestId == changeRequestId && n.Kind == Domain.Communication.NotificationKind.EscalationRaised)
+            .GroupBy(n => n.UserId)
+            .Select(g => new { UserId = g.Key, At = g.Max(n => n.CreatedAt) })
+            .ToDictionaryAsync(n => n.UserId, n => n.At, cancellationToken);
 
     public async Task<IReadOnlyList<ChangeReason>> ReasonsAsync(ChangeReasonSet set, CancellationToken cancellationToken) =>
         await db.ChangeReasons.AsNoTracking()

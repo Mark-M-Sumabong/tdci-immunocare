@@ -46,6 +46,13 @@ describe('eventDetail', () => {
     expect(categoryLabel('Actions')).toBe('Change Requests')
   })
 
+  it('describes an escalation by its level only', () => {
+    expect(eventLabel(row('escalation.opened'))).toBe('Request escalated')
+    expect(eventDetail(row('escalation.opened', { level: '1' }))).toBe('Escalated to level 1')
+    expect(eventDetail(row('escalation.escalated-further', { level: '2' }))).toBe('Escalated further to level 2')
+    expect(eventDetail(row('escalation.closed', { level: '2' }))).toBe('Closed with the request, at level 2')
+  })
+
   it('shows the generic text for a .generic key, even if parameters came with it', () => {
     expect(eventDetail(row('results.recorded', { clearance: 'Cleared' }, true))).toBe('Results recorded')
     expect(eventDetail({ labelKey: 'document.uploaded', detailKey: 'document.uploaded.generic', params: { documentType: 'HIV Test' } })).toBe(

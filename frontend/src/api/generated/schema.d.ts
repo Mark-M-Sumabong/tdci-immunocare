@@ -940,6 +940,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/medical-requests/{id}/escalate/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["EscalationPreviewView"];
+                        "application/json": components["schemas"]["EscalationPreviewView"];
+                        "text/json": components["schemas"]["EscalationPreviewView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/change-requests/{changeRequestId}": {
         parameters: {
             query?: never;
@@ -1542,6 +1614,370 @@ export interface paths {
                     "application/json": null | components["schemas"]["AcknowledgeStepInput"];
                     "text/json": null | components["schemas"]["AcknowledgeStepInput"];
                     "application/*+json": null | components["schemas"]["AcknowledgeStepInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ChangeRequestChange"];
+                        "application/json": components["schemas"]["ChangeRequestChange"];
+                        "text/json": components["schemas"]["ChangeRequestChange"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/escalations/{changeRequestId}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    changeRequestId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["AcknowledgeEscalationInput"];
+                    "text/json": null | components["schemas"]["AcknowledgeEscalationInput"];
+                    "application/*+json": null | components["schemas"]["AcknowledgeEscalationInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ChangeRequestChange"];
+                        "application/json": components["schemas"]["ChangeRequestChange"];
+                        "text/json": components["schemas"]["ChangeRequestChange"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/escalations/{changeRequestId}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    changeRequestId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["EscalationNoteInput"];
+                    "text/json": null | components["schemas"]["EscalationNoteInput"];
+                    "application/*+json": null | components["schemas"]["EscalationNoteInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ChangeRequestChange"];
+                        "application/json": components["schemas"]["ChangeRequestChange"];
+                        "text/json": components["schemas"]["ChangeRequestChange"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/escalations/{changeRequestId}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    changeRequestId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["ResolveEscalationInput"];
+                    "text/json": null | components["schemas"]["ResolveEscalationInput"];
+                    "application/*+json": null | components["schemas"]["ResolveEscalationInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ChangeRequestChange"];
+                        "application/json": components["schemas"]["ChangeRequestChange"];
+                        "text/json": components["schemas"]["ChangeRequestChange"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/escalations/{changeRequestId}/escalate-further": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    changeRequestId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["EscalateFurtherInput"];
+                    "text/json": null | components["schemas"]["EscalateFurtherInput"];
+                    "application/*+json": null | components["schemas"]["EscalateFurtherInput"];
                 };
             };
             responses: {
@@ -7635,6 +8071,10 @@ export interface components {
             /** Format: date */
             recordedFrom: null | string;
         };
+        AcknowledgeEscalationInput: {
+            /** Format: uint32 */
+            version: null | number;
+        };
         AcknowledgeStepInput: {
             /** Format: uint32 */
             version: null | number;
@@ -7951,6 +8391,7 @@ export interface components {
             approval: null | components["schemas"]["ApprovalProgressView"];
             attachments: components["schemas"]["ChangeRequestFileView"][];
             allowedActions: string[];
+            escalation?: null | components["schemas"]["EscalationView"];
         };
         CheckInInput: {
             /** Format: uint32 */
@@ -8539,6 +8980,96 @@ export interface components {
         EditValueView: {
             value: null | string;
             label?: null | string;
+        };
+        EscalateFurtherInput: {
+            /** Format: uint32 */
+            version: null | number;
+            note: null | string;
+        };
+        /** @enum {unknown} */
+        EscalationEventKind: "Opened" | "Acknowledged" | "NoteAdded" | "EscalatedFurther" | "Resolved" | "Withdrawn" | "Closed";
+        EscalationEventView: {
+            kind: components["schemas"]["EscalationEventKind"];
+            /** Format: int32 */
+            level: number;
+            /** Format: date-time */
+            at: string;
+            byName: null | string;
+            text: null | string;
+        };
+        EscalationImpactView: {
+            /** Format: date */
+            originalCompletion: null | string;
+            /** Format: date */
+            projectedCompletion: null | string;
+            /** Format: double */
+            delayDays: null | number;
+            /** Format: int32 */
+            delayPercent: null | number;
+            /** Format: int32 */
+            slaTargetWorkingDays: number;
+            risks: components["schemas"]["EscalationRiskView"][];
+        };
+        EscalationLevelView: {
+            /** Format: int32 */
+            level: number;
+            recipient: components["schemas"]["EscalationPartyView"];
+            cc: components["schemas"]["EscalationPartyView"][];
+            /** Format: int32 */
+            responseWorkingHours: number;
+            /** Format: date-time */
+            dueAt: string;
+            canReceive: boolean;
+        };
+        EscalationNoteInput: {
+            /** Format: uint32 */
+            version: null | number;
+            text: null | string;
+        };
+        EscalationPartyView: {
+            label: string;
+            people: components["schemas"]["EscalationPersonView"][];
+        };
+        EscalationPersonView: {
+            name: string;
+            /** Format: date-time */
+            notifiedAt: null | string;
+            /** Format: date-time */
+            acknowledgedAt: null | string;
+        };
+        EscalationPreviewView: {
+            /** Format: int32 */
+            requestId: number;
+            status: components["schemas"]["MedicalRequestStage"];
+            /** Format: uint32 */
+            version: number;
+            levels: components["schemas"]["EscalationLevelView"][];
+            impact: components["schemas"]["EscalationImpactView"];
+            escalationOpen: boolean;
+        };
+        /** @enum {unknown} */
+        EscalationPriority: "Normal" | "High" | "Critical";
+        EscalationRiskView: {
+            key: string;
+            params: {
+                [key: string]: string;
+            };
+        };
+        EscalationView: {
+            /** Format: int32 */
+            level: number;
+            priority: components["schemas"]["EscalationPriority"];
+            recipient: components["schemas"]["EscalationPartyView"];
+            cc: components["schemas"]["EscalationPartyView"][];
+            /** Format: date-time */
+            assignedAt: string;
+            /** Format: date-time */
+            dueAt: string;
+            overdue: boolean;
+            /** Format: int32 */
+            nextLevel: null | number;
+            events: components["schemas"]["EscalationEventView"][];
+            impact: null | components["schemas"]["EscalationImpactView"];
         };
         ExaminationProgressSection: {
             procedures: {
@@ -9391,6 +9922,11 @@ export interface components {
             /** Format: date */
             appointmentDate: string;
             appointmentStartTime: string;
+        };
+        ResolveEscalationInput: {
+            /** Format: uint32 */
+            version: null | number;
+            summary: null | string;
         };
         ResultCodeView: {
             code: string;

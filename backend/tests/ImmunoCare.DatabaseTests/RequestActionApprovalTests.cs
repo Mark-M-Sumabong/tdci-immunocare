@@ -38,6 +38,8 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
     private int manningManagerId;
     private int coordinatorId;
     private int viewerId;
+    private int teamLeadId;
+    private int operationsHeadId;
 
     public async Task InitializeAsync()
     {
@@ -66,6 +68,8 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
         manningManagerId = await UserAsync(SystemRoles.ManningManager);
         coordinatorId = await UserAsync(SystemRoles.ClinicCoordinator);
         viewerId = await UserAsync(SystemRoles.Viewer);
+        teamLeadId = await UserAsync(SystemRoles.TeamLead);
+        operationsHeadId = await UserAsync(SystemRoles.OperationsHead);
     }
 
     public async Task DisposeAsync() => await services.DisposeAsync();
@@ -206,6 +210,10 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
                 WHERE p."ClientId" = {client} AND p."ActionType" = 'Cancellation'
                 """));
             Assert.Equal((long)StandardApprovals.Reasons.Count, await CountAsync($"""SELECT count(*) FROM "ChangeReasons" WHERE "ClientId" = {client}"""));
+            Assert.Equal("1:TEAM-LEAD::8,2:HR-MANAGER:TEAM-LEAD:8,3:OPERATIONS-HEAD:HR-MANAGER:4", await database.ScalarAsync<string>($"""
+                SELECT string_agg("Level" || ':' || "RecipientRoleCode" || ':' || array_to_string("CcRoleCodes", '+') || ':' || "ResponseWorkingHours", ',' ORDER BY "Level")
+                FROM "EscalationLevels" WHERE "ClientId" = {client} AND "NeedsBusinessReview" AND "IsActive" AND NOT "SendsOutboxEvent"
+                """));
         }
 
         // The new roles see the requests they are routed, and nothing else.
@@ -412,7 +420,7 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
     [DatabaseFact]
     public async Task TheMigration_GoesDownAndUpAgain_ThroughTheIdempotentScriptTwice_KeepingEveryOtherRow()
     {
-        string[] tables = ["ApprovalPolicies", "ApprovalPolicySteps", "ApprovalInstances", "ApprovalStepDecisions", "ChangeRequests", "ChangeRequestAttachments", "ChangeReasons"];
+        string[] tables = ["ApprovalPolicies", "ApprovalPolicySteps", "ApprovalInstances", "ApprovalStepDecisions", "ChangeRequests", "ChangeRequestAttachments", "ChangeReasons", "EscalationLevels", "EscalationEvents"];
         const string existing = """
             SELECT (SELECT count(*) FROM "MedicalRequests") || ':' || (SELECT count(*) FROM "InAppNotifications") || ':'
                 || (SELECT count(*) FROM "MedicalRequestEvents") || ':' || (SELECT count(*) FROM "Roles")
@@ -420,7 +428,7 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
 
         // Down needs no change request rows pointing at notifications; the other tests' rows go with the tables.
         Assert.Null(await TestDatabase.TryExecuteAsync(database.OwnerConnectionString, """UPDATE "InAppNotifications" SET "ChangeRequestId" = NULL"""));
-        Assert.Null(await TestDatabase.TryExecuteAsync(database.OwnerConnectionString, """DELETE FROM "InAppNotifications" WHERE "Kind" IN ('ApprovalRequested', 'ApprovalDecided')"""));
+        Assert.Null(await TestDatabase.TryExecuteAsync(database.OwnerConnectionString, """DELETE FROM "InAppNotifications" WHERE "Kind" IN ('ApprovalRequested', 'ApprovalDecided', 'EscalationRaised', 'EscalationUpdated')"""));
         var before = await database.ScalarAsync<string>(existing);
 
         string all;
@@ -462,7 +470,7 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
     {
         public ChangeRequestKind Kind => ChangeRequestKind.Cancellation;
 
-        public ApprovalActionType ActionType => ApprovalActionType.Cancellation;
+        public ApprovalActionType? ActionType => ApprovalActionType.Cancellation;
 
         public ChangeRequestAccess AccessFor(ChangeRequestTarget target) => new(Permissions.MedicalRequestsCancel);
 

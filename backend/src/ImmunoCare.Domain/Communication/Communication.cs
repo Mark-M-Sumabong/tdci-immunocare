@@ -54,6 +54,12 @@ public enum NotificationKind
 
     /// <summary>This user's change request was applied or rejected.</summary>
     ApprovalDecided,
+
+    /// <summary>A request was escalated to this user, or they are a CC of it.</summary>
+    EscalationRaised,
+
+    /// <summary>An escalation this user raised, or has, changed or ended.</summary>
+    EscalationUpdated,
 }
 
 /// <summary>A conversation about one request (table <c>CommunicationThreads</c>).</summary>
@@ -363,7 +369,7 @@ public sealed class InAppNotification : AuditableEntity, IClientOwned
 
     public int? MessageId { get; set; }
 
-    /// <summary>For the approval kinds: the change request it is about.</summary>
+    /// <summary>For the approval and escalation kinds: the change request it is about.</summary>
     public int? ChangeRequestId { get; set; }
 
     public DateTimeOffset? ReadAt { get; set; }

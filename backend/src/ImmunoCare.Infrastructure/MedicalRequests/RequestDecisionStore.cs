@@ -2,6 +2,7 @@ using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Domain.Messaging;
+using ImmunoCare.Infrastructure.Approvals;
 using ImmunoCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -90,6 +91,7 @@ internal sealed class RequestDecisionSession(
         else
         {
             request.Reject(details.DecidedBy, details.DecidedAt, details.Text ?? string.Empty, details.IdempotencyKey);
+            await OpenEscalations.CloseAsync(db, request.Id, details.DecidedBy, details.DecidedAt, cancellationToken);
         }
 
         db.OutboxMessages.Add(new OutboxMessage

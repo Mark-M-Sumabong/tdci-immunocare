@@ -9,6 +9,9 @@ public sealed record StandardChangeReason(ChangeReasonSet Set, string Code, stri
 /// <summary>A seeded policy: what it approves, when, and its steps in order.</summary>
 public sealed record StandardPolicy(ApprovalActionType ActionType, string Name, string ConditionCode, int Order, IReadOnlyList<StandardPolicyStep> Steps);
 
+/// <summary>A seeded escalation level (decision 10).</summary>
+public sealed record StandardEscalationLevel(int Level, string RecipientRoleCode, IReadOnlyList<string> CcRoleCodes, int ResponseWorkingHours);
+
 public sealed record StandardPolicyStep(int Level, string RoleCode, ApprovalStepKind Kind, int DueWorkingHours);
 
 /// <summary>
@@ -56,6 +59,24 @@ public static class StandardApprovals
         new(ApprovalActionType.Reopen, "Reopen", ApprovalConditions.Always, 10,
             [new(1, SystemRoles.HrManager, ApprovalStepKind.Approve, 16)]),
     ];
+
+    public static readonly IReadOnlyList<StandardEscalationLevel> EscalationLevels =
+    [
+        new(1, SystemRoles.TeamLead, [], 8),
+        new(2, SystemRoles.HrManager, [SystemRoles.TeamLead], 8),
+        new(3, SystemRoles.OperationsHead, [SystemRoles.HrManager], 4),
+    ];
+
+    public static EscalationLevel ToLevel(StandardEscalationLevel standard, int clientId) => new()
+    {
+        ClientId = clientId,
+        Level = standard.Level,
+        RecipientKind = ApproverKind.Role,
+        RecipientRoleCode = standard.RecipientRoleCode,
+        CcRoleCodes = [.. standard.CcRoleCodes],
+        ResponseWorkingHours = standard.ResponseWorkingHours,
+        NeedsBusinessReview = true,
+    };
 
     /// <summary>A policy row with its steps, for one client, marked for review.</summary>
     public static ApprovalPolicy ToPolicy(StandardPolicy standard, int clientId) => new()

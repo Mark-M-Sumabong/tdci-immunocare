@@ -254,6 +254,9 @@ public sealed partial class RequestActionApprovalTests
         Assert.Null(await TestDatabase.TryExecuteAsync(database.OwnerConnectionString, script));
         Assert.Null(await TestDatabase.TryExecuteAsync(database.OwnerConnectionString, script));
 
+        // Later migrations' tables were made again too.
+        await RestoreAfterMigrationAsync();
+
         Assert.Equal((ruleBefore, before), (await database.ScalarAsync<string>(rule), await database.ScalarAsync<string>(rows)));
     }
 }

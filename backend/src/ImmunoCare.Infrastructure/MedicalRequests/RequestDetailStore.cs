@@ -20,16 +20,11 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
     public async Task<RequestDetailData?> FindAsync(int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken)
     {
         // Decision 8: a draft only for its creator; a submitted request for its creator, or anyone who can approve.
-        // Request actions X-7: also anyone named on a step of one of its approvals (read access only).
-        var roleCodes = (await Approvals.ChangeRequestVisibility.RoleCodesAsync(db, viewerUserId, cancellationToken)).ToArray();
+        // Request actions X-7: also anyone named on a step of one of its approvals, or told of an escalation (read access only).
+        var visible = await Approvals.ChangeRequestVisibility.VisibleAsync(db, viewerUserId, viewerCanApprove, cancellationToken);
         var row = await (
-                from r in db.MedicalRequests.AsNoTracking()
+                from r in visible
                 where r.Id == requestId
-                      && (r.CreatedBy == viewerUserId
-                          || (r.Stage != MedicalRequestStage.Draft
-                              && (viewerCanApprove
-                                  || db.ApprovalInstances.Any(i => i.MedicalRequestId == r.Id
-                                      && (i.ApproverUserIds.Contains(viewerUserId) || i.ApproverRoleCodes.Any(c => roleCodes.Contains(c)))))))
                 join p in db.MedicalRequestPurposes on r.PurposeId equals p.Id
                 join u in db.RequestingUnits on r.RequestingUnitId equals u.Id
                 select new
@@ -140,6 +135,13 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
             .Select(c => (ChangeRequestKind?)c.Kind)
             .FirstOrDefaultAsync(cancellationToken);
 
+        // Decision 11: at most one is open, whatever else waits.
+        var escalationLevel = await db.ChangeRequests.AsNoTracking()
+            .Where(c => c.MedicalRequestId == requestId && c.Kind == ChangeRequestKind.Escalation
+                        && (c.Status == ChangeRequestStatus.Open || c.Status == ChangeRequestStatus.InReview))
+            .Select(c => c.EscalationLevel)
+            .FirstOrDefaultAsync(cancellationToken);
+
         return new RequestDetailData(
             request.Id,
             request.Stage,
@@ -178,7 +180,8 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
             results,
             finalization,
             cancellation,
-            pendingChange);
+            pendingChange,
+            escalationLevel);
     }
 
     public async Task<IReadOnlyList<RequestDocumentData>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken) =>

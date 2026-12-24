@@ -22,6 +22,18 @@ public sealed record RejectStepInput(uint? Version, string? ReasonCode, string? 
 /// </summary>
 public sealed record AcknowledgeStepInput(uint? Version, string? Source, int? ContactId, string? Note);
 
+/// <summary>Body of <c>POST /api/escalations/{changeRequestId}/acknowledge</c>.</summary>
+public sealed record AcknowledgeEscalationInput(uint? Version);
+
+/// <summary>Body of <c>POST /api/escalations/{changeRequestId}/notes</c>.</summary>
+public sealed record EscalationNoteInput(uint? Version, string? Text);
+
+/// <summary>Body of <c>POST /api/escalations/{changeRequestId}/resolve</c>.</summary>
+public sealed record ResolveEscalationInput(uint? Version, string? Summary);
+
+/// <summary>Body of <c>POST /api/escalations/{changeRequestId}/escalate-further</c>; the note is optional.</summary>
+public sealed record EscalateFurtherInput(uint? Version, string? Note);
+
 /// <summary>
 /// Change requests (medical-request-actions.md, Part 2, decision 3 and section 11). The services decide every rule: who
 /// may open the request (X-7), the permissions of each kind, drafts, conflicts, versions and keys. This controller only
@@ -37,6 +49,7 @@ public sealed class ChangeRequestsController(
     IChangeRequestQueries queries,
     IEditPreviews previews,
     IReschedulePreviews reschedules,
+    IEscalationPreviews escalations,
     IAccessLog accessLog,
     ILogger<ChangeRequestsController> logger) : ChangeRequestAnswers(accessLog, logger)
 {
@@ -118,6 +131,18 @@ public sealed class ChangeRequestsController(
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<RescheduleOptionsView>> RescheduleOptions(int id, [FromQuery] int? clinicId, [FromQuery] string? month, CancellationToken cancellationToken) =>
         await AnswerAsync(await reschedules.OptionsAsync(id, clinicId, month, cancellationToken), "reschedule options", cancellationToken);
+
+    /// <summary>
+    /// What escalating would do, without saving anything (decisions 10 to 12): each level's recipients, CCs and deadline
+    /// from now, the original against the projected completion, and the risks. Refused as the escalation itself would be.
+    /// </summary>
+    [HttpPost("medical-requests/{id:int}/escalate/preview")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<EscalationPreviewView>> PreviewEscalation(int id, CancellationToken cancellationToken) =>
+        await AnswerAsync(await escalations.PreviewAsync(id, cancellationToken), "escalate preview", cancellationToken);
 
     /// <summary>A change request with its approval progress, files and what the viewer may do.</summary>
     [HttpGet("change-requests/{changeRequestId:int}")]
@@ -258,6 +283,76 @@ public sealed class ApprovalsController(
             cancellationToken);
 }
 
+/// <summary>
+/// What an escalation's recipients do (decision 11). Each needs <c>medical-requests.resolve-escalation</c>, to be a recipient of the
+/// escalation's current level, the change request's <c>version</c> and the <c>Idempotency-Key</c> header. Creating, submitting and
+/// withdrawing one are the change request's own endpoints.
+/// </summary>
+[ApiController]
+[Route("api/escalations")]
+[RequirePermission(Permissions.MedicalRequestsView)]
+public sealed class EscalationsController(
+    IEscalationCommands commands,
+    IAccessLog accessLog,
+    ILogger<EscalationsController> logger) : ChangeRequestAnswers(accessLog, logger)
+{
+    /// <summary>Takes the escalation on: it is now being reviewed. The deadline stays.</summary>
+    [HttpPost("{changeRequestId:int}/acknowledge")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ChangeRequestChange>> Acknowledge(
+        int changeRequestId,
+        AcknowledgeEscalationInput? input,
+        [FromHeader(Name = SubmissionController.IdempotencyKeyHeader)] string? idempotencyKey,
+        CancellationToken cancellationToken) =>
+        await AnswerAsync(await commands.AcknowledgeAsync(changeRequestId, input?.Version, idempotencyKey, cancellationToken), "escalation acknowledge", cancellationToken);
+
+    /// <summary>Adds a note, up to 500 characters, for everyone who can open the request.</summary>
+    [HttpPost("{changeRequestId:int}/notes")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ChangeRequestChange>> AddNote(
+        int changeRequestId,
+        EscalationNoteInput? input,
+        [FromHeader(Name = SubmissionController.IdempotencyKeyHeader)] string? idempotencyKey,
+        CancellationToken cancellationToken) =>
+        await AnswerAsync(await commands.AddNoteAsync(changeRequestId, input?.Version, input?.Text, idempotencyKey, cancellationToken), "escalation notes", cancellationToken);
+
+    /// <summary>Resolves it, with a summary up to 500 characters. The request itself doesn't change.</summary>
+    [HttpPost("{changeRequestId:int}/resolve")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ChangeRequestChange>> Resolve(
+        int changeRequestId,
+        ResolveEscalationInput? input,
+        [FromHeader(Name = SubmissionController.IdempotencyKeyHeader)] string? idempotencyKey,
+        CancellationToken cancellationToken) =>
+        await AnswerAsync(await commands.ResolveAsync(changeRequestId, input?.Version, input?.Summary, idempotencyKey, cancellationToken), "escalation resolve", cancellationToken);
+
+    /// <summary>Moves it to the next level up, with that level's recipients and a new deadline.</summary>
+    [HttpPost("{changeRequestId:int}/escalate-further")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ChangeRequestChange>> EscalateFurther(
+        int changeRequestId,
+        EscalateFurtherInput? input,
+        [FromHeader(Name = SubmissionController.IdempotencyKeyHeader)] string? idempotencyKey,
+        CancellationToken cancellationToken) =>
+        await AnswerAsync(await commands.EscalateFurtherAsync(changeRequestId, input?.Version, input?.Note, idempotencyKey, cancellationToken), "escalation escalate-further", cancellationToken);
+}
+
 /// <summary>How the change request and approval commands answer, and what they log.</summary>
 public abstract class ChangeRequestAnswers(IAccessLog accessLog, ILogger logger) : ControllerBase
 {
@@ -277,6 +372,10 @@ public abstract class ChangeRequestAnswers(IAccessLog accessLog, ILogger logger)
         [ChangeRequestCodes.StepNotActive] = ("Not this step", "This step isn't the one waiting for a decision."),
         [ChangeRequestConflicts.ChangePending] = ("Another change pending", "Another change to this request is waiting for approval."),
         [ChangeRequestConflicts.EscalationOpen] = ("Escalation open", "This request already has an open escalation."),
+        [EscalationCodes.NoRecipients] = ("No recipients", "Nobody else holds this level's role, so no one would receive the escalation. Ask an administrator."),
+        [EscalationCodes.TopLevel] = ("Highest level", "This escalation is already at the highest level."),
+        [EscalationCodes.AlreadyAcknowledged] = ("Already acknowledged", "Someone has already acknowledged this escalation."),
+        [EscalationCodes.Finished] = ("Escalation finished", "This escalation is no longer open."),
         [ApprovalEngine.NoPolicy] = ("No approval policy", "No approval policy covers this change. Ask an administrator."),
         [ApprovalEngine.ApproverNotFound] = ("No approver", "The approval policy names an approver that can't be found. Ask an administrator."),
     };
@@ -285,6 +384,7 @@ public abstract class ChangeRequestAnswers(IAccessLog accessLog, ILogger logger)
     {
         [ChangeRequestCodes.OwnChangeRequest] = "You can't decide your own change request.",
         [ChangeRequestCodes.NotApprover] = "This step is for someone else.",
+        [EscalationCodes.NotRecipient] = "This escalation is for someone else.",
         [ChangeRequestCodes.NotYours] = "Only its author can do this.",
     };
 

@@ -1,3 +1,5 @@
+using ImmunoCare.Application.Approvals;
+using ImmunoCare.Domain.Approvals;
 using System.Security.Cryptography;
 using System.Text;
 using ImmunoCare.Application.Abstractions;
@@ -287,6 +289,34 @@ public sealed class FitToWorkFinalTests(TestDatabase database) : IAsyncLifetime
     }
 
     // ---- Finalize & Release ----
+
+    /// <summary>Request actions, decision 11: an escalation still open on the request closes with it.</summary>
+    [DatabaseFact]
+    public async Task Finalizing_ClosesTheOpenEscalation()
+    {
+        var day = Thursday(7);
+        var id = await RecordedAsync(day, MedicalClearance.Cleared);
+        int escalationId;
+        await using (var scope = Demo())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Infrastructure.Persistence.ImmunoCareDbContext>();
+            var escalation = new ChangeRequest
+            {
+                ClientId = database.DemoClientId, MedicalRequestId = id, Kind = ChangeRequestKind.Escalation, PayloadVersion = 1,
+                Payload = new EscalationRequest(1, EscalationPriority.Normal).ToJson(),
+            };
+            escalation.Submit(database.DemoUserId, DateTimeOffset.UtcNow, null, escalationLevel: 1);
+            db.ChangeRequests.Add(escalation);
+            await db.SaveChangesAsync();
+            escalationId = escalation.Id;
+        }
+
+        var result = await FinalizeAsync(id, new FinalizeInput((await FindAsync(id)).Version, null, null), NewKey(), At(day.AddDays(1), 9));
+
+        Assert.Equal(FinalizeOutcome.Done, result.Outcome);
+        Assert.Equal($"Closed {medicalOfficerId}", await database.ScalarAsync<string>($"""SELECT "Status" || ' ' || "FinishedBy" FROM "ChangeRequests" WHERE "Id" = {escalationId}"""));
+        Assert.Equal(1L, await database.ScalarAsync<long>($"""SELECT count(*) FROM "EscalationEvents" WHERE "ChangeRequestId" = {escalationId} AND "Kind" = 'Closed'"""));
+    }
 
     [DatabaseFact]
     public async Task Finalizing_SavesTheStatusCrewClearanceAndOutbox_AndTheStoreReadsTheFinalization()
