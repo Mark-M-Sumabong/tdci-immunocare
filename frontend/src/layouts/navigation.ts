@@ -42,7 +42,8 @@ export const navigation: NavItem[] = [
       { key: 'medical-requests/create', label: 'Create Request', permission: Permission.MedicalRequestsCreate },
       { key: 'medical-requests/mine', label: 'My Requests', permission: Permission.MedicalRequestsView },
       { key: 'medical-requests/team', label: 'Team Requests', permission: Permission.MedicalRequestsView },
-      { key: 'medical-requests/approvals', label: 'Approvals', permission: Permission.MedicalRequestsApprove },
+      // Changes and escalations reach people without the approve permission (medical-request-actions.md, X-11).
+      { key: 'medical-requests/approvals', label: 'Approvals', permission: Permission.MedicalRequestsView },
     ],
   },
   { key: 'crew-records', label: 'Crew Medical Records', icon: FolderHeart, permission: Permission.CrewRecordsView },

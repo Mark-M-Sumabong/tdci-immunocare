@@ -265,9 +265,9 @@ export function RequestDetailPage({
   const pdfButton = FOOTER_PDF_BUTTONS[activeTab]
 
   // A finalized request: "My Requests / Fit-to-Work / Final" (F10). Opened from the queue: "Approvals / …" (A6).
-  const backTo = listAddress(from === 'approvals' ? 'approvals' : 'my-requests')
+  const backTo = listAddress(from ?? 'my-requests')
   const breadcrumbs = [
-    from === 'approvals'
+    from
       ? { id: 'approvals', label: dt('breadcrumbs.approvals'), href: backTo }
       : { id: 'my-requests', label: dt('breadcrumbs.myRequests'), href: backTo },
     { id: 'current', label: detail && isFinalized(detail) ? dt('breadcrumbs.final') : dt('breadcrumbs.current') },

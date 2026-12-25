@@ -4,9 +4,12 @@ import { hasLeaveGuard, requestLeave } from './leaveGuard.ts'
 
 /**
  * The list a request was opened from, when it isn't My Requests (medical-request-approvals.md, A6). Carried on the
- * detail address as `?from=`, so the breadcrumb and Back to List lead back to it, also after a reload.
+ * detail address as `?from=`, so the breadcrumb and Back to List lead back to it, also after a reload. `changes` is
+ * Approvals' second view, the changes waiting for the user (medical-request-actions.md, section 16).
  */
-export type RequestOrigin = 'approvals'
+export const REQUEST_ORIGINS = ['approvals', 'changes'] as const
+
+export type RequestOrigin = (typeof REQUEST_ORIGINS)[number]
 
 /** The actions with a page of their own (medical-request-actions.md, Part 2), by their address segment. */
 export const REQUEST_ACTION_PAGES = ['edit', 'reschedule', 'escalate', 'cancel'] as const
@@ -31,6 +34,8 @@ export type AppRoute =
   | { kind: 'my-requests' }
   /** `/medical-requests/approvals`: the requests waiting for the user's approval. */
   | { kind: 'approvals' }
+  /** `/medical-requests/approvals/changes`: the changes and escalations waiting for the user. */
+  | { kind: 'approval-changes' }
   /** Any other address: the menu decides the page. */
   | { kind: 'menu' }
 
@@ -47,6 +52,7 @@ export const appPaths = {
   requestAction: (id: number, action: RequestActionPageId, from?: RequestOrigin | null) => `/medical-requests/${id}/${action}${fromQuery(from)}`,
   myRequests: '/medical-requests/mine',
   approvals: '/medical-requests/approvals',
+  approvalChanges: '/medical-requests/approvals/changes',
   home: '/',
 } as const
 
@@ -55,6 +61,7 @@ const SUBMITTED = new RegExp(`^/medical-requests/${ID}/submitted/?$`)
 const REQUEST = new RegExp(`^/medical-requests/${ID}(?:/([a-z][a-z-]{0,39}))?/?$`)
 const MY_REQUESTS = /^\/medical-requests\/mine\/?$/
 const APPROVALS = /^\/medical-requests\/approvals\/?$/
+const APPROVAL_CHANGES = /^\/medical-requests\/approvals\/changes\/?$/
 
 /** The route of an address (its path, and `?from=` on a request's). */
 export function readRoute(pathname: string = window.location.pathname, search: string = window.location.search): AppRoute {
@@ -64,7 +71,8 @@ export function readRoute(pathname: string = window.location.pathname, search: s
   }
   const request = REQUEST.exec(pathname)
   if (request) {
-    const from = new URLSearchParams(search).get('from') === 'approvals' ? 'approvals' : null
+    const origin = new URLSearchParams(search).get('from')
+    const from = REQUEST_ORIGINS.find((known) => known === origin) ?? null
     const action = REQUEST_ACTION_PAGES.find((page) => page === request[2])
     return action
       ? { kind: 'request-action', id: Number(request[1]), action, from }
@@ -75,6 +83,9 @@ export function readRoute(pathname: string = window.location.pathname, search: s
   }
   if (APPROVALS.test(pathname)) {
     return { kind: 'approvals' }
+  }
+  if (APPROVAL_CHANGES.test(pathname)) {
+    return { kind: 'approval-changes' }
   }
   return { kind: 'menu' }
 }

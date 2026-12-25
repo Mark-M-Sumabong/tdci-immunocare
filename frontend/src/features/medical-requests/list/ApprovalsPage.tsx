@@ -1,5 +1,5 @@
 import { BadgeCheck, Search, X } from 'lucide-react'
-import { useEffect, useId, useMemo, useState, type MouseEvent } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { DataTable, type DataColumn } from '../../../components/data/DataTable.tsx'
 import { InfoCallout } from '../../../components/feedback/InfoCallout.tsx'
 import '../../../components/form/form.css'
@@ -7,7 +7,7 @@ import { PageHeader } from '../../../components/layout/PageHeader.tsx'
 import { FilterTabs } from '../../../components/navigation/FilterTabs.tsx'
 import { Pager } from '../../../components/navigation/Pager.tsx'
 import { t } from '../../../i18n/i18n.ts'
-import { appPaths, navigate } from '../../../routes/appRoute.ts'
+import { appPaths } from '../../../routes/appRoute.ts'
 import { listAddress, rememberListAddress } from '../../../routes/listReturn.ts'
 import { formatDate } from '../create/format.ts'
 import { formatDays, requestKindLabel } from '../detail/detailText.ts'
@@ -25,6 +25,8 @@ import {
   type RequestList,
   type RequestListItem,
 } from '../types/requestList.ts'
+import { ApprovalsViews } from './ApprovalsViews.tsx'
+import { followLink } from './followLink.ts'
 import './MyRequestsPage.css'
 import './ApprovalsPage.css'
 
@@ -169,6 +171,7 @@ export function ApprovalsPage({ service = apiRequestListService }: ApprovalsPage
   return (
     <div className="my-requests approvals">
       <PageHeader title={at('title')} icon={<BadgeCheck size={22} />} meta={<p className="my-requests__subtitle">{at('subtitle')}</p>} />
+      <ApprovalsViews active="approvals" />
 
       {load.kind === 'forbidden' ? (
         <InfoCallout tone="warning" title={at('title')}>
@@ -295,22 +298,13 @@ function EmptyState({ list, search, priority }: { list: Queue; search: string | 
       {own > 0 ? (
         <div className="approvals__own">
           <p>{at('empty.ownPending', { count: own })}</p>
-          <a href={myRequests} onClick={(event) => follow(event, myRequests)}>
+          <a href={myRequests} onClick={(event) => followLink(event, myRequests)}>
             {at('empty.openMyRequests')}
           </a>
         </div>
       ) : null}
     </>
   )
-}
-
-/** Opens a link in the app for a plain click; Ctrl/Cmd-click and middle-click still open a new browser tab. */
-function follow(event: MouseEvent<HTMLAnchorElement>, href: string) {
-  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-    return
-  }
-  event.preventDefault()
-  navigate(href)
 }
 
 /** The queue's columns (A4). Built in the component, so the texts come from the current language. */
@@ -325,7 +319,7 @@ function buildColumns(): readonly DataColumn<RequestListItem>[] {
         const href = appPaths.request(item.id, 'approvals')
         return (
           <div className="my-requests__stack">
-            <a href={href} onClick={(event) => follow(event, href)}>
+            <a href={href} onClick={(event) => followLink(event, href)}>
               {item.number}
             </a>
             <span className="my-requests__muted">{requestKindLabel(item.requestType.kind, item.requestType.otherText)}</span>

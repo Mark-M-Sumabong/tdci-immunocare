@@ -269,6 +269,7 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
             Assert.Equal((1, ChangeRequestKind.Cancellation, "deployment-changed"), (item.Level, item.Kind, item.ReasonCode));
             Assert.Equal(await database.ScalarAsync<string>($"""SELECT "Name" FROM "CancelReasons" WHERE "ClientId" = {database.DemoClientId} AND "Code" = 'deployment-changed'"""), item.ReasonName);
             Assert.Equal(await database.ScalarAsync<int>($"""SELECT "CrewMemberId" FROM "MedicalRequests" WHERE "Id" = {id}"""), item.CrewId);
+            Assert.Equal(await database.ScalarAsync<string>($"""SELECT "FamilyName" || ', ' || "GivenName" FROM "CrewMembers" WHERE "Id" = {item.CrewId}"""), item.CrewName);
         }
 
         Assert.Equal(ChangeRequestOutcome.Done,

@@ -29,6 +29,9 @@ const SubmittedPage = lazy(() =>
 )
 const MyRequestsPage = lazy(() => import('./features/medical-requests/list/MyRequestsPage.tsx').then((module) => ({ default: module.MyRequestsPage })))
 const ApprovalsPage = lazy(() => import('./features/medical-requests/list/ApprovalsPage.tsx').then((module) => ({ default: module.ApprovalsPage })))
+const ApprovalChangesPage = lazy(() =>
+  import('./features/medical-requests/list/ApprovalChangesPage.tsx').then((module) => ({ default: module.ApprovalChangesPage })),
+)
 const UsersPage = lazy(() => import('./pages/UsersPage.tsx').then((module) => ({ default: module.UsersPage })))
 const AuditPage = lazy(() => import('./pages/AuditPage.tsx').then((module) => ({ default: module.AuditPage })))
 
@@ -42,6 +45,7 @@ export default function App() {
   const [activeKey, setActiveKey] = useState(() =>
     readDraftIdFromUrl() !== null && canOpen(user.permissions, CREATE_REQUEST) ? CREATE_REQUEST : (startPage(user.permissions) ?? 'dashboard'),
   )
+  const canApprove = hasPermission(user.permissions, Permission.MedicalRequestsApprove)
   // Goes up by one each time the sidebar's Quick Access button is used; 0 means "no request".
   const [quickAccessRequest, setQuickAccessRequest] = useState(0)
   // A few pages have their own address (section 14.15); everything else is chosen by menu key at "/".
@@ -69,9 +73,9 @@ export default function App() {
       navigateTo(appPaths.myRequests)
       return
     }
-    // So does Approvals (medical-request-approvals.md, A6).
+    // So does Approvals (medical-request-approvals.md, A6). Without the approve permission only its Changes view is theirs.
     if (key === APPROVALS) {
-      navigateTo(appPaths.approvals)
+      navigateTo(canApprove ? appPaths.approvals : appPaths.approvalChanges)
       return
     }
     if (route.kind !== 'menu') {
@@ -129,10 +133,14 @@ export default function App() {
         <NoAccessPage title={findNavLabel(MY_REQUESTS)} hasAnyPage={startPage(user.permissions) !== null} />
       )
     }
-    if (route.kind === 'approvals') {
+    if (route.kind === 'approvals' || route.kind === 'approval-changes') {
       // The detail page's breadcrumb and Back to List lead here when a request was opened from the queue (A6).
       return canOpen(user.permissions, APPROVALS) ? (
-        <ApprovalsPage />
+        route.kind === 'approvals' && canApprove ? (
+          <ApprovalsPage />
+        ) : (
+          <ApprovalChangesPage canApprove={canApprove} />
+        )
       ) : (
         <NoAccessPage title={findNavLabel(APPROVALS)} hasAnyPage={startPage(user.permissions) !== null} />
       )
@@ -165,7 +173,7 @@ export default function App() {
       activeKey={
         route.kind === 'submitted'
           ? CREATE_REQUEST
-          : route.kind === 'approvals' || ((route.kind === 'request' || route.kind === 'request-action') && route.from === 'approvals')
+          : route.kind === 'approvals' || route.kind === 'approval-changes' || ((route.kind === 'request' || route.kind === 'request-action') && route.from !== null)
             ? APPROVALS
             : route.kind === 'request' || route.kind === 'request-action' || route.kind === 'my-requests'
               ? MY_REQUESTS

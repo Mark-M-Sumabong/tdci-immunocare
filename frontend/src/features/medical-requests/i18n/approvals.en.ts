@@ -1,6 +1,29 @@
 /** The approvals queue (docs/architecture/medical-request-approvals.md), under `medicalRequests.approvals.*`. */
 export const approvalsEn = {
   title: 'Approvals',
+  views: { label: 'What to approve', approvals: 'New requests', changes: 'Changes' },
+  changes: {
+    subtitle: 'Changes and escalations waiting for you, the earliest due first. Open one to decide.',
+    showLabel: 'Show',
+    show: { pending: 'Waiting for you', decided: 'Your decisions' },
+    captions: { pending: 'Changes and escalations waiting for you', decided: 'Your last decisions, newest first' },
+    columns: { request: 'Request', crew: 'Crew member', change: 'Change', reason: 'Reason', submitted: 'Submitted', due: 'Due', decision: 'Your decision', decided: 'Decided' },
+    asks: { Approve: 'Approve, level {{level}}', Acknowledge: 'Acknowledge, level {{level}}', Resolve: 'Resolve, level {{level}}' },
+    level: 'Level {{level}}',
+    overdue: 'Overdue',
+    count_one: '{{count}} item',
+    count_other: '{{count}} items',
+    loading: 'Loading the changes…',
+    loadFailed: 'The changes couldn’t be loaded.',
+    decidedLimit: 'Your last {{count}} approval decisions. What you did on an escalation is on its own page.',
+    empty: {
+      pending: {
+        title: 'Nothing is waiting for you',
+        text: 'A change or an escalation appears here when it is your turn. Which role decides each step is set by your company.',
+      },
+      decided: { title: 'No decisions yet', text: 'Changes you approve, reject or acknowledge are listed here.' },
+    },
+  },
   subtitle: 'Requests waiting for your approval, most urgent first. Your own requests are approved by someone else.',
   caption: 'Requests waiting for approval',
   searchLabel: 'Search the approval queue',

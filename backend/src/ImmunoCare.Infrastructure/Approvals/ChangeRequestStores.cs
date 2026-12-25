@@ -330,7 +330,7 @@ internal sealed class ApprovalQueueStore(ImmunoCareDbContext db, Application.Med
                     ChangeRequest = c,
                     Number = r.SubmissionNumber ?? r.RequestNumber,
                     r.CrewMemberId,
-                    Crew = r.CrewMember.GivenName + " " + r.CrewMember.FamilyName,
+                    Crew = r.CrewMember.FamilyName + ", " + r.CrewMember.GivenName,
                     SubmittedByName = db.Users.Where(u => u.Id == c.SubmittedBy).Select(u => u.DisplayName).FirstOrDefault(),
                 })
             .ToListAsync(cancellationToken);
@@ -356,7 +356,7 @@ internal sealed class ApprovalQueueStore(ImmunoCareDbContext db, Application.Med
                     ChangeRequest = c,
                     Number = r.SubmissionNumber ?? r.RequestNumber,
                     r.CrewMemberId,
-                    Crew = r.CrewMember.GivenName + " " + r.CrewMember.FamilyName,
+                    Crew = r.CrewMember.FamilyName + ", " + r.CrewMember.GivenName,
                     SubmittedByName = db.Users.Where(u => u.Id == c.SubmittedBy).Select(u => u.DisplayName).FirstOrDefault(),
                 })
             .ToListAsync(cancellationToken);
@@ -385,7 +385,7 @@ internal sealed class ApprovalQueueStore(ImmunoCareDbContext db, Application.Med
                join r in db.MedicalRequests on i.MedicalRequestId equals r.Id
                orderby d.DecidedAt descending, d.Id descending
                select new ApprovalDecidedItem(i.Id, d.Level, d.Decision, c.Id, c.Kind, r.Id, r.SubmissionNumber ?? r.RequestNumber, r.CrewMemberId,
-                   r.CrewMember.GivenName + " " + r.CrewMember.FamilyName, d.DecidedAt))
+                   r.CrewMember.FamilyName + ", " + r.CrewMember.GivenName, d.DecidedAt))
             .Take(limit)
             .ToListAsync(cancellationToken);
 

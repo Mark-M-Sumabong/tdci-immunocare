@@ -1,5 +1,5 @@
 import { ClipboardList, FilePlus, Search, X } from 'lucide-react'
-import { useEffect, useId, useMemo, useState, type MouseEvent } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { DataTable, type DataColumn } from '../../../components/data/DataTable.tsx'
 import { InfoCallout } from '../../../components/feedback/InfoCallout.tsx'
 import { StatusBadge } from '../../../components/feedback/StatusBadge.tsx'
@@ -8,7 +8,7 @@ import { PageHeader } from '../../../components/layout/PageHeader.tsx'
 import { FilterTabs } from '../../../components/navigation/FilterTabs.tsx'
 import { Pager } from '../../../components/navigation/Pager.tsx'
 import { t } from '../../../i18n/i18n.ts'
-import { appPaths, navigate } from '../../../routes/appRoute.ts'
+import { appPaths } from '../../../routes/appRoute.ts'
 import { rememberListAddress } from '../../../routes/listReturn.ts'
 import { formatDate, formatMoment, formatTime } from '../create/format.ts'
 import { formatDays, requestKindLabel, slaLabel, slaTone } from '../detail/detailText.ts'
@@ -25,6 +25,7 @@ import {
   type RequestListSort,
   type RequestListStatus,
 } from '../types/requestList.ts'
+import { followLink } from './followLink.ts'
 import './MyRequestsPage.css'
 
 /** A text under `medicalRequests.list.*`. */
@@ -325,15 +326,6 @@ function EmptyState({
   )
 }
 
-/** Opens a row in the app for a plain click; Ctrl/Cmd-click and middle-click still open a new browser tab. */
-function follow(event: MouseEvent<HTMLAnchorElement>, href: string) {
-  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-    return
-  }
-  event.preventDefault()
-  navigate(href)
-}
-
 function SlaCell({ sla, status }: Pick<RequestListItem, 'sla' | 'status'>) {
   if (!sla) {
     return <span className="my-requests__muted">{status === 'Draft' || status === 'PendingApproval' ? lt('slaNotStarted') : lt('noSla')}</span>
@@ -363,7 +355,7 @@ function buildColumns(): readonly DataColumn<RequestListItem>[] {
         const href = appPaths.request(item.id)
         return (
           <div className="my-requests__stack">
-            <a href={href} onClick={(event) => follow(event, href)}>
+            <a href={href} onClick={(event) => followLink(event, href)}>
               {item.number}
             </a>
             <span className="my-requests__muted">

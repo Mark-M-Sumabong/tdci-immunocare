@@ -968,7 +968,6 @@ All of it is seeded per client, added when missing and never overwritten.
 
 ### Open TODOs
 
-- A screen for change requests waiting for approval: `approvals/mine` has no page, and approvers come in through the bell.
 - Admin screens for approval policies and escalation levels.
 - Files on a change request (`TODO(change-request-files)`).
 - Cancelling single procedures, and clinic cancellation charges.
@@ -982,7 +981,7 @@ Unit 1,862, integration 583, database 242, frontend 208: all pass, as do the che
 
 ## 16. The approvals page for changes (2026-12-25)
 
-**Status:** design approved 2026-12-25 with every recommendation. G1 (backend) built the same day; G2 (the page) is next.
+**Status:** design approved 2026-12-25 with every recommendation. G1 (backend) and G2 (the page) built the same day; the browser check was done the same day.
 
 Approvers reach a change request only through the bell. This page lists what waits for them.
 
@@ -1029,3 +1028,18 @@ No migration, new permission or dependency.
 - **`decided`** items gain `crewName`.
 - **The access log** (X-13): `medical-requests.listed`, with the crew members as subjects and a detail such as "changes, pending: 3 items". If it can't be written, the list isn't returned, as with the other lists.
 - **Tests:** 1,862 unit, 585 integration, 242 database and 208 frontend pass. No model changes, so no migration.
+
+### Built: G2, the page (2026-12-25)
+
+- **Changes** at `/medical-requests/approvals/changes`: `ApprovalChangesPage`, with "Waiting for you" (counted) and "Your decisions" (`?show=decided`).
+- **The two views** are tabs on both pages, shown only to those who can approve new requests. Others get Changes from the menu item, and from the queue's own address too.
+- **The way back:** rows open with `?from=changes`. The breadcrumb and Back to Approvals lead to Changes as it was left.
+- **Where a row leads:** a waiting change to its action page. A decided cancellation or reopening to its page; a decided edit or reschedule to the request, since its page is an empty form again.
+- **X-11:** the menu item needs `medical-requests.view`. The request details page and the queue's rows are unchanged.
+- **Tests:** 213 frontend tests pass, with the typecheck, lint and build.
+- **Crew names** are written "Family, Given", as in the other request lists. G1 had them the other way round.
+- **Seen in the browser** as an HR Manager, who has no approve permission: the menu item, the queue's address showing Changes, the empty waiting list, two past decisions, opening a decided cancellation and returning by the breadcrumb, and the phone layout.
+- **Seen as a Medical Officer** (who can approve new requests): both views side by side, and their own escalation left out of their list.
+- **Seen with a real item:** with the user's approval, IMC-REQ-2026-001934 was escalated to Level 2. The HR Manager's list counted and showed it, it opened on the escalation's page, and the breadcrumb led back.
+- **Not seen in the browser:** an approval step in the waiting list, and an overdue item. The endpoint and database tests cover the data; both use the same columns.
+- **Found, not changed:** the requester of an escalation who also holds the level's role is listed as a recipient and may acknowledge or resolve it. Recommended: the requester may only withdraw it.

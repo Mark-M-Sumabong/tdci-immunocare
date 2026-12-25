@@ -47,7 +47,7 @@ export function ActionPageLayout({ requestId, action, from, detail, dirty = fals
   const title = at(`pages.${action}.title`)
   const Icon = ICONS[action]
 
-  const listPath = listAddress(from === 'approvals' ? 'approvals' : 'my-requests')
+  const listPath = listAddress(from ?? 'my-requests')
 
   const select = (next: RequestAction) => {
     if (detail && next !== action) {
@@ -63,7 +63,7 @@ export function ActionPageLayout({ requestId, action, from, detail, dirty = fals
         title={title}
         icon={<Icon size={22} />}
         breadcrumbs={[
-          from === 'approvals'
+          from
             ? { id: 'approvals', label: dt('breadcrumbs.approvals'), href: listPath }
             : { id: 'my-requests', label: dt('breadcrumbs.myRequests'), href: listPath },
           { id: 'request', label: dt('breadcrumbs.current'), href: requestPath },
@@ -87,7 +87,7 @@ export function ActionPageLayout({ requestId, action, from, detail, dirty = fals
       <footer className="request-detail__footer print-hidden">
         <button type="button" className="button" onClick={() => navigate(backToList ? listPath : requestPath)}>
           <ArrowLeft size={16} aria-hidden="true" />
-          {backToList ? at(from === 'approvals' ? 'backToApprovals' : 'backToMyRequests') : at('back')}
+          {backToList ? at(from ? 'backToApprovals' : 'backToMyRequests') : at('back')}
         </button>
         {footer}
       </footer>

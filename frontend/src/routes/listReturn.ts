@@ -1,9 +1,13 @@
-import { appPaths } from './appRoute.ts'
+import { appPaths, type RequestOrigin } from './appRoute.ts'
 
 /** The request lists a detail page leads back to. */
-export type RequestList = 'my-requests' | 'approvals'
+export type RequestList = 'my-requests' | RequestOrigin
 
-const BASE: Record<RequestList, string> = { 'my-requests': appPaths.myRequests, approvals: appPaths.approvals }
+const BASE: Record<RequestList, string> = {
+  'my-requests': appPaths.myRequests,
+  approvals: appPaths.approvals,
+  changes: appPaths.approvalChanges,
+}
 
 /**
  * The last address of each list in this page load, with its tab, search, sort and page (medical-request-approvals.md,

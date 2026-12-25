@@ -8,6 +8,7 @@ describe('readRoute', () => {
     expect(readRoute('/medical-requests/42/sla', '')).toEqual({ kind: 'request', id: 42, tab: 'sla', from: null })
     expect(readRoute('/medical-requests/mine', '')).toEqual({ kind: 'my-requests' })
     expect(readRoute('/medical-requests/approvals', '')).toEqual({ kind: 'approvals' })
+    expect(readRoute('/medical-requests/approvals/changes', '')).toEqual({ kind: 'approval-changes' })
   })
 
   it('reads the four action pages, never as a tab', () => {
@@ -25,6 +26,7 @@ describe('readRoute', () => {
 
   it('keeps the list the request was opened from, and only a known one', () => {
     expect(readRoute('/medical-requests/42/documents', '?from=approvals')).toMatchObject({ tab: 'documents', from: 'approvals' })
+    expect(readRoute('/medical-requests/42/cancel', '?from=changes')).toMatchObject({ action: 'cancel', from: 'changes' })
     expect(readRoute('/medical-requests/42', '?from=elsewhere')).toMatchObject({ from: null })
   })
 
@@ -47,6 +49,7 @@ describe('appPaths', () => {
     expect(appPaths.requestAction(7, 'edit', 'approvals')).toBe('/medical-requests/7/edit?from=approvals')
     expect(readRoute(appPaths.myRequests, '')).toEqual({ kind: 'my-requests' })
     expect(readRoute(appPaths.approvals, '')).toEqual({ kind: 'approvals' })
+    expect(readRoute(appPaths.approvalChanges, '')).toEqual({ kind: 'approval-changes' })
 
     const [path, query = ''] = appPaths.requestTab(7, 'sla', 'approvals').split('?')
     expect(readRoute(path, `?${query}`)).toEqual({ kind: 'request', id: 7, tab: 'sla', from: 'approvals' })
