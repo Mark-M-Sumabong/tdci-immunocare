@@ -84,8 +84,9 @@ public sealed class EscalationRulesTests
 
         Assert.Equal((2, SystemRoles.HrManager, At(5, 10)), (current.Level, current.Recipient.RoleCode, current.DueAt));
         Assert.Equal([SystemRoles.TeamLead], current.Cc.Select(c => c.RoleCode));
-        Assert.True(current.IsRecipient(new Approver(20, new HashSet<string> { SystemRoles.HrManager })));
-        Assert.False(current.IsRecipient(new Approver(60, new HashSet<string> { SystemRoles.TeamLead })));
+        Assert.True(current.IsRecipient(new Approver(20, new HashSet<string> { SystemRoles.HrManager }), requester: 10));
+        Assert.False(current.IsRecipient(new Approver(60, new HashSet<string> { SystemRoles.TeamLead }), requester: 10));
+        Assert.False(current.IsRecipient(new Approver(10, new HashSet<string> { SystemRoles.HrManager }), requester: 10));
         Assert.Throws<InvalidOperationException>(() => EscalationEvent.Assign(escalation, EscalationEventKind.Opened, Matrix[0], At(4, 16), 10, At(4, 8)));
     }
 

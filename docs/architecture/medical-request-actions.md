@@ -516,6 +516,7 @@ Submitting with any `fail` is refused (400 with the failed keys).
 - Submit → the primary recipient (anyone holding the level's role) **acknowledges** → adds notes → **resolves** with a summary (500), or **escalates further** to the next level (new recipients and deadline). The requester can **withdraw** until it is resolved.
 - **Overdue** = not acknowledged (or not resolved after acknowledgement) by the response deadline, worked out on read.
 - **Only the current level's recipients** acknowledge, add notes, resolve or escalate further; CCs are notified and can read.
+- **The requester is never a recipient** (X-14, 2026-12-25), even when they hold the level's role: they may only withdraw it. They aren't listed among the recipients either, in the preview or on the page.
 - The request's status doesn't change. The header shows an **"Escalated (L2)"** badge while one is open. If the request closes, the open escalation becomes `Closed` in the same transaction.
 - **Separate from the approval engine, reusing its pieces.** An escalation's lifecycle (acknowledge, notes, resolve, move up) isn't approve or reject; forcing it into the engine would bend both. It reuses the engine's **recipient resolution** (role or user) and **due-time calculation**. Its events are an append-only `EscalationEvents` table.
 
@@ -1042,4 +1043,11 @@ No migration, new permission or dependency.
 - **Seen as a Medical Officer** (who can approve new requests): both views side by side, and their own escalation left out of their list.
 - **Seen with a real item:** with the user's approval, IMC-REQ-2026-001934 was escalated to Level 2. The HR Manager's list counted and showed it, it opened on the escalation's page, and the breadcrumb led back.
 - **Not seen in the browser:** an approval step in the waiting list, and an overdue item. The endpoint and database tests cover the data; both use the same columns.
-- **Found, not changed:** the requester of an escalation who also holds the level's role is listed as a recipient and may acknowledge or resolve it. Recommended: the requester may only withdraw it.
+- **Found:** the requester of an escalation who also held the level's role was listed as a recipient and could acknowledge or resolve it.
+
+### X-14: nobody acts on their own escalation (approved 2026-12-25)
+
+- `EscalationAssignment.IsRecipient` now takes the requester and never fits them. The commands, the page's buttons and the Changes list all use it; the commands answer the existing 403 `not-recipient`.
+- The recipients' names leave the requester out. The CCs are as before, since they only read.
+- No migration, new permission or frontend change. An open escalation follows the new rule at once.
+- **Seen in the browser** with the test escalation of IMC-REQ-2026-001934: its author, who also holds the HR Manager role, was offered only Withdraw and wasn't listed as a recipient. It was then withdrawn.

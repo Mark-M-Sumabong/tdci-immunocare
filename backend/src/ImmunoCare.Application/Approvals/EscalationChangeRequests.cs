@@ -185,7 +185,7 @@ public interface IEscalationCommands
 
 /// <summary>
 /// What an escalation's recipients do (decision 11). Each needs <c>medical-requests.resolve-escalation</c> and to be a
-/// recipient of the escalation's current level; a CC only reads. Every refusal saves nothing.
+/// recipient of the escalation's current level; a CC only reads, and the requester only withdraws. Every refusal saves nothing.
 /// </summary>
 public sealed class EscalationService(
     IChangeRequestStore store,
@@ -260,7 +260,7 @@ public sealed class EscalationService(
         }
 
         var assignment = EscalationAssignment.Current(await session.EscalationEventsAsync(changeRequestId, cancellationToken));
-        if (assignment is null || !assignment.IsRecipient(new Approver(userId, await session.RoleCodesAsync(userId, cancellationToken))))
+        if (assignment is null || !assignment.IsRecipient(new Approver(userId, await session.RoleCodesAsync(userId, cancellationToken)), escalation.Requester))
         {
             return ChangeRequestResult<ChangeRequestChange>.Forbidden(EscalationCodes.NotRecipient);
         }
@@ -398,7 +398,7 @@ public sealed class EscalationPreviewService(
 
             levels.Add(new EscalationLevelView(
                 level.Level,
-                await parties.ViewAsync(recipient, null, null, cancellationToken),
+                await parties.ViewAsync(recipient, null, null, cancellationToken, except: userId),
                 cc,
                 level.ResponseWorkingHours,
                 EscalationRules.DueAt(level, calendar, now),
@@ -438,15 +438,16 @@ internal sealed class EscalationParties(IChangeRequestReadStore reads)
 
     /// <param name="notified">When each user was told; null when nobody has been yet.</param>
     /// <param name="acknowledged">When each user acknowledged it at this level.</param>
+    /// <param name="except">The escalation's requester, who isn't one of its recipients.</param>
     public async Task<EscalationPartyView> ViewAsync(
-        ApprovalStepSpec step, IReadOnlyDictionary<int, DateTimeOffset>? notified, IReadOnlyDictionary<int, DateTimeOffset>? acknowledged, CancellationToken cancellationToken)
+        ApprovalStepSpec step, IReadOnlyDictionary<int, DateTimeOffset>? notified, IReadOnlyDictionary<int, DateTimeOffset>? acknowledged, CancellationToken cancellationToken, int? except = null)
     {
         _roles ??= await reads.RoleNamesAsync(cancellationToken);
         var ids = await reads.ApproverUserIdsAsync(step, cancellationToken);
         var names = await reads.UserNamesAsync(ids, cancellationToken);
         return new EscalationPartyView(
             step.RoleCode is { } code ? _roles.GetValueOrDefault(code, code) : step.UserId is { } id ? names.GetValueOrDefault(id, "—") : "—",
-            [.. ids.Where(names.ContainsKey)
+            [.. ids.Where(id => id != except && names.ContainsKey(id))
                 .Select(user => new EscalationPersonView(names[user], At(notified, user), At(acknowledged, user)))
                 .OrderBy(p => p.Name, StringComparer.Ordinal)]);
     }

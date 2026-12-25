@@ -325,7 +325,7 @@ public sealed class ChangeRequestQueryService(
         CancellationToken cancellationToken)
     {
         var next = changeRequest.IsOpen ? EscalationRules.Next(await store.EscalationLevelsAsync(cancellationToken), assignment.Level)?.Level : null;
-        if (changeRequest.IsOpen && permissions.Has(Permissions.MedicalRequestsResolveEscalation) && assignment.IsRecipient(viewer))
+        if (changeRequest.IsOpen && permissions.Has(Permissions.MedicalRequestsResolveEscalation) && assignment.IsRecipient(viewer, changeRequest.Requester))
         {
             if (changeRequest.Status == ChangeRequestStatus.Open)
             {
@@ -353,7 +353,7 @@ public sealed class ChangeRequestQueryService(
         return new EscalationView(
             assignment.Level,
             EscalationRequest.Stored(changeRequest.Payload).Priority,
-            await parties.ViewAsync(assignment.Recipient, notified, acknowledged, cancellationToken),
+            await parties.ViewAsync(assignment.Recipient, notified, acknowledged, cancellationToken, except: changeRequest.Requester),
             cc,
             assignment.AssignedAt,
             assignment.DueAt,

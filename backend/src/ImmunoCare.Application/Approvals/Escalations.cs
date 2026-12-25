@@ -116,7 +116,15 @@ public sealed record EscalationAssignment(int Level, ApprovalStepSpec Recipient,
                 e.DueAt!.Value)
             : null;
 
-    public bool IsRecipient(Approver person) => ApprovalEngine.Fits(Recipient, person);
+    /// <summary>
+    /// Whether they may act on it. Never the requester, even when they hold the level's role: they may only withdraw it,
+    /// as nobody approves their own change.
+    /// </summary>
+    public bool IsRecipient(Approver person, int? requester)
+    {
+        ArgumentNullException.ThrowIfNull(person);
+        return person.UserId != requester && ApprovalEngine.Fits(Recipient, person);
+    }
 }
 
 /// <summary>A risk while the escalation isn't resolved (decision 12). The browser has the text for its key.</summary>

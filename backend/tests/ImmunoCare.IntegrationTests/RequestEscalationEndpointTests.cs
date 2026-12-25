@@ -230,6 +230,35 @@ public sealed partial class ChangeRequestEndpointTests
     }
 
     [Fact]
+    public async Task ARequester_WithTheLevelsRole_IsNoRecipient_AndMayOnlyWithdraw()
+    {
+        await using var host = Start();
+        host.World.Users[Requester].Roles.Add(SystemRoles.HrManager);
+        var client = Escalator(host, Permissions.MedicalRequestsResolveEscalation);
+        static string[] People(JsonElement holder) =>
+            [.. holder.GetProperty("recipient").GetProperty("people").EnumerateArray().Select(p => p.GetProperty("name").GetString()!)];
+
+        var preview = await Json(await Send(client, HttpMethod.Post, $"/api/medical-requests/{RequestId}/escalate/preview"));
+        Assert.Equal(["Hana Hr"], People(preview.GetProperty("levels")[1]));
+
+        var id = await EscalatedAsync(host, level: 2);
+        var own = await Json(await client.GetAsync($"/api/change-requests/{id}"));
+        Assert.Equal(["withdraw"], Allowed(own));
+        Assert.Equal(["Hana Hr"], People(own.GetProperty("escalation")));
+        foreach (var action in new[] { "acknowledge", "notes", "resolve", "escalate-further" })
+        {
+            var refused = await Act(host, Requester, id, action, "x");
+            Assert.Equal((HttpStatusCode.Forbidden, "not-recipient"), (refused.StatusCode, await Code(refused)));
+        }
+
+        Assert.Single(host.World.EscalationEvents);
+
+        // The other holder of the role still may.
+        Assert.Contains("acknowledge", Allowed(await View(host, HrManager, id)));
+        Assert.True((await Act(host, HrManager, id, "resolve", "Done")).IsSuccessStatusCode);
+    }
+
+    [Fact]
     public async Task ItRunsBesideAnOpenReschedule_ButOnlyOneAtATime()
     {
         await using var host = Start();

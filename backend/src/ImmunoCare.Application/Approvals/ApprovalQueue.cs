@@ -91,8 +91,7 @@ public static class ApprovalQueue
             });
         var raised = escalations
             .Where(f => f.ChangeRequest is { IsEscalation: true, IsOpen: true }
-                && f.ChangeRequest.Requester != approver.UserId
-                && f.Assignment.IsRecipient(approver))
+                && f.Assignment.IsRecipient(approver, f.ChangeRequest.Requester))
             .Select(f => Item(
                 f.ChangeRequest,
                 f.Subject,
