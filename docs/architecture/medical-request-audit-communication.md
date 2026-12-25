@@ -859,4 +859,4 @@ The Notes & Communication endpoints, the message files, and the Communication ca
 
 **Found and fixed:** the tab showed "Broadcast to Team" to anyone with PostMessage, but the server needs SendExternalUpdate, as in B8. The five approver roles saw a button that answers 403. The Communication Options panel now shows only with SendExternalUpdate.
 
-**Still open: 13 permissions only Administrator holds.** `submit`, `schedule`, `upload-documents`, `track-examination`, `view-clinical-documents`, `record-results`, `view-clearance`, `finalize`, `verify-documents`, `view-sla-analytics`, `view-cost`, `edit` and `withdraw-change-request`. The notes say administrators assign them, but no screen or endpoint edits a role's permissions. They need their own proposal before go-live; the medical officer should confirm the clinical ones.
+**The 13 permissions only Administrator held** were decided the same day: 22 grants, in medical-request-lifecycle.md, section 2.

@@ -224,7 +224,8 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
         // The new roles see the requests they are routed and discuss them (IM-232), and an escalation's recipients may resolve it.
         Assert.Equal(
             "dashboard.view,medical-requests.manage-note-items,medical-requests.post-message,medical-requests.resolve-escalation,"
-            + "medical-requests.view,medical-requests.view-audit-trail,medical-requests.view-communication",
+            + "medical-requests.view,medical-requests.view-audit-trail,medical-requests.view-communication,"
+            + "medical-requests.view-cost,medical-requests.view-sla-analytics",
             await PermissionsOfAsync("HR-MANAGER"));
         Assert.Equal(
             "dashboard.view,medical-requests.post-message,medical-requests.view,medical-requests.view-communication", await PermissionsOfAsync("MANNING-MANAGER"));

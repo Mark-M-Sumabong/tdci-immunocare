@@ -90,10 +90,29 @@ public sealed partial class SystemRolesTests
         AssertHolders(Permissions.MedicalRequestsViewAuditTrail, SystemRoles.MedicalOfficer, SystemRoles.HrManager);
         AssertHolders(Permissions.MedicalRequestsViewAccessLog);
         AssertHolders(Permissions.AuditVerifyIntegrity);
-
-        static void AssertHolders(string permission, params string[] besidesTheAdministrator) =>
-            Assert.Equal(besidesTheAdministrator.Append(SystemRoles.Administrator).Order(), Holders(permission));
     }
+
+    [Fact]
+    public void WhoCreatesRequests_RunsThem_AndOnlyTheMedicalOfficer_DoesTheClinicalWork()
+    {
+        // The 22 grants approved 2026-12-25 (medical-request-lifecycle.md, section 2).
+        string[] runs =
+        [
+            Permissions.MedicalRequestsSubmit, Permissions.MedicalRequestsSchedule, Permissions.MedicalRequestsUploadDocuments,
+            Permissions.MedicalRequestsTrackExamination, Permissions.MedicalRequestsEdit, Permissions.MedicalRequestsViewClearance,
+            Permissions.MedicalRequestsFinalize,
+        ];
+        Assert.All(runs, p => AssertHolders(p, SystemRoles.MedicalOfficer, SystemRoles.CrewingOfficer));
+        AssertHolders(Permissions.MedicalRequestsVerifyDocuments, SystemRoles.MedicalOfficer);
+        AssertHolders(Permissions.MedicalRequestsRecordResults, SystemRoles.MedicalOfficer);
+        AssertHolders(Permissions.MedicalRequestsViewClinicalDocuments, SystemRoles.MedicalOfficer);
+        AssertHolders(Permissions.MedicalRequestsViewCost, SystemRoles.CrewingOfficer, SystemRoles.HrManager);
+        AssertHolders(Permissions.MedicalRequestsViewSlaAnalytics, SystemRoles.MedicalOfficer, SystemRoles.HrManager, SystemRoles.OperationsHead);
+        AssertHolders(Permissions.MedicalRequestsWithdrawChangeRequest);
+    }
+
+    private static void AssertHolders(string permission, params string[] besidesTheAdministrator) =>
+        Assert.Equal(besidesTheAdministrator.Append(SystemRoles.Administrator).Order(), Holders(permission));
 
     private static IEnumerable<string> Holders(string permission) =>
         SystemRoles.All.Where(r => r.Permissions.Contains(permission)).Select(r => r.Code).Order();

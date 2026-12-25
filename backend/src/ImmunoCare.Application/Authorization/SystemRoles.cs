@@ -29,6 +29,17 @@ public static class SystemRoles
     /// </summary>
     private static readonly string[] Discusses = [MedicalRequestsViewCommunication, MedicalRequestsPostMessage];
 
+    /// <summary>
+    /// The roles that create requests also run them: submit, confirm the clinic's schedule, upload, follow the examination,
+    /// edit after approval, and release once the outcome is known. The Crewing Officer does it for their own requests, the
+    /// Medical Officer for any submitted one (medical-request-lifecycle.md). Declared before <see cref="All"/>, which uses it.
+    /// </summary>
+    private static readonly string[] RunsRequests =
+    [
+        MedicalRequestsSubmit, MedicalRequestsSchedule, MedicalRequestsUploadDocuments, MedicalRequestsTrackExamination,
+        MedicalRequestsEdit, MedicalRequestsViewClearance, MedicalRequestsFinalize,
+    ];
+
     public static readonly IReadOnlyList<SystemRole> All =
     [
         new(
@@ -46,6 +57,8 @@ public static class SystemRoles
                 MedicalRequestsCancel, MedicalRequestsReopen,
                 .. Discusses, MedicalRequestsManageNoteItems, MedicalRequestsRecordExternalMessage, MedicalRequestsSendExternalUpdate,
                 MedicalRequestsViewAuditTrail,
+                .. RunsRequests, MedicalRequestsVerifyDocuments, MedicalRequestsRecordResults, MedicalRequestsViewClinicalDocuments,
+                MedicalRequestsViewSlaAnalytics,
                 CrewRecordsView, CrewRecordsEdit,
                 ClinicsView,
                 PemeView, PemeManage,
@@ -61,6 +74,7 @@ public static class SystemRoles
                 MedicalRequestsView, MedicalRequestsCreate, MedicalRequestsEscalate, MedicalRequestsRequestReschedule,
                 MedicalRequestsCancel, MedicalRequestsReopen,
                 .. Discusses, MedicalRequestsManageNoteItems, MedicalRequestsRecordExternalMessage, MedicalRequestsSendExternalUpdate,
+                .. RunsRequests, MedicalRequestsViewCost,
                 ClinicsView,
                 PemeView,
                 WorkforceView,
@@ -72,10 +86,12 @@ public static class SystemRoles
             "Read-only overview: the dashboard and reports.",
             [DashboardView, ReportsView]),
         Approver(HrManager, "HR Manager", "Approves request changes and cancellations, and receives escalations.",
-            MedicalRequestsResolveEscalation, MedicalRequestsManageNoteItems, MedicalRequestsViewAuditTrail),
+            MedicalRequestsResolveEscalation, MedicalRequestsManageNoteItems, MedicalRequestsViewAuditTrail,
+            MedicalRequestsViewCost, MedicalRequestsViewSlaAnalytics),
         Approver(ManningManager, "Manning Manager", "Approves cancellations after the HR Manager."),
         Approver(TeamLead, "Team Lead", "Receives first-level escalations.", MedicalRequestsResolveEscalation),
-        Approver(OperationsHead, "Operations Head", "Receives third-level escalations.", MedicalRequestsResolveEscalation),
+        Approver(OperationsHead, "Operations Head", "Receives third-level escalations.",
+            MedicalRequestsResolveEscalation, MedicalRequestsViewSlaAnalytics),
         Approver(ClinicCoordinator, "Clinic Coordinator (internal)", "Records the clinic's acknowledgement of a cancellation.", MedicalRequestsRecordExternalMessage),
     ];
 

@@ -1766,7 +1766,7 @@ Reading the attachments of a submitted request needs the separate permission fro
 6. The minimal outbox.
 7. The honest banner wording.
 8. A `jsonb` snapshot.
-9. `medical-requests.submit` for Administrator only.
+9. `medical-requests.submit` for Administrator only. *(Medical and Crewing Officer since 2026-12-25: medical-request-lifecycle.md.)*
 
 The changes in 14.16 are approved.
 

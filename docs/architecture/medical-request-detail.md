@@ -835,7 +835,7 @@ In the Rejected layout, `rejectionDetails` takes the Next Action card's place, a
 - **Two new permissions,** granted to no existing role: administrators assign them on Users & Roles, and Administrator has them by definition.
   - `medical-requests.schedule` ("Confirm and reschedule clinic appointments"). One permission is enough: both actions are the same job.
   - `medical-requests.upload-documents` ("Upload documents to a submitted request"). The Medical Examination task reuses it.
-- **Recommendation for administrators** (not applied): a Crewing Officer gets both.
+- **Recommendation for administrators** (not applied): a Crewing Officer gets both. *(Granted to roles on 2026-12-25: medical-request-lifecycle.md.)*
 - **The four-eyes rule** doesn't apply, because scheduling isn't an approval.
 - `TODO(clinic-integration)`: a future clinic integration calls the same commands.
 
@@ -1220,7 +1220,7 @@ The migration adds a reviewed idempotent script. No existing request, grant or s
   - `medical-requests.track-examination` ("Record check-in and examination progress"). One permission for both: they are the same job.
   - `medical-requests.view-clinical-documents` ("View clinical documents"), see M6.
 - `upload-documents` is reused for the clinic's reports.
-- **Recommendation for administrators** (not applied): a Crewing Officer gets `track-examination`; a Medical Officer gets `view-clinical-documents`.
+- **Recommendation for administrators** (not applied): a Crewing Officer gets `track-examination`; a Medical Officer gets `view-clinical-documents`. *(Granted to roles on 2026-12-25: medical-request-lifecycle.md.)*
 - `TODO(clinic-integration)`: a future clinic integration calls the same commands.
 
 **M3. Check-in (`Scheduled → InProgress`).**
@@ -1496,7 +1496,7 @@ Status: pending, waiting for the test data to be set up.
 - *Alternative:* two steps (`ResultsReleased → Cleared/NotCleared`). Not recommended: the mockup shows both together, and the clinic reports them together.
 
 **R2. Who records results.**
-- New permission `medical-requests.record-results` ("Record examination results and clearance"), granted to no role; Administrator has it by definition. Recommendation for administrators (not applied): the Medical Officer.
+- New permission `medical-requests.record-results` ("Record examination results and clearance"), granted to no role; Administrator has it by definition. Recommendation for administrators (not applied): the Medical Officer. *(Granted to roles on 2026-12-25: medical-request-lifecycle.md.)*
 - **The approver may also record results.** Approval decides whether the examination happens; recording reports what the clinic found. A separation rule would block small clients with one medical officer. *Alternative:* forbid it for the same request, as approving one's own request is forbidden.
 - `TODO(clinic-integration)`: a clinic portal or integration calls the same command.
 
@@ -1509,7 +1509,7 @@ Status: pending, waiting for the test data to be set up.
 | Clearance certificate (View / Download) | — | ✓ | ✓ |
 | Per-test results, restriction summary, clinical reports | — | — | ✓ |
 
-- **`view-clearance`** ("View medical clearance"): new, granted to no role. Recommendation for administrators: Crewing Officer and HR.
+- **`view-clearance`** ("View medical clearance"): new, granted to no role. Recommendation for administrators: Crewing Officer and HR. *(Granted to roles on 2026-12-25: medical-request-lifecycle.md.)*
 - **Clinical results reuse `view-clinical-documents`** (its description becomes "View clinical documents and results"; the code stays). Per-test results and clinical reports are the same level of data, and one permission is simpler to administer. It includes everything `view-clearance` shows.
 - **Without `view-clearance`** the Results & Clearance Details card shows the clinic and dates with "The outcome is shown to authorized users only". The frame sends no outcome, and the Next Action is a neutral "Results released".
 - **Fit with Restrictions:** the restriction summary only with clinical access; with `view-clearance` only, "Restrictions apply — contact the medical officer."
@@ -1916,7 +1916,7 @@ Status: pending, waiting for the test data (the database is migrated).
 - The server calculates all of it, and the fields are sent only in the final layout.
 
 **F8. Finalize permission and who sees what.**
-- New `medical-requests.finalize` ("Finalize and release requests to deployment"), granted to no role; Administrator has it. Recommendation for administrators: HR.
+- New `medical-requests.finalize` ("Finalize and release requests to deployment"), granted to no role; Administrator has it. Recommendation for administrators: HR. *(Granted to roles on 2026-12-25: medical-request-lifecycle.md.)*
 - The endpoint also needs `view-clearance` or clinical access: nobody finalizes an outcome they can't see.
 - The final details card follows R3:
   - with `view-clearance`: the outcome, readiness and certificate;

@@ -562,13 +562,13 @@ Submitting with any `fail` is refused (400 with the failed keys).
 
 | Code | Name | Granted to |
 |---|---|---|
-| `medical-requests.edit` | Edit Request (after approval, and material changes) | no role |
+| `medical-requests.edit` | Edit Request (after approval, and material changes) | Medical Officer, Crewing Officer (since 2026-12-25) |
 | `medical-requests.request-reschedule` | Request a Reschedule | Medical Officer, Crewing Officer (since 2026-12-24) |
 | `medical-requests.escalate` | Escalate Request | Medical Officer, Crewing Officer (since 2026-12-24) |
 | `medical-requests.resolve-escalation` | Resolve Escalation (also needs to be a recipient) | Team Lead, HR Manager, Operations Head (since 2026-12-24) |
 | `medical-requests.cancel` | Cancel Request (after approval) | Medical Officer, Crewing Officer (since 2026-12-24) |
 | `medical-requests.reopen` | Reopen Request | Medical Officer, Crewing Officer (since 2026-12-24) |
-| `medical-requests.withdraw-change-request` | Withdraw someone else's change request (your own you can always withdraw) | no role |
+| `medical-requests.withdraw-change-request` | Withdraw someone else's change request (your own you can always withdraw) | no role, on purpose |
 
 - Approving or acknowledging a step needs no permission of its own: the step's role (or name), plus `medical-requests.view`.
 - **Part 1's paths keep their rules:** Edit in Pending Approval (the creator with `create`) and Cancel in Pending Approval (the creator or an approver).

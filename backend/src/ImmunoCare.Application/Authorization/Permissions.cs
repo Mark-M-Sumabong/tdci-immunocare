@@ -14,67 +14,68 @@ public static class Permissions
     public const string MedicalRequestsCreate = "medical-requests.create";
 
     /// <summary>
-    /// Submit a ready draft (Create Medical Request, Step 5). Section 14.10: only Administrator has it (through its
-    /// "every permission" definition); other roles get it only when an administrator or the standard roles grant it.
+    /// Submit a ready draft (Create Medical Request, Step 5). Section 14.10: at first only Administrator had it; the
+    /// roles that create requests hold it since 2026-12-25: Medical and Crewing Officer.
     /// </summary>
     public const string MedicalRequestsSubmit = "medical-requests.submit";
     public const string MedicalRequestsApprove = "medical-requests.approve";
 
     /// <summary>
-    /// Record the clinic's confirmation and reschedule its appointments (medical-request-detail.md, S2). Granted to no
-    /// role: administrators assign it; Administrator has it by definition.
+    /// Record the clinic's confirmation and reschedule its appointments (medical-request-detail.md, S2). Medical
+    /// and Crewing Officer.
     /// </summary>
     public const string MedicalRequestsSchedule = "medical-requests.schedule";
 
-    /// <summary>Upload documents to a submitted request after approval (S2, S6). Granted to no role, as above.</summary>
+    /// <summary>Upload documents to a submitted request after approval (S2, S6). Medical and Crewing Officer.</summary>
     public const string MedicalRequestsUploadDocuments = "medical-requests.upload-documents";
 
     /// <summary>
     /// Record the crew member's check-in and each procedure's progress at the clinic (medical-request-detail.md, M2).
-    /// Granted to no role: administrators assign it; Administrator has it by definition.
+    /// Medical and Crewing Officer.
     /// </summary>
     public const string MedicalRequestsTrackExamination = "medical-requests.track-examination";
 
     /// <summary>
     /// Read clinical documents, such as the clinic's reports (M6), and the per-test results and restriction details
     /// (Results &amp; Clearance, R3). Without it the documents are listed by type and date only and the results are
-    /// left out of the responses. Granted to no role, as above.
+    /// left out of the responses. Medical Officer only.
     /// </summary>
     public const string MedicalRequestsViewClinicalDocuments = "medical-requests.view-clinical-documents";
 
     /// <summary>
     /// Record the examination's results and the clearance, and correct them (medical-request-detail.md, R2, R7).
-    /// Granted to no role: administrators assign it; Administrator has it by definition.
+    /// Medical Officer only.
     /// </summary>
     public const string MedicalRequestsRecordResults = "medical-requests.record-results";
 
     /// <summary>
     /// See the overall medical result, the clearance, its validity and the clearance certificate (R3). Without it the
-    /// outcome is left out of the responses. Granted to no role, as above.
+    /// outcome is left out of the responses. Medical and Crewing Officer.
     /// </summary>
     public const string MedicalRequestsViewClearance = "medical-requests.view-clearance";
 
     /// <summary>
     /// Finalize a Results &amp; Clearance request and release the crew member to deployment (section 13, F8). The
-    /// command also needs the outcome (view-clearance or clinical access). Granted to no role, as above.
+    /// command also needs the outcome (view-clearance or clinical access). Medical and Crewing Officer.
     /// </summary>
     public const string MedicalRequestsFinalize = "medical-requests.finalize";
 
     /// <summary>
     /// Verify or reject a request's submitted documents and decide whether a Conditional requirement applies
-    /// (medical-request-document-verification.md, D3). Never on one's own upload. Granted to no role, as above.
+    /// (medical-request-document-verification.md, D3). Never on one's own upload. Medical Officer only.
     /// </summary>
     public const string MedicalRequestsVerifyDocuments = "medical-requests.verify-documents";
 
     /// <summary>
     /// See the company's SLA performance on a request's SLA &amp; Performance tab: the trend, the year to date and the
-    /// related averages (medical-request-sla-tab.md, S9). Aggregates of the session's client only. Granted to no role, as above.
+    /// related averages (medical-request-sla-tab.md, S9). Aggregates of the session's client only.
+    /// Medical Officer, HR Manager and Operations Head.
     /// </summary>
     public const string MedicalRequestsViewSlaAnalytics = "medical-requests.view-sla-analytics";
 
     /// <summary>
     /// See a request's cost and coverage: amounts, policy limits and (Part B) settlement (medical-request-cost-tab.md, C6).
-    /// Without it the Cost &amp; Coverage tab is hidden and no response carries cost fields. Granted to no role, as above.
+    /// Without it the Cost &amp; Coverage tab is hidden and no response carries cost fields. Crewing Officer and HR Manager.
     /// </summary>
     public const string MedicalRequestsViewCost = "medical-requests.view-cost";
 
@@ -108,10 +109,10 @@ public static class Permissions
     /// <summary>Send Update to Crew, Notify Approver and Broadcast to Team (B6, B8). Medical and Crewing Officer.</summary>
     public const string MedicalRequestsSendExternalUpdate = "medical-requests.send-external-update";
 
-    // Request actions (medical-request-actions.md, Part 2): granted to no role. Deciding an approval step needs none of
+    // Request actions (medical-request-actions.md, Part 2). Deciding an approval step needs none of
     // these: the step's role (or name) and medical-requests.view.
 
-    /// <summary>Edit a request after approval, including changes that need approval (decision 5).</summary>
+    /// <summary>Edit a request after approval, including changes that need approval (decision 5). Medical and Crewing Officer.</summary>
     public const string MedicalRequestsEdit = "medical-requests.edit";
 
     /// <summary>Ask for a reschedule, which waits for approval (decisions 7 and 8).</summary>
@@ -129,7 +130,7 @@ public static class Permissions
     /// <summary>Ask to reopen a cancelled request (decision 16).</summary>
     public const string MedicalRequestsReopen = "medical-requests.reopen";
 
-    /// <summary>Withdraw someone else's change request (one's own can always be withdrawn).</summary>
+    /// <summary>Withdraw someone else's change request (one's own can always be withdrawn). Administrator only, on purpose.</summary>
     public const string MedicalRequestsWithdrawChangeRequest = "medical-requests.withdraw-change-request";
 
     public const string CrewRecordsView = "crew-records.view";

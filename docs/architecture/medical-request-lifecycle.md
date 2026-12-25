@@ -59,17 +59,34 @@ Each step's endpoints check one permission. The page shows a button only when th
 |---|---|:-:|:-:|:-:|:-:|
 | `medical-requests.view` | open the module and a request's detail page | ✓ | ✓ | ✓ | |
 | `medical-requests.create` | the wizard: drafts, lookups, attachments; editing and cancelling one's own request | ✓ | ✓ | ✓ | |
-| `medical-requests.submit` | submit a ready draft | ✓ | | | |
+| `medical-requests.submit` | submit a ready draft | ✓ | ✓ | ✓ | |
 | `medical-requests.approve` | approve or reject; cancel any request they can open | ✓ | ✓ | | |
-| `medical-requests.schedule` | confirm the schedule, reschedule | ✓ | | | |
-| `medical-requests.upload-documents` | upload documents after approval | ✓ | | | |
-| `medical-requests.track-examination` | check-in, update progress | ✓ | | | |
-| `medical-requests.record-results` | record and correct results | ✓ | | | |
-| `medical-requests.view-clinical-documents` | read clinical documents, per-test results and restriction details | ✓ | | | |
-| `medical-requests.view-clearance` | see the outcome, the clearance, its validity and the certificate | ✓ | | | |
-| `medical-requests.finalize` | finalize and release; also needs outcome access (view-clearance or view-clinical-documents) | ✓ | | | |
+| `medical-requests.schedule` | confirm the schedule (asking to reschedule is `request-reschedule`) | ✓ | ✓ | ✓ | |
+| `medical-requests.upload-documents` | upload documents after approval | ✓ | ✓ | ✓ | |
+| `medical-requests.track-examination` | check-in, update progress | ✓ | ✓ | ✓ | |
+| `medical-requests.record-results` | record and correct results | ✓ | ✓ | | |
+| `medical-requests.view-clinical-documents` | read clinical documents, per-test results and restriction details | ✓ | ✓ | | |
+| `medical-requests.view-clearance` | see the outcome, the clearance, its validity and the certificate | ✓ | ✓ | ✓ | |
+| `medical-requests.finalize` | finalize and release; also needs outcome access (view-clearance or view-clinical-documents) | ✓ | ✓ | ✓ | |
 
-Administrator holds every permission by definition. The other standard roles are in `SystemRoles.cs`. Eight permissions belong to no other role yet: `submit`, `schedule`, `upload-documents`, `track-examination`, `record-results`, `view-clinical-documents`, `view-clearance` and `finalize`. Until the dev lead and product owner decide which roles get them, an administrator assigns them to users.
+Administrator holds every permission by definition. The other standard roles are in `SystemRoles.cs`. The approver and escalation roles aren't in this table.
+
+**The 22 grants of 2026-12-25.** Until then only Administrator could submit, verify documents (so nobody else could approve either), schedule, record or release. The other five of the 13 permissions:
+
+| Permission | Roles, besides Administrator |
+|---|---|
+| `verify-documents` | Medical Officer |
+| `edit` (after approval) | Medical Officer, Crewing Officer |
+| `view-cost` | Crewing Officer (chooses the clinic), HR Manager (approves the changes) |
+| `view-sla-analytics` | Medical Officer, HR Manager, Operations Head |
+| `withdraw-change-request` | none, on purpose: an approver can reject one |
+
+- **Finalize** isn't with HR, as F8 suggested: the HR Manager opens only requests that name them. The Medical Officer may record results and finalize the same request (as R2 allows the approver to record), so a company with one medical officer isn't blocked.
+- **`view-clearance`** isn't with HR, as R3 suggested: everything the HR Manager approves comes before the results.
+- **The Clinic Coordinator doesn't record check-ins yet:** they open only requests that name them.
+- **To confirm by the medical officer before go-live:** `record-results`, `view-clinical-documents`, `view-clearance` and `finalize`.
+- **How they are applied:** `SystemRoles.cs`, at every start of the API. No screen edits a role's permissions; an administrator can only give users roles.
+- **Browser check on dev, 2026-12-25 (IMC-REQ-2026-001935):** a Crewing Officer created and submitted it, a Medical Officer verified its four documents and approved it, and the Crewing Officer confirmed the schedule. That test Medical Officer also holds HR Manager and the dev-only Document Reviewer role, so only `SystemRolesTests` shows that Medical Officer alone may verify. **Still to check, from the appointment day (2026-12-26):** check-in, progress, results, finalize.
 
 **Who can open a request (decision 8).** Every request is scoped to the user's company. Within it:
 - a user who can **approve** (`medical-requests.approve`: Administrator and Medical Officer) can open **any submitted request**;
