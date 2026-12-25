@@ -46,7 +46,7 @@ public sealed class CommunicationTests(TestDatabase database) : IAsyncLifetime
     private int pemePackageId;
     private int healthFirstId;
     private int colleagueId;
-    private int medicalOfficerId;
+    private int crewingOfficerId;
 
     public async Task InitializeAsync()
     {
@@ -61,7 +61,7 @@ public sealed class CommunicationTests(TestDatabase database) : IAsyncLifetime
         healthFirstId = await database.ScalarAsync<int>(
             $"""SELECT "Id" FROM "Clinics" WHERE "ClientId" = {demo} AND "Name" = 'HealthFirst Medical Center'""");
         colleagueId = await UserAsync(SystemRoles.Administrator);
-        medicalOfficerId = await UserAsync(SystemRoles.MedicalOfficer);
+        crewingOfficerId = await UserAsync(SystemRoles.CrewingOfficer);
 
         // E7: the sample clinics' contacts.
         await using var owner = TestDatabase.Services(database.OwnerConnectionString);
@@ -160,14 +160,14 @@ public sealed class CommunicationTests(TestDatabase database) : IAsyncLifetime
         var id = await SubmittedRequestAsync(Tuesday(1), "09:00");
         granted.Set(Permissions.All.Select(p => p.Code));
 
-        // Start a team thread with the colleague, mentioning them and a Medical Officer (who can't view communication).
+        // Start a team thread with the colleague, mentioning them and a Crewing Officer (who can't open this request).
         int threadId, firstId;
         await using (var scope = Demo())
         {
             var created = await Commands(scope).CreateThreadAsync(
                 id,
                 new CreateThreadInput("Schedule", "InternalTeam", null, [colleagueId], null,
-                    $"**{Secret}** please check, @[Colleague](user:{colleagueId}) and @[Officer](user:{medicalOfficerId})"),
+                    $"**{Secret}** please check, @[Colleague](user:{colleagueId}) and @[Officer](user:{crewingOfficerId})"),
                 Guid.NewGuid().ToString(), CancellationToken.None);
             Assert.Equal(CommunicationOutcome.Done, created.Outcome);
             threadId = created.Value!.ThreadId!.Value;
@@ -189,7 +189,7 @@ public sealed class CommunicationTests(TestDatabase database) : IAsyncLifetime
             var spans = Assert.Single(Assert.Single(page.Items).Body!.Blocks).Spans!;
             Assert.Contains(spans, s => s.Type == "bold");
             Assert.Contains(spans, s => s.Type == "mention" && s.UserId == colleagueId);
-            Assert.DoesNotContain(spans, s => s.Type == "mention" && s.UserId == medicalOfficerId);
+            Assert.DoesNotContain(spans, s => s.Type == "mention" && s.UserId == crewingOfficerId);
 
             // Marking read twice in a visit: one journal row.
             Assert.Equal(CommunicationOutcome.Done, (await Commands(scope).MarkThreadReadAsync(threadId, firstId, CancellationToken.None)).Outcome);
@@ -466,11 +466,11 @@ public sealed class CommunicationTests(TestDatabase database) : IAsyncLifetime
                 id, new CreateThreadInput("Ask", "InternalTeam", null, [colleagueId], null, $"@[Colleague](user:{colleagueId}) please check"),
                 Guid.NewGuid().ToString(), CancellationToken.None)).Outcome);
 
-            // The picker: the colleague (an administrator), never the viewer, nor the Medical Officer without communication access;
+            // The picker: the colleague (an administrator), never the viewer, nor the Crewing Officer, who can't open the request;
             // a LIKE wildcard is matched literally.
             var offered = (await Queries(scope).MentionableUsersAsync(id, null, null, "Comms", CancellationToken.None))!.Value!;
             Assert.Contains(offered, p => p.UserId == colleagueId);
-            Assert.DoesNotContain(offered, p => p.UserId == database.DemoUserId || p.UserId == medicalOfficerId);
+            Assert.DoesNotContain(offered, p => p.UserId == database.DemoUserId || p.UserId == crewingOfficerId);
             Assert.Empty((await Queries(scope).MentionableUsersAsync(id, null, null, "%", CancellationToken.None))!.Value!);
         }
 

@@ -6,8 +6,10 @@ using ImmunoCare.Application.Approvals;
 using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.Authentication;
 using ImmunoCare.Application.Authorization;
+using ImmunoCare.Application.Communication;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Domain.Approvals;
+using ImmunoCare.Domain.Communication;
 using ImmunoCare.Domain.Medical;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -219,11 +221,15 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
                 """));
         }
 
-        // The new roles see the requests they are routed, and an escalation's recipients may resolve it; nothing else.
-        Assert.Equal("dashboard.view,medical-requests.resolve-escalation,medical-requests.view", await PermissionsOfAsync("HR-MANAGER"));
-        Assert.Equal("dashboard.view,medical-requests.view", await PermissionsOfAsync("MANNING-MANAGER"));
+        // The new roles see the requests they are routed and discuss them (IM-232), and an escalation's recipients may resolve it.
+        Assert.Equal(
+            "dashboard.view,medical-requests.manage-note-items,medical-requests.post-message,medical-requests.resolve-escalation,"
+            + "medical-requests.view,medical-requests.view-audit-trail,medical-requests.view-communication",
+            await PermissionsOfAsync("HR-MANAGER"));
+        Assert.Equal(
+            "dashboard.view,medical-requests.post-message,medical-requests.view,medical-requests.view-communication", await PermissionsOfAsync("MANNING-MANAGER"));
 
-        Task<string?> PermissionsOfAsync(string role) => database.ScalarAsync<string>($"""
+        Task<string> PermissionsOfAsync(string role) => database.ScalarAsync<string>($"""
             SELECT string_agg(p."Permission", ',' ORDER BY p."Permission") FROM "RolePermissions" p JOIN "Roles" r ON r."Id" = p."RoleId"
             WHERE r."ClientId" = {database.DemoClientId} AND r."Code" = '{role}'
             """);
@@ -397,6 +403,31 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
         granted.Set([Permissions.MedicalRequestsView]);
         Assert.Null(await other.ServiceProvider.GetRequiredService<IChangeRequestQueries>().ListAsync(id, null, null, CancellationToken.None));
         Assert.Empty((await other.ServiceProvider.GetRequiredService<IApprovalQueueQueries>().MineAsync(null, CancellationToken.None))!.Pending);
+    }
+
+    [DatabaseFact]
+    public async Task WhoeverIsNamedOnTheRequest_CanBeMentioned_AsTheyCanOpenIt()
+    {
+        var id = await ApprovedRequestAsync(40);
+        int[] people = [medicalOfficerId, hrManagerId, manningManagerId, coordinatorId, teamLeadId, operationsHeadId, viewerId];
+
+        // At first only who can approve requests, besides its creator.
+        Assert.Equal([medicalOfficerId], await MentionableAsync());
+
+        // Level 2: the HR Manager receives it, and the Team Lead is copied in.
+        await EscalatedRequestAsync(id, level: 2);
+        Assert.Equal(new[] { medicalOfficerId, hrManagerId, teamLeadId }.Order(), await MentionableAsync());
+
+        // A cancellation names its three levels.
+        await SubmitCancellationAsync(id);
+        Assert.Equal(new[] { medicalOfficerId, hrManagerId, manningManagerId, coordinatorId, teamLeadId }.Order(), await MentionableAsync());
+
+        async Task<IEnumerable<int>> MentionableAsync()
+        {
+            await using var scope = Demo(database.DemoUserId);
+            await using var session = await scope.ServiceProvider.GetRequiredService<ICommunicationStore>().BeginAsync(CancellationToken.None);
+            return CommunicationRules.Eligible(await session.MentionCandidatesAsync(id, people, CancellationToken.None), ThreadSensitivity.Standard).Order();
+        }
     }
 
     // ---- Decision 2: the request approval stays as it is ----

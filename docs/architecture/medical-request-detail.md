@@ -2976,7 +2976,7 @@ Sections 18 and 19 are the contracts. This section explains the parts behind the
 - **Audit Trail:** the journal (filters by category, dates and text; 25 a page), Version History, the Access Log (ViewAccessLog only) and System Integrity (AuditVerifyIntegrity to run a check).
 - **Notes & Communication:** conversations by audience on the left, the open thread and composer in the middle, notes, mentions and the outgoing updates on the right; one column on small screens.
 - **Footer:** "Download Audit Trail (PDF)" and "Download Communication Log (PDF)" open the print dialog for what is on screen (`TODO(pdf)` for a server PDF).
-- **Permissions:** the eight new permissions (three audit, five communication) are granted to **no role**; Administrator holds them through `Permissions.All`.
+- **Permissions:** the eight new permissions (three audit, five communication) were at first granted to **no role**; Administrator holds them through `Permissions.All`. Since IM-232 (2026-12-25) six of them are granted to roles: medical-request-audit-communication.md, section 17.
 
 ### 20.2 The journal: one row per thing that happened
 

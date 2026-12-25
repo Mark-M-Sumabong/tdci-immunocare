@@ -80,32 +80,32 @@ public static class Permissions
 
     /// <summary>
     /// See a request's Audit Trail tab: its activity journal, versions and the integrity result
-    /// (medical-request-audit-communication.md, A5). Replaces <see cref="AuditView"/> for the tab. Granted to no role, as above.
+    /// (medical-request-audit-communication.md, A5). Replaces <see cref="AuditView"/> for the tab. Medical Officer and HR Manager (IM-232).
     /// </summary>
     public const string MedicalRequestsViewAuditTrail = "medical-requests.view-audit-trail";
 
     /// <summary>
     /// See who viewed and downloaded a request: the Audit Trail's access log and its Access rows (A5). Who looked at a
-    /// medical request is itself sensitive. Granted to no role, as above.
+    /// medical request is itself sensitive. Granted to no role but Administrator, on purpose (IM-232).
     /// </summary>
     public const string MedicalRequestsViewAccessLog = "medical-requests.view-access-log";
 
     /// <summary>
     /// See a request's Notes &amp; Communication tab: its threads, messages, notes and mentions
-    /// (medical-request-audit-communication.md, B8). Granted to no role, as above.
+    /// (medical-request-audit-communication.md, B8). Every role that works on or decides requests (IM-232).
     /// </summary>
     public const string MedicalRequestsViewCommunication = "medical-requests.view-communication";
 
-    /// <summary>Start threads, post, and edit or retract one's own messages (B8). Granted to no role.</summary>
+    /// <summary>Start threads, post, and edit or retract one's own messages (B8). As view-communication.</summary>
     public const string MedicalRequestsPostMessage = "medical-requests.post-message";
 
-    /// <summary>Record a clinic contact's or crew member's message on their behalf (B8). Granted to no role.</summary>
+    /// <summary>Record a clinic contact's or crew member's message on their behalf (B8). Medical and Crewing Officer, Clinic Coordinator.</summary>
     public const string MedicalRequestsRecordExternalMessage = "medical-requests.record-external-message";
 
-    /// <summary>Create, edit and complete key notes, actions and decisions (B8). Granted to no role.</summary>
+    /// <summary>Create, edit and complete key notes, actions and decisions (B8). Medical and Crewing Officer, HR Manager.</summary>
     public const string MedicalRequestsManageNoteItems = "medical-requests.manage-note-items";
 
-    /// <summary>Send Update to Crew, Notify Approver and Broadcast to Team (B6, B8). Granted to no role.</summary>
+    /// <summary>Send Update to Crew, Notify Approver and Broadcast to Team (B6, B8). Medical and Crewing Officer.</summary>
     public const string MedicalRequestsSendExternalUpdate = "medical-requests.send-external-update";
 
     // Request actions (medical-request-actions.md, Part 2): granted to no role. Deciding an approval step needs none of

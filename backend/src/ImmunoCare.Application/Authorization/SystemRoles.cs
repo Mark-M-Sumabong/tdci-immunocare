@@ -15,13 +15,19 @@ public static class SystemRoles
     public const string Viewer = "VIEWER";
 
     // Approvers and escalation recipients for request actions (medical-request-actions.md, decision 1). They hold
-    // the view permissions, and the three that receive escalations may resolve them: deciding a step needs the step's
-    // role, not a permission. Nobody is given them by the seed.
+    // the view and communication permissions, and the three that receive escalations may resolve them: deciding a step
+    // needs the step's role, not a permission. Nobody is given them by the seed.
     public const string HrManager = "HR-MANAGER";
     public const string ManningManager = "MANNING-MANAGER";
     public const string TeamLead = "TEAM-LEAD";
     public const string OperationsHead = "OPERATIONS-HEAD";
     public const string ClinicCoordinator = "CLINIC-COORDINATOR";
+
+    /// <summary>
+    /// Everyone who works on or decides a request reads and posts in its communication (IM-232). Who viewed a request
+    /// (view-access-log) and the integrity check stay with the Administrator. Declared before <see cref="All"/>, which uses it.
+    /// </summary>
+    private static readonly string[] Discusses = [MedicalRequestsViewCommunication, MedicalRequestsPostMessage];
 
     public static readonly IReadOnlyList<SystemRole> All =
     [
@@ -38,6 +44,8 @@ public static class SystemRoles
                 DashboardView,
                 MedicalRequestsView, MedicalRequestsCreate, MedicalRequestsApprove, MedicalRequestsEscalate, MedicalRequestsRequestReschedule,
                 MedicalRequestsCancel, MedicalRequestsReopen,
+                .. Discusses, MedicalRequestsManageNoteItems, MedicalRequestsRecordExternalMessage, MedicalRequestsSendExternalUpdate,
+                MedicalRequestsViewAuditTrail,
                 CrewRecordsView, CrewRecordsEdit,
                 ClinicsView,
                 PemeView, PemeManage,
@@ -52,6 +60,7 @@ public static class SystemRoles
                 DashboardView,
                 MedicalRequestsView, MedicalRequestsCreate, MedicalRequestsEscalate, MedicalRequestsRequestReschedule,
                 MedicalRequestsCancel, MedicalRequestsReopen,
+                .. Discusses, MedicalRequestsManageNoteItems, MedicalRequestsRecordExternalMessage, MedicalRequestsSendExternalUpdate,
                 ClinicsView,
                 PemeView,
                 WorkforceView,
@@ -62,16 +71,20 @@ public static class SystemRoles
             "Viewer",
             "Read-only overview: the dashboard and reports.",
             [DashboardView, ReportsView]),
-        Approver(HrManager, "HR Manager", "Approves request changes and cancellations, and receives escalations.", MedicalRequestsResolveEscalation),
+        Approver(HrManager, "HR Manager", "Approves request changes and cancellations, and receives escalations.",
+            MedicalRequestsResolveEscalation, MedicalRequestsManageNoteItems, MedicalRequestsViewAuditTrail),
         Approver(ManningManager, "Manning Manager", "Approves cancellations after the HR Manager."),
         Approver(TeamLead, "Team Lead", "Receives first-level escalations.", MedicalRequestsResolveEscalation),
         Approver(OperationsHead, "Operations Head", "Receives third-level escalations.", MedicalRequestsResolveEscalation),
-        Approver(ClinicCoordinator, "Clinic Coordinator (internal)", "Records the clinic's acknowledgement of a cancellation."),
+        Approver(ClinicCoordinator, "Clinic Coordinator (internal)", "Records the clinic's acknowledgement of a cancellation.", MedicalRequestsRecordExternalMessage),
     ];
 
-    /// <summary>The request-action roles: the dashboard and the requests they are routed, with what else the role needs.</summary>
+    /// <summary>
+    /// The request-action roles: the dashboard, the requests they are routed and their communication, with what else the
+    /// role needs.
+    /// </summary>
     private static SystemRole Approver(string code, string name, string description, params string[] more) =>
-        new(code, name, description, [DashboardView, MedicalRequestsView, .. more]);
+        new(code, name, description, [DashboardView, MedicalRequestsView, .. Discusses, .. more]);
 
     public static SystemRole? Find(string code) =>
         All.FirstOrDefault(r => string.Equals(r.Code, code.Trim(), StringComparison.OrdinalIgnoreCase));

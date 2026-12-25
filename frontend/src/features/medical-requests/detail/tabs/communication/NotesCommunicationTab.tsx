@@ -188,7 +188,6 @@ export function NotesCommunicationTab({ requestId, services, permissions, closed
           <MentionsPanel mentions={state.mentions} onOpen={state.openNotification} onRetry={state.retryMentions} />
           <CommunicationOptions
             canSendExternal={permissions.canSendExternal}
-            canBroadcast={permissions.canPost}
             closed={closed}
             crewName={crewName}
             onSend={state.sendOutgoing}

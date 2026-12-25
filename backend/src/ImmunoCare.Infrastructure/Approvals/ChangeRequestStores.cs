@@ -35,6 +35,29 @@ internal static class ChangeRequestVisibility
                             || (e.CcRoleCodes != null && e.CcRoleCodes.Any(c => codes.Contains(c))))))));
     }
 
+    /// <summary>
+    /// The users and roles <see cref="VisibleAsync"/> lets open one submitted request by name (X-7), to check many people
+    /// at once.
+    /// </summary>
+    public static async Task<(IReadOnlySet<int> UserIds, IReadOnlySet<string> RoleCodes)> NamedOnAsync(
+        ImmunoCareDbContext db, int requestId, CancellationToken cancellationToken)
+    {
+        var approvals = await db.ApprovalInstances.AsNoTracking()
+            .Where(i => i.MedicalRequestId == requestId)
+            .Select(i => new { i.ApproverUserIds, i.ApproverRoleCodes })
+            .ToListAsync(cancellationToken);
+        var escalations = await db.EscalationEvents.AsNoTracking()
+            .Where(e => e.MedicalRequestId == requestId)
+            .Select(e => new { e.RecipientUserId, e.RecipientRoleCode, e.CcRoleCodes })
+            .ToListAsync(cancellationToken);
+        return (
+            approvals.SelectMany(a => a.ApproverUserIds).Concat(escalations.Select(e => e.RecipientUserId).OfType<int>()).ToHashSet(),
+            approvals.SelectMany(a => a.ApproverRoleCodes)
+                .Concat(escalations.Select(e => e.RecipientRoleCode).OfType<string>())
+                .Concat(escalations.SelectMany(e => e.CcRoleCodes ?? []))
+                .ToHashSet(StringComparer.Ordinal));
+    }
+
     public static async Task<IReadOnlyList<EscalationLevel>> EscalationLevelsAsync(ImmunoCareDbContext db, CancellationToken cancellationToken) =>
         await db.EscalationLevels.AsNoTracking().Where(l => l.IsActive).OrderBy(l => l.Level).ToListAsync(cancellationToken);
 

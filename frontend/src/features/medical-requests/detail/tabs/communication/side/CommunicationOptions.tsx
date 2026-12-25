@@ -6,15 +6,15 @@ import type { OutgoingKind } from '../types.ts'
 import { OutgoingDialog, type SendOutgoing } from './OutgoingDialog.tsx'
 
 type CommunicationOptionsProps = {
-  /** SendExternalUpdate: the crew update and the approver notice. */
+  /** SendExternalUpdate, which the server needs for all three (B8). */
   canSendExternal: boolean
-  /** PostMessage: the team broadcast. */
-  canBroadcast: boolean
   /** B8: no outgoing updates on a closed request. */
   closed: boolean
   crewName: string | null
   onSend: SendOutgoing
 }
+
+const KINDS: readonly OutgoingKind[] = ['crew', 'approver', 'broadcast']
 
 const ICONS = { crew: Send, approver: UserCheck, broadcast: Megaphone } as const
 
@@ -22,16 +22,15 @@ const ICONS = { crew: Send, approver: UserCheck, broadcast: Megaphone } as const
  * Send Update to Crew, Notify Approver and Broadcast to Team (B6). Each posts in its thread and queues the email
  * (shown as Queued: the email delivery of Module 10 isn't built). Unavailable on a closed request.
  */
-export function CommunicationOptions({ canSendExternal, canBroadcast, closed, crewName, onSend }: CommunicationOptionsProps) {
+export function CommunicationOptions({ canSendExternal, closed, crewName, onSend }: CommunicationOptionsProps) {
   const [open, setOpen] = useState<OutgoingKind | null>(null)
-  const kinds: OutgoingKind[] = [...(canSendExternal ? (['crew', 'approver'] as const) : []), ...(canBroadcast ? (['broadcast'] as const) : [])]
-  if (kinds.length === 0) {
+  if (!canSendExternal) {
     return null
   }
   return (
     <Panel title={ct('options.title')} className="comm-panel print-hidden">
       <div className="comm-options">
-        {kinds.map((kind) => {
+        {KINDS.map((kind) => {
           const Icon = ICONS[kind]
           return (
             <button key={kind} type="button" className="button comm-option" disabled={closed} onClick={() => setOpen(kind)} title={closed ? ct('options.closedHint') : undefined}>

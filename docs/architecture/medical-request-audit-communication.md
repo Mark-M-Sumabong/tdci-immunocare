@@ -215,7 +215,7 @@ The Access Log rail starts on the migration date, and says so ("Access recorded 
 | **ViewAccessLog** | `medical-requests.view-access-log` | The Access Log rail, **and the Access-category rows in the main table** |
 | **VerifyAuditIntegrity** | `audit.verify-integrity` | Running a check |
 
-- **Added the catalog way,** granted to **no** role. Administrator holds them through `Permissions.All`.
+- **Added the catalog way,** at first granted to **no** role. Administrator holds them through `Permissions.All`. Since 2026-12-25 some roles hold ViewAuditTrail (section 17).
 - **The tab needs ViewAuditTrail, replacing today's `audit.view`** (change E1).
   - Without it, `audit-trail` is not in `visibleTabs`, and every audit endpoint answers 404.
   - Without ViewAccessLog, the access endpoint answers 404, the rail is not sent, and Access rows are absent from the main table, since who viewed a medical request is itself sensitive.
@@ -337,7 +337,7 @@ The poll asks for new messages only (`after={lastMessageId}`), so most polls ret
 | **ManageNoteItems** | `medical-requests.manage-note-items` | Creating, editing and completing notes, actions and decisions |
 | **SendExternalUpdate** | `medical-requests.send-external-update` | Send Update to Crew, Notify Approver, Broadcast to Team |
 
-- All are granted to **no** role (Administrator through `Permissions.All`).
+- All were at first granted to **no** role (Administrator through `Permissions.All`). The grants since 2026-12-25 are in section 17.
 - **Without ViewCommunication,** `notes` is not in `visibleTabs` (change E2), and every endpoint answers 404.
 - **On closed requests** (Completed, Rejected, Cancelled; Q13):
   - **Allowed:** posting in **Internal Team** threads; recording external messages, which documents what was received; note items, such as follow-up actions after closing; marking as read.
@@ -677,7 +677,7 @@ The communication tables, their stores and the services' registration. There are
 
 **Stores** (`Infrastructure/Communication/CommunicationStores.cs`):
 - `CommunicationStore` / `CommunicationSession`: one transaction per command. A row a command changes is read `FOR UPDATE`, so two edits of one message queue and the second sees the first's version. An idempotency key takes a transaction lock first, so a retry racing the first attempt finds its row instead of hitting the unique index. Marking read locks per user and thread.
-- **Mentions** use the same rule as opening the request: `medical-requests.view`, and either its creator or an approver once it's submitted. Then view-communication, then clinical access for a Clinical thread.
+- **Mentions** use the same rule as opening the request: `medical-requests.view`, and either its creator or an approver once it's submitted (since IM-232 also whoever is named on its approvals or escalations: section 17). Then view-communication, then clinical access for a Clinical thread.
 - **Approver recipients** are active users with approve and view.
 - **Allowed contacts** are an active contact of the request's clinic, or the request's own crew member.
 - **Usable files** are this request's `communication`-stage files that are not deleted and are on no message.
@@ -828,9 +828,35 @@ The Notes & Communication endpoints, the message files, and the Communication ca
 - After a refused late edit, the message reloads and the edit box closes.
 
 **Not checked by hand, and why (each is covered by the API or database tests):**
-- **Mention the HR Manager; a non-clinical user can't see a Clinical thread; the access log hidden without ViewAccessLog:** these need a second signed-in user with the new permissions, and the permissions are granted to no role.
+- **Mention the HR Manager; a non-clinical user can't see a Clinical thread; the access log hidden without ViewAccessLog:** at the time no other role held the permissions. Checked since: section 17.
 - **Integrity failing after a deliberate change in the dev database:** not done, to leave the dev data alone; the database tests change, delete and reorder rows and see each one caught.
 - **Versions after an edit or reschedule:** not changed on the dev request; covered by the version tests.
 - **Another company's request:** covered by the endpoint tests (404).
 - **Print of each tab:** the print dialog can't be driven from the browser pane; the print styles were reviewed.
 
+## 17. Grants to roles (IM-232, approved 2026-12-25)
+
+| Permission | Roles, besides Administrator |
+|---|---|
+| ViewCommunication, PostMessage | Medical Officer, Crewing Officer, HR Manager, Manning Manager, Team Lead, Operations Head, Clinic Coordinator |
+| ManageNoteItems | Medical Officer, Crewing Officer, HR Manager |
+| RecordExternalMessage | Medical Officer, Crewing Officer, Clinic Coordinator |
+| SendExternalUpdate | Medical Officer, Crewing Officer |
+| ViewAuditTrail | Medical Officer, HR Manager |
+| ViewAccessLog, VerifyAuditIntegrity | none, on purpose: who looked at a medical request is itself sensitive |
+
+- **Where:** `SystemRoles.cs`. `SystemRoleSync` applies them to every client when the API starts. No migration. Viewer gets none.
+- **What stays the same:** who can open a request (decision 8, widened by X-7). Costs and clinical details stay hidden in the audit trail without their own permissions, and Clinical threads still need `view-clinical-documents`.
+- **Mentions follow X-7 too:** `MentionCandidatesAsync` used the older rule (creator or approver of requests). It now also counts people named on an approval or escalation of the request, by name or role, and CCs. The picker, notifications and action assignees all use it. A person named in an older message as plain text may now show as a mention there; they aren't notified again.
+- **Tests:** the grants (unit), the seeded permissions, and who can be mentioned before and after an escalation and a cancellation (database).
+
+**Browser check (dev, 2026-12-25), nothing posted:**
+
+| User | Result |
+|---|---|
+| Test Medical Officer | IMC-REQ-2026-001934: both tabs, all communication buttons; the picker offers only the HR Manager (named by an escalation); no access log or integrity run. IMC-REQ-2026-001929: its Clinical thread isn't listed, and Clinical isn't offered for a new thread |
+| Test HR Manager | IMC-REQ-2026-001934: both tabs, New Thread and Add; no crew update or approver notice; no access log or integrity run. IMC-REQ-2026-001929: its Clinical thread isn't listed |
+
+**Found and fixed:** the tab showed "Broadcast to Team" to anyone with PostMessage, but the server needs SendExternalUpdate, as in B8. The five approver roles saw a button that answers 403. The Communication Options panel now shows only with SendExternalUpdate.
+
+**Still open: 13 permissions only Administrator holds.** `submit`, `schedule`, `upload-documents`, `track-examination`, `view-clinical-documents`, `record-results`, `view-clearance`, `finalize`, `verify-documents`, `view-sla-analytics`, `view-cost`, `edit` and `withdraw-change-request`. The notes say administrators assign them, but no screen or endpoint edits a role's permissions. They need their own proposal before go-live; the medical officer should confirm the clinical ones.

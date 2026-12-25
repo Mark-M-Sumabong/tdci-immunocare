@@ -5,6 +5,7 @@ using ImmunoCare.Application.Communication;
 using ImmunoCare.Domain.Auditing;
 using ImmunoCare.Domain.Communication;
 using ImmunoCare.Domain.Medical;
+using ImmunoCare.Infrastructure.Approvals;
 using ImmunoCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -106,13 +107,23 @@ internal sealed class CommunicationSession(ImmunoCareDbContext db, IDbContextTra
             .Select(u => new { u.Id, u.IsActive })
             .ToListAsync(cancellationToken);
         var granted = await PermissionsOfAsync(ids, cancellationToken);
+        var roles = (await db.UserRoles.AsNoTracking()
+                .Where(ur => ids.Contains(ur.UserId))
+                .Select(ur => new { ur.UserId, ur.Role!.Code })
+                .ToListAsync(cancellationToken))
+            .ToLookup(r => r.UserId, r => r.Code);
+        // The same rule as opening it: approvers and escalation recipients too (request actions, X-7).
+        var named = await ChangeRequestVisibility.NamedOnAsync(db, requestId, cancellationToken);
         return users
             .Select(u =>
             {
                 var has = granted[u.Id].ToHashSet();
                 var opens = has.Contains(Permissions.MedicalRequestsView)
                             && (request.CreatedBy == u.Id
-                                || (has.Contains(Permissions.MedicalRequestsApprove) && request.Stage != MedicalRequestStage.Draft));
+                                || (request.Stage != MedicalRequestStage.Draft
+                                    && (has.Contains(Permissions.MedicalRequestsApprove)
+                                        || named.UserIds.Contains(u.Id)
+                                        || roles[u.Id].Any(named.RoleCodes.Contains))));
                 return new MentionCandidate(
                     u.Id, u.IsActive, opens, has.Contains(Permissions.MedicalRequestsViewCommunication),
                     has.Contains(Permissions.MedicalRequestsViewClinicalDocuments));

@@ -75,10 +75,28 @@ public sealed partial class SystemRolesTests
         Assert.Equal(
             new[] { SystemRoles.Administrator, SystemRoles.HrManager, SystemRoles.OperationsHead, SystemRoles.TeamLead }.Order(),
             Holders(Permissions.MedicalRequestsResolveEscalation));
-
-        static IEnumerable<string> Holders(string permission) =>
-            SystemRoles.All.Where(r => r.Permissions.Contains(permission)).Select(r => r.Code).Order();
     }
+
+    [Fact]
+    public void EveryoneButTheViewer_DiscussesRequests_AndOnlyTheAdministrator_SeesWhoViewedThem()
+    {
+        // IM-232, approved 2026-12-25.
+        var everyoneButViewer = SystemRoles.All.Select(r => r.Code).Where(c => c != SystemRoles.Viewer).Order().ToList();
+        Assert.Equal(everyoneButViewer, Holders(Permissions.MedicalRequestsViewCommunication));
+        Assert.Equal(everyoneButViewer, Holders(Permissions.MedicalRequestsPostMessage));
+        AssertHolders(Permissions.MedicalRequestsManageNoteItems, SystemRoles.MedicalOfficer, SystemRoles.CrewingOfficer, SystemRoles.HrManager);
+        AssertHolders(Permissions.MedicalRequestsRecordExternalMessage, SystemRoles.MedicalOfficer, SystemRoles.CrewingOfficer, SystemRoles.ClinicCoordinator);
+        AssertHolders(Permissions.MedicalRequestsSendExternalUpdate, SystemRoles.MedicalOfficer, SystemRoles.CrewingOfficer);
+        AssertHolders(Permissions.MedicalRequestsViewAuditTrail, SystemRoles.MedicalOfficer, SystemRoles.HrManager);
+        AssertHolders(Permissions.MedicalRequestsViewAccessLog);
+        AssertHolders(Permissions.AuditVerifyIntegrity);
+
+        static void AssertHolders(string permission, params string[] besidesTheAdministrator) =>
+            Assert.Equal(besidesTheAdministrator.Append(SystemRoles.Administrator).Order(), Holders(permission));
+    }
+
+    private static IEnumerable<string> Holders(string permission) =>
+        SystemRoles.All.Where(r => r.Permissions.Contains(permission)).Select(r => r.Code).Order();
 
     [Fact]
     public void EveryRole_CanOpenTheDashboard()
