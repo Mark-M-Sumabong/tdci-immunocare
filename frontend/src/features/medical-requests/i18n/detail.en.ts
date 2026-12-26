@@ -654,7 +654,7 @@ export const requestDetailEn = {
     timeHint: 'On the clinic’s clock ({{zone}}).',
     checkIn: {
       title: 'Check in crew for {{number}}',
-      description: 'Record that the crew member arrived at the clinic. This starts the medical examination; the request can’t be cancelled afterwards.',
+      description: 'Record that the crew member arrived at the clinic. This starts the medical examination. Cancelling after this needs approval, and charges may apply.',
       appointment: 'Appointment: {{clinic}}, {{date}} at {{time}}.',
       at: 'Checked in at',
       atHint: 'Leave it as it is if the crew member arrived just now; change it to record a check-in later.',
