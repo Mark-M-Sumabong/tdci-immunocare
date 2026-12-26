@@ -19291,7 +19291,9 @@
           "ApprovalRequested",
           "ApprovalDecided",
           "EscalationRaised",
-          "EscalationUpdated"
+          "EscalationUpdated",
+          "RequestAssigned",
+          "RequestUnassigned"
         ]
       },
       "NotificationReadChange": {

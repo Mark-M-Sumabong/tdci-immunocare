@@ -250,6 +250,13 @@ public sealed class CommunicationAccess(IRequestDetailStore requests, ICurrentCl
             return (null, null);
         }
 
+        // Someone who only reads the request, through their team or as view-all, reads its messages and writes nothing
+        // (medical-request-tracking.md, T-3).
+        if (data.ReadOnly && permission is not null)
+        {
+            return (permission, null);
+        }
+
         var viewer = RequestDetailService.ViewerFor(data, userId, permissions);
         return RequestDetailTabs.Visible(viewer).Contains(RequestDetailTabs.Notes) ? (null, new CommunicationContext(userId, clientId, data, viewer)) : (null, null);
     }
@@ -379,7 +386,7 @@ public sealed class CommunicationService(
         }
 
         Journal(thread, RequestEventCodes.ThreadCreated, (EventParams.Audience, audience), (EventParams.ThreadSensitivity, sensitivity));
-        var message = await AddMessageAsync(session, context, thread, body!, MessageSource.Portal, recorded: null, attachmentIds: [], key: null, now, cancellationToken);
+        var message = await AddMessageAsync(session, journal, context.UserId, thread, body!, MessageSource.Portal, recorded: null, attachmentIds: [], key: null, now, cancellationToken);
         await session.CommitAsync(cancellationToken);
         return CommunicationResult<CommunicationChange>.Ok(new CommunicationChange(thread.Id, message.Id, Version: thread.Version, LooksClinical: message.LooksClinical));
     }
@@ -536,7 +543,7 @@ public sealed class CommunicationService(
         }
 
         var message = await AddMessageAsync(
-            session, context, thread, body!, recorded?.Source ?? MessageSource.Portal, recorded, attachmentIds, key, clock.GetUtcNow(), cancellationToken);
+            session, journal, context.UserId, thread, body!, recorded?.Source ?? MessageSource.Portal, recorded, attachmentIds, key, clock.GetUtcNow(), cancellationToken);
         await session.CommitAsync(cancellationToken);
         return CommunicationResult<CommunicationChange>.Ok(new CommunicationChange(thread.Id, message.Id, Version: message.Version, LooksClinical: message.LooksClinical));
     }
@@ -593,7 +600,7 @@ public sealed class CommunicationService(
 
         // Users mentioned for the first time by the edit are mentioned and notified; nobody is notified twice.
         var added = MessageText.MentionedUserIds(body!).Where(id => !before.Contains(id)).ToList();
-        var mentioned = await MentionAsync(session, context, thread, message, added, cancellationToken);
+        var mentioned = await MentionAsync(session, context.UserId, thread, message, added, cancellationToken);
         Journal(thread, RequestEventCodes.MessageEdited, (EventParams.Audience, thread.Audience), (EventParams.Mentions, mentioned));
         await session.CommitAsync(cancellationToken);
         return CommunicationResult<CommunicationChange>.Ok(new CommunicationChange(thread.Id, message.Id, Version: message.Version, LooksClinical: message.LooksClinical));
@@ -912,28 +919,11 @@ public sealed class CommunicationService(
         var clientId = context.ClientId;
         if (thread is null)
         {
-            thread = new CommunicationThread
-            {
-                ClientId = clientId,
-                MedicalRequestId = requestId,
-                Subject = audience == ThreadAudience.Crew ? CrewThreadSubject : ApproverThreadSubject,
-                Audience = audience,
-                Sensitivity = ThreadSensitivity.Standard,
-                Status = ThreadStatus.Open,
-            };
-            session.Add(thread);
-            await session.SaveAsync(cancellationToken);
-            session.Add(CommunicationParticipant.ForUser(clientId, thread.Id, context.UserId));
-            if (audience == ThreadAudience.Crew)
-            {
-                session.Add(CommunicationParticipant.ForContact(clientId, thread.Id, ExternalContactKind.CrewMember, context.Request.Crew.Id));
-            }
-
-            Journal(thread, RequestEventCodes.ThreadCreated, (EventParams.Audience, audience), (EventParams.ThreadSensitivity, thread.Sensitivity));
+            thread = await StartOutgoingThreadAsync(session, journal, clientId, requestId, audience, context.UserId, context.Request.Crew.Id, cancellationToken);
         }
 
         var now = clock.GetUtcNow();
-        var message = await AddMessageAsync(session, context, thread, body!, MessageSource.Portal, recorded: null, attachmentIds: [], key, now, cancellationToken);
+        var message = await AddMessageAsync(session, journal, context.UserId, thread, body!, MessageSource.Portal, recorded: null, attachmentIds: [], key, now, cancellationToken);
         var kind = audience == ThreadAudience.Approver ? NotificationKind.ApproverNotified : NotificationKind.Broadcast;
         foreach (var userId in audience == ThreadAudience.Crew ? [] : recipients)
         {
@@ -954,17 +944,7 @@ public sealed class CommunicationService(
             ThreadAudience.Approver => new ApproverNotifiedEvent(clientId, requestId, thread.Id, message.Id, recipients).ToOutbox(),
             _ => new TeamBroadcastEvent(clientId, requestId, thread.Id, message.Id, recipients).ToOutbox(),
         };
-        var row = new OutboxMessage
-        {
-            ClientId = clientId,
-            Type = outbox.Type,
-            PayloadVersion = outbox.PayloadVersion,
-            Payload = outbox.Payload,
-            OccurredAt = now,
-        };
-        session.Add(row);
-        await session.SaveAsync(cancellationToken);
-        message.OutboxMessageId = row.Id;
+        await QueueAsync(session, message, outbox, now, cancellationToken);
 
         var code = audience switch
         {
@@ -977,10 +957,63 @@ public sealed class CommunicationService(
         return CommunicationResult<CommunicationChange>.Ok(new CommunicationChange(thread.Id, message.Id, Version: message.Version));
     }
 
-    /// <summary>Adds a message with its mentions, notifications, attachments and journal row (saved once, for its id).</summary>
-    private async Task<CommunicationMessage> AddMessageAsync(
+    /// <summary>
+    /// Starts the Standard thread an outgoing message needs when the request has none (B6), with its writer and, for crew,
+    /// the crew member. Shared with the crew reminder (medical-request-tracking.md, decision 8).
+    /// </summary>
+    internal static async Task<CommunicationThread> StartOutgoingThreadAsync(
         ICommunicationSession session,
-        CommunicationContext context,
+        IRequestJournal journal,
+        int clientId,
+        int requestId,
+        ThreadAudience audience,
+        int userId,
+        int crewMemberId,
+        CancellationToken cancellationToken)
+    {
+        var thread = new CommunicationThread
+        {
+            ClientId = clientId,
+            MedicalRequestId = requestId,
+            Subject = audience == ThreadAudience.Crew ? CrewThreadSubject : ApproverThreadSubject,
+            Audience = audience,
+            Sensitivity = ThreadSensitivity.Standard,
+            Status = ThreadStatus.Open,
+        };
+        session.Add(thread);
+        await session.SaveAsync(cancellationToken);
+        session.Add(CommunicationParticipant.ForUser(clientId, thread.Id, userId));
+        if (audience == ThreadAudience.Crew)
+        {
+            session.Add(CommunicationParticipant.ForContact(clientId, thread.Id, ExternalContactKind.CrewMember, crewMemberId));
+        }
+
+        Journal(journal, thread, RequestEventCodes.ThreadCreated, (EventParams.Audience, audience), (EventParams.ThreadSensitivity, thread.Sensitivity));
+        return thread;
+    }
+
+    /// <summary>Queues a message's outbox row; its delivery shows "Queued" until a sender exists (B6).</summary>
+    internal static async Task QueueAsync(
+        ICommunicationSession session, CommunicationMessage message, OutboxEvent outbox, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var row = new OutboxMessage
+        {
+            ClientId = message.ClientId,
+            Type = outbox.Type,
+            PayloadVersion = outbox.PayloadVersion,
+            Payload = outbox.Payload,
+            OccurredAt = now,
+        };
+        session.Add(row);
+        await session.SaveAsync(cancellationToken);
+        message.OutboxMessageId = row.Id;
+    }
+
+    /// <summary>Adds a message with its mentions, notifications, attachments and journal row (saved once, for its id).</summary>
+    internal static async Task<CommunicationMessage> AddMessageAsync(
+        ICommunicationSession session,
+        IRequestJournal journal,
+        int userId,
         CommunicationThread thread,
         string body,
         MessageSource source,
@@ -995,7 +1028,7 @@ public sealed class CommunicationService(
             ClientId = thread.ClientId,
             ThreadId = thread.Id,
             Body = body,
-            ActorUserId = context.UserId,
+            ActorUserId = userId,
             OnBehalfOfKind = recorded?.Kind,
             OnBehalfOfId = recorded?.ContactId,
             Source = source,
@@ -1012,7 +1045,7 @@ public sealed class CommunicationService(
             session.Add(new CommunicationMessageAttachment { ClientId = thread.ClientId, MedicalRequestId = thread.MedicalRequestId, MessageId = message.Id, AttachmentId = attachmentId });
         }
 
-        var mentioned = await MentionAsync(session, context, thread, message, MessageText.MentionedUserIds(body), cancellationToken);
+        var mentioned = await MentionAsync(session, userId, thread, message, MessageText.MentionedUserIds(body), cancellationToken);
         if (recorded is not null)
         {
             journal.Append(Draft(thread.MedicalRequestId, thread.Sensitivity, RequestEventCodes.MessageRecorded,
@@ -1025,7 +1058,7 @@ public sealed class CommunicationService(
         }
         else
         {
-            Journal(thread, RequestEventCodes.MessagePosted,
+            Journal(journal, thread, RequestEventCodes.MessagePosted,
                 (EventParams.Audience, thread.Audience), (EventParams.Attachments, attachmentIds.Count), (EventParams.Mentions, mentioned));
         }
 
@@ -1034,7 +1067,7 @@ public sealed class CommunicationService(
 
     /// <summary>Mentions and notifies the eligible users among <paramref name="userIds"/> (B5), never the writer; returns how many.</summary>
     private static async Task<int> MentionAsync(
-        ICommunicationSession session, CommunicationContext context, CommunicationThread thread, CommunicationMessage message, IReadOnlyList<int> userIds, CancellationToken cancellationToken)
+        ICommunicationSession session, int writerId, CommunicationThread thread, CommunicationMessage message, IReadOnlyList<int> userIds, CancellationToken cancellationToken)
     {
         if (userIds.Count == 0)
         {
@@ -1047,7 +1080,7 @@ public sealed class CommunicationService(
         {
             session.Add(new CommunicationMention { ClientId = thread.ClientId, MessageId = message.Id, UserId = userId });
             count++;
-            if (userId != context.UserId)
+            if (userId != writerId)
             {
                 session.Add(new InAppNotification
                 {
@@ -1064,7 +1097,7 @@ public sealed class CommunicationService(
         return count;
     }
 
-    private sealed record Recorded(ExternalContactKind Kind, int ContactId, MessageSource Source, DateTimeOffset ReceivedAt);
+    internal sealed record Recorded(ExternalContactKind Kind, int ContactId, MessageSource Source, DateTimeOffset ReceivedAt);
 
     /// <summary>
     /// A recorded message's details (B1): a clinic contact in a Clinic thread or the crew member in a Crew thread, by
@@ -1204,6 +1237,9 @@ public sealed class CommunicationService(
 
     /// <summary>A thread's row carries the thread id (internal: never shown), so a store can find a user's reads of it.</summary>
     private void Journal(CommunicationThread thread, string code, params (string Name, object? Value)[] parameters) =>
+        Journal(journal, thread, code, parameters);
+
+    internal static void Journal(IRequestJournal journal, CommunicationThread thread, string code, params (string Name, object? Value)[] parameters) =>
         journal.Append(Draft(thread.MedicalRequestId, thread.Sensitivity, code, [(EventParams.ThreadId, thread.Id), .. parameters]));
 
     private void Journal(int requestId, ThreadSensitivity sensitivity, string code, params (string Name, object? Value)[] parameters) =>

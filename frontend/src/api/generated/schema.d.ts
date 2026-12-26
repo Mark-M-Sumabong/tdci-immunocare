@@ -9772,7 +9772,7 @@ export interface components {
             version: number;
         };
         /** @enum {unknown} */
-        NotificationKind: "Mention" | "ApproverNotified" | "Broadcast" | "ApprovalRequested" | "ApprovalDecided" | "EscalationRaised" | "EscalationUpdated";
+        NotificationKind: "Mention" | "ApproverNotified" | "Broadcast" | "ApprovalRequested" | "ApprovalDecided" | "EscalationRaised" | "EscalationUpdated" | "RequestAssigned" | "RequestUnassigned";
         NotificationReadChange: {
             /** Format: int32 */
             id: number;

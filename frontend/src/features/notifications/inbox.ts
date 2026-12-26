@@ -11,6 +11,8 @@ export type InboxKind =
   | 'ApprovalDecided'
   | 'EscalationRaised'
   | 'EscalationUpdated'
+  | 'RequestAssigned'
+  | 'RequestUnassigned'
 
 /** One notice in the header bell. The API sends codes, the request's number and, for a message, who wrote it. */
 export type InboxItem = {
@@ -53,10 +55,13 @@ export function inboxText(item: InboxItem): string {
 }
 
 /**
- * Where a notice leads: a message to the Notes & Communication tab, a change to its action page. An edit or a reschedule
+ * Where a notice leads: an assignment to the request, a message to the Notes & Communication tab, a change to its action page. An edit or a reschedule
  * that is applied, and any withdrawn change, has nothing left there, so it leads to the request.
  */
 export function inboxPath(item: InboxItem): string {
+  if (item.kind === 'RequestAssigned' || item.kind === 'RequestUnassigned') {
+    return appPaths.request(item.requestId)
+  }
   if (!item.changeKind) {
     return appPaths.requestTab(item.requestId, 'notes')
   }

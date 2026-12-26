@@ -46,7 +46,29 @@ public sealed record RequestViewerContext(
     bool CanRequestReschedule = false,
     bool CanEscalate = false,
     bool CanReopen = false,
-    bool CanCancel = false);
+    bool CanCancel = false)
+{
+    /// <summary>
+    /// The same viewer for a request they can only read, through their team or as view-all (medical-request-tracking.md,
+    /// decision 1): what they may see stays, everything they could do is gone, so no tab or header offers it.
+    /// </summary>
+    public RequestViewerContext AsReadOnly() => this with
+    {
+        CanCreate = false,
+        CanApprove = false,
+        CanSchedule = false,
+        CanUploadDocuments = false,
+        CanTrackExamination = false,
+        CanRecordResults = false,
+        CanFinalize = false,
+        CanVerifyDocuments = false,
+        CanEdit = false,
+        CanRequestReschedule = false,
+        CanEscalate = false,
+        CanReopen = false,
+        CanCancel = false,
+    };
+}
 
 /// <summary>What the scheduling and examination actions depend on (S12, M13).</summary>
 /// <param name="Confirmed">A Scheduled request confirmed with Confirm Schedule (S10).</param>

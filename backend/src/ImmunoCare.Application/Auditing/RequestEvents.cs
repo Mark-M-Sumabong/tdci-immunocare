@@ -70,6 +70,12 @@ public static class RequestEventCodes
     public const string EscalationWithdrawn = "escalation.withdrawn";
     public const string EscalationClosed = "escalation.closed";
     public const string RequestReopened = "request.reopened";
+
+    // Team Requests (medical-request-tracking.md): never the note, the people or the other request's number.
+    public const string AssignmentChanged = "assignment.changed";
+    public const string CrewReminderSent = "reminder.crew-sent";
+    public const string LinkCreated = "link.created";
+    public const string LinkRemoved = "link.removed";
 }
 
 /// <summary>The journal's parameter names (A2). Values are ids, codes, dates (<c>yyyy-MM-dd</c>), times (<c>HH:mm</c>) and counts only.</summary>
@@ -233,6 +239,10 @@ public static class RequestEventCatalog
         new(RequestEventCodes.EscalationWithdrawn, RequestEventCategory.Actions, EventSensitivity.Standard, "Escalation withdrawn", AccessAction.Update),
         new(RequestEventCodes.EscalationClosed, RequestEventCategory.Actions, EventSensitivity.Standard, "Escalation closed with the request", AccessAction.Update),
         new(RequestEventCodes.RequestReopened, RequestEventCategory.Actions, EventSensitivity.Standard, "Request reopened", AccessAction.Create),
+        new(RequestEventCodes.AssignmentChanged, RequestEventCategory.Request, EventSensitivity.Standard, "Responsible person changed", AccessAction.Update),
+        new(RequestEventCodes.CrewReminderSent, RequestEventCategory.Communication, EventSensitivity.Standard, "Reminder to crew queued", AccessAction.Update),
+        new(RequestEventCodes.LinkCreated, RequestEventCategory.Request, EventSensitivity.Standard, "Request linked", AccessAction.Create),
+        new(RequestEventCodes.LinkRemoved, RequestEventCategory.Request, EventSensitivity.Standard, "Request link removed", AccessAction.Update),
     ];
 
     private static readonly Dictionary<string, RequestEventDefinition> ByCode = All.ToDictionary(d => d.Code, StringComparer.Ordinal);

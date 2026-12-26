@@ -522,7 +522,8 @@ public sealed class CommunicationQueryService(
         }
 
         // Either permission that names a contact: a thread with them (PostMessage) or a message from them (Record).
-        if (!access.Has(Permissions.MedicalRequestsPostMessage) && !access.Has(Permissions.MedicalRequestsRecordExternalMessage))
+        if (context.Request.ReadOnly
+            || (!access.Has(Permissions.MedicalRequestsPostMessage) && !access.Has(Permissions.MedicalRequestsRecordExternalMessage)))
         {
             return new CommunicationRead<IReadOnlyList<PersonView>>(null, Permissions.MedicalRequestsPostMessage);
         }

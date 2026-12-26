@@ -76,6 +76,10 @@ public sealed class RequestJournalTests
         { RequestEventCodes.EscalationWithdrawn, EventSensitivity.Standard, """{"changeRequestId":9,"level":1}""" },
         { RequestEventCodes.EscalationClosed, EventSensitivity.Standard, """{"changeRequestId":9,"level":1}""" },
         { RequestEventCodes.RequestReopened, EventSensitivity.Standard, """{"changeRequestId":9,"number":"MR-2026-000300"}""" },
+        { RequestEventCodes.AssignmentChanged, EventSensitivity.Standard, """{"change":"reassigned"}""" },
+        { RequestEventCodes.CrewReminderSent, EventSensitivity.Standard, """{"kind":"contact-us"}""" },
+        { RequestEventCodes.LinkCreated, EventSensitivity.Standard, """{"kind":"follow-up-of"}""" },
+        { RequestEventCodes.LinkRemoved, EventSensitivity.Standard, """{"kind":"followed-by"}""" },
     };
 
     [Fact]

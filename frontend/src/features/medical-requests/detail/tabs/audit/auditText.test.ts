@@ -46,6 +46,17 @@ describe('eventDetail', () => {
     expect(categoryLabel('Actions')).toBe('Change Requests')
   })
 
+  it('describes assignments, crew reminders and links without naming a person or another request', () => {
+    expect(eventDetail(row('assignment.changed', { change: 'assigned' }))).toBe('Responsible person assigned')
+    expect(eventDetail(row('assignment.changed', { change: 'reassigned' }))).toBe('Assigned to another person')
+    expect(eventDetail(row('assignment.changed', { change: 'unassigned' }))).toBe('Responsible person removed')
+    expect(eventDetail(row('assignment.changed'))).toBe('Responsible person changed')
+    expect(eventDetail(row('reminder.crew-sent', { kind: 'contact-us' }))).toBe('Reminder queued: please contact us')
+    expect(eventDetail(row('link.created', { kind: 'follow-up-of' }))).toBe('Linked to another request: follow-up of')
+    expect(eventDetail(row('link.removed', { kind: 'replaced-by' }))).toBe('Link to another request removed: replaced by')
+    expect(eventLabel(row('link.created'))).toBe('Request linked')
+  })
+
   it('describes an escalation by its level only', () => {
     expect(eventLabel(row('escalation.opened'))).toBe('Request escalated')
     expect(eventDetail(row('escalation.opened', { level: '1' }))).toBe('Escalated to level 1')

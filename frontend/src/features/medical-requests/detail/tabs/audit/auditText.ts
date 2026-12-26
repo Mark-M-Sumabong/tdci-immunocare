@@ -81,6 +81,8 @@ function variant(code: string, values: Record<string, string>): string | undefin
     case 'change-request.step-rejected':
     case 'change-request.step-acknowledged':
       return missing('kind') ? 'brief' : undefined
+    case 'assignment.changed':
+      return values.change || undefined
     default:
       return undefined
   }
@@ -121,7 +123,7 @@ function formatValue(code: string, name: string, value: string): string {
     case 'clearance':
       return hasText(`medicalRequests.detail.clearance.${value}`) ? t(`medicalRequests.detail.clearance.${value}`) : value
     case 'kind':
-      return code.startsWith('change-request.') && has(`changeKinds.${value}`) ? auditText(`changeKinds.${value}`) : value
+      return kindText(code, value)
     case 'stage':
       return hasText(`medicalRequests.detail.stageDocuments.stage.${value}`) ? t(`medicalRequests.detail.stageDocuments.stage.${value}`) : value
     case 'reason':
@@ -130,6 +132,18 @@ function formatValue(code: string, name: string, value: string): string {
     default:
       return value
   }
+}
+
+/** The groups of `kind` words by the start of the code; a kind this screen doesn't know is shown as sent. */
+const KIND_GROUPS: readonly (readonly [string, string])[] = [
+  ['change-request.', 'changeKinds'],
+  ['reminder.', 'reminderKinds'],
+  ['link.', 'linkKinds'],
+]
+
+function kindText(code: string, value: string): string {
+  const group = KIND_GROUPS.find(([start]) => code.startsWith(start))?.[1]
+  return group && has(`${group}.${value}`) ? auditText(`${group}.${value}`) : value
 }
 
 /**

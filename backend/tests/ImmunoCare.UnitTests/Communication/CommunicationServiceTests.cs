@@ -41,6 +41,7 @@ public sealed class CommunicationServiceTests
         public readonly FakeSession Session = new();
         public readonly FakeJournal Journal = new();
         public string[] Granted = Everything;
+        public bool ReadOnly;
         public int UserId = Me;
         public DateTimeOffset Now = CommunicationServiceTests.Now;
 
@@ -118,6 +119,30 @@ public sealed class CommunicationServiceTests
             Assert.DoesNotContain("positive", json, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("Clinic follow-up", json);
         });
+    }
+
+    /// <summary>Someone who opens the request through their team or as view-all only (medical-request-tracking.md, T-3).</summary>
+    [Fact]
+    public async Task AReadOnlyViewer_WritesNothing_EvenWithThePermissions_ButCanStillRead()
+    {
+        var (world, threadId, _) = await WithThread();
+        world.ReadOnly = true;
+        var commands = world.Commands();
+        var events = world.Journal.Drafts.Count;
+
+        CommunicationOutcome[] refused =
+        [
+            (await commands.CreateThreadAsync(RequestId, new CreateThreadInput("Clinic", "Clinic", null, null, null, "Hello"), NewKey(), default)).Outcome,
+            (await commands.PostMessageAsync(threadId, new PostMessageInput("Hello", null, null), NewKey(), default)).Outcome,
+            (await commands.CreateNoteItemAsync(RequestId, new NoteItemInput("KeyNote", "Hello", null, null, null), NewKey(), default)).Outcome,
+            (await commands.SendUpdateToCrewAsync(RequestId, new OutgoingInput("Hello"), NewKey(), default)).Outcome,
+        ];
+
+        Assert.All(refused, o => Assert.Equal(CommunicationOutcome.Refused, o));
+        Assert.Equal(events, world.Journal.Drafts.Count);
+        var reading = (await world.Access().OpenAsync(RequestId, permission: null, default)).Context!;
+        Assert.False(reading.Viewer.CanApprove);
+        Assert.True(reading.Viewer.CanViewCommunication);
     }
 
     [Fact]
@@ -728,7 +753,7 @@ public sealed class CommunicationServiceTests
     private sealed class FakeRequests(World world) : IRequestDetailStore
     {
         public Task<RequestDetailData?> FindAsync(int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken) =>
-            Task.FromResult(requestId == RequestId ? Request(world.Stage) : null);
+            Task.FromResult(requestId == RequestId ? Request(world.Stage) with { ReadOnly = world.ReadOnly } : null);
 
         public Task<IReadOnlyList<RequestDocumentData>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken) => throw new NotSupportedException();
 

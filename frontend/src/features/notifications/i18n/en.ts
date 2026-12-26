@@ -40,6 +40,8 @@ export const notificationsEn = {
       Resolved: 'An escalation was resolved',
       other: 'An escalation has ended',
     },
+    RequestAssigned: 'You are now responsible for this request',
+    RequestUnassigned: 'You are no longer responsible for this request',
     Mention: '{{name}} mentioned you',
     ApproverNotified: '{{name}} notified the approvers',
     Broadcast: '{{name}} sent a message to the team',

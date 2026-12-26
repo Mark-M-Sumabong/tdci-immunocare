@@ -106,7 +106,15 @@ export const processTrackingEn = {
     escalation: 'Escalation',
     cancellation: 'Cancellation Request',
     reopen: 'Reopen Request',
+    assignment: 'Responsible person',
+    'crew-reminder': 'Reminder to crew',
     unknown: 'Change request',
+    /** What an assignment or a reminder did; nothing reaches crew until a sender exists (IM-233). */
+    activity: {
+      assigned: 'Assigned to {{name}}',
+      unassigned: '{{name}} is no longer responsible',
+      queued: 'Queued',
+    },
     status: {
       'in-process': 'In process',
       /** An escalation, with its level (i18next context `level`). */

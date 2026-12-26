@@ -29,7 +29,7 @@ describe('inboxText', () => {
   })
 
   it('has a text for every kind and status, without a missing key', () => {
-    for (const kind of ['Mention', 'ApproverNotified', 'Broadcast', 'ApprovalRequested', 'ApprovalDecided', 'EscalationRaised', 'EscalationUpdated'] as const) {
+    for (const kind of ['Mention', 'ApproverNotified', 'Broadcast', 'ApprovalRequested', 'ApprovalDecided', 'EscalationRaised', 'EscalationUpdated', 'RequestAssigned', 'RequestUnassigned'] as const) {
       for (const changeStatus of ['PendingApproval', 'Applied', 'Rejected', 'Withdrawn', 'Open', 'InReview', 'Resolved', 'Closed', null] as const) {
         const said = inboxText(item(1, { kind, changeStatus }))
         expect(said).not.toMatch(/notifications\.|\{\{/)
@@ -47,6 +47,7 @@ describe('inboxPath', () => {
     ['a rejected edit', item(1, { kind: 'ApprovalDecided', changeKind: 'Edit', changeStatus: 'Rejected' }), '/medical-requests/7/edit'],
     ['an applied reschedule', item(1, { kind: 'ApprovalDecided', changeKind: 'Reschedule', changeStatus: 'Applied' }), '/medical-requests/7'],
     ['a withdrawn cancellation', item(1, { changeStatus: 'Withdrawn' }), '/medical-requests/7'],
+    ['an assignment', item(1, { kind: 'RequestAssigned', changeKind: null, changeStatus: null }), '/medical-requests/7'],
     ['a mention', item(1, { kind: 'Mention', changeKind: null, changeStatus: null }), '/medical-requests/7/notes'],
   ])('%s', (_, value, path) => {
     expect(inboxPath(value)).toBe(path)

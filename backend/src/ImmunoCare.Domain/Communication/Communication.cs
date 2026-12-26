@@ -60,6 +60,12 @@ public enum NotificationKind
 
     /// <summary>An escalation this user raised, or has, changed or ended.</summary>
     EscalationUpdated,
+
+    /// <summary>This user is now the request's responsible person (medical-request-tracking.md, decision 2).</summary>
+    RequestAssigned,
+
+    /// <summary>This user no longer is.</summary>
+    RequestUnassigned,
 }
 
 /// <summary>A conversation about one request (table <c>CommunicationThreads</c>).</summary>

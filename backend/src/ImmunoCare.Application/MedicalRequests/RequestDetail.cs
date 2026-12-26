@@ -22,6 +22,7 @@ namespace ImmunoCare.Application.MedicalRequests;
 /// <param name="ReopenedFrom">The cancelled request it was copied from (decision 16).</param>
 /// <param name="ReopenedAs">The request copied from it.</param>
 /// <param name="ReopenPending">A Reopen change request waits for approval.</param>
+/// <param name="ReadOnly">The viewer opens it through their team or as view-all only (medical-request-tracking.md, T-3).</param>
 public sealed record RequestDetailData(
     int Id,
     MedicalRequestStage Stage,
@@ -59,7 +60,8 @@ public sealed record RequestDetailData(
     int? EscalationLevel = null,
     RequestLinkView? ReopenedFrom = null,
     RequestLinkView? ReopenedAs = null,
-    bool ReopenPending = false);
+    bool ReopenPending = false,
+    bool ReadOnly = false);
 
 /// <summary>The other request of a reopened pair.</summary>
 /// <param name="CanOpen">The viewer may open it; a draft is its creator's only.</param>
@@ -472,7 +474,10 @@ public sealed class RequestDetailService(
             : await processTracking.UserRoleNamesAsync(userIds, cancellationToken);
         var approverRoles = ApproverRoleNames(await store.ApproverRolesAsync(cancellationToken));
         var shared = new OverviewFacts(data, viewer, calendar, clock.GetUtcNow(), [], names, approverRoles, [], null, scheduling.MaxReschedules);
-        return ProcessTrackingBuilder.Build(new ProcessTrackingFacts(shared, tracking.DraftCreatedAt, ProcessSnapshotJson.Read(tracking.SnapshotSteps), roles, tracking.ChangeRequests));
+        return ProcessTrackingBuilder.Build(new ProcessTrackingFacts(shared, tracking.DraftCreatedAt, ProcessSnapshotJson.Read(tracking.SnapshotSteps), roles, tracking.ChangeRequests)
+        {
+            Activities = tracking.Activities,
+        });
     }
 
     public async Task<SlaTabView?> GetSlaAsync(int requestId, CancellationToken cancellationToken)
@@ -605,7 +610,7 @@ public sealed class RequestDetailService(
             CanEscalate: permissions.Has(Permissions.MedicalRequestsEscalate),
             CanReopen: permissions.Has(Permissions.MedicalRequestsReopen),
             CanCancel: permissions.Has(Permissions.MedicalRequestsCancel));
-        return viewer;
+        return data.ReadOnly ? viewer.AsReadOnly() : viewer;
     }
 
     /// <summary>The users who made a change the Overview and the timeline name.</summary>

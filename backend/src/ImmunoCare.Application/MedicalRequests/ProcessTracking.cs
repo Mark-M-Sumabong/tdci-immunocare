@@ -14,7 +14,11 @@ namespace ImmunoCare.Application.MedicalRequests;
 /// <param name="DraftCreatedAt">When the draft was created: the start of the first two targets (D2).</param>
 /// <param name="SnapshotSteps">The snapshot's steps JSON; null for a request without a snapshot.</param>
 /// <param name="ChangeRequests">Its submitted change requests, for the <c>subEvent</c> rows (actions X-8).</param>
-public sealed record ProcessTrackingData(DateTimeOffset DraftCreatedAt, string? SnapshotSteps, IReadOnlyList<Approvals.ChangeRequestFact>? ChangeRequests = null);
+public sealed record ProcessTrackingData(DateTimeOffset DraftCreatedAt, string? SnapshotSteps, IReadOnlyList<Approvals.ChangeRequestFact>? ChangeRequests = null)
+{
+    /// <summary>Assignments and crew reminders, for their <c>subEvent</c> rows (medical-request-tracking.md, decision 8).</summary>
+    public IReadOnlyList<Tracking.TrackingActivityFact> Activities { get; init; } = [];
+}
 
 /// <summary>Everything the tab is built from.</summary>
 /// <param name="Shared">The Overview's facts (request, viewer, calendar, clock, names, approver roles).</param>
@@ -26,7 +30,11 @@ public sealed record ProcessTrackingFacts(
     DateTimeOffset DraftCreatedAt,
     IReadOnlyList<ProcessStep>? Steps,
     IReadOnlyDictionary<int, IReadOnlyList<string>> UserRoles,
-    IReadOnlyList<Approvals.ChangeRequestFact>? ChangeRequests = null);
+    IReadOnlyList<Approvals.ChangeRequestFact>? ChangeRequests = null)
+{
+    /// <summary>Assignments and crew reminders, shown the same way.</summary>
+    public IReadOnlyList<Tracking.TrackingActivityFact> Activities { get; init; } = [];
+}
 
 /// <summary>The tab's reads (Infrastructure), for a request the caller has already opened (decision 8).</summary>
 public interface IProcessTrackingStore
@@ -417,7 +425,7 @@ public static class ProcessTrackingBuilder
     {
         var completed = c.Steps.Count(s => s.Status == ProcessStepStatus.Completed);
         var total = c.Steps.Count;
-        var percent = total == 0 ? 0 : (int)Math.Round(100m * completed / total, MidpointRounding.AwayFromZero);
+        var percent = Tracking.RequestStepProgress.PercentOf(completed, total);
         return new WorkflowProgressSection(
             completed, total, percent, c.Steps.Select(s => new WorkflowProgressStepView(s.Step.Key, s.Step.Name, s.Milestone.State)).ToList());
     }
@@ -431,7 +439,8 @@ public static class ProcessTrackingBuilder
             ProcessStepStatus.Cancelled => Row(s, c.EndedOwner(), c.EndedChange?.ChangedAt, ProcessEventSummaries.Ended(c.Data)),
             _ => Row(s, Responsible(s), null, new ProcessRemarkView(Text: s.Step.Description)),
         }).ToList();
-        if (c.Facts.ChangeRequests is not { Count: > 0 } changeRequests)
+        var changeRequests = c.Facts.ChangeRequests ?? [];
+        if (changeRequests.Count == 0 && c.Facts.Activities.Count == 0)
         {
             return new(steps);
         }
@@ -441,6 +450,7 @@ public static class ProcessTrackingBuilder
         var keys = steps.Select(r => r.Key).ToHashSet(StringComparer.Ordinal);
         var stoppedAt = steps.Find(r => r.Status == ProcessStepStatus.Cancelled)?.Key;
         var subEvents = Approvals.ChangeRequestSubEvents.Rows(changeRequests)
+            .Concat(Tracking.TrackingSubEvents.Rows(c.Facts.Activities, c.Data.History))
             .Select(e => e.ParentKey is { } parent && keys.Contains(parent) ? e : e with { ParentKey = stoppedAt })
             .ToList();
         var rows = new List<ProcessTrackingRowView>();

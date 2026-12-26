@@ -111,6 +111,18 @@ public sealed partial class SystemRolesTests
         AssertHolders(Permissions.MedicalRequestsWithdrawChangeRequest);
     }
 
+    [Fact]
+    public void TheTeamRequestsPermissions_AreGrantedToNobodyYet()
+    {
+        // medical-request-tracking.md, decision 10: the grants are decided at the end of Part A.
+        Assert.All(
+            [
+                Permissions.MedicalRequestsViewTeam, Permissions.MedicalRequestsViewAll, Permissions.MedicalRequestsExport,
+                Permissions.MedicalRequestsAssign, Permissions.MedicalRequestsSendCrewReminder, Permissions.MedicalRequestsLink,
+            ],
+            p => AssertHolders(p));
+    }
+
     private static void AssertHolders(string permission, params string[] besidesTheAdministrator) =>
         Assert.Equal(besidesTheAdministrator.Append(SystemRoles.Administrator).Order(), Holders(permission));
 

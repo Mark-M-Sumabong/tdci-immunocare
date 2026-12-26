@@ -133,6 +133,27 @@ public static class Permissions
     /// <summary>Withdraw someone else's change request (one's own can always be withdrawn). Administrator only, on purpose.</summary>
     public const string MedicalRequestsWithdrawChangeRequest = "medical-requests.withdraw-change-request";
 
+    // Team Requests (medical-request-tracking.md, decision 10). The first two widen which requests a user can read, never
+    // what they can do to them.
+
+    /// <summary>The Team scope: read the requests of one's own requesting units.</summary>
+    public const string MedicalRequestsViewTeam = "medical-requests.view-team";
+
+    /// <summary>The All scope: read every submitted request of the company.</summary>
+    public const string MedicalRequestsViewAll = "medical-requests.view-all";
+
+    /// <summary>Export the request list as CSV.</summary>
+    public const string MedicalRequestsExport = "medical-requests.export";
+
+    /// <summary>Assign, reassign and unassign a request's responsible person.</summary>
+    public const string MedicalRequestsAssign = "medical-requests.assign";
+
+    /// <summary>Send Reminder to Crew; also needs medical-requests.view-communication.</summary>
+    public const string MedicalRequestsSendCrewReminder = "medical-requests.send-crew-reminder";
+
+    /// <summary>Link a request to another one, and remove the link.</summary>
+    public const string MedicalRequestsLink = "medical-requests.link";
+
     public const string CrewRecordsView = "crew-records.view";
     public const string CrewRecordsEdit = "crew-records.edit";
 
@@ -187,6 +208,12 @@ public static class Permissions
         new(MedicalRequestsCancel, "Medical Requests", "Ask to cancel an approved request"),
         new(MedicalRequestsReopen, "Medical Requests", "Ask to reopen a cancelled request"),
         new(MedicalRequestsWithdrawChangeRequest, "Medical Requests", "Withdraw other people's change requests"),
+        new(MedicalRequestsViewTeam, "Medical Requests", "View the requests of your team"),
+        new(MedicalRequestsViewAll, "Medical Requests", "View all of the company's requests"),
+        new(MedicalRequestsExport, "Medical Requests", "Export the request list"),
+        new(MedicalRequestsAssign, "Medical Requests", "Assign requests to a responsible person"),
+        new(MedicalRequestsSendCrewReminder, "Medical Requests", "Send reminders to crew"),
+        new(MedicalRequestsLink, "Medical Requests", "Link requests to each other"),
         new(CrewRecordsView, "Crew Medical Records", "View crew medical records"),
         new(CrewRecordsEdit, "Crew Medical Records", "Edit crew medical records"),
         new(ClinicsView, "Clinic Management", "View clinics and contracts"),

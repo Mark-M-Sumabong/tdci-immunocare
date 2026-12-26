@@ -187,6 +187,24 @@ export const auditTabEn = {
       withdrawn: { label: 'Escalation withdrawn', detail: 'Withdrawn at level {{level}}', generic: 'Escalation withdrawn' },
       closed: { label: 'Escalation closed', detail: 'Closed with the request, at level {{level}}', generic: 'Escalation closed' },
     },
+    /** Team Requests (medical-request-tracking.md): never who was assigned, the note, or the other request's number. */
+    assignment: {
+      changed: {
+        label: 'Responsible person changed',
+        detail: 'Responsible person changed',
+        detail_assigned: 'Responsible person assigned',
+        detail_reassigned: 'Assigned to another person',
+        detail_unassigned: 'Responsible person removed',
+        generic: 'Responsible person changed',
+      },
+    },
+    reminder: {
+      'crew-sent': { label: 'Reminder to crew queued', detail: 'Reminder queued: {{kind}}', generic: 'Reminder to crew queued' },
+    },
+    link: {
+      created: { label: 'Request linked', detail: 'Linked to another request: {{kind}}', generic: 'Request linked' },
+      removed: { label: 'Request link removed', detail: 'Link to another request removed: {{kind}}', generic: 'Request link removed' },
+    },
     /** Part B. Never the message or note text: the journal keeps only ids, kinds and counts. A Clinical thread's rows are generic without clinical access. */
     communication: {
       'thread-created': {
@@ -235,6 +253,16 @@ export const auditTabEn = {
     Escalation: 'Escalation',
     Cancellation: 'Cancellation request',
     Reopen: 'Reopen request',
+  },
+  reminderKinds: { appointment: 'the appointment', documents: 'missing documents', 'contact-us': 'please contact us' },
+  linkKinds: {
+    related: 'related',
+    'follow-up-of': 'follow-up of',
+    'followed-by': 'followed by',
+    'duplicate-of': 'duplicate of',
+    'duplicated-by': 'duplicated by',
+    replaces: 'replaces',
+    'replaced-by': 'replaced by',
   },
   /** Words for the communication rows' values. */
   communication: {
