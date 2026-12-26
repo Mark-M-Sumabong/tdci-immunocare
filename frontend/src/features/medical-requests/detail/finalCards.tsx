@@ -23,6 +23,8 @@ type FinalDetailsCardProps = {
   /** The readable documents, to find the clearance certificate for View Certificate and Download Clearance. */
   documents: ReadableStageDocument[]
   service: RequestDetailService
+  /** Leaves out the certificate, where the documents aren't loaded (the Team Requests preview). */
+  compact?: boolean
 }
 
 /**
@@ -31,7 +33,7 @@ type FinalDetailsCardProps = {
  * only when the server sent them (view-clearance or clinical access); otherwise "shown to authorized users only".
  * Never the restriction summary (F8).
  */
-export function FinalDetailsCard({ requestId, details, documents, service }: FinalDetailsCardProps) {
+export function FinalDetailsCard({ requestId, details, documents, service, compact = false }: FinalDetailsCardProps) {
   const text = (key: string, options?: Record<string, unknown>) => dt(`overview.finalDetails.${key}`, options)
   const fileText = (key: string, options?: Record<string, unknown>) => dt(`overview.documents.${key}`, options)
   const viewer = useDocumentViewer(requestId, service)
@@ -94,7 +96,7 @@ export function FinalDetailsCard({ requestId, details, documents, service }: Fin
           <InfoCallout tone="info">
             <p>{text('outcomeRestricted')}</p>
           </InfoCallout>
-        ) : certificate ? (
+        ) : compact ? undefined : certificate ? (
           <div className="results-card__footer print-hidden">
             <button
               type="button"

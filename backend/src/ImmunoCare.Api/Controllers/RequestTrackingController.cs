@@ -7,6 +7,7 @@ using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Application.Tracking;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.Net.Http.Headers;
 
 namespace ImmunoCare.Api.Controllers;
 
@@ -23,6 +24,8 @@ public sealed record TrackingChange(int? Id, DateTimeOffset? NextReminderAt, boo
 /// <list type="bullet">
 /// <item>A page of the list or the search is written to the access log before it is sent, with the crew members on it and
 /// never the text searched for. Counts name nobody and aren't logged.</item>
+/// <item>An export is written to the access log before the file is sent, with its filters, its number of rows and the crew
+/// members in it (decision 9). A preview counts as a view.</item>
 /// <item>A missing permission answers 403 and is logged with the route and the permission, never the request.</item>
 /// <item>A request outside the user's scope answers 404, like one that doesn't exist.</item>
 /// <item>The commands write their own journal rows (codes only).</item>
@@ -35,6 +38,8 @@ public sealed class RequestTrackingController(
     IRequestTracking tracking,
     ITrackingCommands commands,
     IAssignableUsers assignable,
+    IRequestPreviews previews,
+    IRequestAuditTrail auditTrail,
     IRequestViewHistory viewHistory,
     IAccessLog accessLog,
     ICurrentUser currentUser,
@@ -106,6 +111,12 @@ public sealed class RequestTrackingController(
             shown, cancellationToken);
         return Ok(view);
     }
+
+    /// <summary>The Service Type and Clinic filters' choices: those of the requests the user can open. It names no crew member, so it isn't logged.</summary>
+    [HttpGet("tracking/filters")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<ActionResult<TrackingFilterOptionsView>> Filters(CancellationToken cancellationToken) =>
+        await tracking.FilterOptionsAsync(cancellationToken) is { } view ? Ok(view) : Unauthorized();
 
     /// <summary>The tiles, counting the scope's requests submitted between <c>from</c> and <c>to</c> (the last 30 days when left out). Kept for a minute.</summary>
     [HttpGet("dashboard")]
@@ -183,6 +194,131 @@ public sealed class RequestTrackingController(
         }
 
         return Ok(view);
+    }
+
+    /// <summary>
+    /// The list as a CSV file: the list's filters, or <c>ids=1,2,3</c> for up to 200 selected rows (with <c>scope</c> and
+    /// <c>sort</c>). Needs <c>medical-requests.export</c>. 400 <c>export-too-large</c> with the <c>count</c> above 5,000 rows.
+    /// </summary>
+    [HttpGet("export.csv")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> Export(
+        [FromQuery] string? scope,
+        [FromQuery] string? q,
+        [FromQuery] int? serviceType,
+        [FromQuery] int? clinicId,
+        [FromQuery] int? crewId,
+        [FromQuery] string? status,
+        [FromQuery] string? preset,
+        [FromQuery] DateOnly? from,
+        [FromQuery] DateOnly? to,
+        [FromQuery] string? sort,
+        [FromQuery] string? ids,
+        CancellationToken cancellationToken)
+    {
+        var answer = await tracking.ExportAsync(
+            new TrackingListInput
+            {
+                Scope = scope,
+                Q = q,
+                ServiceType = serviceType,
+                ClinicId = clinicId,
+                CrewId = crewId,
+                Status = status,
+                Preset = preset,
+                From = from,
+                To = to,
+                Sort = sort,
+            },
+            // An empty "ids=" arrives as null: a selection of nothing must not export the whole list.
+            ids ?? (Request.Query.ContainsKey("ids") ? "" : null),
+            cancellationToken);
+        if (answer.TooLarge is { } count)
+        {
+            var problem = ProblemDetailsFactory.CreateProblemDetails(
+                HttpContext, StatusCodes.Status400BadRequest, "Too many requests to export",
+                detail: string.Create(CultureInfo.InvariantCulture, $"This list has {count} requests. An export can hold {TrackingExport.MaxRows}. Narrow the filters and try again."));
+            problem.Extensions["code"] = TrackingExport.TooLargeCode;
+            problem.Extensions["count"] = count;
+            return new ObjectResult(problem) { StatusCode = StatusCodes.Status400BadRequest, ContentTypes = { "application/problem+json" } };
+        }
+
+        if (answer.File is not { } file)
+        {
+            return await NoViewAsync(answer.Errors, answer.MissingPermission, cancellationToken);
+        }
+
+        // Fail closed: no file leaves without a record of whose rows are in it.
+        await accessLog.RecordAsync(
+            new AccessEntry(
+                AccessEvents.RequestsExported,
+                SubjectType: file.CrewIds.Count > 0 ? SubjectTypes.CrewMember : null,
+                SubjectIds: file.CrewIds.Count > 0 ? file.CrewIds : null,
+                Detail: file.Detail),
+            cancellationToken);
+        Response.Headers[HeaderNames.CacheControl] = "no-store";
+        return File(file.Content, "text/csv; charset=utf-8", file.FileName);
+    }
+
+    // ---- One request ----
+
+    /// <summary>
+    /// The hub's side preview: <c>tab=tracking|details|documents|results|history</c>, each a shorter version of the full
+    /// page's. <c>restricted</c> is <c>outcome</c> or <c>audit-trail</c> when the viewer's permissions leave something out.
+    /// Logged as a view unless the user viewed the request in the last 30 minutes; clinical results, clinical documents
+    /// and audit rows are logged every time.
+    /// </summary>
+    [HttpGet("{id:int}/preview")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<RequestPreviewView>> Preview(int id, [FromQuery] string? tab, CancellationToken cancellationToken)
+    {
+        if (RequestPreviewTabs.Parse(tab) is not { } wanted)
+        {
+            return Validation(new Dictionary<string, string[]> { ["tab"] = [RequestPreviewTabs.Message] });
+        }
+
+        if (await previews.GetAsync(id, wanted, cancellationToken) is not { } preview)
+        {
+            return RequestNotFound();
+        }
+
+        // Fail closed, as the full page's tabs: ids only, never a value, a type or a file name.
+        if (!await viewHistory.ViewedRecentlyAsync(id, RequestDetailController.ViewAuditWindow, cancellationToken))
+        {
+            await RecordPreviewAsync(AccessEvents.MedicalRequestViewed, "preview");
+        }
+
+        if (preview.ClinicalResultsRead)
+        {
+            await RecordPreviewAsync(AccessEvents.ClinicalResultsRead, "results");
+        }
+
+        if (preview.ClinicalAttachmentIds.Count > 0)
+        {
+            await RecordPreviewAsync(AccessEvents.ClinicalDocumentsListed, $"attachments {string.Join(", ", preview.ClinicalAttachmentIds)}");
+        }
+
+        if (preview.AuditTrailRead)
+        {
+            var journal = await auditTrail.ViewEventAsync(id, RequestEventCodes.AccessAuditViewed, cancellationToken);
+            await accessLog.RecordAsync(
+                new AccessEntry(AccessEvents.AuditViewed, Detail: string.Create(CultureInfo.InvariantCulture, $"request {id}: audit trail"), Journal: journal),
+                cancellationToken);
+        }
+
+        return Ok(preview);
+
+        Task RecordPreviewAsync(string accessEvent, string what) => accessLog.RecordAsync(
+            new AccessEntry(
+                accessEvent,
+                SubjectType: SubjectTypes.CrewMember,
+                SubjectIds: [preview.Header.Crew.Id],
+                Detail: string.Create(CultureInfo.InvariantCulture, $"request {id}: {what}")),
+            cancellationToken);
     }
 
     // ---- Commands ----

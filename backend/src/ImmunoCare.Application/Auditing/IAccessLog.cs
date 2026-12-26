@@ -107,6 +107,13 @@ public static class AccessEvents
     public const string RequestsListed = "medical-requests.listed";
 
     /// <summary>
+    /// The Team Requests list was exported as a file (medical-request-tracking.md, decision 9); written before the file is
+    /// sent. SubjectIds are the crew members in it; Detail names the scope, the filters and the number of rows, e.g.
+    /// "export, scope team, status in-progress, search: yes: 12 requests". The search text is never logged.
+    /// </summary>
+    public const string RequestsExported = "medical-requests.exported";
+
+    /// <summary>
     /// A Documents tab answer listed clinical or clearance documents the viewer may read (D7); SubjectIds is the crew
     /// member. Logged on every such answer, whatever the view window. Detail names the request and the attachment ids,
     /// e.g. "request 1949: attachments 33, 34"; never a file name.

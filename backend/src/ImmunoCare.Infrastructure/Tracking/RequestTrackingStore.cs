@@ -124,6 +124,24 @@ internal sealed partial class RequestTrackingStore(ImmunoCareDbContext db, IWork
     public async Task<IReadOnlyList<int>> IdsAsync(TrackingFilter filter, RequestScopeViewer viewer, CancellationToken cancellationToken) =>
         await (await MatchesAsync(filter, viewer, cancellationToken)).Select(r => r.Id).ToListAsync(cancellationToken);
 
+    public async Task<TrackingFilterOptionsView> FilterOptionsAsync(TrackingFilter filter, RequestScopeViewer viewer, CancellationToken cancellationToken)
+    {
+        // As in GroupsAsync: the scope is read once, then the names of what it found.
+        var used = await (await MatchesAsync(filter, viewer, cancellationToken))
+            .Select(r => new { r.PurposeId, r.ClinicId })
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        var purposes = used.Select(u => u.PurposeId).Distinct().ToList();
+        var clinics = used.Where(u => u.ClinicId is not null).Select(u => u.ClinicId!.Value).Distinct().ToList();
+        return new TrackingFilterOptionsView(
+            await db.MedicalRequestPurposes.AsNoTracking()
+                .Where(p => purposes.Contains(p.Id)).OrderBy(p => p.Name).ThenBy(p => p.Id)
+                .Select(p => new NamedReference(p.Id, p.Name)).ToListAsync(cancellationToken),
+            await db.Clinics.AsNoTracking()
+                .Where(c => clinics.Contains(c.Id)).OrderBy(c => c.Name).ThenBy(c => c.Id)
+                .Select(c => new NamedReference(c.Id, c.Name)).ToListAsync(cancellationToken));
+    }
+
     public async Task<IReadOnlyDictionary<MedicalRequestStage, int>> StageCountsAsync(
         TrackingFilter filter, RequestScopeViewer viewer, CancellationToken cancellationToken) =>
         await (await MatchesAsync(filter, viewer, cancellationToken))
@@ -217,6 +235,24 @@ internal sealed partial class RequestTrackingStore(ImmunoCareDbContext db, IWork
                 ProcessSnapshotJson.Read(r.Steps),
                 [.. requirements[r.Id]],
                 [.. documents[r.Id]])));
+    }
+
+    public async Task<IReadOnlyList<TrackingExportFacts>> ExportFactsAsync(IReadOnlyCollection<int> requestIds, CancellationToken cancellationToken)
+    {
+        var ids = requestIds.ToList();
+        return await (
+                from r in db.MedicalRequests.AsNoTracking()
+                where ids.Contains(r.Id)
+                join u in db.RequestingUnits on r.RequestingUnitId equals u.Id
+                select new TrackingExportFacts(
+                    r.Id,
+                    u.Name,
+                    r.TargetCompletionDate,
+                    r.CompletedAt,
+                    r.Stage == MedicalRequestStage.Completed
+                        ? db.MedicalRequestSlaOutcomes.Where(o => o.MedicalRequestId == r.Id).Select(o => o.OverallDays).FirstOrDefault()
+                        : null))
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<TrackingMatchData> MatchAsync(int requestId, CancellationToken cancellationToken) =>

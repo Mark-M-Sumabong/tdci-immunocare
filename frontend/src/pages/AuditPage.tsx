@@ -44,6 +44,7 @@ const EVENT_LABELS: Record<string, string> = {
   'medical-request.attachment-viewed': 'Viewed a request attachment',
   'medical-request.attachment-downloaded': 'Downloaded a request attachment',
   'medical-requests.listed': 'Viewed a request list',
+  'medical-requests.exported': 'Exported a request list',
   'medical-request.submit-refused': 'Was refused a request submission',
   'medical-request.schedule-refused': 'Was refused a schedule change',
   'medical-request.document-uploaded': 'Uploaded a request document',

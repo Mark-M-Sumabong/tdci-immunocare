@@ -338,7 +338,7 @@ With `groupBy`, `items` is empty and `groups` holds the groups by name: `{ "key"
 
 **`GET /medical-requests/search?by=requestId|crewId|crewName|clinicRef&value=&…`**: with the list's filters, and `mine=true` for "Include My Requests Only". `by` and `value` go together; without them, at least one filter is needed. The scope is `accessible`. It answers the list's shape, 10 at a time. With exactly one match, `match` also holds the crew's position and vessel, the requesting unit, and the steps with their dates. That is shown like a preview, so it counts as a view.
 
-**`GET /medical-requests/export.csv?…`**: the list's filters, or `ids=1,2,3`. Needs `export`. 400 `export-too-large`.
+**`GET /medical-requests/export.csv?…`**: the list's filters, or `ids=1,2,3` with `scope` and `sort` only. Needs `export`. 400 `export-too-large`, with the `count`.
 
 ### 4.2 One request
 
@@ -381,6 +381,8 @@ All take an `Idempotency-Key`. Common answers: 400 with field errors, 403 for th
 | `GET /medical-requests/{id}/assignable-users?q=` | The Assign form | `assign` |
 | `GET /requesting-units` | The Teams field | `users.manage` |
 | `GET` and `PUT /users/{userId}/requesting-units` | The Teams field | `users.manage` |
+
+**`GET /medical-requests/tracking/filters`** (added in B2): the service types and clinics of the requests the user can open, by name, for the hub's filters. It names no crew member and isn't logged.
 
 ### 4.5 Addresses in the browser
 
@@ -462,3 +464,58 @@ Details settled while building:
 - **An inactive requesting unit** keeps its team, because its earlier requests remain.
 - **Speed:** with 30,000 more requests than the test data, most reads took under 0.35 seconds. The slowest were in the All scope: grouping by clinic (2 seconds) and With Issues (1 second). A group reads the scope once and then the names. The first version checked the scope for each crew member and could run past the database's 30-second limit.
 - **Mentions follow what a user can open.** HR Managers and Operations Heads can open every submitted request, so they can be mentioned on any of them. When they only read the request, they can't reply there.
+
+### Module B1: preview and export
+
+| Part | Where |
+|---|---|
+| Preview | `RequestPreview.cs` (`RequestPreviewService`), `GET {id}/preview` in `RequestTrackingController.cs` |
+| Export | `TrackingExport.cs` (columns, texts, `CsvWriter`), `RequestTrackingService.ExportAsync`, `GET export.csv` |
+| Grouped results | Built in A2 (`groupBy`); a test now checks that each group opens as many rows as it counted |
+
+**The preview has no rules of its own.** Each tab takes what the full page's service answers this viewer, and shortens it:
+
+| Tab | Sections | Shortened how |
+|---|---|---|
+| `tracking` | `processTrackingDetails` | Only the rows that have a time |
+| `details` | `requestInformation`, `schedulingPreference` | The profile and scheduling panels, without the remarks |
+| `documents` | `documentStatusList`, `missingPendingDocuments` | Type, stage and status; no file names, review texts or actions |
+| `results` | The Overview's outcome and results cards | Without the closing note; empty until results are recorded |
+| `history` | `activityLog`, or `requestTimeline` without `view-audit-trail` | The last 10 rows |
+
+Details settled while building:
+
+- **A clinical document without access** shows its stage and status only. The Documents tab leaves it out, and Request Details names its type.
+- **History** is logged like the Audit Trail tab: every time in the access log, and once per visit in the request's journal.
+- **Completed** is called "Completed" in the file, not "Fit-to-Work / Final" as in the app. Beside the name of someone who wasn't cleared, the app's label could be misread.
+- **Turnaround** is the stored figure behind the Average Turnaround tile: submission to completion.
+- **Selected rows** can't be combined with filters (400), and an empty selection is a 400, not the whole list.
+- **Speed:** 5,000 rows take about half a second.
+
+### Module B2: the hub
+
+`/medical-requests/team`, opened by the sidebar's Team Requests. All under `frontend/src`.
+
+| Part | Where |
+|---|---|
+| Page: tiles, tabs, filters, table, groups, preview, export, print | `features/medical-requests/tracking/hub/` |
+| The address: tab, filters, dates, sort and page | `hub/hubQuery.ts` |
+| API calls, and mocks that keep the same rules | `tracking/services/` |
+| Texts | `i18n/tracking.en.ts` (`medicalRequests.tracking.*`) |
+| Shared components | `components/data/KpiTile`, `ProgressBarCell`, `SelectableTable`; `components/navigation/NumberedPager`. The side panel is the existing `DetailPanel`. |
+| Teams on the Users page (T-4) | `pages/UsersPage.tsx` |
+| Back to the hub (T-8) | `?from=team` in `routes/appRoute.ts` |
+| Service types and clinics of the filters | `GET /medical-requests/tracking/filters` |
+
+Details settled while building:
+
+- **The filters' choices** have their own endpoint. Create Request's lookups need `medical-requests.create`, which approvers and medical officers don't have.
+- **First tab:** Team Requests with `view-team`, otherwise My Requests. Tabs the user has no permission for aren't shown.
+- **A tile** applies its status and drops the search, service type, clinic and crew member, because its number counts without them. The table's total is then the tile's number. The counts can be a minute old.
+- **Avg. Turnaround** opens the completed requests. Closed is a line under Total.
+- **Completed** is called "Completed" here, as on its tile and in the export.
+- **Dates** are the browser's days; both are always sent.
+- **The selection** is kept across pages (200 at most) and emptied by another tab or filter. It is only for export and print.
+- **Print** takes the selected rows, or the first 200 of the filtered list with a note when there are more. On By Crew and By Clinic, export and print also give the requests, not the groups.
+- **The preview** doesn't link to change requests, so nobody is sent to a page that answers "not found".
+- **Track Request** and Track Another Request lead to `/medical-requests/track`, which says it isn't built until Module C2.

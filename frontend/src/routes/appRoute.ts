@@ -2,12 +2,17 @@ import { useEffect, useState } from 'react'
 import type { RequestTabId } from '../features/medical-requests/types/requestDetail.ts'
 import { hasLeaveGuard, requestLeave } from './leaveGuard.ts'
 
+/** Approvals' two views; `changes` holds the changes waiting for the user (medical-request-actions.md, section 16). */
+export const APPROVAL_VIEWS = ['approvals', 'changes'] as const
+
+export type ApprovalView = (typeof APPROVAL_VIEWS)[number]
+
 /**
  * The list a request was opened from, when it isn't My Requests (medical-request-approvals.md, A6). Carried on the
- * detail address as `?from=`, so the breadcrumb and Back to List lead back to it, also after a reload. `changes` is
- * Approvals' second view, the changes waiting for the user (medical-request-actions.md, section 16).
+ * detail address as `?from=`, so the breadcrumb and Back to List lead back to it, also after a reload. `team` is the
+ * Team Requests hub (medical-request-tracking.md, T-8).
  */
-export const REQUEST_ORIGINS = ['approvals', 'changes'] as const
+export const REQUEST_ORIGINS = [...APPROVAL_VIEWS, 'team'] as const
 
 export type RequestOrigin = (typeof REQUEST_ORIGINS)[number]
 
@@ -36,6 +41,10 @@ export type AppRoute =
   | { kind: 'approvals' }
   /** `/medical-requests/approvals/changes`: the changes and escalations waiting for the user. */
   | { kind: 'approval-changes' }
+  /** `/medical-requests/team`: the Team Requests hub (medical-request-tracking.md). */
+  | { kind: 'team-requests' }
+  /** `/medical-requests/track`: Track Another Request, step 1. */
+  | { kind: 'track' }
   /** Any other address: the menu decides the page. */
   | { kind: 'menu' }
 
@@ -53,6 +62,8 @@ export const appPaths = {
   myRequests: '/medical-requests/mine',
   approvals: '/medical-requests/approvals',
   approvalChanges: '/medical-requests/approvals/changes',
+  teamRequests: '/medical-requests/team',
+  track: '/medical-requests/track',
   home: '/',
 } as const
 
@@ -62,6 +73,8 @@ const REQUEST = new RegExp(`^/medical-requests/${ID}(?:/([a-z][a-z-]{0,39}))?/?$
 const MY_REQUESTS = /^\/medical-requests\/mine\/?$/
 const APPROVALS = /^\/medical-requests\/approvals\/?$/
 const APPROVAL_CHANGES = /^\/medical-requests\/approvals\/changes\/?$/
+const TEAM_REQUESTS = /^\/medical-requests\/team\/?$/
+const TRACK = /^\/medical-requests\/track\/?$/
 
 /** The route of an address (its path, and `?from=` on a request's). */
 export function readRoute(pathname: string = window.location.pathname, search: string = window.location.search): AppRoute {
@@ -86,6 +99,12 @@ export function readRoute(pathname: string = window.location.pathname, search: s
   }
   if (APPROVAL_CHANGES.test(pathname)) {
     return { kind: 'approval-changes' }
+  }
+  if (TEAM_REQUESTS.test(pathname)) {
+    return { kind: 'team-requests' }
+  }
+  if (TRACK.test(pathname)) {
+    return { kind: 'track' }
   }
   return { kind: 'menu' }
 }

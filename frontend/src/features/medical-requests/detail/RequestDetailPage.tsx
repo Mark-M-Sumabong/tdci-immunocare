@@ -36,7 +36,7 @@ import { PendingChangeCallout } from './actions/PendingChangeCallout.tsx'
 import { ReopenDialog } from './actions/cancel/ReopenDialog.tsx'
 import { ReopenLinks } from './actions/cancel/ReopenLinks.tsx'
 import { at } from './actions/actionText.ts'
-import { dt } from './detailText.ts'
+import { dt, listLabel } from './detailText.ts'
 import { FOOTER_PDF_BUTTONS } from './footerPdf.ts'
 import { OverviewTab } from './OverviewTab.tsx'
 import { RequestDetailsTab } from './RequestDetailsTab.tsx'
@@ -264,12 +264,10 @@ export function RequestDetailPage({
   const printedAt = usePrintTime()
   const pdfButton = FOOTER_PDF_BUTTONS[activeTab]
 
-  // A finalized request: "My Requests / Fit-to-Work / Final" (F10). Opened from the queue: "Approvals / …" (A6).
+  // A finalized request: "My Requests / Fit-to-Work / Final" (F10). Opened from another list: "Approvals / …" (A6).
   const backTo = listAddress(from ?? 'my-requests')
   const breadcrumbs = [
-    from
-      ? { id: 'approvals', label: dt('breadcrumbs.approvals'), href: backTo }
-      : { id: 'my-requests', label: dt('breadcrumbs.myRequests'), href: backTo },
+    { id: 'list', label: listLabel(from), href: backTo },
     { id: 'current', label: detail && isFinalized(detail) ? dt('breadcrumbs.final') : dt('breadcrumbs.current') },
   ]
 

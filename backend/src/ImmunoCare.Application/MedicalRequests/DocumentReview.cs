@@ -454,7 +454,7 @@ public static class DocumentsTabBuilder
         return new MissingPendingDocumentsSection(rows);
     }
 
-    private static string Badge(ReviewDocumentData d, bool superseded) => superseded
+    internal static string Badge(ReviewDocumentData d, bool superseded) => superseded
         ? DocumentBadges.Superseded
         : d.Verification switch
         {
@@ -474,7 +474,7 @@ public static class DocumentsTabBuilder
     private static IReadOnlyDictionary<string, object> Params(params (string Key, object Value)[] values) =>
         values.ToDictionary(v => v.Key, v => v.Value);
 
-    private static int StageOrder(string stage)
+    internal static int StageOrder(string stage)
     {
         for (var i = 0; i < DocumentStage.All.Count; i++)
         {

@@ -12,7 +12,7 @@ import { communicationTabEn } from './communication.en.ts'
 export const requestDetailEn = {
   title: 'Request Full Details',
   breadcrumbLabel: 'Breadcrumb',
-  breadcrumbs: { myRequests: 'My Requests', approvals: 'Approvals', current: 'Request Details', final: 'Fit-to-Work / Final' },
+  breadcrumbs: { myRequests: 'My Requests', approvals: 'Approvals', team: 'Team Requests', current: 'Request Details', final: 'Fit-to-Work / Final' },
   copy: 'Copy request ID {{number}}',
   copied: 'Copied',
   copyFailed: 'Couldn’t copy. Select the ID and copy it.',

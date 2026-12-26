@@ -78,7 +78,8 @@ export function RequestDetailsTab({ requestId, state, onRetry, service, actions,
   )
 }
 
-function ProfileCard({ profile }: { profile: RequestDetailsData['profile'] }) {
+/** Also in the Team Requests preview (medical-request-tracking.md, section 4.2). */
+export function ProfileCard({ profile }: { profile: RequestDetailsData['profile'] }) {
   const label = (key: string) => text(`profile.${key}`)
   return (
     <KeyValueCard
@@ -177,7 +178,8 @@ function RequirementCard({ requirement }: { requirement: RequestDetailsData['req
   )
 }
 
-function SchedulingCard({ scheduling }: { scheduling: RequestDetailsData['scheduling'] }) {
+/** Also in the Team Requests preview, whose server leaves the remarks out: `showRemarks` then leaves out their row. */
+export function SchedulingCard({ scheduling, showRemarks = true }: { scheduling: RequestDetailsData['scheduling']; showRemarks?: boolean }) {
   const label = (key: string, options?: Record<string, unknown>) => text(`scheduling.${key}`, options)
   const { callout } = scheduling
   const calloutText =
@@ -199,11 +201,15 @@ function SchedulingCard({ scheduling }: { scheduling: RequestDetailsData['schedu
             },
             { id: 'date', label: label('date'), value: scheduling.date ? formatDate(scheduling.date) : null },
             { id: 'time', label: label('time'), value: scheduling.startTime ? formatTime(scheduling.startTime) : null },
-            {
-              id: 'remarks',
-              label: label('remarks'),
-              value: scheduling.remarks ? <span className="request-details__remarks">{scheduling.remarks}</span> : null,
-            },
+            ...(showRemarks
+              ? [
+                  {
+                    id: 'remarks',
+                    label: label('remarks'),
+                    value: scheduling.remarks ? <span className="request-details__remarks">{scheduling.remarks}</span> : null,
+                  },
+                ]
+              : []),
           ]}
         />
         <InfoCallout tone={callout.key === 'confirmed' ? 'success' : 'info'}>

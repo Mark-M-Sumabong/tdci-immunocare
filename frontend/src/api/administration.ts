@@ -29,6 +29,14 @@ export type PermissionInfo = {
   description: string
 }
 
+/** Backend: RequestingUnitView (GET /api/requesting-units), inactive units included. */
+export type RequestingUnit = {
+  id: number
+  code: string
+  name: string
+  isActive: boolean
+}
+
 export const ADMINISTRATION_TIMEOUT_MS = 15_000
 
 function request(path: string, init: RequestInit = {}, signal?: AbortSignal): Promise<Response> {
@@ -93,3 +101,20 @@ export const setUserRoles = (userId: number, roleIds: number[]) => send(`/api/us
 export const setUserActive = (userId: number, isActive: boolean) => send(`/api/users/${userId}/active`, 'PUT', { isActive })
 
 export const unlockUser = (userId: number) => send(`/api/users/${userId}/unlock`, 'POST')
+
+/** The client's requesting units, which are also the teams of Team Requests (medical-request-tracking.md, T-4). */
+export const listRequestingUnits = (signal: AbortSignal) => getList<RequestingUnit>('/api/requesting-units', signal)
+
+/** The units whose requests the user sees under Team Requests. */
+export async function getUserRequestingUnits(userId: number, signal: AbortSignal): Promise<number[]> {
+  const response = await request(`/api/users/${userId}/requesting-units`, {}, signal)
+  if (!response.ok) {
+    throw await failure(response)
+  }
+  const body = (await response.json()) as { requestingUnitIds: number[] }
+  return body.requestingUnitIds
+}
+
+/** Replaces the user's teams; takes effect at once. */
+export const setUserRequestingUnits = (userId: number, requestingUnitIds: number[]) =>
+  send(`/api/users/${userId}/requesting-units`, 'PUT', { requestingUnitIds })

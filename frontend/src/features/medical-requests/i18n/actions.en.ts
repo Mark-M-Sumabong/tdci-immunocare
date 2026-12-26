@@ -7,6 +7,7 @@ export const actionsEn = {
   back: 'Back to Request',
   backToMyRequests: 'Back to My Requests',
   backToApprovals: 'Back to Approvals',
+  backToTeam: 'Back to Team Requests',
   loading: 'Loading…',
   loadFailed: 'This couldn’t be loaded: {{message}}',
   retry: 'Try again',

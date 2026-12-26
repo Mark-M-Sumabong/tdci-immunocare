@@ -378,6 +378,9 @@ public sealed record TrackingGroupView(int Key, string Name, string? Code, int T
 /// <param name="Total">Every match, not only this page's.</param>
 public sealed record TrackingListView(IReadOnlyList<TrackingItemView> Items, IReadOnlyList<TrackingGroupView>? Groups, int Total, int Page, int PageSize);
 
+/// <summary>What the hub's Service Type and Clinic filters offer: those of the requests the viewer can open, by name.</summary>
+public sealed record TrackingFilterOptionsView(IReadOnlyList<NamedReference> ServiceTypes, IReadOnlyList<NamedReference> Clinics);
+
 /// <param name="Name">The step's name in the request's own process.</param>
 /// <param name="At">When it was reached; null until then.</param>
 /// <param name="ExpectedOn">The appointment, for an examination that hasn't started.</param>
@@ -460,6 +463,9 @@ public interface IRequestTrackingStore
 
     Task<IReadOnlyList<int>> IdsAsync(TrackingFilter filter, RequestScopeViewer viewer, CancellationToken cancellationToken);
 
+    /// <summary>The service types and clinics of the matches, by name.</summary>
+    Task<TrackingFilterOptionsView> FilterOptionsAsync(TrackingFilter filter, RequestScopeViewer viewer, CancellationToken cancellationToken);
+
     Task<IReadOnlyDictionary<MedicalRequestStage, int>> StageCountsAsync(TrackingFilter filter, RequestScopeViewer viewer, CancellationToken cancellationToken);
 
     /// <summary>The completed matches' stored <c>OverallDays</c>, where known.</summary>
@@ -470,6 +476,9 @@ public interface IRequestTrackingStore
 
     /// <summary>For requests already read through a scope.</summary>
     Task<IReadOnlyList<TrackingFacts>> FactsAsync(IReadOnlyCollection<int> requestIds, CancellationToken cancellationToken);
+
+    /// <summary>What an export adds, for requests already read through a scope.</summary>
+    Task<IReadOnlyList<TrackingExportFacts>> ExportFactsAsync(IReadOnlyCollection<int> requestIds, CancellationToken cancellationToken);
 
     /// <summary>For a request already read through a scope.</summary>
     Task<TrackingMatchData> MatchAsync(int requestId, CancellationToken cancellationToken);
@@ -488,11 +497,18 @@ public interface IRequestTracking
 {
     Task<TrackingAnswer<TrackingListView>> ListAsync(TrackingListInput input, CancellationToken cancellationToken);
 
+    /// <summary>The filters' choices, from everything the viewer can open, so they serve every tab. Null when signed out.</summary>
+    Task<TrackingFilterOptionsView?> FilterOptionsAsync(CancellationToken cancellationToken);
+
     Task<TrackingAnswer<RequestDashboardView>> DashboardAsync(string? scope, DateOnly? from, DateOnly? to, CancellationToken cancellationToken);
 
     Task<TrackingAnswer<QuickTrackView>> QuickTrackAsync(string? scope, CancellationToken cancellationToken);
 
     Task<TrackingAnswer<TrackingSearchView>> SearchAsync(TrackingSearchInput input, CancellationToken cancellationToken);
+
+    /// <summary>The list as a CSV file (decision 9): every row of the filters, or the selected ones that are in the scope.</summary>
+    /// <param name="ids"><c>1,2,3</c>, instead of the filters.</param>
+    Task<TrackingExportAnswer> ExportAsync(TrackingListInput input, string? ids, CancellationToken cancellationToken);
 }
 
 public sealed class RequestTrackingService(
@@ -586,6 +602,60 @@ public sealed class RequestTrackingService(
 
         return new TrackingAnswer<TrackingSearchView>(new TrackingSearchView(items, total, query.Page, query.PageSize, match));
     }
+
+    public async Task<TrackingExportAnswer> ExportAsync(TrackingListInput input, string? ids, CancellationToken cancellationToken)
+    {
+        if (Viewer() is not { } viewer)
+        {
+            return TrackingExportAnswer.SignedOut;
+        }
+
+        if (!permissions.Has(Authorization.Permissions.MedicalRequestsExport))
+        {
+            return new TrackingExportAnswer(null, MissingPermission: Authorization.Permissions.MedicalRequestsExport);
+        }
+
+        var calendar = await calendars.GetAsync(cancellationToken);
+        var now = clock.GetUtcNow();
+        var errors = new FieldErrors();
+        var selected = TrackingExport.ParseIds(ids, input, errors);
+        var query = TrackingListQuery.Create(input with { GroupBy = null, Page = null, PageSize = null }, CanSeeOutcome, calendar.DateOf(now), errors);
+        if (query?.ReadyForDeployment == true)
+        {
+            // The list itself would say who was cleared, in a file that leaves the app's control.
+            errors.Add("preset", "This list can't be exported.");
+        }
+
+        if (query is null || !errors.IsEmpty)
+        {
+            return new TrackingExportAnswer(null, errors.ToDictionary());
+        }
+
+        if (RequestScopeFilter.MissingPermission(query.Filter.Scope, viewer) is { } missing)
+        {
+            return new TrackingExportAnswer(null, MissingPermission: missing);
+        }
+
+        var filter = selected is null ? await NarrowAsync(query, viewer, calendar, cancellationToken) : query.Filter with { Ids = selected };
+        var page = await store.ListAsync(filter, viewer, query.Sort, query.Descending, 1, TrackingExport.MaxRows, cancellationToken);
+        if (page.Total > TrackingExport.MaxRows)
+        {
+            return new TrackingExportAnswer(null, TooLarge: page.Total);
+        }
+
+        int[] found = [.. page.Rows.Select(r => r.Id)];
+        var facts = found.Length == 0 ? [] : (await store.FactsAsync(found, cancellationToken)).ToDictionary(f => f.RequestId);
+        var extras = found.Length == 0 ? [] : (await store.ExportFactsAsync(found, cancellationToken)).ToDictionary(e => e.RequestId);
+        var content = CsvWriter.Write(TrackingExport.Columns, page.Rows.Select(r => TrackingExport.Row(r, facts[r.Id], extras[r.Id], calendar, now)));
+        return new TrackingExportAnswer(new TrackingExportFile(
+            string.Create(CultureInfo.InvariantCulture, $"medical-requests-{calendar.DateOf(now):yyyy-MM-dd}.csv"),
+            content,
+            [.. page.Rows.Select(r => r.CrewMemberId).Distinct().Order()],
+            TrackingExport.Detail(query, input, selected?.Count, page.Rows.Count)));
+    }
+
+    public async Task<TrackingFilterOptionsView?> FilterOptionsAsync(CancellationToken cancellationToken) =>
+        Viewer() is { } viewer ? await store.FilterOptionsAsync(new TrackingFilter(RequestScope.Accessible), viewer, cancellationToken) : null;
 
     public async Task<TrackingAnswer<RequestDashboardView>> DashboardAsync(string? scope, DateOnly? from, DateOnly? to, CancellationToken cancellationToken)
     {

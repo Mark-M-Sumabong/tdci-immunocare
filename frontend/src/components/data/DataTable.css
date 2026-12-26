@@ -81,6 +81,35 @@
   outline-offset: -3px;
 }
 
+/* The same with a button, when a row opens something on the page instead of another address. */
+.data-table__cell--primary .data-table__open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--blue-600);
+  font-weight: 700;
+  text-align: start;
+}
+
+.data-table__cell--primary .data-table__open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.data-table__cell--primary .data-table__open:hover {
+  text-decoration: underline;
+}
+
+.data-table__cell--primary .data-table__open:focus-visible {
+  outline: none;
+}
+
+.data-table__row:has(.data-table__open:focus-visible) {
+  outline: 3px solid var(--blue-500);
+  outline-offset: -3px;
+}
+
 .data-table__table .data-table__cell--end {
   text-align: end;
 }

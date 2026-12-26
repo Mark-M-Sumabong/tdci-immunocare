@@ -1,11 +1,17 @@
 import type { StatusTone } from '../../../components/feedback/StatusBadge.tsx'
 import { t } from '../../../i18n/i18n.ts'
+import type { RequestOrigin } from '../../../routes/appRoute.ts'
 import type { CoverageType, MedicalRequestKind, MedicalRequestPriority, MilestoneKey } from '../types/medicalRequest.ts'
 import type { SlaStatus, SlaSummary } from '../types/requestDetail.ts'
 
 /** A text under `medicalRequests.detail.*`. */
 export function dt(key: string, options?: Record<string, unknown>): string {
   return t(`medicalRequests.detail.${key}`, options)
+}
+
+/** The breadcrumb's name of the list the request was opened from. */
+export function listLabel(from: RequestOrigin | null | undefined): string {
+  return dt(`breadcrumbs.${from === 'team' ? 'team' : from ? 'approvals' : 'myRequests'}`)
 }
 
 const SLA_TONES: Record<SlaStatus, StatusTone> = {

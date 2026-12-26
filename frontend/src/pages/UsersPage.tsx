@@ -1,12 +1,16 @@
 import { Check, CircleAlert, KeyRound, LoaderCircle, RefreshCw, ShieldCheck, UsersRound } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { describeApiError } from '../api/apiError.ts'
 import {
   ADMINISTRATION_TIMEOUT_MS,
+  getUserRequestingUnits,
+  listRequestingUnits,
   setUserActive,
+  setUserRequestingUnits,
   setUserRoles,
   unlockUser,
   type PermissionInfo,
+  type RequestingUnit,
   type RoleSummary,
   type UserSummary,
 } from '../api/administration.ts'
@@ -26,6 +30,7 @@ const signInFormat = new Intl.DateTimeFormat('en-US', {
 
 type Pending =
   | { kind: 'roles'; user: UserSummary }
+  | { kind: 'teams'; user: UserSummary }
   | { kind: 'deactivate'; user: UserSummary }
 
 type Message = { kind: 'success' | 'error'; text: string }
@@ -188,6 +193,14 @@ export function UsersPage() {
                             >
                               Change roles
                             </button>
+                            <button
+                              type="button"
+                              className="button button--small"
+                              onClick={() => setPending({ kind: 'teams', user })}
+                              aria-label={`Change teams of ${user.displayName}`}
+                            >
+                              Teams
+                            </button>
                             {user.isActive && user.isLockedOut && (
                               <button
                                 type="button"
@@ -249,6 +262,17 @@ export function UsersPage() {
           onCancel={() => setPending(null)}
           onSave={(roleIds) =>
             void change(() => setUserRoles(pending.user.id, roleIds), `Roles of ${pending.user.displayName} saved.`)
+          }
+        />
+      )}
+
+      {pending?.kind === 'teams' && (
+        <TeamsDialog
+          user={pending.user}
+          saving={saving}
+          onCancel={() => setPending(null)}
+          onSave={(unitIds) =>
+            void change(() => setUserRequestingUnits(pending.user.id, unitIds), `Teams of ${pending.user.displayName} saved.`)
           }
         />
       )}
@@ -340,6 +364,96 @@ function RolesDialog({ user, roles, saving, onCancel, onSave }: RolesDialogProps
           </label>
         ))}
       </fieldset>
+    </Dialog>
+  )
+}
+
+type TeamsDialogProps = {
+  user: UserSummary
+  saving: boolean
+  onCancel: () => void
+  onSave: (unitIds: number[]) => void
+}
+
+type TeamsLoad =
+  | { kind: 'loading' }
+  | { kind: 'error'; message: string }
+  | { kind: 'ready'; units: RequestingUnit[] }
+
+/** The requesting units whose requests the user sees under Team Requests (medical-request-tracking.md, T-4). */
+function TeamsDialog({ user, saving, onCancel, onSave }: TeamsDialogProps) {
+  const [load, setLoad] = useState<TeamsLoad>({ kind: 'loading' })
+  const [selected, setSelected] = useState<ReadonlySet<number>>(new Set())
+
+  useEffect(() => {
+    const controller = new AbortController()
+    Promise.all([listRequestingUnits(controller.signal), getUserRequestingUnits(user.id, controller.signal)]).then(
+      ([units, mine]) => {
+        if (!controller.signal.aborted) {
+          setSelected(new Set(mine))
+          // An inactive unit is only offered to a user already in it, so it can be taken away.
+          setLoad({ kind: 'ready', units: units.filter((unit) => unit.isActive || mine.includes(unit.id)) })
+        }
+      },
+      (error: unknown) => {
+        if (!controller.signal.aborted) {
+          setLoad({ kind: 'error', message: describeApiError(error, ADMINISTRATION_TIMEOUT_MS) })
+        }
+      },
+    )
+    return () => controller.abort()
+  }, [user.id])
+
+  const toggle = (id: number, checked: boolean) =>
+    setSelected((previous) => (checked ? new Set([...previous, id]) : new Set([...previous].filter((other) => other !== id))))
+
+  return (
+    <Dialog
+      title={`Teams of ${user.displayName}`}
+      onClose={onCancel}
+      actions={
+        <>
+          <button type="button" className="button" onClick={onCancel}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="button button--primary"
+            disabled={saving || load.kind !== 'ready'}
+            onClick={() => onSave([...selected])}
+          >
+            Save teams
+          </button>
+        </>
+      }
+    >
+      {load.kind === 'loading' && (
+        <p className="dialog-text" role="status">
+          Loading teams…
+        </p>
+      )}
+      {load.kind === 'error' && (
+        <p className="dialog-text" role="alert">
+          The teams could not be loaded. {load.message}
+        </p>
+      )}
+      {load.kind === 'ready' && (
+        <fieldset className="role-options">
+          <legend className="dialog-text">
+            Under Team Requests, a user whose role allows it sees the requests raised for these units.
+            {selected.size === 0 && <strong> Without a unit, that list is empty.</strong>}
+          </legend>
+          {load.units.map((unit) => (
+            <label key={unit.id} className="role-option">
+              <input type="checkbox" checked={selected.has(unit.id)} onChange={(event) => toggle(unit.id, event.target.checked)} />
+              <span>
+                <span className="role-option__name">{unit.name}</span>
+                <span className="role-option__description">{unit.isActive ? unit.code : `${unit.code} · Inactive`}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
     </Dialog>
   )
 }

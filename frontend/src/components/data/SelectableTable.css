@@ -1,0 +1,61 @@
+.selectable-table__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+
+.selectable-table__sort:hover {
+  color: var(--blue-600);
+}
+
+.selectable-table__sort:focus-visible {
+  outline: 3px solid var(--blue-500);
+  outline-offset: 2px;
+}
+
+.selectable-table__sort-idle {
+  opacity: 0.45;
+}
+
+.selectable-table .selectable-table__row--active {
+  background: var(--blue-100);
+}
+
+/* Above the primary cell's button, which covers the row. */
+.selectable-table .selectable-table__select {
+  width: 1%;
+}
+
+.selectable-table .selectable-table__select input {
+  position: relative;
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0;
+}
+
+.selectable-table__sort-by {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  .selectable-table__sort-by {
+    display: flex;
+  }
+
+  .selectable-table__sort-by select {
+    flex: 1;
+  }
+}

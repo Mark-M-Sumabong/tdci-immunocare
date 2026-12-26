@@ -405,6 +405,33 @@ public sealed class ProcessTrackingEndpointTests(ApiFactory factory) : IClassFix
     }
 
     /// <summary>Every request's snapshot is the standard definition; the officer holds Medical Officer, the requester no role.</summary>
+    /// <summary>The hub's preview (medical-request-tracking.md, section 4.2) shows this tab's rows that have a time, and nothing more.</summary>
+    [Theory]
+    [InlineData(PendingId)]
+    [InlineData(ForReviewId)]
+    [InlineData(CompletedId)]
+    [InlineData(NotClearedId)]
+    [InlineData(CancelledId)]
+    public async Task ThePreview_IsTheTabsRowsWithATime(int id)
+    {
+        await using var host = Host();
+        foreach (var client in new[] { AsRequester(host), AsClearanceViewer(host) })
+        {
+            static JsonElement Rows(JsonElement body) => body.GetProperty("sections").EnumerateArray()
+                .Single(s => s.GetProperty("type").GetString() == ProcessTrackingSectionTypes.ProcessTrackingDetails).GetProperty("data").GetProperty("rows");
+            var full = Rows(await client.GetFromJsonAsync<JsonElement>($"{Base}/{id}/process-tracking"));
+            var body = await client.GetFromJsonAsync<JsonElement>($"{Base}/{id}/preview");
+
+            Assert.Equal("tracking", body.GetProperty("tab").GetString());
+            Assert.Equal(1, body.GetProperty("sections").GetArrayLength());
+            Assert.Equal(
+                full.EnumerateArray().Where(r => r.GetProperty("at").ValueKind != JsonValueKind.Null).Select(r => r.GetRawText()),
+                Rows(body).EnumerateArray().Select(r => r.GetRawText()));
+            Assert.NotEmpty(Rows(body).EnumerateArray());
+            Assert.DoesNotContain(Secret, body.GetRawText());
+        }
+    }
+
     private sealed class WorldTracking : IProcessTrackingStore
     {
         public Task<ProcessTrackingData?> ReadAsync(int requestId, CancellationToken cancellationToken) =>

@@ -201,3 +201,10 @@ export async function requestBlob(path: string, options: RequestOptions = {}): P
   const response = await send(path, '*/*', options)
   return response.blob()
 }
+
+/** A file the API names itself, e.g. an export; `fileName` is null when the answer has none. */
+export async function requestFile(path: string, options: RequestOptions = {}): Promise<{ blob: Blob; fileName: string | null }> {
+  const response = await send(path, '*/*', options)
+  const name = /filename="?([^";]+)"?/i.exec(response.headers.get('Content-Disposition') ?? '')
+  return { blob: await response.blob(), fileName: name ? name[1] : null }
+}

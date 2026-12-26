@@ -246,6 +246,7 @@ public static class DependencyInjection
         services.AddSingleton<ITrackingCountCache, TrackingCountCache>();
         services.AddScoped<IRequestTrackingStore, RequestTrackingStore>();
         services.AddScoped<IRequestTracking, RequestTrackingService>();
+        services.AddScoped<IRequestPreviews, RequestPreviewService>();
         services.AddScoped<ITrackingStore, TrackingStore>();
         services.AddScoped<ITrackingCommands, TrackingCommandService>();
         services.AddScoped<IAssignableUsers, AssignableUsers>();

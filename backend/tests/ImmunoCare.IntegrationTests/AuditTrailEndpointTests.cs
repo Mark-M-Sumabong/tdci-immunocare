@@ -380,6 +380,39 @@ public sealed class AuditTrailEndpointTests(ApiFactory factory) : IClassFixture<
             "{}", "request viewed"),
     ];
 
+    /// <summary>The hub's preview (medical-request-tracking.md, section 4.2): the same rows as this viewer's tab, and logged as it is.</summary>
+    [Fact]
+    public async Task ThePreviewsHistory_HasTheTabsRowsForThisViewer_AndIsLoggedAsTheTab()
+    {
+        await using var host = Host();
+        var full = await Json(Auditor(host), $"{Base}/{RequestId}/audit?pageSize=10");
+        var already = Log(host).Entries.Count;
+
+        var preview = await Json(Auditor(host), $"{Base}/{RequestId}/preview?tab=history");
+
+        var section = Assert.Single(preview.GetProperty("sections").EnumerateArray());
+        Assert.Equal("activityLog", section.GetProperty("type").GetString());
+        Assert.Equal(full.GetProperty("items").GetRawText(), section.GetProperty("data").GetProperty("items").GetRawText());
+        Assert.False(section.GetProperty("data").GetProperty("hasMore").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, preview.GetProperty("restricted").ValueKind);
+        var entries = Log(host).Entries.Skip(already).ToList();
+        Assert.Equal([$"request {RequestId}: preview", $"request {RequestId}: audit trail"], entries.Select(e => e.Detail));
+        Assert.Equal(AccessEvents.AuditViewed, entries[1].Event);
+        // The tab already wrote this visit's journal row.
+        Assert.Null(entries[1].Journal);
+    }
+
+    [Fact]
+    public async Task ThePreviewsHistory_JournalsTheVisit_AndIsNotFoundForAnotherClient()
+    {
+        await using var host = Host();
+        await Json(Auditor(host), $"{Base}/{RequestId}/preview?tab=history");
+        Assert.Equal(RequestEventCodes.AccessAuditViewed, Log(host).Entries[^1].Journal?.ActionCode);
+
+        var other = host.CreateClient().SignedInAs(Requester, OtherClient, Permissions.MedicalRequestsView, Permissions.MedicalRequestsViewAuditTrail);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"{Base}/{RequestId}/preview?tab=history")).StatusCode);
+    }
+
     /// <summary>Client 1's request, opened by its creator (decision 8); another client sees none.</summary>
     private sealed class WorldStore(ICurrentClient currentClient) : IRequestDetailStore
     {

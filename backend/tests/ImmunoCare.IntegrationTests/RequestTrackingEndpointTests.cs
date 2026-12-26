@@ -54,7 +54,8 @@ public sealed class RequestTrackingEndpointTests(ApiFactory factory) : IClassFix
 
     public static TheoryData<string, string> Endpoints => new()
     {
-        { "GET", $"{Base}/tracking" }, { "GET", $"{Base}/dashboard" }, { "GET", $"{Base}/quick-track" }, { "GET", $"{Base}/search?mine=true" },
+        { "GET", $"{Base}/tracking" }, { "GET", $"{Base}/tracking/filters" }, { "GET", $"{Base}/dashboard" }, { "GET", $"{Base}/quick-track" }, { "GET", $"{Base}/search?mine=true" },
+        { "GET", $"{Base}/export.csv" },
         { "GET", $"{Base}/5/assignable-users" }, { "PUT", $"{Base}/5/assignee" }, { "POST", $"{Base}/5/reminders/crew" },
         { "POST", $"{Base}/5/links" }, { "DELETE", $"{Base}/5/links/3" },
         { "GET", "/api/requesting-units" }, { "GET", "/api/users/9/requesting-units" }, { "PUT", "/api/users/9/requesting-units" },
@@ -127,6 +128,18 @@ public sealed class RequestTrackingEndpointTests(ApiFactory factory) : IClassFix
     }
 
     [Fact]
+    public async Task TheFiltersChoices_ComeFromEverythingTheViewerCanOpen_AndNameNobody()
+    {
+        await using var host = Host();
+        var body = await Body(await Client(host).GetAsync($"{Base}/tracking/filters"), HttpStatusCode.OK);
+
+        Assert.Equal(RequestScope.Accessible, world.Filter!.Scope);
+        Assert.Equal((1, "PEME"), (body.GetProperty("serviceTypes")[0].GetProperty("id").GetInt32(), body.GetProperty("serviceTypes")[0].GetProperty("name").GetString()));
+        Assert.Equal((4, "WellCare"), (body.GetProperty("clinics")[0].GetProperty("id").GetInt32(), body.GetProperty("clinics")[0].GetProperty("name").GetString()));
+        Assert.Empty(Log(host).Entries);
+    }
+
+    [Fact]
     public async Task WrongParameters_Answer400_WithTheirFields()
     {
         await using var host = Host();
@@ -141,11 +154,12 @@ public sealed class RequestTrackingEndpointTests(ApiFactory factory) : IClassFix
     [Theory]
     [InlineData("tracking")]
     [InlineData("search?by=crewId&value=CR-1")]
+    [InlineData("export.csv")]
     public async Task WithoutTheAccessLog_NoNamesAreSent(string path)
     {
         await using var host = Host();
         Log(host).FailWith = new InvalidOperationException("down");
-        var response = await Client(host).GetAsync($"{Base}/{path}");
+        var response = await Client(host, Permissions.MedicalRequestsExport).GetAsync($"{Base}/{path}");
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         Assert.DoesNotContain("Santos", await response.Content.ReadAsStringAsync());
     }
@@ -176,6 +190,95 @@ public sealed class RequestTrackingEndpointTests(ApiFactory factory) : IClassFix
         world.Viewed = true;
         await Client(host).GetAsync($"{Base}/search?by=requestId&value=000005");
         Assert.Equal(3, Log(host).Entries.Count);
+    }
+
+    // ---- The export (decision 9) ----
+
+    private static HttpClient Exporter(WebApplicationFactory<Program> host, params string[] extra) => Client(host, [Permissions.MedicalRequestsExport, .. extra]);
+
+    [Fact]
+    public async Task TheExport_IsAFile_LoggedBeforeWithItsFiltersAndRows_NeverTheSearch()
+    {
+        await using var host = Host();
+        world.Rows[1] = world.Rows[1] with { CrewFamilyName = "=HYPERLINK(\"http://x\")" };
+
+        var response = await Exporter(host, Permissions.MedicalRequestsViewTeam)
+            .GetAsync($"{Base}/export.csv?scope=team&status=in-progress&serviceType=1&clinicId=4&from=2026-12-01&to=2026-12-31&q=Santos&sort=crew");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/csv", response.Content.Headers.ContentType!.MediaType);
+        Assert.Equal("attachment", response.Content.Headers.ContentDisposition!.DispositionType);
+        Assert.Matches(@"^medical-requests-\d{4}-\d{2}-\d{2}\.csv$", response.Content.Headers.ContentDisposition.FileName);
+        Assert.True(response.Headers.CacheControl!.NoStore);
+        var bytes = await response.Content.ReadAsByteArrayAsync();
+        Assert.Equal([0xEF, 0xBB, 0xBF], bytes[..3]);
+        var lines = System.Text.Encoding.UTF8.GetString(bytes[3..]).Split("\r\n");
+        Assert.Equal(4, lines.Length);
+        Assert.Equal(string.Join(',', TrackingExport.Columns.Select(c => $"\"{c}\"")), lines[0]);
+        Assert.StartsWith("\"IMC-REQ-2026-000005\",\"CR-458\",\"Santos, Ana\",\"PEME\",\"HR\",\"WellCare\",\"2027-01-05\",\"09:30\",\"Pending Approval\",", lines[1]);
+        Assert.Contains("\"'=HYPERLINK(\"\"http://x\"\"), Ana\"", lines[2]);
+
+        Assert.Equal((RequestScope.Team, "Santos"), (world.Filter!.Scope, world.Filter.Text));
+        var entry = Assert.Single(Log(host).Entries);
+        Assert.Equal(AccessEvents.RequestsExported, entry.Event);
+        Assert.Equal("export, scope team, status in-progress, service type 1, clinic 4, from 2026-12-01, to 2026-12-31, search: yes: 2 requests", entry.Detail);
+        Assert.Equal([458, 459], entry.SubjectIds!);
+    }
+
+    [Fact]
+    public async Task SelectedRows_ReplaceTheFilters_AndStayInTheScope()
+    {
+        await using var host = Host();
+        world.Rows = world.Rows[..1];
+
+        await (await Exporter(host).GetAsync($"{Base}/export.csv?ids=5,6,5&scope=accessible")).Content.ReadAsStringAsync();
+
+        Assert.Equal(RequestScope.Accessible, world.Filter!.Scope);
+        Assert.Equal([5, 6], world.Filter.Ids!.Order());
+        Assert.Equal("export, scope accessible, 2 selected: 1 request", Assert.Single(Log(host).Entries).Detail);
+
+        foreach (var wrong in new[] { "ids=", "ids=5,x", "ids=0", "ids=-1", $"ids={string.Join(',', Enumerable.Range(1, 201))}", "ids=5&status=closed", "ids=5&q=santos", "scope=x" })
+        {
+            await Body(await Exporter(host).GetAsync($"{Base}/export.csv?{wrong}"), HttpStatusCode.BadRequest);
+        }
+
+        Assert.Single(Log(host).Entries);
+    }
+
+    [Fact]
+    public async Task ATooLargeExport_Answers400_WithTheCount_AndSendsNothing()
+    {
+        await using var host = Host();
+        world.Total = TrackingExport.MaxRows + 1;
+        var body = await Body(await Exporter(host).GetAsync($"{Base}/export.csv"), HttpStatusCode.BadRequest);
+        Assert.Equal((TrackingExport.TooLargeCode, 5001), (body.GetProperty("code").GetString(), body.GetProperty("count").GetInt32()));
+        Assert.DoesNotContain("Santos", body.GetRawText());
+        Assert.Empty(Log(host).Entries);
+
+        world.Total = TrackingExport.MaxRows;
+        Assert.Equal(HttpStatusCode.OK, (await Exporter(host).GetAsync($"{Base}/export.csv")).StatusCode);
+    }
+
+    [Fact]
+    public async Task ReadyForDeployment_CantBeExported_EvenWithTheOutcome()
+    {
+        await using var host = Host();
+        var body = await Body(await Exporter(host, Permissions.MedicalRequestsViewClearance).GetAsync($"{Base}/export.csv?preset=ready-for-deployment"), HttpStatusCode.BadRequest);
+        Assert.True(body.GetProperty("errors").TryGetProperty("preset", out _));
+        Assert.Empty(world.Calls);
+        Assert.Equal(HttpStatusCode.OK, (await Exporter(host).GetAsync($"{Base}/export.csv?preset=my-recent")).StatusCode);
+    }
+
+    [Fact]
+    public async Task TheExport_NeedsItsPermission_AndItsScopes_AndTheRefusalIsLogged()
+    {
+        await using var host = Host();
+        await Body(await Client(host, Permissions.MedicalRequestsViewAll).GetAsync($"{Base}/export.csv?scope=all"), HttpStatusCode.Forbidden);
+        await Body(await Exporter(host).GetAsync($"{Base}/export.csv?scope=all"), HttpStatusCode.Forbidden);
+        Assert.Empty(world.Calls);
+        Assert.Equal(
+            [$"GET api/medical-requests/export.csv: needs {Permissions.MedicalRequestsExport}", $"GET api/medical-requests/export.csv: needs {Permissions.MedicalRequestsViewAll}"],
+            Log(host).Entries.Select(e => e.Detail));
     }
 
     // ---- The commands ----
@@ -276,6 +379,7 @@ public sealed class RequestTrackingEndpointTests(ApiFactory factory) : IClassFix
         public List<string> Calls { get; } = [];
         public TrackingFilter? Filter { get; private set; }
         public bool Viewed { get; set; }
+        public int? Total { get; set; }
         public TrackingResult Result { get; set; } = TrackingResult.NotFound;
         public List<TrackingRow> Rows { get; set; } = [Row(5, 458), Row(6, 459)];
 
@@ -291,7 +395,7 @@ public sealed class RequestTrackingEndpointTests(ApiFactory factory) : IClassFix
         }
 
         public Task<TrackingPage> ListAsync(TrackingFilter filter, RequestScopeViewer viewer, TrackingSort sort, bool descending, int page, int pageSize, CancellationToken cancellationToken) =>
-            Task.FromResult(Read(filter, new TrackingPage(Rows, Rows.Count)));
+            Task.FromResult(Read(filter, new TrackingPage(Rows, Total ?? Rows.Count)));
 
         public Task<TrackingGroupPage> GroupsAsync(TrackingFilter filter, RequestScopeViewer viewer, TrackingGroup group, int page, int pageSize, CancellationToken cancellationToken) =>
             Task.FromResult(Read(filter, new TrackingGroupPage(
@@ -302,6 +406,9 @@ public sealed class RequestTrackingEndpointTests(ApiFactory factory) : IClassFix
 
         public Task<IReadOnlyList<int>> IdsAsync(TrackingFilter filter, RequestScopeViewer viewer, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<int>>(Read(filter, Array.Empty<int>()));
+
+        public Task<TrackingFilterOptionsView> FilterOptionsAsync(TrackingFilter filter, RequestScopeViewer viewer, CancellationToken cancellationToken) =>
+            Task.FromResult(Read(filter, new TrackingFilterOptionsView([new NamedReference(1, "PEME")], [new NamedReference(4, "WellCare")])));
 
         public Task<IReadOnlyDictionary<MedicalRequestStage, int>> StageCountsAsync(TrackingFilter filter, RequestScopeViewer viewer, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyDictionary<MedicalRequestStage, int>>(Read(filter, new Dictionary<MedicalRequestStage, int> { [MedicalRequestStage.Completed] = 2 }));
@@ -315,6 +422,9 @@ public sealed class RequestTrackingEndpointTests(ApiFactory factory) : IClassFix
         public Task<IReadOnlyList<TrackingFacts>> FactsAsync(IReadOnlyCollection<int> requestIds, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<TrackingFacts>>([.. Rows.Where(r => requestIds.Contains(r.Id)).Select(r => new TrackingFacts(r.Id, r.RequestedAt, [], new RequestIssueFacts(
                 new SlaFacts(r.Stage, null, r.RequestedAt, null, 5), r.AppointmentDate, "Asia/Manila", EscalationOpen: false, Steps: null, [], [])))]);
+
+        public Task<IReadOnlyList<TrackingExportFacts>> ExportFactsAsync(IReadOnlyCollection<int> requestIds, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<TrackingExportFacts>>([.. requestIds.Select(id => new TrackingExportFacts(id, "HR", new DateOnly(2027, 1, 15), null, null))]);
 
         public Task<TrackingMatchData> MatchAsync(int requestId, CancellationToken cancellationToken) =>
             Task.FromResult(new TrackingMatchData("Able Seaman", null, "HR"));

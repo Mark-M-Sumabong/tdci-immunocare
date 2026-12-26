@@ -268,6 +268,12 @@ public sealed class RequestTrackingTests(TestDatabase database) : IAsyncLifetime
             // The search, for each of this test's requests in each way: found exactly when it may be opened.
             if (scopeName == "accessible")
             {
+                // The filters offer the service types and clinics of exactly those requests.
+                var options = (await tracking.FilterOptionsAsync(CancellationToken.None))!;
+                Assert.True(await CountAsync(scopeName, userId, permissions, "TRUE", "DISTINCT r.\"PurposeId\"") == options.ServiceTypes.Count, $"{label}: service types");
+                Assert.True(await CountAsync(scopeName, userId, permissions, "TRUE", "DISTINCT r.\"ClinicId\"") == options.Clinics.Count, $"{label}: clinics");
+                Assert.True(sees.Length == 0 || options.ServiceTypes.Any(s => s.Id == purposeId), $"{label}: PEME");
+
                 foreach (var id in new[] { ofUnit, assigned, elsewhere })
                 {
                     var number = await NumberAsync(id);
@@ -285,7 +291,7 @@ public sealed class RequestTrackingTests(TestDatabase database) : IAsyncLifetime
     }
 
     /// <summary>The scope counted in plain SQL, written apart from the code it checks.</summary>
-    private Task<long> CountAsync(string scope, int userId, string[] permissions, string where)
+    private Task<long> CountAsync(string scope, int userId, string[] permissions, string where, string what = "*")
     {
         var mine = $"""(r."CreatedBy" = {userId} OR r."SubmittedBy" = {userId} OR EXISTS (SELECT 1 FROM "MedicalRequestAssignments" a WHERE a."MedicalRequestId" = r."Id" AND a."AssigneeUserId" = {userId} AND a."EndedAt" IS NULL))""";
         var team = $"""EXISTS (SELECT 1 FROM "RequestingUnitMembers" m WHERE m."RequestingUnitId" = r."RequestingUnitId" AND m."UserId" = {userId})""";
@@ -303,7 +309,7 @@ public sealed class RequestTrackingTests(TestDatabase database) : IAsyncLifetime
             _ => $"({mine} OR {named} OR ({(permissions.Contains(Permissions.MedicalRequestsViewTeam) ? "TRUE" : "FALSE")} AND {team}))",
         };
         return database.ScalarAsync<long>($"""
-            SELECT count(*) FROM "MedicalRequests" r WHERE r."ClientId" = {database.DemoClientId} AND r."Stage" <> 'Draft' AND {condition} AND {where}
+            SELECT count({what}) FROM "MedicalRequests" r WHERE r."ClientId" = {database.DemoClientId} AND r."Stage" <> 'Draft' AND {condition} AND {where}
             """);
     }
 
@@ -485,6 +491,94 @@ public sealed class RequestTrackingTests(TestDatabase database) : IAsyncLifetime
         {
             var view = (await tracking.ListAsync(new TrackingListInput { Scope = "all", Status = status, From = from, To = to }, CancellationToken.None)).View!;
             Assert.True(tile == view.Total, $"{status}: tile {tile}, list {view.Total}");
+        }
+    }
+
+    [DatabaseFact]
+    public async Task OpeningAGroup_ListsAsManyAsItCounted()
+    {
+        await RequestAsync(unitId, crewId, "Completed", clearance: "Cleared", validUntil: new DateOnly(2032, 1, 1));
+        await RequestAsync(unitId, crewId, "PendingApproval", daysAgo: 30);
+        await using var scope = As(member, Permissions.MedicalRequestsViewTeam);
+        var tracking = scope.ServiceProvider.GetRequiredService<IRequestTracking>();
+        foreach (var by in new[] { "crew", "clinic" })
+        {
+            var groups = (await tracking.ListAsync(new TrackingListInput { Scope = "accessible", GroupBy = by, PageSize = 50 }, CancellationToken.None)).View!.Groups!;
+            Assert.NotEmpty(groups);
+            foreach (var group in groups)
+            {
+                var opened = new TrackingListInput { Scope = "accessible", CrewId = by == "crew" ? group.Key : null, ClinicId = by == "clinic" ? group.Key : null };
+                async Task<int> Count(string? status) => (await ListedAsync(scope, opened with { Status = status })).Count;
+                Assert.Equal((group.Total, group.InProgress, group.Completed, group.WithIssues), (await Count(null), await Count("in-progress"), await Count("completed"), await Count("with-issues")));
+            }
+        }
+    }
+
+    // ---- The export and the preview (Module B1) ----
+
+    private static async Task<List<string>> ExportedAsync(AsyncServiceScope scope, TrackingListInput input, string? ids = null)
+    {
+        var file = (await scope.ServiceProvider.GetRequiredService<IRequestTracking>().ExportAsync(input, ids, CancellationToken.None)).File!;
+        return [.. System.Text.Encoding.UTF8.GetString(file.Content).Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Skip(1)];
+    }
+
+    [DatabaseFact]
+    public async Task AnExport_HoldsTheListsRows_AndNoSelectedRowOutsideTheScope()
+    {
+        await using var scope = As(member, Permissions.MedicalRequestsViewTeam, Permissions.MedicalRequestsExport);
+        var team = new TrackingListInput { Scope = "team", Sort = "requested" };
+
+        var listed = await ListedAsync(scope, team);
+        var rows = await ExportedAsync(scope, team);
+        Assert.Equal(listed.Count, rows.Count);
+        foreach (var (id, row) in listed.Zip(rows))
+        {
+            Assert.StartsWith($"\"{await NumberAsync(id)}\"", row);
+        }
+
+        var scheduled = rows.Single(r => r.Contains("Clinic Scheduled"));
+        Assert.Contains($"\"Tracking {marker} A\",\"HealthFirst Medical Center\",\"2031-12-01\",\"09:00\"", scheduled);
+        Assert.Contains("\"2031-12-31\"", scheduled);
+        Assert.Contains($"\"Track Assignee {marker}\"", scheduled);
+
+        // Another unit's request and a draft are left out without a word.
+        Assert.StartsWith($"\"{await NumberAsync(ofUnit)}\"", Assert.Single(await ExportedAsync(scope, new TrackingListInput { Scope = "team" }, $"{ofUnit},{elsewhere},{draft}")));
+        Assert.Empty(await ExportedAsync(scope, new TrackingListInput { Scope = "my" }, $"{ofUnit},{elsewhere}"));
+        Assert.Equal(1, (await ExportedAsync(scope, new TrackingListInput { Scope = "team", CrewId = otherCrewId })).Count);
+
+        await using var other = For(await database.ScalarAsync<int>($"""SELECT "Id" FROM "Clients" WHERE "Id" <> {database.DemoClientId} LIMIT 1"""), member, Permissions.MedicalRequestsViewAll, Permissions.MedicalRequestsExport);
+        Assert.DoesNotContain(await ExportedAsync(other, new TrackingListInput { Scope = "all" }), r => r.Contains(marker));
+    }
+
+    [DatabaseFact]
+    public async Task AnExport_SaysNothingOfTheOutcome()
+    {
+        var notCleared = await RequestAsync(unitId, crewId, "Completed", clearance: "NotCleared");
+        var restricted = await RequestAsync(unitId, crewId, "Completed", clearance: "ConditionallyCleared", validUntil: new DateOnly(2032, 1, 1));
+        await using var scope = As(
+            member, Permissions.MedicalRequestsViewTeam, Permissions.MedicalRequestsExport, Permissions.MedicalRequestsViewClearance, Permissions.MedicalRequestsViewClinicalDocuments, Permissions.MedicalRequestsViewCost);
+        var rows = await ExportedAsync(scope, new TrackingListInput { Scope = "team" }, $"{notCleared},{restricted}");
+        Assert.Equal(2, rows.Count);
+        foreach (var word in new[] { "Clear", "Fit", "Unfit", "duty", "2032", "PHP" })
+        {
+            Assert.DoesNotContain(rows, r => r.Contains(word, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    [DatabaseFact]
+    public async Task EveryPreviewTab_OpensForAReader_AndForNobodyElse()
+    {
+        foreach (var tab in Enum.GetValues<RequestPreviewTab>())
+        {
+            Task<RequestPreviewView?> Preview(int user, int request, params string[] permissions) => InAsync(
+                As(user, permissions), s => s.GetRequiredService<IRequestPreviews>().GetAsync(request, tab, CancellationToken.None));
+
+            Assert.Equal(assigned, (await Preview(member, assigned, Permissions.MedicalRequestsViewTeam))!.Header.Id);
+            Assert.NotNull(await Preview(assignee, assigned));
+            Assert.Null((await Preview(assignee, assigned, Permissions.MedicalRequestsViewAuditTrail))!.Restricted);
+            Assert.Null(await Preview(stranger, assigned, Permissions.MedicalRequestsViewAuditTrail));
+            Assert.Null(await Preview(member, elsewhere, Permissions.MedicalRequestsViewTeam));
+            Assert.Null(await Preview(creator, draft));
         }
     }
 

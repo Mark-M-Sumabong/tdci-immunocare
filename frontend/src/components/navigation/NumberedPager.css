@@ -1,0 +1,41 @@
+.numbered-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.numbered-pager__pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.numbered-pager__page {
+  min-width: 32px;
+  padding: 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.numbered-pager__page--current,
+.numbered-pager__page--current:hover:not(:disabled) {
+  border-color: var(--blue-600);
+  background: var(--blue-600);
+  color: #fff;
+}
+
+.numbered-pager__gap {
+  min-width: 20px;
+  color: var(--muted);
+  text-align: center;
+}
+
+@media (forced-colors: active) {
+  .numbered-pager__page--current {
+    border: 2px solid Highlight;
+  }
+}

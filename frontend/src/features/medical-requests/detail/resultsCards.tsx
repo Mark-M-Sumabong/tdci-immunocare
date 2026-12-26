@@ -41,6 +41,8 @@ type ResultsClearanceDetailsCardProps = {
   /** The readable stage documents, to find the linked clearance certificate for View and Download. */
   documents: ReadableStageDocument[]
   service: RequestDetailService
+  /** Leaves out the certificate, where the documents aren't loaded (the Team Requests preview). */
+  compact?: boolean
 }
 
 /**
@@ -48,7 +50,7 @@ type ResultsClearanceDetailsCardProps = {
  * the certificate only when the server sent them (view-clearance or clinical access); the restriction summary only
  * with clinical access, otherwise "Restrictions apply". Nothing the viewer may not see reaches the browser (R3).
  */
-export function ResultsClearanceDetailsCard({ requestId, details, documents, service }: ResultsClearanceDetailsCardProps) {
+export function ResultsClearanceDetailsCard({ requestId, details, documents, service, compact = false }: ResultsClearanceDetailsCardProps) {
   const text = (key: string, options?: Record<string, unknown>) => dt(`overview.resultsClearance.${key}`, options)
   const fileText = (key: string, options?: Record<string, unknown>) => dt(`overview.documents.${key}`, options)
   const viewer = useDocumentViewer(requestId, service)
@@ -117,7 +119,7 @@ export function ResultsClearanceDetailsCard({ requestId, details, documents, ser
           <InfoCallout tone="info">
             <p>{text('outcomeRestricted')}</p>
           </InfoCallout>
-        ) : certificate ? (
+        ) : compact ? undefined : certificate ? (
           <div className="results-card__footer print-hidden">
             <button
               type="button"

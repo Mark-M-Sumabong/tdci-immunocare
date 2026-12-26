@@ -5,7 +5,7 @@ import { appPaths, navigate, type RequestActionPageId, type RequestOrigin } from
 import { listAddress } from '../../../../routes/listReturn.ts'
 import type { RequestAction, RequestDetail } from '../../types/requestDetail.ts'
 import { HeaderActions, HeaderMeta, RequestSummary } from '../RequestFrameParts.tsx'
-import { dt } from '../detailText.ts'
+import { dt, listLabel } from '../detailText.ts'
 import { isActionPage, pageOf } from './actionPages.ts'
 import { at } from './actionText.ts'
 import { useUnsavedChanges } from './useUnsavedChanges.tsx'
@@ -63,9 +63,7 @@ export function ActionPageLayout({ requestId, action, from, detail, dirty = fals
         title={title}
         icon={<Icon size={22} />}
         breadcrumbs={[
-          from
-            ? { id: 'approvals', label: dt('breadcrumbs.approvals'), href: listPath }
-            : { id: 'my-requests', label: dt('breadcrumbs.myRequests'), href: listPath },
+          { id: 'list', label: listLabel(from), href: listPath },
           { id: 'request', label: dt('breadcrumbs.current'), href: requestPath },
           { id: 'action', label: title },
         ]}
@@ -87,7 +85,7 @@ export function ActionPageLayout({ requestId, action, from, detail, dirty = fals
       <footer className="request-detail__footer print-hidden">
         <button type="button" className="button" onClick={() => navigate(backToList ? listPath : requestPath)}>
           <ArrowLeft size={16} aria-hidden="true" />
-          {backToList ? at(from ? 'backToApprovals' : 'backToMyRequests') : at('back')}
+          {backToList ? at(from === 'team' ? 'backToTeam' : from ? 'backToApprovals' : 'backToMyRequests') : at('back')}
         </button>
         {footer}
       </footer>

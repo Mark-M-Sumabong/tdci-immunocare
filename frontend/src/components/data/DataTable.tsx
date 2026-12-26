@@ -5,6 +5,10 @@ import './DataTable.css'
 export type DataColumn<Row> = {
   id: string
   header: string
+  /** Shown in the header row instead of `header`, e.g. a sort button; cards still use `header` as the label. */
+  headerCell?: ReactNode
+  /** Whether and how the rows are sorted by this column (aria-sort); left out where it can't be sorted by. */
+  sort?: 'ascending' | 'descending' | 'none'
   cell: (row: Row) => ReactNode
   /** The row's main cell (e.g. the record's number): its first link covers the whole row, and it heads the card. */
   primary?: boolean
@@ -28,6 +32,8 @@ type DataTableProps<Row> = {
    * names the row (e.g. "Total") and heads it, as a row header. The values are the caller's: nothing is added up here.
    */
   footer?: Partial<Record<string, ReactNode>>
+  /** An extra class for a row, e.g. the one whose details are open. */
+  rowClassName?: (row: Row) => string | undefined
   className?: string
 }
 
@@ -37,7 +43,7 @@ type DataTableProps<Row> = {
  * is clickable through it, so there is still exactly one link per row for keyboards and screen readers. An optional
  * footer row carries figures the caller worked out (or the server sent), such as totals.
  */
-export function DataTable<Row>({ rows, columns, rowKey, caption, empty, busy = false, footer, className }: DataTableProps<Row>) {
+export function DataTable<Row>({ rows, columns, rowKey, caption, empty, busy = false, footer, rowClassName, className }: DataTableProps<Row>) {
   if (rows.length === 0 && empty !== undefined) {
     return <div className={`data-table__empty${className ? ` ${className}` : ''}`}>{empty}</div>
   }
@@ -49,15 +55,15 @@ export function DataTable<Row>({ rows, columns, rowKey, caption, empty, busy = f
         <thead>
           <tr>
             {columns.map((column) => (
-              <th key={column.id} scope="col" className={column.align === 'end' ? 'data-table__cell--end' : undefined}>
-                {column.header}
+              <th key={column.id} scope="col" aria-sort={column.sort} className={column.align === 'end' ? 'data-table__cell--end' : undefined}>
+                {column.headerCell ?? column.header}
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={rowKey(row)} className="data-table__row">
+            <tr key={rowKey(row)} className={['data-table__row', rowClassName?.(row)].filter(Boolean).join(' ')}>
               {columns.map((column) => {
                 const classes = [
                   column.primary ? 'data-table__cell--primary' : '',

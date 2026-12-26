@@ -2,6 +2,7 @@ import { actionsEn } from './actions.en.ts'
 import { approvalsEn } from './approvals.en.ts'
 import { requestDetailEn } from './detail.en.ts'
 import { requestListEn } from './list.en.ts'
+import { trackingEn } from './tracking.en.ts'
 
 /**
  * English texts of the Create Medical Request screens, under `medicalRequests.*`. Validation messages match the
@@ -563,4 +564,5 @@ export const medicalRequestsEn = {
   list: requestListEn,
   approvals: approvalsEn,
   actions: actionsEn,
+  tracking: trackingEn,
 } as const

@@ -9,6 +9,7 @@ import { canOpen, findNavLabel, startPage } from './layouts/navigation.ts'
 import { ComingSoonPage } from './pages/ComingSoonPage.tsx'
 import { DashboardPage } from './pages/DashboardPage.tsx'
 import { NoAccessPage } from './pages/NoAccessPage.tsx'
+import { t } from './i18n/i18n.ts'
 import { appPaths, navigate as navigateTo, useAppRoute } from './routes/appRoute.ts'
 import { requestLeave } from './routes/leaveGuard.ts'
 
@@ -32,12 +33,16 @@ const ApprovalsPage = lazy(() => import('./features/medical-requests/list/Approv
 const ApprovalChangesPage = lazy(() =>
   import('./features/medical-requests/list/ApprovalChangesPage.tsx').then((module) => ({ default: module.ApprovalChangesPage })),
 )
+const TeamRequestsHubPage = lazy(() =>
+  import('./features/medical-requests/tracking/hub/TeamRequestsHubPage.tsx').then((module) => ({ default: module.TeamRequestsHubPage })),
+)
 const UsersPage = lazy(() => import('./pages/UsersPage.tsx').then((module) => ({ default: module.UsersPage })))
 const AuditPage = lazy(() => import('./pages/AuditPage.tsx').then((module) => ({ default: module.AuditPage })))
 
 const CREATE_REQUEST = 'medical-requests/create'
 const MY_REQUESTS = 'medical-requests/mine'
 const APPROVALS = 'medical-requests/approvals'
+const TEAM_REQUESTS = 'medical-requests/team'
 
 export default function App() {
   const { user } = useSession()
@@ -76,6 +81,11 @@ export default function App() {
     // So does Approvals (medical-request-approvals.md, A6). Without the approve permission only its Changes view is theirs.
     if (key === APPROVALS) {
       navigateTo(canApprove ? appPaths.approvals : appPaths.approvalChanges)
+      return
+    }
+    // And Team Requests (medical-request-tracking.md).
+    if (key === TEAM_REQUESTS) {
+      navigateTo(appPaths.teamRequests)
       return
     }
     if (route.kind !== 'menu') {
@@ -145,6 +155,13 @@ export default function App() {
         <NoAccessPage title={findNavLabel(APPROVALS)} hasAnyPage={startPage(user.permissions) !== null} />
       )
     }
+    if (route.kind === 'team-requests' || route.kind === 'track') {
+      if (!canOpen(user.permissions, TEAM_REQUESTS)) {
+        return <NoAccessPage title={findNavLabel(TEAM_REQUESTS)} hasAnyPage={startPage(user.permissions) !== null} />
+      }
+      // TODO(tracking C2): the search page. Until then its address says it isn't built yet, as the menu's other pages do.
+      return route.kind === 'track' ? <ComingSoonPage title={t('medicalRequests.tracking.track.title')} /> : <TeamRequestsHubPage />
+    }
     // The menu only offers allowed pages; this also covers shortcuts and a user with no access at all.
     if (!canOpen(user.permissions, activeKey)) {
       return <NoAccessPage title={findNavLabel(activeKey)} hasAnyPage={startPage(user.permissions) !== null} />
@@ -168,17 +185,30 @@ export default function App() {
     }
   }
 
+  // The menu item of the page shown: a request's is the list it was opened from.
+  const menuKey = () => {
+    switch (route.kind) {
+      case 'submitted':
+        return CREATE_REQUEST
+      case 'approvals':
+      case 'approval-changes':
+        return APPROVALS
+      case 'team-requests':
+      case 'track':
+        return TEAM_REQUESTS
+      case 'request':
+      case 'request-action':
+        return route.from === null ? MY_REQUESTS : route.from === 'team' ? TEAM_REQUESTS : APPROVALS
+      case 'my-requests':
+        return MY_REQUESTS
+      default:
+        return activeKey
+    }
+  }
+
   return (
     <AppShell
-      activeKey={
-        route.kind === 'submitted'
-          ? CREATE_REQUEST
-          : route.kind === 'approvals' || route.kind === 'approval-changes' || ((route.kind === 'request' || route.kind === 'request-action') && route.from !== null)
-            ? APPROVALS
-            : route.kind === 'request' || route.kind === 'request-action' || route.kind === 'my-requests'
-              ? MY_REQUESTS
-              : activeKey
-      }
+      activeKey={menuKey()}
       onNavigate={navigate}
       onQuickAccess={openQuickAccess}
     >

@@ -13,6 +13,13 @@ describe('eventDetail', () => {
     expect(eventDetail(row('examination.checked-in', { clinic: 'Bayview Diagnostics' }))).toBe('Checked in at Bayview Diagnostics')
   })
 
+  it('names the document stage; a stage this screen doesn’t know is shown as sent', () => {
+    const uploaded = (stage: string) => eventDetail(row('document.uploaded', { documentType: 'Valid ID / Passport', stage }))
+    expect(uploaded('request-creation')).toBe('Valid ID / Passport uploaded (Request creation)')
+    expect(uploaded('results-clearance')).toBe('Valid ID / Passport uploaded (Results & clearance)')
+    expect(uploaded('new-stage')).toBe('Valid ID / Passport uploaded (new-stage)')
+  })
+
   it('describes communication rows in words, never with message text', () => {
     expect(eventDetail(row('communication.thread-created', { audience: 'Clinic', sensitivity: 'Standard' }))).toBe('Started a thread (Clinic)')
     expect(eventDetail(row('communication.thread-created', { audience: 'InternalTeam', sensitivity: 'Clinical' }))).toBe(

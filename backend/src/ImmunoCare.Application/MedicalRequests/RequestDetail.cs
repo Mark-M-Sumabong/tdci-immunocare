@@ -767,7 +767,7 @@ public static class RequestDetailBuilder
         return new TargetCompletionView(data.TargetCompletionDate, calendar.WorkingDaysBetween(from, data.TargetCompletionDate));
     }
 
-    private static CrewSummaryView Crew(RequestDetailData data)
+    internal static CrewSummaryView Crew(RequestDetailData data)
     {
         var crew = data.Crew;
         var initials = string.Concat(new[] { crew.GivenName, crew.FamilyName }

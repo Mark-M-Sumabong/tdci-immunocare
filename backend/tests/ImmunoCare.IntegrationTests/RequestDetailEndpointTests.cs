@@ -756,6 +756,186 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
         Assert.DoesNotContain(body.GetProperty("sections").EnumerateArray(), s => s.GetProperty("type").GetString() == OverviewSectionTypes.FinalDetails);
     }
 
+    // ---- GET {id}/preview (medical-request-tracking.md, section 4.2) ----
+
+    private static HttpClient Requester_With(WebApplicationFactory<Program> host, params string[] extra) =>
+        host.CreateClient().SignedInAs(Requester, Client, [Permissions.MedicalRequestsView, Permissions.MedicalRequestsCreate, .. extra]);
+
+    private static string?[] Types(JsonElement body) => [.. body.GetProperty("sections").EnumerateArray().Select(s => s.GetProperty("type").GetString())];
+
+    [Fact]
+    public async Task ThePreviewsDetails_HaveTheHeaderAndTwoPanels_WithoutRemarks_AndCountAsAView()
+    {
+        await using var host = Host();
+        var client = AsRequester(host);
+
+        var body = await Body(await client.GetAsync($"{Base}/{ScheduledId}/preview?tab=details"));
+
+        var header = body.GetProperty("header");
+        Assert.Equal((ScheduledId, "IMC-REQ-2026-000001", "Scheduled"),
+            (header.GetProperty("id").GetInt32(), header.GetProperty("requestNumber").GetString(), header.GetProperty("status").GetString()));
+        Assert.Equal(("Santos, Jhiron", "CR-10456"), (header.GetProperty("crew").GetProperty("displayName").GetString(), header.GetProperty("crew").GetProperty("employeeNumber").GetString()));
+        Assert.Equal(("HealthFirst Medical Center", "2027-02-19", "10:15"),
+            (header.GetProperty("clinic").GetProperty("name").GetString(), header.GetProperty("clinic").GetProperty("appointmentDate").GetString(), header.GetProperty("clinic").GetProperty("appointmentTime").GetString()));
+        Assert.StartsWith("PEME", header.GetProperty("servicePurpose").GetProperty("purpose").GetString());
+        Assert.Equal("details", body.GetProperty("tab").GetString());
+        Assert.Equal(["requestInformation", "schedulingPreference"], Types(body));
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("restricted").ValueKind);
+        Assert.DoesNotContain(Remarks, body.GetRawText());
+        Assert.Equal(["header", "tab", "sections", "restricted"], body.EnumerateObject().Select(p => p.Name));
+
+        var entry = Assert.Single(Log(host).Entries);
+        Assert.Equal((AccessEvents.MedicalRequestViewed, $"request {ScheduledId}: preview"), (entry.Event, entry.Detail));
+        Assert.Equal([CrewMemberId], entry.SubjectIds!);
+
+        // Another tab, or the full page's tabs, within the half hour: the same visit.
+        await Body(await client.GetAsync($"{Base}/{ScheduledId}/preview?tab=documents"));
+        await Body(await client.GetAsync($"{Base}/{ScheduledId}/overview"));
+        Assert.Single(Log(host).Entries);
+    }
+
+    [Fact]
+    public async Task ThePreviewsDocuments_SayOnlyStageAndStatus_ForAClinicalOneTheViewerCantRead()
+    {
+        await using var host = Host();
+
+        var body = await Body(await AsRequester(host).GetAsync($"{Base}/{CheckedInId}/preview?tab=documents"));
+
+        Assert.Equal(["documentStatusList", "missingPendingDocuments"], Types(body));
+        var rows = Section(body, "documentStatusList").GetProperty("documents");
+        Assert.Equal((DocumentStage.RequestCreation, "verified", "Valid ID / Passport"),
+            (rows[0].GetProperty("stage").GetString(), rows[0].GetProperty("status").GetString(), rows[0].GetProperty("documentType").GetString()));
+        Assert.Equal(["stage", "status", "restricted"], rows[1].EnumerateObject().Select(p => p.Name));
+        foreach (var hidden in new[] { "Radiology", "cxr-santos", "passport.pdf" })
+        {
+            Assert.DoesNotContain(hidden, body.GetRawText());
+        }
+
+        Assert.DoesNotContain(Log(host).Entries, e => e.Event == AccessEvents.ClinicalDocumentsListed);
+    }
+
+    [Fact]
+    public async Task ThePreviewsDocuments_WithClinicalAccess_NameTheType_AndEveryListingIsLogged_ById()
+    {
+        await using var host = Host();
+        var client = Requester_With(host, Permissions.MedicalRequestsViewClinicalDocuments);
+
+        var body = await Body(await client.GetAsync($"{Base}/{CheckedInId}/preview?tab=documents"));
+        await Body(await client.GetAsync($"{Base}/{CheckedInId}/preview?tab=documents"));
+
+        Assert.Equal("Radiology Report", Section(body, "documentStatusList").GetProperty("documents")[1].GetProperty("documentType").GetString());
+        Assert.DoesNotContain("cxr-santos", body.GetRawText());
+        Assert.Equal(
+            [$"request {CheckedInId}: preview", $"request {CheckedInId}: attachments {ClinicalDocumentId}", $"request {CheckedInId}: attachments {ClinicalDocumentId}"],
+            Log(host).Entries.Select(e => e.Detail));
+    }
+
+    [Fact]
+    public async Task ThePreviewsDocuments_LeaveOutReplacedOnes_AndTheReviewText()
+    {
+        await using var host = Host();
+        var body = await Body(await AsRequester(host).GetAsync($"{Base}/{RequestId}/preview?tab=documents"));
+        Assert.Equal("pending-review", Assert.Single(Section(body, "documentStatusList").GetProperty("documents").EnumerateArray()).GetProperty("status").GetString());
+        // Waiting for review is in the first list; the second holds only what is missing.
+        Assert.Empty(Section(body, "missingPendingDocuments").GetProperty("rows").EnumerateArray());
+
+        var missing = await Body(await AsRequester(host).GetAsync($"{Base}/{ScheduledId}/preview?tab=documents"));
+        var row = Assert.Single(Section(missing, "missingPendingDocuments").GetProperty("rows").EnumerateArray());
+        Assert.Equal(("Missing", JsonValueKind.Null), (row.GetProperty("kind").GetString(), row.GetProperty("resolve").ValueKind));
+    }
+
+    [Theory]
+    [InlineData(ResultsId, "resultsClearanceDetails", "examinationResults")]
+    [InlineData(FinalId, "finalDetails", "examinationSummary")]
+    public async Task ThePreviewsResults_FollowTheViewersAccess_AndEveryClinicalReadIsLogged(int id, string outcome, string results)
+    {
+        await using var host = Host();
+        async Task<JsonElement> Results(params string[] extra) => await Body(await Requester_With(host, extra).GetAsync($"{Base}/{id}/preview?tab=results"));
+
+        // No outcome, and the answer says so.
+        var plain = await Results();
+        Assert.Equal([outcome, results], Types(plain));
+        Assert.Equal("outcome", plain.GetProperty("restricted").GetString());
+        Assert.True(Section(plain, outcome).GetProperty("outcomeRestricted").GetBoolean());
+        Assert.Equal(["restricted"], Section(plain, results).EnumerateObject().Select(p => p.Name));
+        foreach (var hidden in new[] { "FitWithRestrictions", "ConditionallyCleared", "heights", "bnormal", "cleared", "Released to" })
+        {
+            Assert.DoesNotContain(hidden, plain.GetRawText());
+        }
+
+        // The outcome, not the results.
+        var clearance = await Results(Permissions.MedicalRequestsViewClearance);
+        Assert.Equal(JsonValueKind.Null, clearance.GetProperty("restricted").ValueKind);
+        Assert.False(Section(clearance, outcome).TryGetProperty("outcomeRestricted", out _));
+        Assert.Equal(["restricted"], Section(clearance, results).EnumerateObject().Select(p => p.Name));
+        Assert.DoesNotContain("heights", clearance.GetRawText());
+        Assert.DoesNotContain(Log(host).Entries, e => e.Event == AccessEvents.ClinicalResultsRead);
+
+        // Everything, logged each time although the request was just viewed.
+        var clinical = await Results(Permissions.MedicalRequestsViewClinicalDocuments);
+        await Results(Permissions.MedicalRequestsViewClinicalDocuments);
+        Assert.Equal(2, Section(clinical, results).GetProperty("procedures").GetArrayLength());
+        Assert.Equal(id == ResultsId, clinical.GetRawText().Contains("No work at heights."));
+        Assert.Equal([$"request {id}: results", $"request {id}: results"], Log(host).Entries.Where(e => e.Event == AccessEvents.ClinicalResultsRead).Select(e => e.Detail));
+        Assert.Single(Log(host).Entries, e => e.Event == AccessEvents.MedicalRequestViewed);
+    }
+
+    [Theory]
+    [InlineData(ScheduledId)]
+    [InlineData(LegacyCompletedId)]
+    public async Task ThePreviewsResults_AreEmpty_WithoutRecordedResults(int id)
+    {
+        await using var host = Host();
+        var body = await Body(await AsRequester(host).GetAsync($"{Base}/{id}/preview?tab=results"));
+        Assert.Empty(Types(body));
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("restricted").ValueKind);
+    }
+
+    [Fact]
+    public async Task ThePreviewsHistory_WithoutViewAuditTrail_IsTheStatusTimeline_AndSaysSo()
+    {
+        await using var host = Host();
+        var body = await Body(await AsRequester(host).GetAsync($"{Base}/{FinalId}/preview?tab=history"));
+        Assert.Equal(["requestTimeline"], Types(body));
+        Assert.Equal("audit-trail", body.GetProperty("restricted").GetString());
+        // Not a refusal, and no audit rows were read.
+        Assert.Equal([AccessEvents.MedicalRequestViewed], Log(host).Entries.Select(e => e.Event));
+    }
+
+    [Theory]
+    [InlineData("tracking")]
+    [InlineData("details")]
+    [InlineData("documents")]
+    [InlineData("results")]
+    [InlineData("history")]
+    public async Task APreview_IsNotFound_ForAnyoneWhoCantOpenTheRequest_ForADraft_AndForNothing(string tab)
+    {
+        await using var host = Host();
+        var colleague = host.CreateClient().SignedInAs(Colleague, Client, Permissions.MedicalRequestsView, Permissions.MedicalRequestsViewAuditTrail);
+        await Body(await colleague.GetAsync($"{Base}/{ScheduledId}/preview?tab={tab}"), HttpStatusCode.NotFound);
+        await Body(await AsRequester(host).GetAsync($"{Base}/{DraftId}/preview?tab={tab}"), HttpStatusCode.NotFound);
+        await Body(await AsRequester(host).GetAsync($"{Base}/999999/preview?tab={tab}"), HttpStatusCode.NotFound);
+        Assert.Empty(Log(host).Entries);
+    }
+
+    [Fact]
+    public async Task APreview_NeedsViewPermission_AKnownTab_AndTheAccessLog()
+    {
+        await using var host = Host();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await host.CreateClient().GetAsync($"{Base}/{ScheduledId}/preview")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await host.CreateClient().SignedInAs(Requester, Client, "none").GetAsync($"{Base}/{ScheduledId}/preview")).StatusCode);
+        foreach (var tab in new[] { "cost", "1" })
+        {
+            var refused = await Body(await AsRequester(host).GetAsync($"{Base}/{ScheduledId}/preview?tab={tab}"), HttpStatusCode.BadRequest);
+            Assert.True(refused.GetProperty("errors").TryGetProperty("tab", out _));
+        }
+
+        Log(host).FailWith = new InvalidOperationException("down");
+        var response = await AsRequester(host).GetAsync($"{Base}/{ScheduledId}/preview?tab=details");
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.DoesNotContain("Santos", await response.Content.ReadAsStringAsync());
+    }
+
     // ---- The in-memory world ----
 
     private sealed class DetailWorld

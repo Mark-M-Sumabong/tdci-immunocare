@@ -9,6 +9,9 @@ describe('readRoute', () => {
     expect(readRoute('/medical-requests/mine', '')).toEqual({ kind: 'my-requests' })
     expect(readRoute('/medical-requests/approvals', '')).toEqual({ kind: 'approvals' })
     expect(readRoute('/medical-requests/approvals/changes', '')).toEqual({ kind: 'approval-changes' })
+    expect(readRoute(appPaths.teamRequests, '?tab=my')).toEqual({ kind: 'team-requests' })
+    expect(readRoute(appPaths.track, '')).toEqual({ kind: 'track' })
+    expect(readRoute(appPaths.request(7).concat('/'), '?from=team')).toMatchObject({ id: 7, from: 'team' })
   })
 
   it('reads the four action pages, never as a tab', () => {

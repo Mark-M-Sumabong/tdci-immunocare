@@ -1,0 +1,31 @@
+.progress-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 96px;
+}
+
+.progress-cell__track {
+  flex: 1;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--blue-100);
+}
+
+.progress-cell__fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--blue-600);
+}
+
+.progress-cell__fill--complete {
+  background: var(--green-600);
+}
+
+.progress-cell__value {
+  min-width: 36px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}

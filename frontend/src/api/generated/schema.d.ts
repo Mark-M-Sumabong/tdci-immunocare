@@ -7315,6 +7315,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/medical-requests/tracking/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["TrackingFilterOptionsView"];
+                        "application/json": components["schemas"]["TrackingFilterOptionsView"];
+                        "text/json": components["schemas"]["TrackingFilterOptionsView"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/medical-requests/dashboard": {
         parameters: {
             query?: never;
@@ -7478,6 +7515,136 @@ export interface paths {
                 };
                 /** @description Bad Request */
                 400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medical-requests/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    scope?: string;
+                    q?: string;
+                    serviceType?: number;
+                    clinicId?: number;
+                    crewId?: number;
+                    status?: string;
+                    preset?: string;
+                    from?: string;
+                    to?: string;
+                    sort?: string;
+                    ids?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medical-requests/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    tab?: string;
+                };
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RequestPreviewView"];
+                        "application/json": components["schemas"]["RequestPreviewView"];
+                        "text/json": components["schemas"]["RequestPreviewView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -9171,6 +9338,34 @@ export interface components {
             /** Format: date */
             dueDate: string;
         };
+        ActivityLogSection: {
+            items: {
+                /** Format: int64 */
+                id: number;
+                /** Format: date-time */
+                occurredAt: string;
+                category: string;
+                actionCode: string;
+                labelKey: string;
+                detailKey: string;
+                params: {
+                    [key: string]: string;
+                };
+                performedBy: {
+                    kind: string;
+                    name: null | string;
+                    roles: string[];
+                };
+                channel: string;
+                onBehalfOf: null | {
+                    kind: string;
+                    name: string;
+                    source: null | string;
+                };
+                backfilled: boolean;
+            }[];
+            hasMore: boolean;
+        };
         AppointmentDay: {
             /** Format: date */
             date: string;
@@ -9865,6 +10060,16 @@ export interface components {
             template: null | string;
             note: null | string;
         };
+        CrewSummaryView: {
+            /** Format: int32 */
+            id: number;
+            displayName: string;
+            employeeNumber: string;
+            initials: string;
+            position: string;
+            vesselName: null | string;
+            employment: string;
+        };
         CurrentStepDetailsSection: {
             step: null | {
                 key: string;
@@ -10021,6 +10226,17 @@ export interface components {
             layout: string;
             allowedActions: string[];
             sections: components["schemas"]["DocumentsTabSection"][];
+        };
+        DocumentStatusListSection: {
+            documents: {
+                stage: string;
+                status: string;
+                documentType?: null | string;
+                /** Format: date-time */
+                uploadedAt?: null | string;
+                /** @default false */
+                restricted: boolean;
+            }[];
         };
         DocumentTypeReference: {
             code: string;
@@ -11038,6 +11254,27 @@ export interface components {
             /** Format: int32 */
             completed: number;
         };
+        RequestPreviewHeaderView: {
+            /** Format: int32 */
+            id: number;
+            requestNumber: string;
+            status: components["schemas"]["MedicalRequestStage"];
+            crew: components["schemas"]["CrewSummaryView"];
+            servicePurpose: components["schemas"]["ServicePurposeView"];
+            clinic: null | components["schemas"]["TrackingClinicView"];
+        };
+        RequestPreviewSection: {
+            type: string;
+            data: unknown;
+            /** @default false */
+            error: boolean;
+        };
+        RequestPreviewView: {
+            header: components["schemas"]["RequestPreviewHeaderView"];
+            tab: string;
+            sections: components["schemas"]["RequestPreviewSection"][];
+            restricted: null | string;
+        };
         RequestProfileView: {
             requestNumber: string;
             requestType: components["schemas"]["RequestTypeView"];
@@ -11351,6 +11588,10 @@ export interface components {
             /** Format: int32 */
             companySharePercent: null | number;
         };
+        ServicePurposeView: {
+            purpose: string;
+            services: string[];
+        };
         ServiceTypeOption: {
             /** Format: int32 */
             id: number;
@@ -11650,6 +11891,10 @@ export interface components {
             id: number;
             name: string;
             code: string;
+        };
+        TrackingFilterOptionsView: {
+            serviceTypes: components["schemas"]["NamedReference"][];
+            clinics: components["schemas"]["NamedReference"][];
         };
         TrackingGroupView: {
             /** Format: int32 */

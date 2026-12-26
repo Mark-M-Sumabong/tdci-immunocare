@@ -125,7 +125,7 @@ function formatValue(code: string, name: string, value: string): string {
     case 'kind':
       return kindText(code, value)
     case 'stage':
-      return hasText(`medicalRequests.detail.stageDocuments.stage.${value}`) ? t(`medicalRequests.detail.stageDocuments.stage.${value}`) : value
+      return hasText(`medicalRequests.detail.overview.stageDocuments.stage.${value}`) ? t(`medicalRequests.detail.overview.stageDocuments.stage.${value}`) : value
     case 'reason':
       // A cost estimate's reason is a code; every other reason arrives as its label.
       return code === 'cost.estimated' && has(`estimateReasons.${value}`) ? auditText(`estimateReasons.${value}`) : value
