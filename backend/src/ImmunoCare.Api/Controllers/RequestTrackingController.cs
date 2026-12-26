@@ -39,6 +39,7 @@ public sealed class RequestTrackingController(
     ITrackingCommands commands,
     IAssignableUsers assignable,
     IRequestPreviews previews,
+    IRequestTrackingViews trackingViews,
     IRequestAuditTrail auditTrail,
     IRequestViewHistory viewHistory,
     IAccessLog accessLog,
@@ -153,6 +154,7 @@ public sealed class RequestTrackingController(
         [FromQuery] string? by,
         [FromQuery] string? value,
         [FromQuery] bool? mine,
+        [FromQuery] int? crewId,
         [FromQuery] int? serviceType,
         [FromQuery] int? clinicId,
         [FromQuery] string? status,
@@ -167,6 +169,7 @@ public sealed class RequestTrackingController(
                 By = by,
                 Value = value,
                 Mine = mine,
+                CrewId = crewId,
                 ServiceType = serviceType,
                 ClinicId = clinicId,
                 Status = status,
@@ -304,21 +307,44 @@ public sealed class RequestTrackingController(
 
         if (preview.AuditTrailRead)
         {
-            var journal = await auditTrail.ViewEventAsync(id, RequestEventCodes.AccessAuditViewed, cancellationToken);
-            await accessLog.RecordAsync(
-                new AccessEntry(AccessEvents.AuditViewed, Detail: string.Create(CultureInfo.InvariantCulture, $"request {id}: audit trail"), Journal: journal),
-                cancellationToken);
+            await RecordAuditViewAsync(id, cancellationToken);
         }
 
         return Ok(preview);
 
-        Task RecordPreviewAsync(string accessEvent, string what) => accessLog.RecordAsync(
-            new AccessEntry(
-                accessEvent,
-                SubjectType: SubjectTypes.CrewMember,
-                SubjectIds: [preview.Header.Crew.Id],
-                Detail: string.Create(CultureInfo.InvariantCulture, $"request {id}: {what}")),
-            cancellationToken);
+        Task RecordPreviewAsync(string accessEvent, string what) => RecordRequestAsync(accessEvent, id, preview.Header.Crew.Id, what, cancellationToken);
+    }
+
+    /// <summary>
+    /// View Tracking, step 2 of the tracking flow: the page frame, SLA, steps with actual or planned dates, next action,
+    /// latest activity, documents, assignee, links, issues and what the viewer can do. Every load is logged as a view, as
+    /// the page frame's; the clinical documents and audit rows in it are logged every time.
+    /// </summary>
+    [HttpGet("{id:int}/tracking")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<RequestTrackingView>> Tracking(int id, CancellationToken cancellationToken)
+    {
+        if (await trackingViews.GetAsync(id, cancellationToken) is not { } view)
+        {
+            return RequestNotFound();
+        }
+
+        // Fail closed: ids only, never a value, a type or a file name.
+        var crewId = view.Frame.Crew.Id;
+        await RecordRequestAsync(AccessEvents.MedicalRequestViewed, id, crewId, "tracking", cancellationToken);
+        if (view.ClinicalAttachmentIds.Count > 0)
+        {
+            await RecordRequestAsync(
+                AccessEvents.ClinicalDocumentsListed, id, crewId, $"attachments {string.Join(", ", view.ClinicalAttachmentIds)}", cancellationToken);
+        }
+
+        if (view.Activity.Events is not null)
+        {
+            await RecordAuditViewAsync(id, cancellationToken);
+        }
+
+        return Ok(view);
     }
 
     // ---- Commands ----
@@ -420,6 +446,23 @@ public sealed class RequestTrackingController(
         return string.Create(
             CultureInfo.InvariantCulture,
             $"tracking, {scope.Trim().ToLowerInvariant()}{(string.IsNullOrWhiteSpace(filter) ? "" : ", " + filter.Trim().ToLowerInvariant())}{(grouped ? ", grouped" : "")}, page {page}{(searched ? ", searched" : "")}: {count} {noun}");
+    }
+
+    private Task RecordRequestAsync(string accessEvent, int id, int crewId, string what, CancellationToken cancellationToken) => accessLog.RecordAsync(
+        new AccessEntry(
+            accessEvent,
+            SubjectType: SubjectTypes.CrewMember,
+            SubjectIds: [crewId],
+            Detail: string.Create(CultureInfo.InvariantCulture, $"request {id}: {what}")),
+        cancellationToken);
+
+    /// <summary>Audit rows were shown: logged as the Audit Trail tab, with the visit's journal row once.</summary>
+    private async Task RecordAuditViewAsync(int id, CancellationToken cancellationToken)
+    {
+        var journal = await auditTrail.ViewEventAsync(id, RequestEventCodes.AccessAuditViewed, cancellationToken);
+        await accessLog.RecordAsync(
+            new AccessEntry(AccessEvents.AuditViewed, Detail: string.Create(CultureInfo.InvariantCulture, $"request {id}: audit trail"), Journal: journal),
+            cancellationToken);
     }
 
     /// <summary>Fail closed: nothing is returned without a record of whose names were shown.</summary>

@@ -247,6 +247,8 @@ public static class DependencyInjection
         services.AddScoped<IRequestTrackingStore, RequestTrackingStore>();
         services.AddScoped<IRequestTracking, RequestTrackingService>();
         services.AddScoped<IRequestPreviews, RequestPreviewService>();
+        services.AddScoped<IRequestTrackingViewStore, RequestTrackingViewStore>();
+        services.AddScoped<IRequestTrackingViews, RequestTrackingViewService>();
         services.AddScoped<ITrackingStore, TrackingStore>();
         services.AddScoped<ITrackingCommands, TrackingCommandService>();
         services.AddScoped<IAssignableUsers, AssignableUsers>();

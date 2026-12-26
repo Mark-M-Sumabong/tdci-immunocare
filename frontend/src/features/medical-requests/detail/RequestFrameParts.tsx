@@ -117,10 +117,18 @@ export function HeaderActions({ actions, current, onSelect }: HeaderActionsProps
   )
 }
 
-export function RequestSummary({ detail }: { detail: RequestDetail }) {
+type RequestSummaryProps = {
+  detail: RequestDetail
+  /** False leaves out the SLA and the tracker, where the page shows them in cards of their own (View Tracking). */
+  progress?: boolean
+  /** Facts after the request's own. */
+  extraItems?: readonly SummaryItem[]
+}
+
+export function RequestSummary({ detail, progress = true, extraItems = [] }: RequestSummaryProps) {
   const { crew, sla } = detail
   const finalSla = slaFinalText(sla)
-  const items: SummaryItem[] = [
+  const facts: SummaryItem[] = [
     {
       id: 'service-purpose',
       label: dt('summary.servicePurpose'),
@@ -148,6 +156,8 @@ export function RequestSummary({ detail }: { detail: RequestDetail }) {
       secondary: dt('summary.workingDays', { count: detail.targetCompletion.workingDays }),
       icon: <ClipboardCheck size={18} />,
     },
+  ]
+  const slaItems: SummaryItem[] = [
     {
       id: 'sla-status',
       label: dt('summary.slaStatus'),
@@ -221,8 +231,8 @@ export function RequestSummary({ detail }: { detail: RequestDetail }) {
           </div>
         </div>
       }
-      items={items}
-      footer={
+      items={[...facts, ...(progress ? slaItems : []), ...extraItems]}
+      footer={!progress ? undefined : (
         <HorizontalWorkflowTracker
           label={dt('tracker.label')}
           steps={steps}
@@ -233,7 +243,7 @@ export function RequestSummary({ detail }: { detail: RequestDetail }) {
             stopped: dt('tracker.state.stopped'),
           }}
         />
-      }
+      )}
     />
   )
 }

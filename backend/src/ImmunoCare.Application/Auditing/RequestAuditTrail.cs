@@ -196,7 +196,9 @@ public static class AccessLogGrouping
 /// <summary>The audit list's filters, as the endpoint gets them (section 18.1).</summary>
 /// <param name="From">First day, on the client's calendar.</param>
 /// <param name="To">Last day, included.</param>
-public sealed record AuditListFilter(string? Category, DateOnly? From, DateOnly? To, string? Search, int Page = 1, int PageSize = AuditListQuery.DefaultPageSize);
+/// <param name="WithoutAccess">Leaves out who opened the request, whatever the viewer may see (View Tracking's activity log).</param>
+public sealed record AuditListFilter(
+    string? Category, DateOnly? From, DateOnly? To, string? Search, int Page = 1, int PageSize = AuditListQuery.DefaultPageSize, bool WithoutAccess = false);
 
 /// <summary>The audit list's query for the store: times in UTC, and what the viewer may see decided already.</summary>
 /// <param name="FromUtc">Inclusive.</param>
@@ -256,7 +258,7 @@ public sealed record AuditListQuery(
             filter.To is { } to ? StartOfDay(to.AddDays(1), zone) : null,
             string.IsNullOrEmpty(search) ? null : search,
             IncludeFinancial: viewer.CanViewCost,
-            IncludeAccess: viewer.CanViewAccessLog,
+            IncludeAccess: viewer.CanViewAccessLog && !filter.WithoutAccess,
             Page: Math.Max(1, filter.Page),
             PageSize: Math.Clamp(filter.PageSize, 1, MaxPageSize));
     }

@@ -390,6 +390,9 @@ public static class ProcessTrackingBuilder
 {
     public const string DefaultLayout = "default";
 
+    /// <summary>The kind of a row that is one of the process's steps.</summary>
+    public const string StepKind = "step";
+
     /// <summary>The users the tab names: whoever made a status change.</summary>
     public static IEnumerable<int> NamedUsers(RequestDetailData data) =>
         data.History.Select(h => h.ChangedBy).Append(data.SubmittedBy ?? data.CreatedBy).OfType<int>();
@@ -501,7 +504,7 @@ public static class ProcessTrackingBuilder
         new(c.Steps.Select(s => new KeyMilestoneRowView(s.Step.Key, s.Step.Name, s.Target, s.MilestoneStatus, s.Timing)).ToList());
 
     private static ProcessTrackingRowView Row(ResolvedStep s, ProcessOwnerView owner, DateTimeOffset? at, ProcessRemarkView remark) =>
-        new("step", s.Step.Key, s.Number, s.Step.Name, s.Status, owner, at, remark);
+        new(StepKind, s.Step.Key, s.Number, s.Step.Name, s.Status, owner, at, remark);
 
     private static ProcessOwnerView Responsible(ResolvedStep s) => new(OwnerKinds.Responsible, null, s.Step.ResponsibleRole);
 

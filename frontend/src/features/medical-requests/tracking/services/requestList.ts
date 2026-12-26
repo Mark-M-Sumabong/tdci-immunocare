@@ -28,6 +28,7 @@ export const apiTrackingListService: TrackingListService = {
     requestJson<TrackingList>('/tracking', {
       query: {
         ...filterParameters(query),
+        preset: query.preset,
         groupBy: query.groupBy,
         sort: query.groupBy ? undefined : query.sort,
         page: query.page,

@@ -59,6 +59,9 @@ public sealed record TrackingSearchInput
     /// <summary>"Include My Requests Only".</summary>
     public bool? Mine { get; init; }
 
+    /// <summary>One crew member, chosen by name; <c>by=crewId</c> also finds the numbers that start the same.</summary>
+    public int? CrewId { get; init; }
+
     public int? ServiceType { get; init; }
 
     public int? ClinicId { get; init; }
@@ -238,7 +241,7 @@ public sealed record TrackingListQuery(
         {
             errors.Add("by", "Choose what to search by.");
         }
-        else if (string.IsNullOrWhiteSpace(input.Status) && input is { ServiceType: null, ClinicId: null, From: null, To: null } && input.Mine != true && errors.IsEmpty)
+        else if (string.IsNullOrWhiteSpace(input.Status) && input is { CrewId: null, ServiceType: null, ClinicId: null, From: null, To: null } && input.Mine != true && errors.IsEmpty)
         {
             errors.Add("value", "Enter what to search for, or choose a filter.");
         }
@@ -246,7 +249,7 @@ public sealed record TrackingListQuery(
         return errors.IsEmpty
             ? new TrackingListQuery(
                 new TrackingFilter(
-                    input.Mine == true ? RequestScope.My : RequestScope.Accessible, null, term, input.ServiceType, input.ClinicId, null, stages, input.From, input.To),
+                    input.Mine == true ? RequestScope.My : RequestScope.Accessible, null, term, input.ServiceType, input.ClinicId, input.CrewId, stages, input.From, input.To),
                 withIssues,
                 ReadyForDeployment: false,
                 GroupBy: null,

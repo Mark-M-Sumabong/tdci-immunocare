@@ -9,7 +9,6 @@ import { canOpen, findNavLabel, startPage } from './layouts/navigation.ts'
 import { ComingSoonPage } from './pages/ComingSoonPage.tsx'
 import { DashboardPage } from './pages/DashboardPage.tsx'
 import { NoAccessPage } from './pages/NoAccessPage.tsx'
-import { t } from './i18n/i18n.ts'
 import { appPaths, navigate as navigateTo, useAppRoute } from './routes/appRoute.ts'
 import { requestLeave } from './routes/leaveGuard.ts'
 
@@ -35,6 +34,9 @@ const ApprovalChangesPage = lazy(() =>
 )
 const TeamRequestsHubPage = lazy(() =>
   import('./features/medical-requests/tracking/hub/TeamRequestsHubPage.tsx').then((module) => ({ default: module.TeamRequestsHubPage })),
+)
+const TrackFlowPage = lazy(() =>
+  import('./features/medical-requests/tracking/flow/TrackFlowPage.tsx').then((module) => ({ default: module.TrackFlowPage })),
 )
 const UsersPage = lazy(() => import('./pages/UsersPage.tsx').then((module) => ({ default: module.UsersPage })))
 const AuditPage = lazy(() => import('./pages/AuditPage.tsx').then((module) => ({ default: module.AuditPage })))
@@ -155,12 +157,11 @@ export default function App() {
         <NoAccessPage title={findNavLabel(APPROVALS)} hasAnyPage={startPage(user.permissions) !== null} />
       )
     }
-    if (route.kind === 'team-requests' || route.kind === 'track') {
+    if (route.kind === 'team-requests' || route.kind === 'track' || route.kind === 'track-request') {
       if (!canOpen(user.permissions, TEAM_REQUESTS)) {
         return <NoAccessPage title={findNavLabel(TEAM_REQUESTS)} hasAnyPage={startPage(user.permissions) !== null} />
       }
-      // TODO(tracking C2): the search page. Until then its address says it isn't built yet, as the menu's other pages do.
-      return route.kind === 'track' ? <ComingSoonPage title={t('medicalRequests.tracking.track.title')} /> : <TeamRequestsHubPage />
+      return route.kind === 'team-requests' ? <TeamRequestsHubPage /> : <TrackFlowPage route={route} />
     }
     // The menu only offers allowed pages; this also covers shortcuts and a user with no access at all.
     if (!canOpen(user.permissions, activeKey)) {
@@ -195,6 +196,7 @@ export default function App() {
         return APPROVALS
       case 'team-requests':
       case 'track':
+      case 'track-request':
         return TEAM_REQUESTS
       case 'request':
       case 'request-action':

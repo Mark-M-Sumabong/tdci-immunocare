@@ -461,6 +461,10 @@ public static class OverviewBuilder
             FinalOutcome(facts));
     }
 
+    /// <summary>The same card for a request in any status, also those whose layout doesn't show it (medical-request-tracking.md, section 4.2).</summary>
+    public static SlaTurnaroundView SlaTurnaround(OverviewFacts facts) =>
+        SlaTurnaround(RequestDetailBuilder.Sla(facts.Data, facts.Calendar, facts.Now), OverviewLayouts.For(facts.Data));
+
     /// <summary>The variance fields only in the final layout (F7); the other layouts answer as before.</summary>
     private static SlaTurnaroundView SlaTurnaround(SlaResult sla, string layout)
     {

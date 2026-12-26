@@ -10,8 +10,19 @@ describe('readRoute', () => {
     expect(readRoute('/medical-requests/approvals', '')).toEqual({ kind: 'approvals' })
     expect(readRoute('/medical-requests/approvals/changes', '')).toEqual({ kind: 'approval-changes' })
     expect(readRoute(appPaths.teamRequests, '?tab=my')).toEqual({ kind: 'team-requests' })
-    expect(readRoute(appPaths.track, '')).toEqual({ kind: 'track' })
+    expect(readRoute(appPaths.track, '?by=crewId&value=CRW')).toEqual({ kind: 'track' })
     expect(readRoute(appPaths.request(7).concat('/'), '?from=team')).toMatchObject({ id: 7, from: 'team' })
+  })
+
+  it('reads the tracking flow’s steps, with the tab or action chosen in them', () => {
+    const step = (path: string) => readRoute(path, '')
+    expect(step(appPaths.trackRequest(7))).toEqual({ kind: 'track-request', id: 7, step: 'tracking', part: null })
+    expect(step(appPaths.trackRequest(7, 'details'))).toEqual({ kind: 'track-request', id: 7, step: 'details', part: null })
+    expect(step(appPaths.trackRequest(7, 'details', 'sla'))).toEqual({ kind: 'track-request', id: 7, step: 'details', part: 'sla' })
+    expect(step(`${appPaths.trackRequest(7, 'actions', 'remind-crew')}/`)).toEqual({ kind: 'track-request', id: 7, step: 'actions', part: 'remind-crew' })
+    for (const path of ['/medical-requests/track/0', '/medical-requests/track/abc', '/medical-requests/track/7/other']) {
+      expect(step(path)).toEqual({ kind: 'menu' })
+    }
   })
 
   it('reads the four action pages, never as a tab', () => {

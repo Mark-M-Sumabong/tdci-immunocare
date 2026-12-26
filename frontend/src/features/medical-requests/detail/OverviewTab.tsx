@@ -404,7 +404,8 @@ function RequestedScheduleCard({ schedule }: { schedule: RequestedSchedule }) {
   )
 }
 
-function SlaTurnaroundCard({ sla }: { sla: SlaTurnaround }) {
+/** `title` where the page names it otherwise (View Tracking's "SLA Summary"). */
+export function SlaTurnaroundCard({ sla, title }: { sla: SlaTurnaround; title?: string }) {
   const text = (key: string, options?: Record<string, unknown>) => dt(`overview.slaTurnaround.${key}`, options)
   // Once the recorded results stopped the clock (R6): the final turnaround, the stop time, and Met or Breached.
   const finalSla = slaFinalText(sla)
@@ -415,7 +416,7 @@ function SlaTurnaroundCard({ sla }: { sla: SlaTurnaround }) {
       : null
   return (
     <KeyValueCard
-      title={text('title')}
+      title={title ?? text('title')}
       titleIcon={<Timer size={18} aria-hidden="true" />}
       rows={[
         { id: 'target', label: text('target'), value: text('days', { days: sla.targetWorkingDays }) },

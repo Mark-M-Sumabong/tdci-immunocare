@@ -56,7 +56,7 @@ public sealed class RequestTrackingEndpointTests(ApiFactory factory) : IClassFix
     {
         { "GET", $"{Base}/tracking" }, { "GET", $"{Base}/tracking/filters" }, { "GET", $"{Base}/dashboard" }, { "GET", $"{Base}/quick-track" }, { "GET", $"{Base}/search?mine=true" },
         { "GET", $"{Base}/export.csv" },
-        { "GET", $"{Base}/5/assignable-users" }, { "PUT", $"{Base}/5/assignee" }, { "POST", $"{Base}/5/reminders/crew" },
+        { "GET", $"{Base}/5/tracking" }, { "GET", $"{Base}/5/assignable-users" }, { "PUT", $"{Base}/5/assignee" }, { "POST", $"{Base}/5/reminders/crew" },
         { "POST", $"{Base}/5/links" }, { "DELETE", $"{Base}/5/links/3" },
         { "GET", "/api/requesting-units" }, { "GET", "/api/users/9/requesting-units" }, { "PUT", "/api/users/9/requesting-units" },
     };

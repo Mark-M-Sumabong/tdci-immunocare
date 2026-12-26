@@ -7489,6 +7489,7 @@ export interface paths {
                     by?: string;
                     value?: string;
                     mine?: boolean;
+                    crewId?: number;
                     serviceType?: number;
                     clinicId?: number;
                     status?: string;
@@ -7641,6 +7642,56 @@ export interface paths {
                         "text/plain": components["schemas"]["ProblemDetails"];
                         "application/json": components["schemas"]["ProblemDetails"];
                         "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medical-requests/{id}/tracking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RequestTrackingView"];
+                        "application/json": components["schemas"]["RequestTrackingView"];
+                        "text/json": components["schemas"]["RequestTrackingView"];
                     };
                 };
                 /** @description Not Found */
@@ -10212,6 +10263,11 @@ export interface components {
         };
         /** @enum {unknown} */
         DeploymentStatus: "Planned" | "Onboard" | "Completed" | "Cancelled";
+        DeploymentSummaryView: {
+            vesselName: string;
+            /** Format: date */
+            joiningDate: string;
+        };
         DispositionReasonView: {
             code: string;
             name: string;
@@ -10237,6 +10293,15 @@ export interface components {
                 /** @default false */
                 restricted: boolean;
             }[];
+        };
+        DocumentStatusView: {
+            stage: string;
+            status: string;
+            documentType?: null | string;
+            /** Format: date-time */
+            uploadedAt?: null | string;
+            /** @default false */
+            restricted: boolean;
         };
         DocumentTypeReference: {
             code: string;
@@ -10600,6 +10665,8 @@ export interface components {
             /** Format: int32 */
             lastMessageId: null | number;
         };
+        /** @enum {unknown} */
+        MedicalClearance: "Cleared" | "ConditionallyCleared" | "NotCleared" | "Pending";
         MedicalRequestDraftInput: {
             requestType: null | string;
             requestTypeOtherText: null | string;
@@ -10672,6 +10739,8 @@ export interface components {
             components: components["schemas"]["RequestComponentView"][];
             componentsSource: string;
         };
+        /** @enum {unknown} */
+        MedicalResult: "FitToWork" | "FitWithRestrictions" | "Unfit" | "PendingFurtherEvaluation";
         MessageAttachmentView: {
             /** Format: int32 */
             id: number;
@@ -10736,6 +10805,14 @@ export interface components {
         };
         /** @enum {unknown} */
         MilestoneState: "completed" | "current" | "upcoming" | "stopped";
+        MilestoneView: {
+            key: string;
+            state: components["schemas"]["MilestoneState"];
+            /** Format: date-time */
+            actualAt: null | string;
+            /** Format: date */
+            expectedOn: null | string;
+        };
         MissingPendingDocumentsSection: {
             rows: {
                 kind: string;
@@ -10861,6 +10938,10 @@ export interface components {
             dayOfWeek: number;
             opensAt: string;
             closesAt: string;
+        };
+        OutcomeView: {
+            medicalResult: components["schemas"]["MedicalResult"];
+            clearance: components["schemas"]["MedicalClearance"];
         };
         OutgoingInput: {
             body: null | string;
@@ -10989,6 +11070,20 @@ export interface components {
         };
         /** @enum {unknown} */
         ProcedureStatus: "Pending" | "Scheduled" | "InProgress" | "Completed" | "Waived" | "NotRequired";
+        ProcessOwnerView: {
+            kind: string;
+            person: null | string;
+            role: null | string;
+        };
+        ProcessRemarkView: {
+            key?: null | string;
+            params?: null | {
+                [key: string]: string;
+            };
+            text?: null | string;
+        };
+        /** @enum {unknown} */
+        ProcessStepStatus: "Completed" | "InProgress" | "Pending" | "Skipped" | "Cancelled";
         ProcessTrackingDetailsSection: {
             rows: {
                 kind: string;
@@ -11014,6 +11109,19 @@ export interface components {
                 };
                 parentKey?: null | string;
             }[];
+        };
+        ProcessTrackingRowView: {
+            kind: string;
+            key: string;
+            /** Format: int32 */
+            number: number;
+            name: string;
+            status: components["schemas"]["ProcessStepStatus"];
+            owner: components["schemas"]["ProcessOwnerView"];
+            /** Format: date-time */
+            at: null | string;
+            remark: components["schemas"]["ProcessRemarkView"];
+            parentKey?: null | string;
         };
         ProcessTrackingSection: {
             type: string;
@@ -11142,6 +11250,8 @@ export interface components {
             /** Format: uint32 */
             version: null | number;
         };
+        /** @enum {unknown} */
+        RequestAction: "edit" | "approve" | "reject" | "confirm-schedule" | "check-in" | "reschedule" | "update-progress" | "record-results" | "finalize" | "upload-document" | "escalate" | "cancel" | "reopen";
         RequestComponentView: {
             name: string;
             conditional: boolean;
@@ -11176,12 +11286,47 @@ export interface components {
             timeline: components["schemas"]["OverviewTimelineItem"][];
             nextAction: components["schemas"]["NextActionView"];
         };
+        RequestDetailView: {
+            /** Format: int32 */
+            id: number;
+            status: components["schemas"]["MedicalRequestStage"];
+            requestNumber: string;
+            draftNumber: string;
+            crew: components["schemas"]["CrewSummaryView"];
+            servicePurpose: components["schemas"]["ServicePurposeView"];
+            deployment: null | components["schemas"]["DeploymentSummaryView"];
+            /** Format: date-time */
+            requestedAt: null | string;
+            targetCompletion: components["schemas"]["TargetCompletionView"];
+            sla: components["schemas"]["SlaView"];
+            milestones: components["schemas"]["MilestoneView"][];
+            allowedActions: components["schemas"]["RequestAction"][];
+            visibleTabs: string[];
+            /** Format: uint32 */
+            version: number;
+            outcome?: null | components["schemas"]["OutcomeView"];
+            /** @default false */
+            closed: boolean;
+            /** @default false */
+            finalized: boolean;
+            pendingChange?: null | components["schemas"]["ChangeRequestKind"];
+            /** Format: int32 */
+            escalationLevel?: null | number;
+            reopenedFrom?: null | components["schemas"]["RequestLinkView"];
+            reopenedAs?: null | components["schemas"]["RequestLinkView"];
+        };
         RequestingUnitView: {
             /** Format: int32 */
             id: number;
             code: string;
             name: string;
             isActive: boolean;
+        };
+        RequestLinkView: {
+            /** Format: int32 */
+            id: number;
+            number: string;
+            canOpen: boolean;
         };
         RequestListClinicView: {
             name: string;
@@ -11298,6 +11443,20 @@ export interface components {
                 expectedOn: null | string;
                 by: null | string;
             }[];
+        };
+        RequestTrackingView: {
+            frame: components["schemas"]["RequestDetailView"];
+            sla: components["schemas"]["SlaTurnaroundView"];
+            steps: null | components["schemas"]["TrackingFlowStepView"][];
+            progress: null | components["schemas"]["TrackingProgressView"];
+            currentStatus: components["schemas"]["TrackingCurrentStatusView"];
+            nextAction: components["schemas"]["NextActionView"];
+            activity: components["schemas"]["TrackingActivityView"];
+            documents: components["schemas"]["TrackingDocumentsView"];
+            assignee: null | components["schemas"]["TrackingAssigneeView"];
+            links: components["schemas"]["TrackingLinkView"][];
+            issues: string[];
+            shortcuts: string[];
         };
         RequestTypeCount: {
             key: string;
@@ -11651,6 +11810,11 @@ export interface components {
                 targetDays: number;
             }[];
         };
+        SlaRemaining: {
+            /** Format: double */
+            days: number;
+            overdue: boolean;
+        };
         SlaRequestPerformanceSection: {
             /** @enum {unknown} */
             status: "NotStarted" | "OnTrack" | "AtRisk" | "Breached" | "Met" | "NotApplicable";
@@ -11703,6 +11867,41 @@ export interface components {
                 compliancePercent: null | number;
                 notEnoughData: boolean;
             }[];
+        };
+        SlaTurnaroundView: {
+            status: components["schemas"]["SlaStatus"];
+            /** Format: int32 */
+            targetWorkingDays: number;
+            /** Format: double */
+            elapsedDays: null | number;
+            remaining: null | components["schemas"]["SlaRemaining"];
+            /** Format: date-time */
+            startedAt: null | string;
+            /** Format: date */
+            dueDate: null | string;
+            /** Format: date-time */
+            stoppedAt?: null | string;
+            /** Format: double */
+            actualDays?: null | number;
+            /** Format: double */
+            varianceDays?: null | number;
+            /** Format: int32 */
+            variancePercent?: null | number;
+        };
+        SlaView: {
+            status: components["schemas"]["SlaStatus"];
+            /** Format: int32 */
+            targetWorkingDays: number;
+            startsAt: string;
+            /** Format: date-time */
+            startedAt: null | string;
+            /** Format: date */
+            dueDate: null | string;
+            remaining: null | components["schemas"]["SlaRemaining"];
+            /** Format: date-time */
+            stoppedAt?: null | string;
+            /** Format: double */
+            elapsedDays?: null | number;
         };
         SlotView: {
             startTime: string;
@@ -11871,6 +12070,18 @@ export interface components {
         };
         /** @enum {unknown} */
         TimelineState: "completed" | "current" | "upcoming";
+        TrackingActivityView: {
+            events: null | components["schemas"]["AuditEventView"][];
+            steps: null | components["schemas"]["ProcessTrackingRowView"][];
+            hasMore: boolean;
+        };
+        TrackingAssigneeView: {
+            /** Format: int32 */
+            userId: number;
+            name: null | string;
+            /** Format: date-time */
+            assignedAt: string;
+        };
         TrackingChange: {
             /** Format: int32 */
             id: null | number;
@@ -11892,9 +12103,28 @@ export interface components {
             name: string;
             code: string;
         };
+        TrackingCurrentStatusView: {
+            status: components["schemas"]["MedicalRequestStage"];
+            key: string;
+        };
+        TrackingDocumentsView: {
+            documents: components["schemas"]["DocumentStatusView"][];
+            results: components["schemas"]["TrackingResultsView"];
+        };
         TrackingFilterOptionsView: {
             serviceTypes: components["schemas"]["NamedReference"][];
             clinics: components["schemas"]["NamedReference"][];
+        };
+        TrackingFlowStepView: {
+            key: string;
+            name: string;
+            status: components["schemas"]["ProcessStepStatus"];
+            /** Format: date-time */
+            at: null | string;
+            /** Format: date-time */
+            since: null | string;
+            /** Format: date */
+            plannedOn: null | string;
         };
         TrackingGroupView: {
             /** Format: int32 */
@@ -11924,6 +12154,16 @@ export interface components {
             requestedAt: null | string;
             issues: string[];
         };
+        TrackingLinkView: {
+            /** Format: int32 */
+            linkId: number;
+            relation: string;
+            /** Format: int32 */
+            requestId: number;
+            requestNumber: string;
+            status: components["schemas"]["MedicalRequestStage"];
+            serviceType: string;
+        };
         TrackingListView: {
             items: components["schemas"]["TrackingItemView"][];
             groups: null | components["schemas"]["TrackingGroupView"][];
@@ -11947,6 +12187,11 @@ export interface components {
             total: number;
             /** Format: int32 */
             percent: number;
+        };
+        TrackingResultsView: {
+            status: string;
+            /** Format: date-time */
+            releasedAt: null | string;
         };
         TrackingSearchView: {
             items: components["schemas"]["TrackingItemView"][];

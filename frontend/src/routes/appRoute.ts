@@ -21,6 +21,9 @@ export const REQUEST_ACTION_PAGES = ['edit', 'reschedule', 'escalate', 'cancel']
 
 export type RequestActionPageId = (typeof REQUEST_ACTION_PAGES)[number]
 
+/** The tracking flow's steps for one request (medical-request-tracking.md, section 4.5). */
+export type TrackStep = 'tracking' | 'details' | 'actions'
+
 /**
  * The few pages that have their own address (section 14.15). There is no router package: everything else is still
  * chosen by menu key at `/` (with `?draft=` for a draft).
@@ -45,6 +48,11 @@ export type AppRoute =
   | { kind: 'team-requests' }
   /** `/medical-requests/track`: Track Another Request, step 1. */
   | { kind: 'track' }
+  /**
+   * `/medical-requests/track/{id}`, `/track/{id}/details/{tab?}` and `/track/{id}/actions/{action?}`: its steps 2 to 4.
+   * `part` is the tab or action as written; the step checks it.
+   */
+  | { kind: 'track-request'; id: number; step: TrackStep; part: string | null }
   /** Any other address: the menu decides the page. */
   | { kind: 'menu' }
 
@@ -64,6 +72,9 @@ export const appPaths = {
   approvalChanges: '/medical-requests/approvals/changes',
   teamRequests: '/medical-requests/team',
   track: '/medical-requests/track',
+  /** A step of the tracking flow for one request, and the tab or action chosen in it. */
+  trackRequest: (id: number, step: TrackStep = 'tracking', part?: string) =>
+    `/medical-requests/track/${id}${step === 'tracking' ? '' : `/${step}${part ? `/${part}` : ''}`}`,
   home: '/',
 } as const
 
@@ -75,6 +86,7 @@ const APPROVALS = /^\/medical-requests\/approvals\/?$/
 const APPROVAL_CHANGES = /^\/medical-requests\/approvals\/changes\/?$/
 const TEAM_REQUESTS = /^\/medical-requests\/team\/?$/
 const TRACK = /^\/medical-requests\/track\/?$/
+const TRACK_REQUEST = new RegExp(`^/medical-requests/track/${ID}(?:/(details|actions)(?:/([a-z][a-z-]{0,39}))?)?/?$`)
 
 /** The route of an address (its path, and `?from=` on a request's). */
 export function readRoute(pathname: string = window.location.pathname, search: string = window.location.search): AppRoute {
@@ -105,6 +117,10 @@ export function readRoute(pathname: string = window.location.pathname, search: s
   }
   if (TRACK.test(pathname)) {
     return { kind: 'track' }
+  }
+  const tracked = TRACK_REQUEST.exec(pathname)
+  if (tracked) {
+    return { kind: 'track-request', id: Number(tracked[1]), step: (tracked[2] as 'details' | 'actions' | undefined) ?? 'tracking', part: tracked[3] ?? null }
   }
   return { kind: 'menu' }
 }

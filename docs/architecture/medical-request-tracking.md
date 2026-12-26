@@ -336,7 +336,7 @@ With `groupBy`, `items` is empty and `groups` holds the groups by name: `{ "key"
 
 **`GET /medical-requests/quick-track?scope=`** (default `accessible`): `{ "presets": [{ "key": "in-progress", "count": 88 }], "calculatedAt": "…" }`. Presets the viewer may not see are left out.
 
-**`GET /medical-requests/search?by=requestId|crewId|crewName|clinicRef&value=&…`**: with the list's filters, and `mine=true` for "Include My Requests Only". `by` and `value` go together; without them, at least one filter is needed. The scope is `accessible`. It answers the list's shape, 10 at a time. With exactly one match, `match` also holds the crew's position and vessel, the requesting unit, and the steps with their dates. That is shown like a preview, so it counts as a view.
+**`GET /medical-requests/search?by=requestId|crewId|crewName|clinicRef&value=&…`**: with the list's filters, `crewId` for one crew member by record id, and `mine=true` for "Include My Requests Only". `by` and `value` go together; without them, at least one filter is needed. The scope is `accessible`. It answers the list's shape, 10 at a time. With exactly one match, `match` also holds the crew's position and vessel, the requesting unit, and the steps with their dates. That is shown like a preview, so it counts as a view.
 
 **`GET /medical-requests/export.csv?…`**: the list's filters, or `ids=1,2,3` with `scope` and `sort` only. Needs `export`. 400 `export-too-large`, with the `count`.
 
@@ -354,8 +354,8 @@ With `groupBy`, `items` is empty and `groups` holds the groups by name: `{ "key"
 | `progress` | Completed, total, percent |
 | `currentStatus` | Status, and a text key for its one-line description |
 | `nextAction` | The existing resolver |
-| `activity` | The last 5 rows by the existing renderer, or the status timeline (decision 6) |
-| `documents` | `documentStatusList` |
+| `activity` | The last 5 audit rows by the existing renderer, or without `view-audit-trail` the last 5 Process Tracking rows that have happened (decision 6; Module C1) |
+| `documents` | `documentStatusList`, and whether there are results: `pending`, `released` or `none` |
 | `assignee`, `links`, `issues` | New |
 | `shortcuts` | Step 4's actions, from `allowedActions` and the new permissions |
 
@@ -518,4 +518,48 @@ Details settled while building:
 - **The selection** is kept across pages (200 at most) and emptied by another tab or filter. It is only for export and print.
 - **Print** takes the selected rows, or the first 200 of the filtered list with a note when there are more. On By Crew and By Clinic, export and print also give the requests, not the groups.
 - **The preview** doesn't link to change requests, so nobody is sent to a page that answers "not found".
-- **Track Request** and Track Another Request lead to `/medical-requests/track`, which says it isn't built until Module C2.
+- **Track Request** and Track Another Request lead to `/medical-requests/track` (Module C2).
+
+### Module C1: View Tracking, backend
+
+| Part | Where |
+|---|---|
+| The answer, its rules and its service | `Tracking/RequestTrackingView.cs` (`RequestTrackingViewService`) |
+| Assignee and links | `Tracking/RequestTrackingViewStore.cs` (Infrastructure) |
+| What the detail page already works out | `IRequestDetails.GetTrackingPartsAsync`: the frame, the SLA and Next Action cards and Process Tracking, read once |
+| Endpoint | `GET {id}/tracking` in `RequestTrackingController.cs` |
+
+**Like the preview, it has no rules of its own.** SLA, Next Action, steps, documents and audit rows come from the code behind the full page; issues come from the code behind the hub's list, so the list and the page always agree.
+
+Details settled while building:
+
+- **A step's dates:** `at` when it was completed (or the request ended there), `since` when the step in progress began, `plannedOn` for what is still to finish. The examination's plan is its appointment; the others use the target date of the request's own process.
+- **SLA and Next Action** are answered in every status, also where the Overview has no such card (Pending Approval, Rejected and Cancelled).
+- **The activity log leaves out who opened the request.** Every visit to this page is such a row, so for people with `view-access-log` it would soon show nothing else. The Audit Trail tab still has them.
+- **Without `view-audit-trail`** the log shows finished steps, change requests, assignments and reminders. The Overview's timeline has no date for a rejection or cancellation, and no remark.
+- **A link names no crew member**, only the other request's number, status and service type. A link to a request the viewer can't open is left out without saying so.
+- **The status description** has one text key per status, so it never hints at the outcome.
+- **Shortcuts** are the header's actions, then `assign`, `remind-crew`, `link` and `add-note`, each by its command's own rule. A closed request can still be linked, and noted by someone with more than read access. The 24-hour reminder limit is checked in Step 4.
+
+### Module C2: Search Request and View Tracking, frontend
+
+Everything is under `frontend/src/features/medical-requests/tracking/`.
+
+| Part | Where |
+|---|---|
+| Page frame, four-step stepper | `flow/TrackFlowPage.tsx`, `flow/TrackFlowLayout.tsx` |
+| Step 1: search, Quick Track, result | `flow/step1-search/` |
+| Step 2: the cards | `flow/step2-tracking/` |
+| The request shared by steps 2 to 4 | `flow/TrackedRequest.tsx` |
+| API calls | `services/search.ts`, `services/quickTrack.ts`, `services/tracking.ts` |
+| Addresses | `/medical-requests/track` and `/medical-requests/track/{id}[/details|/actions]` in `routes/appRoute.ts` |
+
+Details settled while building:
+
+- **The search is in the address**, like the hub's filters. Back and Track Another Request bring it back, and a search can be bookmarked.
+- **One match** shows the "Request Found" card, more show a list to choose from, none shows "No request found in your access scope."
+- **Quick Track** opens its list on this page, not in the hub: the hub filters by date range and the presets don't, so the numbers would differ. A preset always shows a list, also with one request.
+- **The Crew / Employee filter** finds people through the hub's By Crew list, because Create Request's lookup needs `medical-requests.create`. That list's search also looks at a request's number, service type and clinic, so such a word can suggest crew members too. The choice goes to the search as `crewId`; `by=crewId` matches the start of a crew ID, so it can't name one person.
+- **One load for steps 2 to 4**, so walking through the steps logs one view. Refresh loads again and logs another. Nothing refreshes by itself.
+- **Steps 3 and 4** show a notice with a link to the request's own page until Part D.
+- **Shared parts:** `RequestSummary` can leave out its SLA items and progress bar and take extra items, `SlaTurnaroundCard` can take a title, and the preview's document list is now `hub/DocumentStatusList.tsx`. The pages that already used them look the same.

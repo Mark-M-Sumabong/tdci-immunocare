@@ -315,6 +315,15 @@ public sealed record InformationAtCreationView(
     SlaStatus SlaStatus,
     DateOnly? EstimatedCompletion);
 
+/// <summary>What View Tracking takes from the detail page, read once (medical-request-tracking.md, section 4.2). Not an answer of its own.</summary>
+public sealed record RequestTrackingParts(
+    RequestDetailData Data,
+    RequestViewerContext Viewer,
+    RequestDetailView Frame,
+    SlaTurnaroundView Sla,
+    NextActionView NextAction,
+    ProcessTrackingView Process);
+
 /// <summary>The detail page's queries. Pure reads: the API writes the access log (decision 7).</summary>
 public interface IRequestDetails
 {
@@ -338,6 +347,12 @@ public interface IRequestDetails
     /// it is a draft, or the tab isn't in the viewer's visible tabs (404).
     /// </summary>
     Task<ProcessTrackingView?> GetProcessTrackingAsync(int requestId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The page frame, the SLA and Next Action cards and Process Tracking, in any status, as this viewer gets them there.
+    /// Null when the viewer can't open the request or it is a draft (404).
+    /// </summary>
+    Task<RequestTrackingParts?> GetTrackingPartsAsync(int requestId, CancellationToken cancellationToken);
 
     /// <summary>
     /// The SLA &amp; Performance tab (medical-request-detail.md, section 16). Null when the viewer can't open the request,
@@ -462,6 +477,31 @@ public sealed class RequestDetailService(
             return null;
         }
 
+        return await ProcessTrackingAsync(data, viewer, cancellationToken) is var (_, view) ? view : null;
+    }
+
+    public async Task<RequestTrackingParts?> GetTrackingPartsAsync(int requestId, CancellationToken cancellationToken)
+    {
+        if (await FindAsync(requestId, cancellationToken) is not var (data, viewer)
+            || data.Stage == MedicalRequestStage.Draft
+            || await ProcessTrackingAsync(data, viewer, cancellationToken) is not var (shared, process))
+        {
+            return null;
+        }
+
+        return new RequestTrackingParts(
+            data,
+            viewer,
+            RequestDetailBuilder.Detail(data, viewer, shared.Calendar, shared.Now, scheduling.MaxReschedules, reopening),
+            OverviewBuilder.SlaTurnaround(shared),
+            OverviewBuilder.NextAction(shared),
+            process);
+    }
+
+    /// <summary>The tab with the facts it was built from; null for an unknown request.</summary>
+    private async Task<(OverviewFacts Shared, ProcessTrackingView View)?> ProcessTrackingAsync(
+        RequestDetailData data, RequestViewerContext viewer, CancellationToken cancellationToken)
+    {
         if (await processTracking.ReadAsync(data.Id, cancellationToken) is not { } tracking)
         {
             return null;
@@ -475,10 +515,10 @@ public sealed class RequestDetailService(
             : await processTracking.UserRoleNamesAsync(userIds, cancellationToken);
         var approverRoles = ApproverRoleNames(await store.ApproverRolesAsync(cancellationToken));
         var shared = new OverviewFacts(data, viewer, calendar, clock.GetUtcNow(), [], names, approverRoles, [], null, scheduling.MaxReschedules);
-        return ProcessTrackingBuilder.Build(new ProcessTrackingFacts(shared, tracking.DraftCreatedAt, ProcessSnapshotJson.Read(tracking.SnapshotSteps), roles, tracking.ChangeRequests)
+        return (shared, ProcessTrackingBuilder.Build(new ProcessTrackingFacts(shared, tracking.DraftCreatedAt, ProcessSnapshotJson.Read(tracking.SnapshotSteps), roles, tracking.ChangeRequests)
         {
             Activities = tracking.Activities,
-        });
+        }));
     }
 
     public async Task<SlaTabView?> GetSlaAsync(int requestId, CancellationToken cancellationToken)

@@ -1,13 +1,14 @@
 import { appPaths, type RequestOrigin } from './appRoute.ts'
 
-/** The request lists a detail page leads back to. */
-export type RequestList = 'my-requests' | RequestOrigin
+/** The request lists a detail page leads back to, and Track Another Request's search. */
+export type RequestList = 'my-requests' | RequestOrigin | 'track'
 
 const BASE: Record<RequestList, string> = {
   'my-requests': appPaths.myRequests,
   approvals: appPaths.approvals,
   changes: appPaths.approvalChanges,
   team: appPaths.teamRequests,
+  track: appPaths.track,
 }
 
 /**

@@ -383,6 +383,15 @@ public sealed class RequestTrackingTests(TestDatabase database) : IAsyncLifetime
         Assert.Empty((await SearchAsync(scope, "clinicRef", $"Ref-{marker[..4]}")).Items);
         Assert.Empty((await SearchAsync(scope, "crewId", "%" + marker)).Items);
         Assert.Empty((await SearchAsync(scope, "crewName", "tr_cker" + marker)).Items);
+
+        // One crew member, chosen by name: only theirs, also beside a term, and still only what the viewer can open.
+        Assert.Equal(new[] { ofUnit, elsewhere }.Order(), await ByCrewAsync(scope, new TrackingSearchInput { CrewId = crewId }));
+        Assert.Empty(await ByCrewAsync(scope, new TrackingSearchInput { CrewId = crewId, By = "requestId", Value = number }));
+        await using var outsider = As(stranger);
+        Assert.Empty(await ByCrewAsync(outsider, new TrackingSearchInput { CrewId = crewId }));
+
+        static async Task<IEnumerable<int>> ByCrewAsync(AsyncServiceScope scope, TrackingSearchInput input) =>
+            (await scope.ServiceProvider.GetRequiredService<IRequestTracking>().SearchAsync(input, CancellationToken.None)).View!.Items.Select(i => i.Id).Order();
     }
 
     [DatabaseFact]
@@ -580,6 +589,75 @@ public sealed class RequestTrackingTests(TestDatabase database) : IAsyncLifetime
             Assert.Null(await Preview(member, elsewhere, Permissions.MedicalRequestsViewTeam));
             Assert.Null(await Preview(creator, draft));
         }
+    }
+
+    private Task<RequestTrackingView?> TrackAsync(int user, int request, params string[] permissions) =>
+        InAsync(As(user, permissions), s => s.GetRequiredService<IRequestTrackingViews>().GetAsync(request, CancellationToken.None));
+
+    [DatabaseFact]
+    public async Task ViewTracking_OpensForAReader_InEveryStatus_AndForNobodyElse()
+    {
+        string[] team = [Permissions.MedicalRequestsViewTeam];
+        foreach (var (stage, clearance) in new (string, string?)[]
+        {
+            ("PendingApproval", null), ("Approved", null), ("Scheduled", null), ("InProgress", null), ("ForReview", "NotCleared"),
+            ("Completed", "ConditionallyCleared"), ("Rejected", null), ("Cancelled", null),
+        })
+        {
+            var id = await RequestAsync(
+                unitId, crewId, stage, clearance: clearance, validUntil: clearance == "ConditionallyCleared" ? new DateOnly(2032, 1, 1) : null);
+            var view = (await TrackAsync(member, id, team))!;
+
+            Assert.Equal((id, stage, 6), (view.Frame.Id, view.CurrentStatus.Status.ToString(), view.Steps!.Count));
+            Assert.Null(view.Frame.Outcome);
+            Assert.Null(view.Assignee);
+            Assert.Empty(view.Shortcuts);
+            Assert.NotNull(view.Activity.Steps);
+            // The row in the hub's list says the same.
+            var row = (await InAsync(As(member, team), s => s.GetRequiredService<IRequestTracking>()
+                .ListAsync(new TrackingListInput { Scope = "team", Q = view.Frame.RequestNumber }, CancellationToken.None))).View!.Items.Single();
+            Assert.Equal((row.Progress, string.Join(",", row.Issues)), (view.Progress, string.Join(",", view.Issues)));
+        }
+
+        Assert.NotNull((await TrackAsync(assignee, assigned, Permissions.MedicalRequestsViewAuditTrail))!.Activity.Events);
+        Assert.Equal((assignee, $"Track Assignee {marker}"), (await TrackAsync(assignee, assigned))!.Assignee is { } a ? (a.UserId, a.Name) : default);
+        Assert.Null(await TrackAsync(stranger, assigned, Permissions.MedicalRequestsViewAuditTrail));
+        Assert.Null(await TrackAsync(member, elsewhere, team));
+        Assert.Null(await TrackAsync(creator, draft));
+        await using var other = For(database.DemoClientId + 1_000_000, stranger, Permissions.MedicalRequestsViewAll);
+        Assert.Null(await other.ServiceProvider.GetRequiredService<IRequestTrackingViews>().GetAsync(assigned, CancellationToken.None));
+    }
+
+    [DatabaseFact]
+    public async Task ViewTracking_ShowsTheRequestsOwnProcess()
+    {
+        IReadOnlyList<ProcessStep> steps = [.. StandardProcessDefinition.Steps.Select(s => s with { Name = $"Vaccination: {s.Name}" })];
+        await SqlAsync($"""
+            INSERT INTO "MedicalRequestProcessSnapshots" ("ClientId", "MedicalRequestId", "DefinitionVersion", "Steps", "Backfilled", "CreatedAt")
+            VALUES ({database.DemoClientId}, {ofUnit}, 7, '{ProcessSnapshotJson.Write(steps)}', FALSE, now())
+            """);
+
+        Assert.Equal(steps.Select(s => s.Name), (await TrackAsync(creator, ofUnit))!.Steps!.Select(s => s.Name));
+        // Without a snapshot: the standard one.
+        Assert.Equal(StandardProcessDefinition.Steps.Select(s => s.Name), (await TrackAsync(assignee, assigned))!.Steps!.Select(s => s.Name));
+    }
+
+    [DatabaseFact]
+    public async Task ViewTracking_ShowsALink_FromItsOwnSide_OnlyWhenTheOtherRequestCanBeOpened()
+    {
+        string[] linker = [Permissions.MedicalRequestsViewAll, Permissions.MedicalRequestsLink];
+        var made = await CommandAsync(stranger, linker, c => c.LinkAsync(elsewhere, new LinkInput(ofUnit, "FollowUp"), Key(), CancellationToken.None));
+
+        var from = Assert.Single((await TrackAsync(stranger, elsewhere, linker))!.Links);
+        Assert.Equal((made.Id, RequestLinkRelations.FollowUpOf, ofUnit, await NumberAsync(ofUnit)), ((int?)from.LinkId, from.Relation, from.RequestId, from.RequestNumber));
+        var to = Assert.Single((await TrackAsync(stranger, ofUnit, linker))!.Links);
+        Assert.Equal((RequestLinkRelations.FollowedBy, elsewhere, MedicalRequestStage.InProgress), (to.Relation, to.RequestId, to.Status));
+
+        // The unit's member opens one of the two: no link, and nothing says there is one.
+        Assert.Empty((await TrackAsync(member, ofUnit, Permissions.MedicalRequestsViewTeam))!.Links);
+
+        await CommandAsync(stranger, linker, c => c.UnlinkAsync(ofUnit, made.Id!.Value, Key(), CancellationToken.None));
+        Assert.Empty((await TrackAsync(stranger, elsewhere, linker))!.Links);
     }
 
     [DatabaseFact]

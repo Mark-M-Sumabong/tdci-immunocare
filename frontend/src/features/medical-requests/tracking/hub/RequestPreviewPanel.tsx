@@ -10,8 +10,7 @@ import { InitialsAvatar } from '../../../../components/layout/EntitySummaryStrip
 import { FilterTabs } from '../../../../components/navigation/FilterTabs.tsx'
 import { appPaths } from '../../../../routes/appRoute.ts'
 import { formatMoment } from '../../create/format.ts'
-import { dt } from '../../detail/detailText.ts'
-import { docText, documentBadge } from '../../detail/documentReviewText.ts'
+import { docText } from '../../detail/documentReviewText.ts'
 import { FinalDetailsCard } from '../../detail/finalCards.tsx'
 import { ProfileCard, SchedulingCard } from '../../detail/RequestDetailsTab.tsx'
 import '../../detail/RequestDetailPage.css'
@@ -25,6 +24,7 @@ import { apiRequestDetailService } from '../../services/requestDetailService.ts'
 import { statusTone } from '../../statusConfig.ts'
 import type { RequestPreviewService } from '../services/preview.ts'
 import { PREVIEW_TABS, type PreviewSection, type PreviewSectionData, type PreviewTab, type RequestPreview, type TrackingItem } from '../types.ts'
+import { DocumentStatusList } from './DocumentStatusList.tsx'
 import { appointmentText, ht, hubStatusLabel } from './hubText.ts'
 import { useKept } from './useKept.ts'
 
@@ -197,25 +197,7 @@ function EventsCard({ rows }: { rows: readonly ProcessTrackingRow[] }) {
 function DocumentsCard({ documents }: PreviewSectionData['documentStatusList']) {
   return (
     <Panel title={ht('preview.documents')} icon={<FileText size={18} aria-hidden="true" />}>
-      {documents.length === 0 ? (
-        <p className="hub__note">{ht('preview.noDocuments')}</p>
-      ) : (
-        <ul className="hub__preview-list">
-          {documents.map((document, index) => (
-            <li key={index}>
-              <span className="hub__stack">
-                <span className="hub__strong">{document.documentType ?? ht('preview.restrictedDocument')}</span>
-                <span className="hub__muted">
-                  {[dt(`overview.stageDocuments.stage.${document.stage}`), document.uploadedAt ? ht('preview.uploaded', { time: formatMoment(document.uploadedAt) }) : null]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
-              </span>
-              <StatusBadge {...documentBadge(document.status)} />
-            </li>
-          ))}
-        </ul>
-      )}
+      <DocumentStatusList documents={documents} />
     </Panel>
   )
 }

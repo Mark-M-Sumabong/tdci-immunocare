@@ -92,5 +92,6 @@ public sealed class TrackingListQueryTests
             TrackingListQuery.Create(new TrackingSearchInput { By = "clinicRef", Value = " A-1 " }, errors)!.Filter);
         Assert.Equal(RequestScope.My, TrackingListQuery.Create(new TrackingSearchInput { Mine = true }, errors)!.Filter.Scope);
         Assert.Equal(4, TrackingListQuery.Create(new TrackingSearchInput { ClinicId = 4 }, errors)!.Filter.ClinicId);
+        Assert.Equal(new TrackingFilter(RequestScope.Accessible, CrewId: 9), TrackingListQuery.Create(new TrackingSearchInput { CrewId = 9 }, errors)!.Filter);
     }
 }
