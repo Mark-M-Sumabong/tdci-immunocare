@@ -88,8 +88,8 @@ public sealed class MedicalExaminationOverviewTests
                 OverviewSectionTypes.SlaTurnaround, OverviewSectionTypes.StageDocuments, OverviewSectionTypes.NextAction,
             ],
             overview.Sections.Select(s => s.Type));
-        Assert.True(OverviewBuilder.NeedsProcedures(OverviewLayouts.InProgress));
-        Assert.True(OverviewBuilder.NeedsDocuments(OverviewLayouts.InProgress));
+        Assert.True(OverviewBuilder.NeedsProcedures(OverviewLayouts.Sections[OverviewLayouts.InProgress]));
+        Assert.True(OverviewBuilder.NeedsDocuments(OverviewLayouts.Sections[OverviewLayouts.InProgress]));
     }
 
     [Theory]

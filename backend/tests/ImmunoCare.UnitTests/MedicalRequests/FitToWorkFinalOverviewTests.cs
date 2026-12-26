@@ -126,8 +126,8 @@ public sealed class FitToWorkFinalOverviewTests
                 OverviewSectionTypes.SlaTurnaround, OverviewSectionTypes.FinalDocuments, OverviewSectionTypes.NextAction,
             ],
             overview.Sections.Select(s => s.Type));
-        Assert.True(OverviewBuilder.NeedsDocuments(OverviewLayouts.FitToWorkFinal));
-        Assert.True(OverviewBuilder.NeedsProcedures(OverviewLayouts.FitToWorkFinal));
+        Assert.True(OverviewBuilder.NeedsDocuments(OverviewLayouts.Sections[OverviewLayouts.FitToWorkFinal]));
+        Assert.True(OverviewBuilder.NeedsProcedures(OverviewLayouts.Sections[OverviewLayouts.FitToWorkFinal]));
     }
 
     [Fact]

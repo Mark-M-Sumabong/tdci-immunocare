@@ -209,6 +209,12 @@ public interface IRequestTrackingViewStore
 
     /// <summary>The active links whose other request is in the viewer's accessible scope, oldest first.</summary>
     Task<IReadOnlyList<TrackingLinkView>> LinksAsync(int requestId, RequestScopeViewer viewer, CancellationToken cancellationToken);
+
+    /// <summary>Everyone who was made responsible, newest first, with the notes.</summary>
+    Task<IReadOnlyList<AssignmentHistoryRowView>> AssignmentsAsync(int requestId, CancellationToken cancellationToken);
+
+    /// <summary>When the last reminder to the crew member was sent; null without one.</summary>
+    Task<DateTimeOffset?> LastReminderAtAsync(int requestId, CancellationToken cancellationToken);
 }
 
 public interface IRequestTrackingViews

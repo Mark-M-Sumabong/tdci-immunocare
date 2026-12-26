@@ -40,6 +40,8 @@ public sealed class RequestTrackingController(
     IAssignableUsers assignable,
     IRequestPreviews previews,
     IRequestTrackingViews trackingViews,
+    ITrackingTabs trackingTabs,
+    IRelatedActions relatedActions,
     IRequestAuditTrail auditTrail,
     IRequestViewHistory viewHistory,
     IAccessLog accessLog,
@@ -290,10 +292,7 @@ public sealed class RequestTrackingController(
         }
 
         // Fail closed, as the full page's tabs: ids only, never a value, a type or a file name.
-        if (!await viewHistory.ViewedRecentlyAsync(id, RequestDetailController.ViewAuditWindow, cancellationToken))
-        {
-            await RecordPreviewAsync(AccessEvents.MedicalRequestViewed, "preview");
-        }
+        await RecordViewOnceAsync(id, preview.Header.Crew.Id, "preview", cancellationToken);
 
         if (preview.ClinicalResultsRead)
         {
@@ -345,6 +344,71 @@ public sealed class RequestTrackingController(
         }
 
         return Ok(view);
+    }
+
+    /// <summary>
+    /// Full Details, step 3 of the tracking flow: <c>request-details</c>, <c>medical-procedures</c>, <c>documents-results</c>,
+    /// <c>sla-performance</c> or <c>activity-history</c>, made of the detail page's sections as it answers this viewer. Only
+    /// <c>context=tracking</c>; the detail page keeps its own endpoints. Logged as the preview is.
+    /// </summary>
+    [HttpGet("{id:int}/tabs/{tab}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<TrackingTabView>> Tab(int id, string tab, [FromQuery] string? context, CancellationToken cancellationToken)
+    {
+        if (context != TrackingTabService.Context)
+        {
+            return Validation(new Dictionary<string, string[]> { ["context"] = ["The context must be tracking."] });
+        }
+
+        if (await trackingTabs.GetAsync(id, tab, cancellationToken) is not { } view)
+        {
+            return RequestNotFound();
+        }
+
+        // Fail closed: ids only, never a value, a type or a file name.
+        await RecordViewOnceAsync(id, view.CrewMemberId, $"tracking, {view.Tab}", cancellationToken);
+        if (view.ClinicalResultsRead)
+        {
+            await RecordRequestAsync(AccessEvents.ClinicalResultsRead, id, view.CrewMemberId, "results", cancellationToken);
+        }
+
+        if (view.ClinicalAttachmentIds.Count > 0)
+        {
+            await RecordRequestAsync(
+                AccessEvents.ClinicalDocumentsListed, id, view.CrewMemberId, $"attachments {string.Join(", ", view.ClinicalAttachmentIds)}", cancellationToken);
+        }
+
+        if (view.AuditTrailRead)
+        {
+            await RecordAuditViewAsync(id, cancellationToken);
+        }
+
+        return Ok(view);
+    }
+
+    /// <summary>
+    /// Related Actions, step 4 of the tracking flow: what the viewer can do now and how each action opens, the reminders that
+    /// fit, the latest activity and the recommended next actions. Logged as the preview is.
+    /// </summary>
+    [HttpGet("{id:int}/tracking/actions")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<RelatedActionsView>> Actions(int id, CancellationToken cancellationToken)
+    {
+        if (await relatedActions.GetAsync(id, cancellationToken) is not { } outcome)
+        {
+            return RequestNotFound();
+        }
+
+        await RecordViewOnceAsync(id, outcome.CrewMemberId, "tracking, related-actions", cancellationToken);
+        if (outcome.View.History.Events is not null)
+        {
+            await RecordAuditViewAsync(id, cancellationToken);
+        }
+
+        return Ok(outcome.View);
     }
 
     // ---- Commands ----
@@ -455,6 +519,15 @@ public sealed class RequestTrackingController(
             SubjectIds: [crewId],
             Detail: string.Create(CultureInfo.InvariantCulture, $"request {id}: {what}")),
         cancellationToken);
+
+    /// <summary>A view, unless this user viewed the request in the last 30 minutes.</summary>
+    private async Task RecordViewOnceAsync(int id, int crewId, string what, CancellationToken cancellationToken)
+    {
+        if (!await viewHistory.ViewedRecentlyAsync(id, RequestDetailController.ViewAuditWindow, cancellationToken))
+        {
+            await RecordRequestAsync(AccessEvents.MedicalRequestViewed, id, crewId, what, cancellationToken);
+        }
+    }
 
     /// <summary>Audit rows were shown: logged as the Audit Trail tab, with the visit's journal row once.</summary>
     private async Task RecordAuditViewAsync(int id, CancellationToken cancellationToken)

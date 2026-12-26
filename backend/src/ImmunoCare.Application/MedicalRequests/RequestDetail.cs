@@ -333,6 +333,13 @@ public interface IRequestDetails
     /// <summary>The Overview tab; null when the viewer can't open the request or it is a draft (404).</summary>
     Task<RequestOverviewView?> GetOverviewAsync(int requestId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Overview cards that <paramref name="sections"/> chooses for the request, as this viewer gets them there. It must
+    /// choose cards whose record the request has. Null as for <see cref="GetOverviewAsync(int, CancellationToken)"/>.
+    /// </summary>
+    Task<RequestOverviewView?> GetOverviewAsync(
+        int requestId, Func<RequestDetailData, RequestViewerContext, IReadOnlyList<string>> sections, CancellationToken cancellationToken);
+
     /// <summary>The Request Details tab (medical-request-details-tab.md); null when the viewer can't open the request or it is a draft (404).</summary>
     Task<RequestDetailsTabView?> GetRequestDetailsAsync(int requestId, CancellationToken cancellationToken);
 
@@ -407,29 +414,34 @@ public sealed class RequestDetailService(
         return new RequestDetailOutcome(detail, null, data.Crew.Id);
     }
 
-    public async Task<RequestOverviewView?> GetOverviewAsync(int requestId, CancellationToken cancellationToken)
+    public Task<RequestOverviewView?> GetOverviewAsync(int requestId, CancellationToken cancellationToken) =>
+        GetOverviewAsync(requestId, (data, _) => OverviewLayouts.Sections[OverviewLayouts.For(data)], cancellationToken);
+
+    public async Task<RequestOverviewView?> GetOverviewAsync(
+        int requestId, Func<RequestDetailData, RequestViewerContext, IReadOnlyList<string>> sections, CancellationToken cancellationToken)
     {
         if (await FindAsync(requestId, cancellationToken) is not var (data, viewer) || data.Stage == MedicalRequestStage.Draft)
         {
             return null;
         }
 
-        // Only what the status's layout shows is read.
-        var layout = OverviewLayouts.For(data);
+        // Only what the sections show is read.
+        var types = sections(data, viewer);
         var calendar = await calendars.GetAsync(cancellationToken);
-        IReadOnlyList<RequestDocumentData> documents = OverviewBuilder.NeedsDocuments(layout)
+        IReadOnlyList<RequestDocumentData> documents = OverviewBuilder.NeedsDocuments(types)
             ? await store.IncludedAttachmentsAsync(data.Id, cancellationToken)
             : [];
-        IReadOnlyList<ScheduledProcedureView> procedures = OverviewBuilder.NeedsProcedures(layout)
+        IReadOnlyList<ScheduledProcedureView> procedures = OverviewBuilder.NeedsProcedures(types)
             ? await store.ProceduresAsync(data.Id, cancellationToken)
             : [];
         var names = await NamesAsync(ActorIds(data), cancellationToken);
         var approverRoles = ApproverRoleNames(await store.ApproverRolesAsync(cancellationToken));
-        IReadOnlyList<string> deciderRoles = OverviewBuilder.NeedsDeciderRoles(layout) && OverviewBuilder.Decider(data) is { } decider
+        IReadOnlyList<string> deciderRoles = OverviewBuilder.NeedsDeciderRoles(types) && OverviewBuilder.Decider(data) is { } decider
             ? await store.UserApproverRolesAsync(decider, cancellationToken)
             : [];
-        return OverviewBuilder.Build(new OverviewFacts(
-            data, viewer, calendar, clock.GetUtcNow(), documents, names, approverRoles, deciderRoles, procedures, scheduling.MaxReschedules));
+        return OverviewBuilder.Build(
+            new OverviewFacts(data, viewer, calendar, clock.GetUtcNow(), documents, names, approverRoles, deciderRoles, procedures, scheduling.MaxReschedules),
+            types);
     }
 
     public async Task<RequestDetailsTabView?> GetRequestDetailsAsync(int requestId, CancellationToken cancellationToken)

@@ -359,7 +359,7 @@ With `groupBy`, `items` is empty and `groups` holds the groups by name: `{ "key"
 | `assignee`, `links`, `issues` | New |
 | `shortcuts` | Step 4's actions, from `allowedActions` and the new permissions |
 
-**`GET /medical-requests/{id}/tabs/{tab}?context=tracking`** (Step 3): `{ "context": "tracking", "layout": "…", "sections": […] }`. Only `context=tracking` is answered; `detail` keeps its own endpoints. An unknown tab, or one the viewer can't see, is 404. `notes-communication` has no answer here: it uses the existing endpoints.
+**`GET /medical-requests/{id}/tabs/{tab}?context=tracking`** (Step 3): `{ "context": "tracking", "tab": "…", "layout": "…", "sections": […], "allowedActions": […], "restricted": null }`. `layout` is the Overview's name for the status. `allowedActions` is there on `documents-results` only. `restricted` is `outcome` or `audit-trail` when something is left out. Only `context=tracking` is answered, anything else is 400; `detail` keeps its own endpoints. An unknown tab is 404. `notes-communication` has no answer here: it uses the existing endpoints.
 
 **`GET /medical-requests/{id}/tracking/actions`** (Step 4; the task names no endpoint for it): the actions with their group and how each opens (`panel`, `dialog`, `page`), the last 5 actions, the recommendations (text keys), and when the next reminder is possible.
 
@@ -563,3 +563,28 @@ Details settled while building:
 - **One load for steps 2 to 4**, so walking through the steps logs one view. Refresh loads again and logs another. Nothing refreshes by itself.
 - **Steps 3 and 4** show a notice with a link to the request's own page until Part D.
 - **Shared parts:** `RequestSummary` can leave out its SLA items and progress bar and take extra items, `SlaTurnaroundCard` can take a title, and the preview's document list is now `hub/DocumentStatusList.tsx`. The pages that already used them look the same.
+
+### Module D1: Full Details and Related Actions, backend
+
+| Part | Where |
+|---|---|
+| Layouts by context, tab and status | `RequestTabLayouts` in `Tracking/TrackingTabs.cs` |
+| The tabs and the analysis rules | `TrackingTabService`, `RequestAnalysisRules` (the same file) |
+| Related actions and the recommendation rules | `Tracking/RelatedActionsView.cs` |
+| Assignment history, last reminder | `Tracking/RequestTrackingViewStore.cs` (Infrastructure) |
+| Endpoints | `GET {id}/tabs/{tab}?context=tracking` and `GET {id}/tracking/actions` in `RequestTrackingController.cs` |
+| Proof that the detail page didn't change | `DetailPageRegressionTests`, `Snapshots/detail-page.txt` |
+
+**The sections are the detail page's own**, read through its services for the same viewer, so access rules and figures can't differ. Two small internal changes made that possible, neither of which changes an answer: the Overview's builder can be given the list of sections, and the SLA insights' number format is shared.
+
+**The snapshot** holds the frame and the Overview, Request Details, Documents, Process Tracking and SLA tabs in all eight statuses for three viewers (requester, medical officer, team reader). It was recorded before anything was changed. After an intended change to the page, run the test with `UPDATE_SNAPSHOTS=true` and review the difference.
+
+Details settled while building:
+
+- **Insight - Request Analysis** has at most six sentences, warnings first: the SLA tab's two most important insights, the issues, a waiting change request and the progress. It names no document and never hints at the outcome.
+- **An assignment's note** is one colleague's words to another, so it needs `view-communication`.
+- **The activity log** shows ten rows without the views, as in Step 2.
+- **Related actions** are exactly Step 2's shortcuts, in Step 4's order. An action without a place in the list fails a test instead of going missing.
+- **A reminder that has to wait** stays in the list with `available: false`, and `reminder.nextAt` says when. Every other action the viewer can't do is left out.
+- **Recommendations** (at most five) come from the status, the issues, the documents' status and the viewer's actions. A step someone else has to take is named without an action. The rules are for business review.
+- **The log:** each tab and the actions page count as a view, once in 30 minutes. Clinical results, clinical documents and audit rows are logged every time.

@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ImmunoCare.Infrastructure.Tracking;
 
-/// <summary>Step 2's own reads (medical-request-tracking.md, section 4.2). The query filter keeps them to the session's company.</summary>
+/// <summary>The tracking flow's own reads (medical-request-tracking.md, section 4.2). The query filter keeps them to the session's company.</summary>
 internal sealed class RequestTrackingViewStore(ImmunoCareDbContext db) : IRequestTrackingViewStore
 {
     public Task<TrackingAssigneeView?> AssigneeAsync(int requestId, CancellationToken cancellationToken) =>
@@ -13,6 +13,24 @@ internal sealed class RequestTrackingViewStore(ImmunoCareDbContext db) : IReques
             .Select(a => new TrackingAssigneeView(
                 a.AssigneeUserId, db.Users.Where(u => u.Id == a.AssigneeUserId).Select(u => u.DisplayName).FirstOrDefault(), a.AssignedAt))
             .SingleOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<AssignmentHistoryRowView>> AssignmentsAsync(int requestId, CancellationToken cancellationToken) =>
+        await db.MedicalRequestAssignments.AsNoTracking()
+            .Where(a => a.MedicalRequestId == requestId)
+            .OrderByDescending(a => a.AssignedAt).ThenByDescending(a => a.Id)
+            .Select(a => new AssignmentHistoryRowView(
+                db.Users.Where(u => u.Id == a.AssigneeUserId).Select(u => u.DisplayName).FirstOrDefault(),
+                a.AssignedAt,
+                db.Users.Where(u => u.Id == a.AssignedBy).Select(u => u.DisplayName).FirstOrDefault(),
+                a.EndedAt,
+                db.Users.Where(u => u.Id == a.EndedBy).Select(u => u.DisplayName).FirstOrDefault(),
+                a.Note))
+            .ToListAsync(cancellationToken);
+
+    public Task<DateTimeOffset?> LastReminderAtAsync(int requestId, CancellationToken cancellationToken) =>
+        db.MedicalRequestCrewReminders.AsNoTracking()
+            .Where(r => r.MedicalRequestId == requestId)
+            .MaxAsync(r => (DateTimeOffset?)r.SentAt, cancellationToken);
 
     public async Task<IReadOnlyList<TrackingLinkView>> LinksAsync(int requestId, RequestScopeViewer viewer, CancellationToken cancellationToken)
     {

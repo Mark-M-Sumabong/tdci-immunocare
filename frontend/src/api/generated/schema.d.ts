@@ -7715,6 +7715,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/medical-requests/{id}/tabs/{tab}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    context?: string;
+                };
+                header?: never;
+                path: {
+                    id: number;
+                    tab: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["TrackingTabView"];
+                        "application/json": components["schemas"]["TrackingTabView"];
+                        "text/json": components["schemas"]["TrackingTabView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medical-requests/{id}/tracking/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RelatedActionsView"];
+                        "application/json": components["schemas"]["RelatedActionsView"];
+                        "text/json": components["schemas"]["RelatedActionsView"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/medical-requests/{id}/assignable-users": {
         parameters: {
             query?: never;
@@ -9552,6 +9666,18 @@ export interface components {
             previousAssigneeUserId: null | number;
             note: null | string;
         };
+        AssignmentHistorySection: {
+            rows: {
+                assignee: null | string;
+                /** Format: date-time */
+                assignedAt: string;
+                assignedBy: null | string;
+                /** Format: date-time */
+                endedAt: null | string;
+                endedBy: null | string;
+                note: null | string;
+            }[];
+        };
         AttachmentChangeInput: {
             /** Format: uint32 */
             version: null | number;
@@ -10111,6 +10237,11 @@ export interface components {
             template: null | string;
             note: null | string;
         };
+        CrewReminderStateView: {
+            templates: string[];
+            /** Format: date-time */
+            nextAt: null | string;
+        };
         CrewSummaryView: {
             /** Format: int32 */
             id: number;
@@ -10644,6 +10775,19 @@ export interface components {
                 /** @enum {unknown} */
                 status: "Completed" | "Pending" | "DueToday" | "Overdue" | "Skipped" | "Cancelled";
                 timing: null | string;
+            }[];
+        };
+        LinkedRequestsSection: {
+            links: {
+                /** Format: int32 */
+                linkId: number;
+                relation: string;
+                /** Format: int32 */
+                requestId: number;
+                requestNumber: string;
+                /** @enum {unknown} */
+                status: "Draft" | "PendingApproval" | "Approved" | "Rejected" | "Scheduled" | "InProgress" | "ForReview" | "Completed" | "Cancelled";
+                serviceType: string;
             }[];
         };
         LinkInput: {
@@ -11189,6 +11333,11 @@ export interface components {
             code: string;
             text: string;
         };
+        RecommendationView: {
+            key: string;
+            action: null | string;
+            tab: null | string;
+        };
         RecordedInput: {
             contactKind: null | string;
             /** Format: int32 */
@@ -11218,6 +11367,18 @@ export interface components {
             version: null | number;
             reasonCode: null | string;
             note: null | string;
+        };
+        RelatedActionsView: {
+            actions: components["schemas"]["RelatedActionView"][];
+            reminder: null | components["schemas"]["CrewReminderStateView"];
+            history: components["schemas"]["TrackingActivityView"];
+            recommendations: components["schemas"]["RecommendationView"][];
+        };
+        RelatedActionView: {
+            code: string;
+            group: string;
+            opens: string;
+            available: boolean;
         };
         RelatedPerformanceSection: {
             clinic: null | {
@@ -12140,6 +12301,16 @@ export interface components {
             /** Format: int32 */
             withIssues: number;
         };
+        TrackingInsightSection: {
+            items: {
+                source: string;
+                key: string;
+                tone: string;
+                params: {
+                    [key: string]: string;
+                };
+            }[];
+        };
         TrackingItemView: {
             /** Format: int32 */
             id: number;
@@ -12211,6 +12382,14 @@ export interface components {
             at: null | string;
             /** Format: date */
             expectedOn: null | string;
+        };
+        TrackingTabView: {
+            context: string;
+            tab: string;
+            layout: string;
+            sections: components["schemas"]["RequestPreviewSection"][];
+            allowedActions: null | string[];
+            restricted: null | string;
         };
         TurnaroundSummary: {
             /** Format: double */

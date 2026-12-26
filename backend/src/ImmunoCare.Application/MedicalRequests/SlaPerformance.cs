@@ -276,7 +276,7 @@ public static class SlaInsightRules
         }
         else if (sla.Status == SlaStatus.NotStarted)
         {
-            items.Add(Item(SlaInsightKeys.NotStarted, SlaInsightTones.Info, ("target", Number(sla.TargetWorkingDays))));
+            items.Add(Item(SlaInsightKeys.NotStarted, SlaInsightTones.Info, ("target", Count(sla.TargetWorkingDays))));
         }
         else if (!open && sla.ElapsedDays is { } used)
         {
@@ -332,7 +332,7 @@ public static class SlaInsightRules
 
             if (projection?.UsesCompanyHistory == true)
             {
-                items.Add(Item(SlaInsightKeys.UsesCompanyHistory, SlaInsightTones.Info, ("samples", Number(settings.MedianMinimumSamples))));
+                items.Add(Item(SlaInsightKeys.UsesCompanyHistory, SlaInsightTones.Info, ("samples", Count(settings.MedianMinimumSamples))));
             }
 
             if (projection?.Risk == DelayRisk.Low && !timeline.Steps.Any(s => s.Timeliness == StepTimeliness.Late))
@@ -346,7 +346,7 @@ public static class SlaInsightRules
 
     public static string Number(decimal value) => value.ToString("0.0", CultureInfo.InvariantCulture);
 
-    private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
+    public static string Count(int value) => value.ToString(CultureInfo.InvariantCulture);
 
     private static SlaInsightView Item(string key, string tone, params (string Name, string Value)[] values) =>
         new(key, tone, values.ToDictionary(v => v.Name, v => v.Value));

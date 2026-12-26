@@ -374,11 +374,14 @@ public sealed record OverviewFacts(
 /// <summary>Builds the Overview: the status's layout, then one builder per section. Pure.</summary>
 public static class OverviewBuilder
 {
-    public static RequestOverviewView Build(OverviewFacts facts)
+    public static RequestOverviewView Build(OverviewFacts facts) => Build(facts, OverviewLayouts.Sections[OverviewLayouts.For(facts.Data)]);
+
+    /// <summary>The given sections instead of the layout's own, for the tracking tabs (medical-request-tracking.md, decision 6).</summary>
+    public static RequestOverviewView Build(OverviewFacts facts, IReadOnlyList<string> types)
     {
         var layout = OverviewLayouts.For(facts.Data);
         var sla = RequestDetailBuilder.Sla(facts.Data, facts.Calendar, facts.Now);
-        var sections = OverviewLayouts.Sections[layout]
+        var sections = types
             .Select(type => new OverviewSection(type, Section(type, facts, sla, layout)))
             .ToList();
         var clinicalRead = sections.Any(s => s.Data is ExaminationResultsSection { Restricted: false }
@@ -386,17 +389,17 @@ public static class OverviewBuilder
         return new RequestOverviewView(layout, sections, facts.Data.Crew.Id, clinicalRead);
     }
 
-    /// <summary>The section types whose data needs the request's documents.</summary>
-    public static bool NeedsDocuments(string layout) => OverviewLayouts.Sections[layout]
+    /// <summary>Whether the sections show the request's documents.</summary>
+    public static bool NeedsDocuments(IReadOnlyList<string> types) => types
         .Any(t => t is OverviewSectionTypes.InitialDocuments or OverviewSectionTypes.StageDocuments or OverviewSectionTypes.FinalDocuments);
 
-    /// <summary>Whether the layout shows the request's procedures.</summary>
-    public static bool NeedsProcedures(string layout) => OverviewLayouts.Sections[layout]
+    /// <summary>Whether the sections show the request's procedures.</summary>
+    public static bool NeedsProcedures(IReadOnlyList<string> types) => types
         .Any(t => t is OverviewSectionTypes.ScheduledProcedures or OverviewSectionTypes.ExaminationProgress
             or OverviewSectionTypes.ExaminationResults or OverviewSectionTypes.ExaminationSummary);
 
-    /// <summary>Whether the layout names who approved and with which roles.</summary>
-    public static bool NeedsDeciderRoles(string layout) => OverviewLayouts.Sections[layout].Contains(OverviewSectionTypes.ApprovalDetails);
+    /// <summary>Whether the sections name who approved and with which roles.</summary>
+    public static bool NeedsDeciderRoles(IReadOnlyList<string> types) => types.Contains(OverviewSectionTypes.ApprovalDetails);
 
     /// <summary>The user who made the decision this layout shows (approval details), if any.</summary>
     public static int? Decider(RequestDetailData data) => LastChange(data, MedicalRequestStage.Approved)?.ChangedBy;

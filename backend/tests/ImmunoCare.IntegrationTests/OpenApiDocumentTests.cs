@@ -81,7 +81,9 @@ public sealed class OpenApiDocumentTests(ApiFactory factory) : IClassFixture<Api
     private static string Normalize(string json) =>
         JsonNode.Parse(json)!.ToJsonString(Indented).Replace("\r\n", "\n") + "\n";
 
-    private static string CommittedPath()
+    private static string CommittedPath() => Path.Combine(RepositoryRoot(), "frontend", "src", "api", "generated", "openapi.json");
+
+    internal static string RepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "ImmunoCare.slnx")))
@@ -94,7 +96,7 @@ public sealed class OpenApiDocumentTests(ApiFactory factory) : IClassFixture<Api
             throw new InvalidOperationException("The repository root (ImmunoCare.slnx) was not found above the test's folder.");
         }
 
-        return Path.Combine(directory.FullName, "frontend", "src", "api", "generated", "openapi.json");
+        return directory.FullName;
     }
 
     private sealed class HostEnvironment(string name) : IHostEnvironment

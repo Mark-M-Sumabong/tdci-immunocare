@@ -12547,6 +12547,163 @@
         }
       }
     },
+    "/api/medical-requests/{id}/tabs/{tab}": {
+      "get": {
+        "tags": [
+          "RequestTracking"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "tab",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "context",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackingTabView"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackingTabView"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackingTabView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/medical-requests/{id}/tracking/actions": {
+      "get": {
+        "tags": [
+          "RequestTracking"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelatedActionsView"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelatedActionsView"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelatedActionsView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/medical-requests/{id}/assignable-users": {
       "get": {
         "tags": [
@@ -15939,6 +16096,65 @@
           }
         }
       },
+      "AssignmentHistorySection": {
+        "required": [
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "required": [
+                "assignee",
+                "assignedAt",
+                "assignedBy",
+                "endedAt",
+                "endedBy",
+                "note"
+              ],
+              "type": "object",
+              "properties": {
+                "assignee": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "assignedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "assignedBy": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "endedAt": {
+                  "type": [
+                    "null",
+                    "string"
+                  ],
+                  "format": "date-time"
+                },
+                "endedBy": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
       "AttachmentChangeInput": {
         "required": [
           "version",
@@ -18214,6 +18430,28 @@
           }
         }
       },
+      "CrewReminderStateView": {
+        "required": [
+          "templates",
+          "nextAt"
+        ],
+        "type": "object",
+        "properties": {
+          "templates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nextAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "CrewSummaryView": {
         "required": [
           "id",
@@ -20309,6 +20547,60 @@
                     "null",
                     "string"
                   ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "LinkedRequestsSection": {
+        "required": [
+          "links"
+        ],
+        "type": "object",
+        "properties": {
+          "links": {
+            "type": "array",
+            "items": {
+              "required": [
+                "linkId",
+                "relation",
+                "requestId",
+                "requestNumber",
+                "status",
+                "serviceType"
+              ],
+              "type": "object",
+              "properties": {
+                "linkId": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "relation": {
+                  "type": "string"
+                },
+                "requestId": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "requestNumber": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "Draft",
+                    "PendingApproval",
+                    "Approved",
+                    "Rejected",
+                    "Scheduled",
+                    "InProgress",
+                    "ForReview",
+                    "Completed",
+                    "Cancelled"
+                  ]
+                },
+                "serviceType": {
+                  "type": "string"
                 }
               }
             }
@@ -22599,6 +22891,31 @@
           }
         }
       },
+      "RecommendationView": {
+        "required": [
+          "key",
+          "action",
+          "tab"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "action": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tab": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "RecordedInput": {
         "required": [
           "contactKind",
@@ -22732,6 +23049,65 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "RelatedActionsView": {
+        "required": [
+          "actions",
+          "reminder",
+          "history",
+          "recommendations"
+        ],
+        "type": "object",
+        "properties": {
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RelatedActionView"
+            }
+          },
+          "reminder": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CrewReminderStateView"
+              }
+            ]
+          },
+          "history": {
+            "$ref": "#/components/schemas/TrackingActivityView"
+          },
+          "recommendations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecommendationView"
+            }
+          }
+        }
+      },
+      "RelatedActionView": {
+        "required": [
+          "code",
+          "group",
+          "opens",
+          "available"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "opens": {
+            "type": "string"
+          },
+          "available": {
+            "type": "boolean"
           }
         }
       },
@@ -26494,6 +26870,43 @@
           }
         }
       },
+      "TrackingInsightSection": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "required": [
+                "source",
+                "key",
+                "tone",
+                "params"
+              ],
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "tone": {
+                  "type": "string"
+                },
+                "params": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "TrackingItemView": {
         "required": [
           "id",
@@ -26777,6 +27190,49 @@
               "string"
             ],
             "format": "date"
+          }
+        }
+      },
+      "TrackingTabView": {
+        "required": [
+          "context",
+          "tab",
+          "layout",
+          "sections",
+          "allowedActions",
+          "restricted"
+        ],
+        "type": "object",
+        "properties": {
+          "context": {
+            "type": "string"
+          },
+          "tab": {
+            "type": "string"
+          },
+          "layout": {
+            "type": "string"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RequestPreviewSection"
+            }
+          },
+          "allowedActions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "restricted": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

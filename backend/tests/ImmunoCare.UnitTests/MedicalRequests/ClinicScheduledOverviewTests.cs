@@ -75,8 +75,8 @@ public sealed class ClinicScheduledOverviewTests
                 OverviewSectionTypes.SlaTurnaround, OverviewSectionTypes.StageDocuments, OverviewSectionTypes.NextAction,
             ],
             overview.Sections.Select(s => s.Type));
-        Assert.True(OverviewBuilder.NeedsProcedures(OverviewLayouts.Scheduled));
-        Assert.True(OverviewBuilder.NeedsDocuments(OverviewLayouts.Scheduled));
+        Assert.True(OverviewBuilder.NeedsProcedures(OverviewLayouts.Sections[OverviewLayouts.Scheduled]));
+        Assert.True(OverviewBuilder.NeedsDocuments(OverviewLayouts.Sections[OverviewLayouts.Scheduled]));
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public sealed class ClinicScheduledOverviewTests
         Assert.Equal(OverviewLayouts.PendingApproval, after.Layout);
         Assert.Equal(JsonSerializer.Serialize(before, Web), JsonSerializer.Serialize(after, Web));
         Assert.Equal(NextActionResolver.ExaminationScheduled, Section<NextActionView>(after, OverviewSectionTypes.NextAction).Key);
-        Assert.False(OverviewBuilder.NeedsProcedures(OverviewLayouts.PendingApproval));
+        Assert.False(OverviewBuilder.NeedsProcedures(OverviewLayouts.Sections[OverviewLayouts.PendingApproval]));
     }
 
     [Theory]

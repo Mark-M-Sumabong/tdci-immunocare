@@ -629,6 +629,48 @@ public sealed class RequestTrackingTests(TestDatabase database) : IAsyncLifetime
     }
 
     [DatabaseFact]
+    public async Task EveryTrackingTab_AndTheActions_OpenForAReader_InEveryStatus_AndForNobodyElse()
+    {
+        string[] team = [Permissions.MedicalRequestsViewTeam];
+        Task<TrackingTabView?> Tab(int user, int request, string tab, params string[] permissions) =>
+            InAsync(As(user, permissions), s => s.GetRequiredService<ITrackingTabs>().GetAsync(request, tab, CancellationToken.None));
+        Task<RelatedActionsOutcome?> Actions(int user, int request, params string[] permissions) =>
+            InAsync(As(user, permissions), s => s.GetRequiredService<IRelatedActions>().GetAsync(request, CancellationToken.None));
+
+        foreach (var stage in new[] { "PendingApproval", "Approved", "Scheduled", "InProgress", "ForReview", "Completed", "Rejected", "Cancelled" })
+        {
+            var id = await RequestAsync(unitId, crewId, stage, clearance: stage == "ForReview" ? "NotCleared" : null);
+            foreach (var tab in TrackingTabNames.All)
+            {
+                var view = (await Tab(member, id, tab, team))!;
+                Assert.DoesNotContain(view.Sections, s => s.Error);
+                Assert.False(view.ClinicalResultsRead);
+                Assert.Empty(view.ClinicalAttachmentIds);
+                Assert.False(view.AuditTrailRead);
+            }
+
+            Assert.Empty((await Actions(member, id, team))!.View.Actions);
+        }
+
+        Assert.True((await Tab(assignee, assigned, TrackingTabNames.ActivityHistory, Permissions.MedicalRequestsViewAuditTrail))!.AuditTrailRead);
+        foreach (var tab in TrackingTabNames.All)
+        {
+            Assert.Null(await Tab(stranger, assigned, tab, Permissions.MedicalRequestsViewAuditTrail));
+            Assert.Null(await Tab(member, elsewhere, tab, team));
+            Assert.Null(await Tab(creator, draft, tab));
+        }
+
+        Assert.Null(await Actions(stranger, assigned));
+        Assert.Null(await Actions(member, elsewhere, team));
+        await using var other = For(database.DemoClientId + 1_000_000, stranger, Permissions.MedicalRequestsViewAll);
+        Assert.Null(await other.ServiceProvider.GetRequiredService<ITrackingTabs>().GetAsync(assigned, TrackingTabNames.ActivityHistory, CancellationToken.None));
+        Assert.Null(await other.ServiceProvider.GetRequiredService<IRelatedActions>().GetAsync(assigned, CancellationToken.None));
+        // Another company's session reads neither the assignments nor the reminders themselves.
+        Assert.Empty(await other.ServiceProvider.GetRequiredService<IRequestTrackingViewStore>().AssignmentsAsync(assigned, CancellationToken.None));
+        Assert.Null(await other.ServiceProvider.GetRequiredService<IRequestTrackingViewStore>().LastReminderAtAsync(assigned, CancellationToken.None));
+    }
+
+    [DatabaseFact]
     public async Task ViewTracking_ShowsTheRequestsOwnProcess()
     {
         IReadOnlyList<ProcessStep> steps = [.. StandardProcessDefinition.Steps.Select(s => s with { Name = $"Vaccination: {s.Name}" })];
@@ -833,6 +875,13 @@ public sealed class RequestTrackingTests(TestDatabase database) : IAsyncLifetime
             [(TrackingActivityKind.Assigned, $"Track Assignee {marker}"), (TrackingActivityKind.Assigned, $"Track Stranger {marker}"), (TrackingActivityKind.Unassigned, $"Track Stranger {marker}")],
             activities.OrderBy(a => a.At).ThenBy(a => a.Kind).Select(a => (a.Kind, a.PersonName!)));
 
+        // Activity & History: newest first, each with who assigned and ended it, and the note.
+        var history = await InAsync(As(creator), p => p.GetRequiredService<IRequestTrackingViewStore>().AssignmentsAsync(ofUnit, CancellationToken.None));
+        Assert.Equal(
+            [($"Track Stranger {marker}", $"Track Member {marker}", $"Track Member {marker}", null), ($"Track Assignee {marker}", $"Track Member {marker}", $"Track Member {marker}", "Please call the clinic")],
+            history.Select(a => (a.Assignee!, a.AssignedBy!, a.EndedBy!, a.Note)));
+        Assert.All(history, a => Assert.NotNull(a.EndedAt));
+
         static (TrackingOutcome, int?) Of(TrackingResult r) => (r.Outcome, r.Id);
     }
 
@@ -883,7 +932,12 @@ public sealed class RequestTrackingTests(TestDatabase database) : IAsyncLifetime
         Assert.DoesNotContain("Tracker", payload);
         Assert.DoesNotContain("Reminder:", payload);
 
+        // Related Actions says so before anyone tries.
+        Task<RelatedActionsOutcome?> Related() => InAsync(As(member, sender), p => p.GetRequiredService<IRelatedActions>().GetAsync(assigned, CancellationToken.None));
+        Assert.Equal(results.First(r => r != sent).NextReminderAt, (await Related())!.View.Reminder!.NextAt);
+
         await SqlAsync($"""UPDATE "MedicalRequestCrewReminders" SET "SentAt" = now() - interval '25 hours' WHERE "MedicalRequestId" = {assigned}""");
+        Assert.Null((await Related())!.View.Reminder!.NextAt);
         Assert.Equal(TrackingOutcome.Done, (await CommandAsync(member, sender, c => c.RemindCrewAsync(assigned, new CrewReminderInput("contact-us", null), Key(), CancellationToken.None))).Outcome);
         Assert.Equal(TrackingCodes.TemplateNotApplicable,
             (await CommandAsync(member, sender, c => c.RemindCrewAsync(ofUnit, new CrewReminderInput("appointment", null), Key(), CancellationToken.None))).Code);
