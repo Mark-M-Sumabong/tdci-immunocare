@@ -4,6 +4,7 @@ using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Authentication;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Application.Tracking;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -183,7 +184,7 @@ public sealed class RequestActionsTests(TestDatabase database) : IAsyncLifetime
         // The Overview's cancellation record (C6): the reason's name, who and when.
         await using (var scope = Demo())
         {
-            var data = (await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>().FindAsync(id, database.DemoUserId, false, CancellationToken.None))!;
+            var data = (await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>().FindAsync(id, new RequestScopeViewer(database.DemoUserId, false, false, false, []), CancellationToken.None))!;
             Assert.Equal(("other", "Other", database.DemoUserId), (data.Cancellation!.ReasonCode, data.Cancellation.ReasonName, data.Cancellation.CancelledBy));
             Assert.Equal(OverviewLayouts.Cancelled, OverviewLayouts.For(data));
         }

@@ -38,6 +38,39 @@ internal static class DocumentReviewReads
                     : db.DocumentRejectionReasons.Where(r => r.Code == a.RejectionReasonCode).Select(r => r.Name).FirstOrDefault() ?? a.RejectionReasonCode,
                 a.ReviewNote, a.ReplacesAttachmentId, a.VerificationBackfilled, a.Version))
             .ToListAsync(cancellationToken);
+
+    /// <summary>The requirements of many requests at once, for the hub's issue rules.</summary>
+    public static async Task<ILookup<int, RequirementData>> RequirementsAsync(
+        ImmunoCareDbContext db, IReadOnlyCollection<int> requestIds, CancellationToken cancellationToken) =>
+        (await db.MedicalRequestDocumentRequirements.AsNoTracking()
+            .Where(r => requestIds.Contains(r.MedicalRequestId))
+            .Select(r => new
+            {
+                r.MedicalRequestId,
+                // Rules only: no name and no reason leaves the database.
+                Data = new RequirementData(
+                    r.Id, r.DocumentTypeId, string.Empty, r.DocumentType.Sensitivity, r.Level, r.Condition, r.Evaluation,
+                    r.OverrideApplies, null, r.OverrideBy, r.OverrideAt, r.SortOrder, r.Version),
+            })
+            .ToListAsync(cancellationToken))
+        .ToLookup(r => r.MedicalRequestId, r => r.Data);
+
+    /// <summary>The documents of many requests, as <see cref="DocumentsAsync"/> but without a file name, a type name or a note.</summary>
+    public static async Task<ILookup<int, ReviewDocumentData>> DocumentStatesAsync(
+        ImmunoCareDbContext db, IReadOnlyCollection<int> requestIds, CancellationToken cancellationToken) =>
+        (await db.MedicalRequestAttachments.AsNoTracking()
+            .Where(a => requestIds.Contains(a.MedicalRequestId) && a.IncludeInRequest && a.DeletedAt == null && a.Stage != DocumentStage.Communication)
+            .OrderBy(a => a.CreatedAt).ThenBy(a => a.Id)
+            .Select(a => new
+            {
+                a.MedicalRequestId,
+                Data = new ReviewDocumentData(
+                    a.Id, string.Empty, a.DocumentTypeId, string.Empty, a.ContentType, a.SizeBytes, a.Stage, a.DocumentType.Sensitivity,
+                    a.CreatedBy, a.CreatedAt, a.VerificationStatus, a.ReviewedBy, a.ReviewedAt, a.RejectionReasonCode, null,
+                    null, a.ReplacesAttachmentId, a.VerificationBackfilled, a.Version),
+            })
+            .ToListAsync(cancellationToken))
+        .ToLookup(a => a.MedicalRequestId, a => a.Data);
 }
 
 /// <summary>The Documents tab's reads (section 14.2), for the request the caller has already opened.</summary>
@@ -79,7 +112,10 @@ internal sealed class DocumentReviewStore(ImmunoCareDbContext db, ICurrentClient
                 .SqlQuery<int>($"""
                     SELECT "Id" AS "Value" FROM "MedicalRequests"
                     WHERE "Id" = {requestId} AND "ClientId" = {clientId} AND "Stage" <> 'Draft'
-                      AND ("CreatedBy" = {viewerUserId} OR {viewerCanApprove})
+                      AND ("CreatedBy" = {viewerUserId} OR {viewerCanApprove}
+                           OR EXISTS (SELECT 1 FROM "MedicalRequestAssignments" a
+                                      WHERE a."ClientId" = {clientId} AND a."MedicalRequestId" = "MedicalRequests"."Id"
+                                        AND a."AssigneeUserId" = {viewerUserId} AND a."EndedAt" IS NULL))
                     FOR UPDATE
                     """)
                 .ToListAsync(cancellationToken);

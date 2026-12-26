@@ -1,6 +1,7 @@
 using ImmunoCare.Application.Communication;
 using ImmunoCare.Domain.Communication;
 using ImmunoCare.Infrastructure.Approvals;
+using ImmunoCare.Infrastructure.Tracking;
 using ImmunoCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -67,7 +68,7 @@ internal sealed class NotificationInboxStore(ImmunoCareDbContext db) : INotifica
     private async Task<IQueryable<InAppNotification>> VisibleAsync(InboxViewer viewer, CancellationToken cancellationToken)
     {
         var (userId, clinical) = (viewer.UserId, viewer.CanViewClinical);
-        var requests = await ChangeRequestVisibility.VisibleAsync(db, userId, viewer.CanApprove, cancellationToken);
+        var requests = await RequestScopeReads.ReadableAsync(db, viewer.Requests, cancellationToken);
         var notices = db.InAppNotifications.AsNoTracking()
             .Where(n => n.UserId == userId && requests.Any(r => r.Id == n.MedicalRequestId)
                 && (n.Kind != NotificationKind.EscalationUpdated || !db.InAppNotifications.Any(

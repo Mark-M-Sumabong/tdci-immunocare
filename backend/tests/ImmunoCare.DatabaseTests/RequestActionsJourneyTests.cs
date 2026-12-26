@@ -2,6 +2,7 @@ using ImmunoCare.Application.Approvals;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.Communication;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Application.Tracking;
 using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Communication;
 using Microsoft.Extensions.DependencyInjection;
@@ -183,7 +184,7 @@ public sealed partial class RequestActionApprovalTests
         await using var elsewhere = TestDatabase.Request(services, database.NewClientId, hrManagerId);
         granted.Set(Permissions.All.Select(p => p.Code));
         var provider = elsewhere.ServiceProvider;
-        Assert.Null(await provider.GetRequiredService<IRequestDetailStore>().FindAsync(id, hrManagerId, true, CancellationToken.None));
+        Assert.Null(await provider.GetRequiredService<IRequestDetailStore>().FindAsync(id, new RequestScopeViewer(hrManagerId, true, false, false, []), CancellationToken.None));
         Assert.Null(await provider.GetRequiredService<IChangeRequestQueries>().ListAsync(id, null, null, CancellationToken.None));
         foreach (var changeRequestId in changeRequestIds)
         {

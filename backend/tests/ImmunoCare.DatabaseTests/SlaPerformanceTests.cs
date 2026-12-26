@@ -3,6 +3,7 @@ using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Application.Storage;
+using ImmunoCare.Application.Tracking;
 using Microsoft.Extensions.DependencyInjection;
 using SlaDataMigration = ImmunoCare.Infrastructure.Persistence.Migrations.SlaPerformanceData;
 using SlaWeekendStopsMigration = ImmunoCare.Infrastructure.Persistence.Migrations.SlaWeekendStops;
@@ -94,7 +95,7 @@ public sealed class SlaPerformanceTests(TestDatabase database) : IAsyncLifetime
             """);
         await using var scope = As(database.DemoClientId);
         var provider = scope.ServiceProvider;
-        var data = (await provider.GetRequiredService<IRequestDetailStore>().FindAsync(id, database.DemoUserId, true, CancellationToken.None))!;
+        var data = (await provider.GetRequiredService<IRequestDetailStore>().FindAsync(id, new RequestScopeViewer(database.DemoUserId, true, false, false, []), CancellationToken.None))!;
         var calendar = await provider.GetRequiredService<IWorkingCalendars>().GetAsync(CancellationToken.None);
         var endedAt = await database.ScalarAsync<DateTime>($"""SELECT "EndedAt" FROM "MedicalRequestSlaOutcomes" WHERE "MedicalRequestId" = {id}""");
         var sla = RequestDetailBuilder.Sla(data, calendar, new DateTimeOffset(DateTime.SpecifyKind(endedAt, DateTimeKind.Utc)));

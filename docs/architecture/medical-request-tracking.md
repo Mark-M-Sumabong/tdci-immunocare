@@ -245,7 +245,7 @@ Step 4 shows an action's form in the middle panel. The form, its checks, its pre
 | `SendCrewReminder` | `medical-requests.send-crew-reminder` | Send Reminder to Crew |
 | `LinkRequests` | `medical-requests.link` | Add and remove links |
 
-The Administrator role holds every permission by definition, so it gets these at the next start. **No other role gets them.** Until grants are approved, other users see only the My Requests tab of the hub. Proposed grants, to approve at the end of Part A:
+The Administrator role holds every permission by definition, so it gets these at the next start. **The other roles' 21 grants were approved on 2026-12-26**, at the end of Part A; the API applies them when it starts:
 
 | | Medical Officer | Crewing Officer | HR Manager | Manning Manager | Team Lead | Operations Head |
 |---|---|---|---|---|---|---|
@@ -318,11 +318,11 @@ All paths are under `/api`, need `medical-requests.view`, and take the company f
 }
 ```
 
-With `groupBy`, `items` holds groups: `{ "key": 179, "name": "…", "code": "…", "total": 4, "inProgress": 1, "completed": 3, "withIssues": 0 }`.
+With `groupBy`, `items` is empty and `groups` holds the groups by name: `{ "key": 179, "name": "…", "code": "…", "total": 4, "inProgress": 1, "completed": 3, "withIssues": 0 }`. `sort` with `groupBy` is a 400. Requests without a clinic are in no clinic's group.
 
 `scope=team` or `all` without its permission: 403, logged.
 
-**`GET /medical-requests/dashboard?scope=&from=&to=`**
+**`GET /medical-requests/dashboard?scope=&from=&to=`** (`scope` defaults to `my`)
 
 ```json
 {
@@ -334,7 +334,7 @@ With `groupBy`, `items` holds groups: `{ "key": 179, "name": "…", "code": "…
 }
 ```
 
-**`GET /medical-requests/quick-track?scope=`** (default `accessible`): `{ "presets": [{ "key": "in-progress", "count": 88 }] }`. Presets the viewer may not see are left out.
+**`GET /medical-requests/quick-track?scope=`** (default `accessible`): `{ "presets": [{ "key": "in-progress", "count": 88 }], "calculatedAt": "…" }`. Presets the viewer may not see are left out.
 
 **`GET /medical-requests/search?by=requestId|crewId|crewName|clinicRef&value=&…`**: with the list's filters, and `mine=true` for "Include My Requests Only". `by` and `value` go together; without them, at least one filter is needed. The scope is `accessible`. It answers the list's shape, 10 at a time. With exactly one match, `match` also holds the crew's position and vessel, the requesting unit, and the steps with their dates. That is shown like a preview, so it counts as a view.
 
@@ -399,7 +399,7 @@ All belong to a company, with same-company foreign keys and the standard audit f
 
 ## 6. Questions for approval
 
-Approved 2026-12-26, each with its recommendation. Q10's grants are decided at the end of Part A.
+Approved 2026-12-26, each with its recommendation. Q10's grants were approved the same day, at the end of Part A.
 
 | # | Question | Recommendation | Reason |
 |---|---|---|---|
@@ -418,7 +418,7 @@ Approved 2026-12-26, each with its recommendation. Q10's grants are decided at t
 
 ### Module A1: domain and application
 
-Nothing reaches a user yet: the tables, endpoints and wider access come in A2.
+The rules, without tables or endpoints.
 
 | Rule | Where (`ImmunoCare.Application/Tracking`) |
 |---|---|
@@ -432,10 +432,33 @@ Nothing reaches a user yet: the tables, endpoints and wider access come in A2.
 Details settled while building:
 
 - **Submitter:** someone who submitted a request that another person created can read it, because it is in their My scope. Submitter and creator are the same person in the app today.
-- **Read-only viewers (T-3):** `RequestDetailData.ReadOnly` removes every acting flag from the viewer in one place, so the header, the tabs' row actions and Next Action offer nothing. Messages and notes are refused and logged. The store sets the flag in A2; until then it is always false.
+- **Read-only viewers (T-3):** `RequestDetailData.ReadOnly` removes every acting flag from the viewer in one place, so the header, the tabs' row actions and Next Action offer nothing. Messages and notes are refused and logged. The store sets the flag since A2.
 - **Approval overdue** is counted in working time since the submission. Process Tracking's target date counts from the draft's creation, so the two can differ by the time the draft waited.
 - **Document missing** also counts after check-in, when it can no longer be uploaded on the Documents tab. For business review with the other rules.
 - **Dashboard range:** at most two years.
 - **Links** write a row on both requests, each from its own side, without the other's number.
 - **Assignments and links** are in the Audit Trail's Request category, because the browser calls the Actions category "Change Requests". Reminders are in Communication.
 - **Send Reminder** shares the thread, message and outbox code of Send Update to Crew.
+
+### Module A2: tables, endpoints and wider access
+
+| Part | Where |
+|---|---|
+| Tables (section 5) | `Persistence/Configurations/RequestTrackingConfiguration.cs`, migration `20261226021119_RequestTracking`, script `docs/operations/sql/request-tracking.sql` |
+| Scopes as queries; every list, count, search and opened request starts here | `ImmunoCare.Infrastructure/Tracking/RequestScopeReads.cs` |
+| List, groups, tiles, presets, search | `TrackingQueries.cs` (`RequestTrackingService`), `RequestTrackingStore.cs`, `RequestTrackingController.cs` |
+| Assign, reminder, link, unlink, assignable users | `TrackingStore.cs`, `RequestTeams.cs`, `RequestTrackingController.cs` |
+| A user's requesting units | `RequestingUnitsController.cs` |
+| T-1 to T-3 | `RequestDetailStore`, `ChangeRequestVisibility`, the notification inbox, and the assignee condition in the command stores |
+
+Details settled while building:
+
+- **The grants** of decision 10 are in `SystemRoles.cs`. Team shows nothing until users are added to requesting units.
+- **Who can act:** the creator, approvers and the responsible person. Team, All and a submitter who isn't the creator only read, and get "not found" on change-request pages. Cancelling a pending request stays with the creator and approvers.
+- **Search by request ID** accepts the whole number, or its last digits. A crew ID matches from its start, a clinic reference in full, a crew name in part. Upper and lower case are the same.
+- **The counts** are kept for a minute, per user, permissions, scope and dates. Lists are never kept.
+- **The access log** gets one entry for each page of the list or search, with the crew shown and never the text searched for. Counts name nobody and aren't logged. A search with one match also counts as a view, at most once in 30 minutes.
+- **Two people assigning at once:** the second gets `stale`. Reminders and links are also safe against double clicks.
+- **An inactive requesting unit** keeps its team, because its earlier requests remain.
+- **Speed:** with 30,000 more requests than the test data, most reads took under 0.35 seconds. The slowest were in the All scope: grouping by clinic (2 seconds) and With Issues (1 second). A group reads the scope once and then the names. The first version checked the scope for each crew member and could run past the database's 30-second limit.
+- **Mentions follow what a user can open.** HR Managers and Operations Heads can open every submitted request, so they can be mentioned on any of them. When they only read the request, they can't reply there.

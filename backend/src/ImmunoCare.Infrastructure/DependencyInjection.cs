@@ -7,6 +7,7 @@ using ImmunoCare.Application.Communication;
 using ImmunoCare.Application.Dashboard;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Application.Storage;
+using ImmunoCare.Application.Tracking;
 using ImmunoCare.Infrastructure.MedicalRequests;
 using ImmunoCare.Domain.Users;
 using ImmunoCare.Infrastructure.Auditing;
@@ -19,6 +20,7 @@ using ImmunoCare.Infrastructure.Dashboard;
 using ImmunoCare.Infrastructure.Persistence;
 using ImmunoCare.Infrastructure.Persistence.Seeding;
 using ImmunoCare.Infrastructure.Storage;
+using ImmunoCare.Infrastructure.Tracking;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -238,6 +240,16 @@ public static class DependencyInjection
         // The My Requests list (medical-request-list.md). The access log is written by the API (L8).
         services.AddScoped<IRequestListStore, RequestListStore>();
         services.AddScoped<IRequestLists, RequestListService>();
+
+        // Team Requests (medical-request-tracking.md). The access log is written by the API; only the counts are cached.
+        services.AddMemoryCache();
+        services.AddSingleton<ITrackingCountCache, TrackingCountCache>();
+        services.AddScoped<IRequestTrackingStore, RequestTrackingStore>();
+        services.AddScoped<IRequestTracking, RequestTrackingService>();
+        services.AddScoped<ITrackingStore, TrackingStore>();
+        services.AddScoped<ITrackingCommands, TrackingCommandService>();
+        services.AddScoped<IAssignableUsers, AssignableUsers>();
+        services.AddScoped<IRequestingUnitTeams, RequestingUnitTeams>();
 
         // The approval decision (section 9.3). The outbox has no dispatcher yet: TODO(clinic-integration) delivers
         // MedicalRequestApproved; TODO(notifications) tells the requester about either decision.

@@ -112,15 +112,16 @@ public sealed partial class SystemRolesTests
     }
 
     [Fact]
-    public void TheTeamRequestsPermissions_AreGrantedToNobodyYet()
+    public void TeamRequests_AreReadByTheTeamsRoles_AndTheWholeCompanyByThree()
     {
-        // medical-request-tracking.md, decision 10: the grants are decided at the end of Part A.
-        Assert.All(
-            [
-                Permissions.MedicalRequestsViewTeam, Permissions.MedicalRequestsViewAll, Permissions.MedicalRequestsExport,
-                Permissions.MedicalRequestsAssign, Permissions.MedicalRequestsSendCrewReminder, Permissions.MedicalRequestsLink,
-            ],
-            p => AssertHolders(p));
+        // The 21 grants approved 2026-12-26 (medical-request-tracking.md, decision 10).
+        AssertHolders(Permissions.MedicalRequestsViewTeam, SystemRoles.MedicalOfficer, SystemRoles.CrewingOfficer, SystemRoles.HrManager,
+            SystemRoles.ManningManager, SystemRoles.TeamLead, SystemRoles.OperationsHead);
+        AssertHolders(Permissions.MedicalRequestsViewAll, SystemRoles.MedicalOfficer, SystemRoles.HrManager, SystemRoles.OperationsHead);
+        AssertHolders(Permissions.MedicalRequestsExport, SystemRoles.MedicalOfficer, SystemRoles.CrewingOfficer, SystemRoles.HrManager, SystemRoles.OperationsHead);
+        AssertHolders(Permissions.MedicalRequestsAssign, SystemRoles.MedicalOfficer, SystemRoles.CrewingOfficer, SystemRoles.HrManager, SystemRoles.TeamLead);
+        AssertHolders(Permissions.MedicalRequestsSendCrewReminder, SystemRoles.MedicalOfficer, SystemRoles.CrewingOfficer);
+        AssertHolders(Permissions.MedicalRequestsLink, SystemRoles.MedicalOfficer, SystemRoles.CrewingOfficer);
     }
 
     private static void AssertHolders(string permission, params string[] besidesTheAdministrator) =>

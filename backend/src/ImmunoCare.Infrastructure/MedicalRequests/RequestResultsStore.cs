@@ -32,7 +32,10 @@ internal sealed class RequestResultsStore(ImmunoCareDbContext db, ICurrentClient
                 .SqlQuery<int>($"""
                     SELECT "Id" AS "Value" FROM "MedicalRequests"
                     WHERE "Id" = {requestId} AND "ClientId" = {clientId} AND "Stage" <> 'Draft'
-                      AND ("CreatedBy" = {viewerUserId} OR {viewerCanApprove})
+                      AND ("CreatedBy" = {viewerUserId} OR {viewerCanApprove}
+                           OR EXISTS (SELECT 1 FROM "MedicalRequestAssignments" a
+                                      WHERE a."ClientId" = {clientId} AND a."MedicalRequestId" = "MedicalRequests"."Id"
+                                        AND a."AssigneeUserId" = {viewerUserId} AND a."EndedAt" IS NULL))
                     FOR UPDATE
                     """)
                 .ToListAsync(cancellationToken);
@@ -60,7 +63,8 @@ internal sealed class RequestResultsStore(ImmunoCareDbContext db, ICurrentClient
     public async Task<ResultOptionsData?> OptionsAsync(int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken)
     {
         var purposeId = await db.MedicalRequests.AsNoTracking()
-            .Where(r => r.Id == requestId && r.Stage != MedicalRequestStage.Draft && (r.CreatedBy == viewerUserId || viewerCanApprove))
+            .Where(r => r.Id == requestId && r.Stage != MedicalRequestStage.Draft && (r.CreatedBy == viewerUserId || viewerCanApprove
+                || db.MedicalRequestAssignments.Any(a => a.MedicalRequestId == r.Id && a.AssigneeUserId == viewerUserId && a.EndedAt == null)))
             .Select(r => (int?)r.PurposeId)
             .SingleOrDefaultAsync(cancellationToken);
         if (purposeId is null)

@@ -114,6 +114,8 @@ internal sealed class MedicalRequestConfiguration : IEntityTypeConfiguration<Med
         builder.HasIndex(r => new { r.ClientId, r.CompletedAt });
         // "My drafts" (and later My Requests): a user's requests by status.
         builder.HasIndex(r => new { r.ClientId, r.CreatedBy, r.Stage });
+        // Team Requests: a team's requests, newest first (medical-request-tracking.md, decision 3).
+        builder.HasIndex(r => new { r.ClientId, r.RequestingUnitId, r.RequestedAt });
         // Step 3: bookings per clinic, day and slot (section 12.3).
         builder.HasIndex(r => new { r.ClientId, r.ClinicId, r.AppointmentDate });
 

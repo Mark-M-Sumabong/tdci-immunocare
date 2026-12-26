@@ -15,7 +15,8 @@ internal sealed class ScheduleOptionsStore(ImmunoCareDbContext db) : IScheduleOp
         int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken)
     {
         var row = await db.MedicalRequests.AsNoTracking()
-            .Where(r => r.Id == requestId && r.Stage != MedicalRequestStage.Draft && (r.CreatedBy == viewerUserId || viewerCanApprove))
+            .Where(r => r.Id == requestId && r.Stage != MedicalRequestStage.Draft && (r.CreatedBy == viewerUserId || viewerCanApprove
+                || db.MedicalRequestAssignments.Any(a => a.MedicalRequestId == r.Id && a.AssigneeUserId == viewerUserId && a.EndedAt == null)))
             .Select(r => new
             {
                 r.Id,

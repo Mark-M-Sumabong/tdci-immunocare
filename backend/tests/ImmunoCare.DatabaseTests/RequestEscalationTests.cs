@@ -3,6 +3,7 @@ using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Approvals;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Application.Tracking;
 using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Medical;
 using Microsoft.EntityFrameworkCore;
@@ -99,7 +100,7 @@ public sealed partial class RequestActionApprovalTests
         async Task<RequestDetailData?> Open(int userId, int clientId)
         {
             await using var scope = TestDatabase.Request(services, clientId, userId);
-            return await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>().FindAsync(id, userId, false, CancellationToken.None);
+            return await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>().FindAsync(id, new RequestScopeViewer(userId, false, false, false, []), CancellationToken.None);
         }
 
         Assert.Null(await Open(hrManagerId, database.DemoClientId));

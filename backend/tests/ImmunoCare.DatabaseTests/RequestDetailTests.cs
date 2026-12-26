@@ -4,6 +4,7 @@ using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Authentication;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Application.Tracking;
 using ImmunoCare.Domain.Deployments;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Infrastructure.Persistence;
@@ -134,7 +135,7 @@ public sealed class RequestDetailTests(TestDatabase database) : IAsyncLifetime
     {
         await using var scope = Demo(userId);
         return await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>()
-            .FindAsync(requestId, userId, canApprove, CancellationToken.None);
+            .FindAsync(requestId, new RequestScopeViewer(userId, canApprove, false, false, []), CancellationToken.None);
     }
 
     // ---- Who may open what (decision 8) ----
@@ -151,7 +152,7 @@ public sealed class RequestDetailTests(TestDatabase database) : IAsyncLifetime
         // Another client's user never sees it, even with approve: the ClientId filter.
         await using var scope = TestDatabase.Request(services, database.NewClientId, crewingOfficerId);
         Assert.Null(await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>()
-            .FindAsync(id, crewingOfficerId, true, CancellationToken.None));
+            .FindAsync(id, new RequestScopeViewer(crewingOfficerId, true, false, false, []), CancellationToken.None));
     }
 
     [DatabaseFact]

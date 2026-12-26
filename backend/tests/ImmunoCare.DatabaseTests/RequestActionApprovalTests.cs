@@ -8,6 +8,7 @@ using ImmunoCare.Application.Authentication;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.Communication;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Application.Tracking;
 using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Communication;
 using ImmunoCare.Domain.Medical;
@@ -223,12 +224,12 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
 
         // The new roles see the requests they are routed and discuss them (IM-232), and an escalation's recipients may resolve it.
         Assert.Equal(
-            "dashboard.view,medical-requests.manage-note-items,medical-requests.post-message,medical-requests.resolve-escalation,"
-            + "medical-requests.view,medical-requests.view-audit-trail,medical-requests.view-communication,"
-            + "medical-requests.view-cost,medical-requests.view-sla-analytics",
+            "dashboard.view,medical-requests.assign,medical-requests.export,medical-requests.manage-note-items,medical-requests.post-message,medical-requests.resolve-escalation,"
+            + "medical-requests.view,medical-requests.view-all,medical-requests.view-audit-trail,medical-requests.view-communication,"
+            + "medical-requests.view-cost,medical-requests.view-sla-analytics,medical-requests.view-team",
             await PermissionsOfAsync("HR-MANAGER"));
         Assert.Equal(
-            "dashboard.view,medical-requests.post-message,medical-requests.view,medical-requests.view-communication", await PermissionsOfAsync("MANNING-MANAGER"));
+            "dashboard.view,medical-requests.post-message,medical-requests.view,medical-requests.view-communication,medical-requests.view-team", await PermissionsOfAsync("MANNING-MANAGER"));
 
         Task<string> PermissionsOfAsync(string role) => database.ScalarAsync<string>($"""
             SELECT string_agg(p."Permission", ',' ORDER BY p."Permission") FROM "RolePermissions" p JOIN "Roles" r ON r."Id" = p."RoleId"
@@ -389,7 +390,7 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
         async Task<bool> Opens(int userId, int clientId)
         {
             await using var scope = TestDatabase.Request(services, clientId, userId);
-            return await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>().FindAsync(id, userId, false, CancellationToken.None) is not null;
+            return await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>().FindAsync(id, new RequestScopeViewer(userId, false, false, false, []), CancellationToken.None) is not null;
         }
 
         Assert.False(await Opens(hrManagerId, database.DemoClientId));
@@ -412,16 +413,16 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
         var id = await ApprovedRequestAsync(40);
         int[] people = [medicalOfficerId, hrManagerId, manningManagerId, coordinatorId, teamLeadId, operationsHeadId, viewerId];
 
-        // At first only who can approve requests, besides its creator.
-        Assert.Equal([medicalOfficerId], await MentionableAsync());
+        // At first who can approve requests or view all of them (medical-request-tracking.md, decision 10), besides its creator.
+        Assert.Equal(new[] { medicalOfficerId, hrManagerId, operationsHeadId }.Order(), await MentionableAsync());
 
-        // Level 2: the HR Manager receives it, and the Team Lead is copied in.
+        // Level 2: the Team Lead is copied in.
         await EscalatedRequestAsync(id, level: 2);
-        Assert.Equal(new[] { medicalOfficerId, hrManagerId, teamLeadId }.Order(), await MentionableAsync());
+        Assert.Equal(new[] { medicalOfficerId, hrManagerId, teamLeadId, operationsHeadId }.Order(), await MentionableAsync());
 
         // A cancellation names its three levels.
         await SubmitCancellationAsync(id);
-        Assert.Equal(new[] { medicalOfficerId, hrManagerId, manningManagerId, coordinatorId, teamLeadId }.Order(), await MentionableAsync());
+        Assert.Equal(new[] { medicalOfficerId, hrManagerId, manningManagerId, coordinatorId, teamLeadId, operationsHeadId }.Order(), await MentionableAsync());
 
         async Task<IEnumerable<int>> MentionableAsync()
         {

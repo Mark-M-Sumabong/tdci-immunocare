@@ -2,6 +2,7 @@ using System.Text.Json;
 using ImmunoCare.Application.Approvals;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Application.Tracking;
 using ImmunoCare.Domain.Approvals;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -88,7 +89,7 @@ public sealed partial class RequestActionApprovalTests
         async Task<ChangeRequestKind?> PendingChange()
         {
             await using var scope = Demo(database.DemoUserId);
-            return (await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>().FindAsync(id, database.DemoUserId, false, CancellationToken.None))!.PendingChange;
+            return (await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>().FindAsync(id, new RequestScopeViewer(database.DemoUserId, false, false, false, []), CancellationToken.None))!.PendingChange;
         }
 
         Assert.Equal(ChangeRequestKind.Edit, await PendingChange());

@@ -5,6 +5,7 @@ using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Application.Tracking;
 using ImmunoCare.Domain.Medical;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -399,11 +400,11 @@ public sealed class SlaEndpointTests(ApiFactory factory) : IClassFixture<ApiFact
     /// <summary>Client 1's requests, opened by their creator or an approver (decision 8); another client sees none.</summary>
     private sealed class WorldStore(ICurrentClient currentClient) : IRequestDetailStore
     {
-        public Task<RequestDetailData?> FindAsync(int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken) =>
+        public Task<RequestDetailData?> FindAsync(int requestId, RequestScopeViewer viewer, CancellationToken cancellationToken) =>
             Task.FromResult(
                 currentClient.ClientId == Client
                 && Requests.TryGetValue(requestId, out var data)
-                && (data.CreatedBy == viewerUserId || (viewerCanApprove && data.Stage != MedicalRequestStage.Draft))
+                && (data.CreatedBy == viewer.UserId || (viewer.CanApprove && data.Stage != MedicalRequestStage.Draft))
                     ? data
                     : null);
 

@@ -157,10 +157,11 @@ public sealed record DocumentReadOutcome(AttachmentContent? Content, bool Clinic
 public interface IRequestDetailStore
 {
     /// <summary>
-    /// The request, if the viewer may open it (decision 8): a submitted request they created, or any submitted
-    /// request when they can approve; a draft only if they created it. Null otherwise (the API answers 404).
+    /// The request, if the viewer may open it: one in their <see cref="Tracking.RequestScope.Accessible"/> scope, or their
+    /// own draft (decision 8, X-7 and T-1). Null otherwise (the API answers 404). <see cref="RequestDetailData.ReadOnly"/>
+    /// is set for those who only read it (T-3). The store completes the viewer's units.
     /// </summary>
-    Task<RequestDetailData?> FindAsync(int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken);
+    Task<RequestDetailData?> FindAsync(int requestId, Tracking.RequestScopeViewer viewer, CancellationToken cancellationToken);
 
     /// <summary>The attachments marked "Include in request", in upload order. Call only for a request <see cref="FindAsync"/> returned.</summary>
     Task<IReadOnlyList<RequestDocumentData>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken);
@@ -574,8 +575,7 @@ public sealed class RequestDetailService(
             return null;
         }
 
-        var canApprove = permissions.Has(Permissions.MedicalRequestsApprove);
-        var data = await store.FindAsync(requestId, userId, canApprove, cancellationToken);
+        var data = await store.FindAsync(requestId, Tracking.RequestScopeViewer.From(userId, permissions), cancellationToken);
         if (data is null)
         {
             return null;

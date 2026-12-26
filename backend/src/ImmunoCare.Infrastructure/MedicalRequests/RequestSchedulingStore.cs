@@ -33,7 +33,10 @@ internal sealed class RequestSchedulingStore(ImmunoCareDbContext db, ICurrentCli
                 .SqlQuery<int>($"""
                     SELECT "Id" AS "Value" FROM "MedicalRequests"
                     WHERE "Id" = {requestId} AND "ClientId" = {clientId} AND "Stage" <> 'Draft'
-                      AND ("CreatedBy" = {viewerUserId} OR {viewerCanApprove})
+                      AND ("CreatedBy" = {viewerUserId} OR {viewerCanApprove}
+                           OR EXISTS (SELECT 1 FROM "MedicalRequestAssignments" a
+                                      WHERE a."ClientId" = {clientId} AND a."MedicalRequestId" = "MedicalRequests"."Id"
+                                        AND a."AssigneeUserId" = {viewerUserId} AND a."EndedAt" IS NULL))
                     FOR UPDATE
                     """)
                 .ToListAsync(cancellationToken);

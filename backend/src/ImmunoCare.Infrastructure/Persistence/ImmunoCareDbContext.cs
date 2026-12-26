@@ -232,6 +232,15 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
 
     public DbSet<EscalationEvent> EscalationEvents => Set<EscalationEvent>();
 
+    // Team Requests (medical-request-tracking.md).
+    public DbSet<RequestingUnitMember> RequestingUnitMembers => Set<RequestingUnitMember>();
+
+    public DbSet<MedicalRequestAssignment> MedicalRequestAssignments => Set<MedicalRequestAssignment>();
+
+    public DbSet<MedicalRequestCrewReminder> MedicalRequestCrewReminders => Set<MedicalRequestCrewReminder>();
+
+    public DbSet<MedicalRequestLink> MedicalRequestLinks => Set<MedicalRequestLink>();
+
     /// <summary>Read by the query filters each time a query runs.</summary>
     private int? CurrentClientId => currentClient.ClientId;
 

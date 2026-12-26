@@ -18,7 +18,8 @@ internal sealed class StageDocumentStore(ImmunoCareDbContext db, ICurrentClient 
     public async Task<StageRequestFacts?> GetRequestAsync(
         int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken) =>
         await db.MedicalRequests.AsNoTracking()
-            .Where(r => r.Id == requestId && r.Stage != MedicalRequestStage.Draft && (r.CreatedBy == viewerUserId || viewerCanApprove))
+            .Where(r => r.Id == requestId && r.Stage != MedicalRequestStage.Draft && (r.CreatedBy == viewerUserId || viewerCanApprove
+                || db.MedicalRequestAssignments.Any(a => a.MedicalRequestId == r.Id && a.AssigneeUserId == viewerUserId && a.EndedAt == null)))
             .Select(r => new StageRequestFacts(
                 r.Id,
                 r.ClientId,

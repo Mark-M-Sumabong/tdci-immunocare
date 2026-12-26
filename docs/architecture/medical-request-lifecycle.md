@@ -81,7 +81,7 @@ Administrator holds every permission by definition. The other standard roles are
 | `view-sla-analytics` | Medical Officer, HR Manager, Operations Head |
 | `withdraw-change-request` | none, on purpose: an approver can reject one |
 
-- **Finalize** isn't with HR, as F8 suggested: the HR Manager opens only requests that name them. The Medical Officer may record results and finalize the same request (as R2 allows the approver to record), so a company with one medical officer isn't blocked.
+- **Finalize** isn't with HR, as F8 suggested: the HR Manager acts only on requests that name them (others they may only read, since 2026-12-26). The Medical Officer may record results and finalize the same request (as R2 allows the approver to record), so a company with one medical officer isn't blocked.
 - **`view-clearance`** isn't with HR, as R3 suggested: everything the HR Manager approves comes before the results.
 - **The Clinic Coordinator doesn't record check-ins yet:** they open only requests that name them.
 - **To confirm by the medical officer before go-live:** `record-results`, `view-clinical-documents`, `view-clearance` and `finalize`.
@@ -91,7 +91,8 @@ Administrator holds every permission by definition. The other standard roles are
 
 **Who can open a request (decision 8).** Every request is scoped to the user's company. Within it:
 - a user who can **approve** (`medical-requests.approve`: Administrator and Medical Officer) can open **any submitted request**;
-- everyone else, including the Crewing Officer, can open **only the requests they created**;
+- everyone else, including the Crewing Officer, can open and act on **the requests they created**, those that name them on an approval or escalation, and those they are the responsible person of;
+- with `view-team` or `view-all`, they can also **read** their team's or all submitted requests, without acting on them ([medical-request-tracking.md](medical-request-tracking.md), decisions 1 and 10, with the roles that hold these);
 - a draft opens only for the user who created it.
 
 Any other request answers 404, never 403, so its existence isn't revealed. This includes a request from another company.

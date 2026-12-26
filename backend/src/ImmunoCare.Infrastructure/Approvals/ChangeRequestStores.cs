@@ -12,9 +12,10 @@ using Microsoft.EntityFrameworkCore.Storage;
 namespace ImmunoCare.Infrastructure.Approvals;
 
 /// <summary>
-/// Who may open a request (decision 8 of the detail doc, widened by X-7): its creator; once submitted, anyone who can
-/// approve; anyone named on a step of one of its approvals, by role or by name; and anyone an escalation of it was raised
-/// to, or copied to. Shared by every request-actions store.
+/// Who may act on a request (decision 8 of the detail doc, widened by X-7 and T-2): its creator; once submitted, anyone
+/// who can approve; its responsible person; anyone named on a step of one of its approvals, by role or by name; and anyone
+/// an escalation of it was raised to, or copied to. Shared by every request-actions store. Those who may only read it, through
+/// their team or as view-all, are added by <see cref="Tracking.RequestScopeReads"/>.
 /// </summary>
 internal static class ChangeRequestVisibility
 {
@@ -23,17 +24,25 @@ internal static class ChangeRequestVisibility
     {
         var roleCodes = await RoleCodesAsync(db, userId, cancellationToken);
         var codes = roleCodes.ToArray();
+        var named = NamedRequestIds(db, userId, codes);
         return db.MedicalRequests.AsNoTracking().Where(r =>
             r.CreatedBy == userId
             || (r.Stage != MedicalRequestStage.Draft
                 && (canApprove
-                    || db.ApprovalInstances.Any(i => i.MedicalRequestId == r.Id
-                        && (i.ApproverUserIds.Contains(userId) || i.ApproverRoleCodes.Any(c => codes.Contains(c))))
-                    || db.EscalationEvents.Any(e => e.MedicalRequestId == r.Id
-                        && (e.RecipientUserId == userId
-                            || (e.RecipientRoleCode != null && codes.Contains(e.RecipientRoleCode))
-                            || (e.CcRoleCodes != null && e.CcRoleCodes.Any(c => codes.Contains(c))))))));
+                    || db.MedicalRequestAssignments.Any(a => a.MedicalRequestId == r.Id && a.AssigneeUserId == userId && a.EndedAt == null)
+                    || named.Contains(r.Id))));
     }
+
+    /// <summary>The requests an approval or an escalation names the user on (X-7), by name or by one of their roles.</summary>
+    public static IQueryable<int> NamedRequestIds(ImmunoCareDbContext db, int userId, string[] roleCodes) =>
+        db.ApprovalInstances
+            .Where(i => i.ApproverUserIds.Contains(userId) || i.ApproverRoleCodes.Any(c => roleCodes.Contains(c)))
+            .Select(i => i.MedicalRequestId)
+            .Concat(db.EscalationEvents
+                .Where(e => e.RecipientUserId == userId
+                    || (e.RecipientRoleCode != null && roleCodes.Contains(e.RecipientRoleCode))
+                    || (e.CcRoleCodes != null && e.CcRoleCodes.Any(c => roleCodes.Contains(c))))
+                .Select(e => e.MedicalRequestId));
 
     /// <summary>
     /// The users and roles <see cref="VisibleAsync"/> lets open one submitted request by name (X-7), to check many people

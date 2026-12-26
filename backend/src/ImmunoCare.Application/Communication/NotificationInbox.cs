@@ -40,10 +40,15 @@ public sealed record InboxReadInput(IReadOnlyList<int>? Ids, int? UpTo);
 public sealed record InboxUnreadView(int Unread);
 
 /// <summary>What the viewer may be shown, which the store turns into its filter.</summary>
-/// <param name="CanApprove">May open any submitted request.</param>
+/// <param name="Requests">Which requests they may open; the store completes their units.</param>
 /// <param name="CanViewCommunication">Without it, notices about messages are left out (B8).</param>
 /// <param name="CanViewClinical">Without it, notices about Clinical threads are left out (B3).</param>
-public sealed record InboxViewer(int UserId, bool CanApprove, bool CanViewCommunication, bool CanViewClinical);
+public sealed record InboxViewer(Tracking.RequestScopeViewer Requests, bool CanViewCommunication, bool CanViewClinical)
+{
+    public int UserId => Requests.UserId;
+
+    public bool CanApprove => Requests.CanApprove;
+}
 
 /// <param name="Approval">The change's approval, when it has one.</param>
 public sealed record InboxFact(InAppNotification Notification, string RequestNumber, ChangeRequest? ChangeRequest, ApprovalInstance? Approval, string? ByName);
@@ -146,8 +151,7 @@ public sealed class NotificationInboxService(
         currentClient.ClientId is null || currentUser.UserId is not { } userId
             ? null
             : new InboxViewer(
-                userId,
-                permissions.Has(Permissions.MedicalRequestsApprove),
+                Tracking.RequestScopeViewer.From(userId, permissions),
                 permissions.Has(Permissions.MedicalRequestsViewCommunication),
                 permissions.Has(Permissions.MedicalRequestsViewClinicalDocuments));
 }

@@ -2,6 +2,7 @@ using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.Communication;
+using ImmunoCare.Application.Tracking;
 using ImmunoCare.Domain.Auditing;
 using ImmunoCare.Domain.Communication;
 using ImmunoCare.Domain.Medical;
@@ -95,7 +96,17 @@ internal sealed class CommunicationSession(ImmunoCareDbContext db, IDbContextTra
         var ids = userIds.Distinct().ToList();
         var request = await db.MedicalRequests.AsNoTracking()
             .Where(r => r.Id == requestId)
-            .Select(r => new { r.CreatedBy, r.Stage })
+            .Select(r => new
+            {
+                r.CreatedBy,
+                r.SubmittedBy,
+                r.Stage,
+                r.RequestingUnitId,
+                AssigneeUserId = db.MedicalRequestAssignments
+                    .Where(a => a.MedicalRequestId == r.Id && a.EndedAt == null)
+                    .Select(a => (int?)a.AssigneeUserId)
+                    .FirstOrDefault(),
+            })
             .SingleOrDefaultAsync(cancellationToken);
         if (request is null)
         {
@@ -112,18 +123,29 @@ internal sealed class CommunicationSession(ImmunoCareDbContext db, IDbContextTra
                 .Select(ur => new { ur.UserId, ur.Role!.Code })
                 .ToListAsync(cancellationToken))
             .ToLookup(r => r.UserId, r => r.Code);
-        // The same rule as opening it: approvers and escalation recipients too (request actions, X-7).
+        // The same rule as opening it: approvers and escalation recipients (request actions, X-7), the responsible person,
+        // the unit's team and view-all (Team Requests, T-1) too.
         var named = await ChangeRequestVisibility.NamedOnAsync(db, requestId, cancellationToken);
+        var team = (await db.RequestingUnitMembers.AsNoTracking()
+                .Where(m => m.RequestingUnitId == request.RequestingUnitId && ids.Contains(m.UserId))
+                .Select(m => m.UserId)
+                .ToListAsync(cancellationToken))
+            .ToHashSet();
         return users
             .Select(u =>
             {
                 var has = granted[u.Id].ToHashSet();
                 var opens = has.Contains(Permissions.MedicalRequestsView)
-                            && (request.CreatedBy == u.Id
-                                || (request.Stage != MedicalRequestStage.Draft
-                                    && (has.Contains(Permissions.MedicalRequestsApprove)
-                                        || named.UserIds.Contains(u.Id)
-                                        || roles[u.Id].Any(named.RoleCodes.Contains))));
+                            && RequestAccessRules.For(
+                                new RequestAccessFacts(
+                                    request.Stage, request.CreatedBy, request.SubmittedBy, request.RequestingUnitId, request.AssigneeUserId,
+                                    named.UserIds.Contains(u.Id) || roles[u.Id].Any(named.RoleCodes.Contains)),
+                                new RequestScopeViewer(
+                                    u.Id,
+                                    has.Contains(Permissions.MedicalRequestsApprove),
+                                    has.Contains(Permissions.MedicalRequestsViewTeam),
+                                    has.Contains(Permissions.MedicalRequestsViewAll),
+                                    team.Contains(u.Id) ? [request.RequestingUnitId] : [])) != RequestAccess.None;
                 return new MentionCandidate(
                     u.Id, u.IsActive, opens, has.Contains(Permissions.MedicalRequestsViewCommunication),
                     has.Contains(Permissions.MedicalRequestsViewClinicalDocuments));

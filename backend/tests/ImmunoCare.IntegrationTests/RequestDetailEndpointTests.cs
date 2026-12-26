@@ -5,6 +5,7 @@ using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Application.Storage;
+using ImmunoCare.Application.Tracking;
 using ImmunoCare.Domain.Deployments;
 using ImmunoCare.Domain.Medical;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -853,10 +854,10 @@ public sealed class RequestDetailEndpointTests(ApiFactory factory) : IClassFixtu
     {
         public IReadOnlyList<ScheduledProcedureView> Procedures { get; set; } = [];
 
-        public Task<RequestDetailData?> FindAsync(int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken) =>
+        public Task<RequestDetailData?> FindAsync(int requestId, RequestScopeViewer viewer, CancellationToken cancellationToken) =>
             Task.FromResult(
                 world.Requests.TryGetValue(requestId, out var data)
-                && (data.CreatedBy == viewerUserId || (viewerCanApprove && data.Stage != MedicalRequestStage.Draft))
+                && (data.CreatedBy == viewer.UserId || (viewer.CanApprove && data.Stage != MedicalRequestStage.Draft))
                     ? data
                     : null);
 

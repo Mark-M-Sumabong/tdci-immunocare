@@ -2,6 +2,7 @@ using System.Text.Json;
 using ImmunoCare.Application.Approvals;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Application.Tracking;
 using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Medical;
 using Microsoft.EntityFrameworkCore;
@@ -42,7 +43,7 @@ public sealed partial class RequestActionApprovalTests
     private async Task<RequestDetailData> DataAsync(int requestId, int userId)
     {
         await using var scope = Demo(userId);
-        return (await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>().FindAsync(requestId, userId, true, CancellationToken.None))!;
+        return (await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>().FindAsync(requestId, new RequestScopeViewer(userId, true, false, false, []), CancellationToken.None))!;
     }
 
     [DatabaseFact]

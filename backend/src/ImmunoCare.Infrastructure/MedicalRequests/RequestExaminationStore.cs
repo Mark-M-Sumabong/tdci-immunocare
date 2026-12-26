@@ -31,7 +31,10 @@ internal sealed class RequestExaminationStore(ImmunoCareDbContext db, ICurrentCl
                 .SqlQuery<int>($"""
                     SELECT "Id" AS "Value" FROM "MedicalRequests"
                     WHERE "Id" = {requestId} AND "ClientId" = {clientId} AND "Stage" <> 'Draft'
-                      AND ("CreatedBy" = {viewerUserId} OR {viewerCanApprove})
+                      AND ("CreatedBy" = {viewerUserId} OR {viewerCanApprove}
+                           OR EXISTS (SELECT 1 FROM "MedicalRequestAssignments" a
+                                      WHERE a."ClientId" = {clientId} AND a."MedicalRequestId" = "MedicalRequests"."Id"
+                                        AND a."AssigneeUserId" = {viewerUserId} AND a."EndedAt" IS NULL))
                     FOR UPDATE
                     """)
                 .ToListAsync(cancellationToken);
@@ -59,7 +62,8 @@ internal sealed class RequestExaminationStore(ImmunoCareDbContext db, ICurrentCl
     {
         var visible = await db.MedicalRequests.AsNoTracking()
             .AnyAsync(
-                r => r.Id == requestId && r.Stage != MedicalRequestStage.Draft && (r.CreatedBy == viewerUserId || viewerCanApprove),
+                r => r.Id == requestId && r.Stage != MedicalRequestStage.Draft && (r.CreatedBy == viewerUserId || viewerCanApprove
+                || db.MedicalRequestAssignments.Any(a => a.MedicalRequestId == r.Id && a.AssigneeUserId == viewerUserId && a.EndedAt == null)),
                 cancellationToken);
         if (!visible)
         {

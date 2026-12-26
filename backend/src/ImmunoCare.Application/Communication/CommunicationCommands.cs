@@ -244,7 +244,7 @@ public sealed class CommunicationAccess(IRequestDetailStore requests, ICurrentCl
             }
         }
 
-        var data = await requests.FindAsync(requestId, userId, permissions.Has(Permissions.MedicalRequestsApprove), cancellationToken);
+        var data = await requests.FindAsync(requestId, Tracking.RequestScopeViewer.From(userId, permissions), cancellationToken);
         if (data is null || data.Stage == MedicalRequestStage.Draft)
         {
             return (null, null);

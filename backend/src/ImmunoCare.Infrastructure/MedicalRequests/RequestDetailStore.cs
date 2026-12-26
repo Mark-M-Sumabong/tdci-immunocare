@@ -2,10 +2,12 @@ using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Application.Tracking;
 using ImmunoCare.Domain.Deployments;
 using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Infrastructure.Persistence;
+using ImmunoCare.Infrastructure.Tracking;
 using Microsoft.EntityFrameworkCore;
 
 namespace ImmunoCare.Infrastructure.MedicalRequests;
@@ -17,11 +19,15 @@ namespace ImmunoCare.Infrastructure.MedicalRequests;
 /// </summary>
 internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetailStore
 {
-    public async Task<RequestDetailData?> FindAsync(int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken)
+    public async Task<RequestDetailData?> FindAsync(int requestId, RequestScopeViewer viewer, CancellationToken cancellationToken)
     {
         // Decision 8: a draft only for its creator; a submitted request for its creator, or anyone who can approve.
-        // Request actions X-7: also anyone named on a step of one of its approvals, or told of an escalation (read access only).
-        var visible = await Approvals.ChangeRequestVisibility.VisibleAsync(db, viewerUserId, viewerCanApprove, cancellationToken);
+        // Request actions X-7: also anyone named on a step of one of its approvals, or told of an escalation.
+        // Team Requests T-1: also its submitter and its responsible person, the unit's team, and holders of view-all.
+        var codes = (await Approvals.ChangeRequestVisibility.RoleCodesAsync(db, viewer.UserId, cancellationToken)).ToArray();
+        viewer = await RequestScopeReads.WithUnitsAsync(db, viewer, cancellationToken);
+        var visible = RequestScopeReads.Readable(db, viewer, codes);
+        var named = Approvals.ChangeRequestVisibility.NamedRequestIds(db, viewer.UserId, codes);
         var row = await (
                 from r in visible
                 where r.Id == requestId
@@ -49,6 +55,11 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
                     ClinicCity = r.Clinic == null ? null : r.Clinic.City,
                     ClinicPhone = r.Clinic == null ? null : r.Clinic.Phone,
                     ClinicEmail = r.Clinic == null ? null : r.Clinic.Email,
+                    AssigneeUserId = db.MedicalRequestAssignments
+                        .Where(a => a.MedicalRequestId == r.Id && a.EndedAt == null)
+                        .Select(a => (int?)a.AssigneeUserId)
+                        .FirstOrDefault(),
+                    NamesViewer = named.Contains(r.Id),
                 })
             .SingleOrDefaultAsync(cancellationToken);
         if (row is null)
@@ -185,7 +196,12 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
             request.ReopenedFromId is { } fromId ? await LinkAsync(db.MedicalRequests.Where(r => r.Id == fromId)) : null,
             request.Stage == MedicalRequestStage.Cancelled ? await LinkAsync(db.MedicalRequests.Where(r => r.ReopenedFromId == requestId)) : null,
             request.Stage == MedicalRequestStage.Cancelled && await db.ChangeRequests.AsNoTracking().AnyAsync(
-                c => c.MedicalRequestId == requestId && c.Kind == ChangeRequestKind.Reopen && c.Status == ChangeRequestStatus.PendingApproval, cancellationToken));
+                c => c.MedicalRequestId == requestId && c.Kind == ChangeRequestKind.Reopen && c.Status == ChangeRequestStatus.PendingApproval, cancellationToken),
+            // T-3: those who only read it get no actions.
+            ReadOnly: RequestAccessRules.For(
+                new RequestAccessFacts(
+                    request.Stage, request.CreatedBy, request.SubmittedBy, request.RequestingUnitId, row.AssigneeUserId, row.NamesViewer),
+                viewer) != RequestAccess.Act);
 
         // Decision 16: both ways, by number; CanOpen says whether to link it.
         Task<RequestLinkView?> LinkAsync(IQueryable<MedicalRequest> other) =>

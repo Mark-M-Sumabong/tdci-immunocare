@@ -7,6 +7,7 @@ using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.Authentication;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Application.Tracking;
 using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Auditing;
 using ImmunoCare.Domain.Medical;
@@ -251,7 +252,7 @@ public sealed class RequestJournalTests(TestDatabase database) : IAsyncLifetime
         Assert.All(versions.Where(v => v.ActorUserId == medicalOfficerId), v => Assert.Equal("Medical Officer", roles[v.SourceKey]));
         Assert.All((await audit.ActorRowsAsync(id, CancellationToken.None)).Where(r => r.UserId == medicalOfficerId), r => Assert.Equal("Medical Officer", r.Roles));
 
-        var data = (await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>().FindAsync(id, medicalOfficerId, true, CancellationToken.None))!;
+        var data = (await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>().FindAsync(id, new RequestScopeViewer(medicalOfficerId, true, false, false, []), CancellationToken.None))!;
         Assert.Equal("Medical Officer", data.History.Single(h => h.ToStatus == MedicalRequestStage.Approved).ActorRoles);
     }
 

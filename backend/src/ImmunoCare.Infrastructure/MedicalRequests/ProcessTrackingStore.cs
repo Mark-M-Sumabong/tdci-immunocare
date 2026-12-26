@@ -1,5 +1,6 @@
 using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Application.Tracking;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -78,7 +79,38 @@ internal sealed class ProcessTrackingStore(ImmunoCareDbContext db) : IProcessTra
                     db.Users.Where(u => u.Id == c.SubmittedBy).Select(u => u.DisplayName).FirstOrDefault(),
                     c.EscalationLevel))
             .ToListAsync(cancellationToken);
-        return new ProcessTrackingData(row.CreatedAt, row.Steps, changeRequests);
+        return new ProcessTrackingData(row.CreatedAt, row.Steps, changeRequests) { Activities = await ActivitiesAsync(requestId, cancellationToken) };
+    }
+
+    /// <summary>Team Requests: who was made responsible, or no longer is, and the reminders to the crew member.</summary>
+    private async Task<IReadOnlyList<TrackingActivityFact>> ActivitiesAsync(int requestId, CancellationToken cancellationToken)
+    {
+        var assignments = await db.MedicalRequestAssignments.AsNoTracking()
+            .Where(a => a.MedicalRequestId == requestId)
+            .Select(a => new
+            {
+                a.Id,
+                a.AssignedAt,
+                a.EndedAt,
+                By = db.Users.Where(u => u.Id == a.AssignedBy).Select(u => u.DisplayName).FirstOrDefault(),
+                EndedBy = db.Users.Where(u => u.Id == a.EndedBy).Select(u => u.DisplayName).FirstOrDefault(),
+                Assignee = db.Users.Where(u => u.Id == a.AssigneeUserId).Select(u => u.DisplayName).FirstOrDefault(),
+                // Someone else took over with the same action: the new assignment's row says so.
+                Replaced = a.EndedIdempotencyKey != null && db.MedicalRequestAssignments.Any(n => n.MedicalRequestId == requestId && n.IdempotencyKey == a.EndedIdempotencyKey),
+            })
+            .ToListAsync(cancellationToken);
+        var reminders = await db.MedicalRequestCrewReminders.AsNoTracking()
+            .Where(r => r.MedicalRequestId == requestId)
+            .Select(r => new TrackingActivityFact(
+                TrackingActivityKind.ReminderQueued, r.Id, r.SentAt, db.Users.Where(u => u.Id == r.SentBy).Select(u => u.DisplayName).FirstOrDefault(), null))
+            .ToListAsync(cancellationToken);
+        return
+        [
+            .. assignments.Select(a => new TrackingActivityFact(TrackingActivityKind.Assigned, a.Id, a.AssignedAt, a.By, a.Assignee)),
+            .. assignments.Where(a => a.EndedAt != null && !a.Replaced)
+                .Select(a => new TrackingActivityFact(TrackingActivityKind.Unassigned, a.Id, a.EndedAt!.Value, a.EndedBy, a.Assignee)),
+            .. reminders,
+        ];
     }
 
     /// <summary>One query for every user (no N+1): each user's role names in the current client, sorted.</summary>

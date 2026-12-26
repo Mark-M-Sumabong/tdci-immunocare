@@ -2,6 +2,7 @@ using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Application.Storage;
+using ImmunoCare.Application.Tracking;
 using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Medical;
 
@@ -561,10 +562,10 @@ public sealed class RequestDetailServiceTests
 
         public int? RolesAskedFor { get; private set; }
 
-        public Task<RequestDetailData?> FindAsync(int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken)
+        public Task<RequestDetailData?> FindAsync(int requestId, RequestScopeViewer viewer, CancellationToken cancellationToken)
         {
             Searched = true;
-            AskedAs = (viewerUserId, viewerCanApprove);
+            AskedAs = (viewer.UserId, viewer.CanApprove);
             return Task.FromResult(data?.Id == requestId ? data : null);
         }
 

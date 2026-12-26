@@ -5,6 +5,7 @@ using ImmunoCare.Application.Authentication;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Application.Storage;
+using ImmunoCare.Application.Tracking;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -167,7 +168,7 @@ public sealed class MedicalExaminationTests(TestDatabase database) : IAsyncLifet
     private async Task<RequestDetailData> FindAsync(int id)
     {
         await using var scope = Demo();
-        return (await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>().FindAsync(id, database.DemoUserId, false, CancellationToken.None))!;
+        return (await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>().FindAsync(id, new RequestScopeViewer(database.DemoUserId, false, false, false, []), CancellationToken.None))!;
     }
 
     private async Task<IReadOnlyList<ScheduledProcedureView>> ProceduresAsync(int id)

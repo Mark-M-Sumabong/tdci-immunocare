@@ -7041,6 +7041,140 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/requesting-units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RequestingUnitView"][];
+                        "application/json": components["schemas"]["RequestingUnitView"][];
+                        "text/json": components["schemas"]["RequestingUnitView"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/{userId}/requesting-units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["UserRequestingUnitsView"];
+                        "application/json": components["schemas"]["UserRequestingUnitsView"];
+                        "text/json": components["schemas"]["UserRequestingUnitsView"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetUserRequestingUnitsRequest"];
+                    "text/json": components["schemas"]["SetUserRequestingUnitsRequest"];
+                    "application/*+json": components["schemas"]["SetUserRequestingUnitsRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/medical-requests": {
         parameters: {
             query?: never;
@@ -7103,6 +7237,672 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medical-requests/tracking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    scope?: string;
+                    q?: string;
+                    serviceType?: number;
+                    clinicId?: number;
+                    crewId?: number;
+                    status?: string;
+                    preset?: string;
+                    from?: string;
+                    to?: string;
+                    groupBy?: string;
+                    sort?: string;
+                    page?: number;
+                    pageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["TrackingListView"];
+                        "application/json": components["schemas"]["TrackingListView"];
+                        "text/json": components["schemas"]["TrackingListView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medical-requests/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    scope?: string;
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RequestDashboardView"];
+                        "application/json": components["schemas"]["RequestDashboardView"];
+                        "text/json": components["schemas"]["RequestDashboardView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medical-requests/quick-track": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    scope?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["QuickTrackView"];
+                        "application/json": components["schemas"]["QuickTrackView"];
+                        "text/json": components["schemas"]["QuickTrackView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medical-requests/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    by?: string;
+                    value?: string;
+                    mine?: boolean;
+                    serviceType?: number;
+                    clinicId?: number;
+                    status?: string;
+                    from?: string;
+                    to?: string;
+                    page?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["TrackingSearchView"];
+                        "application/json": components["schemas"]["TrackingSearchView"];
+                        "text/json": components["schemas"]["TrackingSearchView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medical-requests/{id}/assignable-users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                };
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AssignableUsersView"];
+                        "application/json": components["schemas"]["AssignableUsersView"];
+                        "text/json": components["schemas"]["AssignableUsersView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medical-requests/{id}/assignee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["AssignInput"];
+                    "text/json": null | components["schemas"]["AssignInput"];
+                    "application/*+json": null | components["schemas"]["AssignInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["TrackingChange"];
+                        "application/json": components["schemas"]["TrackingChange"];
+                        "text/json": components["schemas"]["TrackingChange"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medical-requests/{id}/reminders/crew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["CrewReminderInput"];
+                    "text/json": null | components["schemas"]["CrewReminderInput"];
+                    "application/*+json": null | components["schemas"]["CrewReminderInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["TrackingChange"];
+                        "application/json": components["schemas"]["TrackingChange"];
+                        "text/json": components["schemas"]["TrackingChange"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medical-requests/{id}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["LinkInput"];
+                    "text/json": null | components["schemas"]["LinkInput"];
+                    "application/*+json": null | components["schemas"]["LinkInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["TrackingChange"];
+                        "application/json": components["schemas"]["TrackingChange"];
+                        "text/json": components["schemas"]["TrackingChange"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medical-requests/{id}/links/{linkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    id: number;
+                    linkId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["TrackingChange"];
+                        "application/json": components["schemas"]["TrackingChange"];
+                        "text/json": components["schemas"]["TrackingChange"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -8489,6 +9289,23 @@ export interface components {
             version: null | number;
             note: null | string;
         };
+        AssignableUsersView: {
+            items: components["schemas"]["AssignableUserView"][];
+            hasMore: boolean;
+        };
+        AssignableUserView: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            roles: string[];
+        };
+        AssignInput: {
+            /** Format: int32 */
+            assigneeUserId: null | number;
+            /** Format: int32 */
+            previousAssigneeUserId: null | number;
+            note: null | string;
+        };
         AttachmentChangeInput: {
             /** Format: uint32 */
             version: null | number;
@@ -9044,6 +9861,10 @@ export interface components {
             displayName: string;
             employeeNumber?: null | string;
         };
+        CrewReminderInput: {
+            template: null | string;
+            note: null | string;
+        };
         CurrentStepDetailsSection: {
             step: null | {
                 key: string;
@@ -9133,6 +9954,20 @@ export interface components {
             medicalComplianceChangePoints: null | number;
             /** Format: double */
             readinessTargetPercent: number;
+        };
+        DashboardTotalView: {
+            /** Format: int32 */
+            count: number;
+            /** Format: int32 */
+            previous: number;
+            /** Format: double */
+            changePercent: null | number;
+        };
+        DashboardTurnaroundView: {
+            /** Format: double */
+            averageDays: null | number;
+            /** Format: int32 */
+            sample: number;
         };
         DayAvailabilityView: {
             /** Format: date */
@@ -9530,6 +10365,11 @@ export interface components {
                 timing: null | string;
             }[];
         };
+        LinkInput: {
+            /** Format: int32 */
+            requestId: null | number;
+            type: null | string;
+        };
         LoginRequest: {
             email: string;
             password: string;
@@ -9678,6 +10518,8 @@ export interface components {
             /** Format: uint32 */
             version: number;
         };
+        /** @enum {unknown} */
+        MilestoneState: "completed" | "current" | "upcoming" | "stopped";
         MissingPendingDocumentsSection: {
             rows: {
                 kind: string;
@@ -9972,6 +10814,16 @@ export interface components {
             version: null | number;
             procedures: null | components["schemas"]["ProcedureProgressInput"][];
         };
+        QuickTrackPresetView: {
+            key: string;
+            /** Format: int32 */
+            count: number;
+        };
+        QuickTrackView: {
+            presets: components["schemas"]["QuickTrackPresetView"][];
+            /** Format: date-time */
+            calculatedAt: string;
+        };
         ReadinessResult: {
             ready: boolean;
             rules: components["schemas"]["ReadinessRuleResult"][];
@@ -10078,6 +10930,26 @@ export interface components {
             name: string;
             conditional: boolean;
         };
+        RequestDashboardView: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            total: components["schemas"]["DashboardTotalView"];
+            /** Format: int32 */
+            scheduled: number;
+            /** Format: int32 */
+            inProgress: number;
+            /** Format: int32 */
+            completed: number;
+            /** Format: int32 */
+            closed: number;
+            /** Format: int32 */
+            withIssues: number;
+            turnaround: components["schemas"]["DashboardTurnaroundView"];
+            /** Format: date-time */
+            calculatedAt: string;
+        };
         RequestDetailsTabView: {
             profile: components["schemas"]["RequestProfileView"];
             crew: components["schemas"]["CrewEmploymentView"];
@@ -10087,6 +10959,13 @@ export interface components {
             submission: components["schemas"]["SubmissionSummaryView"];
             timeline: components["schemas"]["OverviewTimelineItem"][];
             nextAction: components["schemas"]["NextActionView"];
+        };
+        RequestingUnitView: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            isActive: boolean;
         };
         RequestListClinicView: {
             name: string;
@@ -10489,6 +11368,9 @@ export interface components {
         SetUserActiveRequest: {
             isActive: null | boolean;
         };
+        SetUserRequestingUnitsRequest: {
+            requestingUnitIds: number[];
+        };
         SetUserRolesRequest: {
             roleIds: number[];
         };
@@ -10748,6 +11630,98 @@ export interface components {
         };
         /** @enum {unknown} */
         TimelineState: "completed" | "current" | "upcoming";
+        TrackingChange: {
+            /** Format: int32 */
+            id: null | number;
+            /** Format: date-time */
+            nextReminderAt: null | string;
+            looksClinical: boolean;
+        };
+        TrackingClinicView: {
+            /** Format: int32 */
+            id: null | number;
+            name: null | string;
+            /** Format: date */
+            appointmentDate: null | string;
+            appointmentTime: null | string;
+        };
+        TrackingCrewView: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            code: string;
+        };
+        TrackingGroupView: {
+            /** Format: int32 */
+            key: number;
+            name: string;
+            code: null | string;
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            inProgress: number;
+            /** Format: int32 */
+            completed: number;
+            /** Format: int32 */
+            withIssues: number;
+        };
+        TrackingItemView: {
+            /** Format: int32 */
+            id: number;
+            requestNumber: string;
+            crew: components["schemas"]["TrackingCrewView"];
+            serviceType: components["schemas"]["NamedReference"];
+            clinic: null | components["schemas"]["TrackingClinicView"];
+            status: components["schemas"]["MedicalRequestStage"];
+            progress: components["schemas"]["TrackingProgressView"];
+            assignee: null | components["schemas"]["NamedReference"];
+            /** Format: date-time */
+            requestedAt: null | string;
+            issues: string[];
+        };
+        TrackingListView: {
+            items: components["schemas"]["TrackingItemView"][];
+            groups: null | components["schemas"]["TrackingGroupView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
+        TrackingMatchView: {
+            position: string;
+            vesselName: null | string;
+            requestingUnit: string;
+            steps: components["schemas"]["TrackingStepView"][];
+        };
+        TrackingProgressView: {
+            /** Format: int32 */
+            completed: number;
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            percent: number;
+        };
+        TrackingSearchView: {
+            items: components["schemas"]["TrackingItemView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            match: null | components["schemas"]["TrackingMatchView"];
+        };
+        TrackingStepView: {
+            key: string;
+            name: string;
+            state: components["schemas"]["MilestoneState"];
+            /** Format: date-time */
+            at: null | string;
+            /** Format: date */
+            expectedOn: null | string;
+        };
         TurnaroundSummary: {
             /** Format: double */
             averageDays: null | number;
@@ -10807,6 +11781,11 @@ export interface components {
             history: boolean;
             /** Format: int32 */
             supersededCount: number;
+        };
+        UserRequestingUnitsView: {
+            /** Format: int32 */
+            userId: number;
+            requestingUnitIds: number[];
         };
         UserSummary: {
             /** Format: int32 */

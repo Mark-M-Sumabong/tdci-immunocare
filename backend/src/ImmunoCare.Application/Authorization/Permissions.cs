@@ -136,22 +136,22 @@ public static class Permissions
     // Team Requests (medical-request-tracking.md, decision 10). The first two widen which requests a user can read, never
     // what they can do to them.
 
-    /// <summary>The Team scope: read the requests of one's own requesting units.</summary>
+    /// <summary>The Team scope: read the requests of one's own requesting units. Every standard role that opens requests, except Clinic Coordinator.</summary>
     public const string MedicalRequestsViewTeam = "medical-requests.view-team";
 
-    /// <summary>The All scope: read every submitted request of the company.</summary>
+    /// <summary>The All scope: read every submitted request of the company. Medical Officer, HR Manager and Operations Head.</summary>
     public const string MedicalRequestsViewAll = "medical-requests.view-all";
 
-    /// <summary>Export the request list as CSV.</summary>
+    /// <summary>Export the request list as CSV. Medical and Crewing Officer, HR Manager and Operations Head.</summary>
     public const string MedicalRequestsExport = "medical-requests.export";
 
-    /// <summary>Assign, reassign and unassign a request's responsible person.</summary>
+    /// <summary>Assign, reassign and unassign a request's responsible person. Medical and Crewing Officer, HR Manager and Team Lead.</summary>
     public const string MedicalRequestsAssign = "medical-requests.assign";
 
-    /// <summary>Send Reminder to Crew; also needs medical-requests.view-communication.</summary>
+    /// <summary>Send Reminder to Crew; also needs medical-requests.view-communication. Medical and Crewing Officer.</summary>
     public const string MedicalRequestsSendCrewReminder = "medical-requests.send-crew-reminder";
 
-    /// <summary>Link a request to another one, and remove the link.</summary>
+    /// <summary>Link a request to another one, and remove the link. Medical and Crewing Officer.</summary>
     public const string MedicalRequestsLink = "medical-requests.link";
 
     public const string CrewRecordsView = "crew-records.view";

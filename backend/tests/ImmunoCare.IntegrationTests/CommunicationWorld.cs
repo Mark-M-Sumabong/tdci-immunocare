@@ -3,6 +3,7 @@ using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.Communication;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Application.Tracking;
 using ImmunoCare.Domain.Auditing;
 using ImmunoCare.Domain.Common;
 using ImmunoCare.Domain.Communication;
@@ -180,10 +181,10 @@ public sealed class CommunicationWorld
 /// <summary>The requests, opened as decision 8 says: the creator, or anyone who can approve once it is submitted.</summary>
 internal sealed class WorldRequests(CommunicationWorld world, ICurrentClient currentClient) : IRequestDetailStore
 {
-    public Task<RequestDetailData?> FindAsync(int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken) =>
+    public Task<RequestDetailData?> FindAsync(int requestId, RequestScopeViewer viewer, CancellationToken cancellationToken) =>
         Task.FromResult(
             world.Requests.TryGetValue(requestId, out var request) && request.ClientId == currentClient.ClientId
-            && (request.CreatedBy == viewerUserId || (viewerCanApprove && request.Stage != MedicalRequestStage.Draft))
+            && (request.CreatedBy == viewer.UserId || (viewer.CanApprove && request.Stage != MedicalRequestStage.Draft))
                 ? Data(request)
                 : null);
 

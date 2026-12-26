@@ -4,6 +4,7 @@ using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.Communication;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Application.Tracking;
 using ImmunoCare.Domain.Auditing;
 using ImmunoCare.Domain.Communication;
 using ImmunoCare.Domain.Medical;
@@ -752,7 +753,7 @@ public sealed class CommunicationServiceTests
 
     private sealed class FakeRequests(World world) : IRequestDetailStore
     {
-        public Task<RequestDetailData?> FindAsync(int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken) =>
+        public Task<RequestDetailData?> FindAsync(int requestId, RequestScopeViewer viewer, CancellationToken cancellationToken) =>
             Task.FromResult(requestId == RequestId ? Request(world.Stage) with { ReadOnly = world.ReadOnly } : null);
 
         public Task<IReadOnlyList<RequestDocumentData>> IncludedAttachmentsAsync(int requestId, CancellationToken cancellationToken) => throw new NotSupportedException();

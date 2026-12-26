@@ -3,6 +3,7 @@ using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Approvals;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Application.Tracking;
 using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Medical;
 using Microsoft.EntityFrameworkCore;
@@ -143,7 +144,7 @@ public sealed partial class RequestActionApprovalTests
         Assert.Equal(1L, await CountAsync($"""SELECT count(*) FROM "MedicalRequestEvents" WHERE "MedicalRequestId" = {id} AND "ActionCode" = 'approval.approved'"""));
         await using (var scope = Demo(database.DemoUserId))
         {
-            var data = (await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>().FindAsync(id, database.DemoUserId, false, CancellationToken.None))!;
+            var data = (await scope.ServiceProvider.GetRequiredService<IRequestDetailStore>().FindAsync(id, new RequestScopeViewer(database.DemoUserId, false, false, false, []), CancellationToken.None))!;
             Assert.Equal(medicalOfficerId, OverviewBuilder.Decider(data));
             var milestones = RequestWorkflow.Build(data.Stage, data.RequestedAt, data.History, data.AppointmentDate);
             Assert.Equal([MilestoneState.Completed, MilestoneState.Current], milestones.Skip(1).Take(2).Select(m => m.State));
