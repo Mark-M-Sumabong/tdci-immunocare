@@ -20,7 +20,7 @@ All are merged. These stand-ins were approved for the earlier tabs and are reuse
 | `ReasonDialog`, `FormDialog` | `components/FormDialog.tsx` and the feature's reason dialogs (Cancel, Reschedule) |
 | Per-tab PDF button | `FOOTER_PDF_BUTTONS` in `detail/footerPdf.ts`: it prints the tab (`TODO(pdf)`, decision 6) |
 | Attachments, upload rules, sensitivity | `MedicalRequestAttachment`, `AttachmentRules`, `DocumentType.Sensitivity` (Standard, Clinical, Clearance), `DocumentStage` |
-| Outbox | `OutboxMessages`, written in the command's transaction. **No dispatcher** (`TODO(notifications)`) |
+| Outbox | `OutboxMessages`, written in the command's transaction. No dispatcher then; [built 2026-12-28](outbox-dispatcher.md) |
 | Success audit, denial audit, view audit once per page load | `AuditLogs` (row changes, same transaction), `AccessLogs` (independent, fail closed), decision 7 |
 | ViewClinicalDocuments, ViewClinicalResults | Both are `medical-requests.view-clinical-documents` (R2: one permission for clinical documents and results). The outcome alone is `medical-requests.view-clearance` |
 | ViewCost | `medical-requests.view-cost` |
@@ -315,7 +315,7 @@ Decision 6, D7, S10 and C11 stand: **no server PDF.** "Download Audit Trail (PDF
 | **Broadcast to Team** | The Internal Team thread | Every internal participant of that thread, in-app | `TeamBroadcast` {clientId, requestId, threadId, messageId, userIds} |
 
 - **Delivery status** comes from the outbox row:
-  - **Queued** while `ProcessedAt` is null;
+  - **Queued** while `ProcessedAt` is null (since 2026-12-28 for crew messages only; Notify Approver and Broadcast show **Notified in the app**);
   - **Sent** and **Failed** exist only if Module 10 is built.
 - **Module 10 (email sender): recommended not now** (Q11). It needs a production provider, which depends on the cloud choice, which is still open. A folder-writing development sender alone would show "Sent" for mail that never leaves the machine.
 
@@ -386,7 +386,7 @@ No other tab changes, for any status.
 | Q12 | The 30-second poll while a thread is open? | **Yes,** only while open and visible, new messages only | Conversations feel stale without it, and the cost is one small query per open thread per 30 s |
 | Q13 | Closed requests? | **Internal posts, recorded external messages and note items allowed; external posts and outgoing actions refused** (B8) | Follow-up after closing is real work, but nothing should go out to a clinic or crew member about a closed request |
 | Q14 | `AuditLogs` stores clinical values in plain text, shown on the Audit page (pre-existing) | **A separate follow-up story:** mask the clinical columns in the change history (as passwords are), and decide who reads the old rows. Not in this task | It predates this task and changes the existing Audit page. It should be decided on its own, but not forgotten |
-| Q15 | The `MedicalClearanceRecorded` outbox payload carries the result and clearance (pre-existing) | **A separate follow-up: ids only,** with a new `PayloadVersion` | It breaks the outbox rule. Nothing reads it yet (there is no dispatcher), so fixing it now is free |
+| Q15 | The `MedicalClearanceRecorded` outbox payload carries the result and clearance (pre-existing) | **A separate follow-up: ids only,** with a new `PayloadVersion` | It breaks the outbox rule. Nothing reads it yet (there is no dispatcher), so fixing it now is free. **Done 2026-12-28:** version 2 has ids and the time only |
 
 ## 6. Modules
 

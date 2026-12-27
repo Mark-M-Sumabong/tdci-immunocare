@@ -59,7 +59,7 @@ The task's suggested names (`ClinicScheduled`, `InExamination`, `ResultsUploaded
 
 **The Step 5 change this needs (needs approval):**
 1. **Submission:** sets `PendingApproval` instead of `Requested` (domain, submit service, store, tests).
-2. **Outbox:** submission still writes `MedicalRequestSubmitted`, ids only (it is what an approver notification will use later). The clinic hand-off moves to a future `MedicalRequestApproved` event, written by the approval workflow. Nothing consumes either event yet, so `TODO(clinic-integration)` moves from submission to approval.
+2. **Outbox:** submission still writes `MedicalRequestSubmitted`, ids only (it is what an approver notification will use later). The clinic hand-off moves to a future `MedicalRequestApproved` event, written by the approval workflow. Nothing consumed either event then (the [outbox dispatcher](outbox-dispatcher.md) now tells people in the app), so `TODO(clinic-integration)` moves from submission to approval.
 3. **Texts:**
    - the success banner: "The request has been submitted and is waiting for approval."
    - What's Next: approval, then clinic scheduling, the examination, results and clearance
@@ -1554,7 +1554,7 @@ Status: pending, waiting for the test data to be set up.
 - A correction doesn't move the SLA stop time.
 - Not possible after `Completed`.
 
-**R8. Outbox.** `MedicalClearanceRecorded`: requestId, clientId, medical result code, clearance code, valid until, recorded at, and whether it is a correction. **No per-test results and no restriction text.** Consumers find the crew member through the request.
+**R8. Outbox.** `MedicalClearanceRecorded`: requestId, clientId, medical result code, clearance code, valid until, recorded at, and whether it is a correction. **No per-test results and no restriction text.** (Since 2026-12-28, version 2: requestId, clientId, who and when only.) Consumers find the crew member through the request.
 
 **R9. Tracker and timeline.** Keep the milestone rule (as S9 and M9). Results & Clearance is reached when the results are recorded; it shows that time and, with `view-clearance`, "Completed – Cleared". Fit-to-Work / Final is the current step.
 - *Alternative:* keep Results & Clearance highlighted as current, as the mockup shows. That changes the shared milestone rule and the Step 5 tracker, which M9 decided against.
@@ -1638,7 +1638,7 @@ Status: pending, waiting for the test data to be set up.
   - `RequestResultsService.RecordAsync` checks in the usual order: key, user, permission, fields, store (FOR UPDATE), replay, status, version, unfinished tests, then the rules. The rules cover procedure and document ownership, the matrix, the summary, the release time, the validity, the result codes, and the report and certificate types.
   - `CorrectAsync` takes only what changed. The recorded values fill in the rest, and details the new outcome doesn't have are dropped. It needs an active reason and at least one change. A result carried over unchanged keeps its code even if that code has been deactivated since.
   - `OptionsAsync` gives the result codes for each Completed test (none for the evaluation or a waived or not-required test), the validity rule (purpose, then client, then 12/24 months) and the matrix.
-  - The `MedicalClearanceRecorded` outbox event carries ids, codes, Valid Until and the time only. It never carries the restriction summary or a test's result.
+  - The `MedicalClearanceRecorded` outbox event carries ids, codes, Valid Until and the time only (since 2026-12-28, ids and the time only). It never carries the restriction summary or a test's result.
   - The validity dates are on the clinic's clock.
 - **The Overview:**
   - A new `ResultsClearance` layout, used only for ForReview with results (R11).
@@ -1901,7 +1901,7 @@ The correction endpoint, its history, the outbox event and the SLA didn't change
 **F3. A minimal `CrewMedicalClearances` table; the dashboard's demo data isn't touched.** There is no module to call. Finalizing writes one row per request in the same transaction:
 - **Columns:** client, crew member, request (unique), purpose (the clearance type), medical result, clearance, cleared on (the results' release time), Valid Until, readiness code, recorded at and by, and a `Superseded` flag for Reopen.
 - Finalizing marks the crew member's earlier current row of the same purpose superseded, so each crew member and purpose has one current row.
-- **Outbox `MedicalRequestCompleted`:** requestId, clientId, crewMemberId, clearance code, Valid Until, readiness code and the finalization time. No restriction text and no test results.
+- **Outbox `MedicalRequestCompleted`:** requestId, clientId, crewMemberId, clearance code, Valid Until, readiness code and the finalization time. No restriction text and no test results. Since 2026-12-28 (version 2) it carries requestId, clientId, crewMemberId, who and when only.
 - *Not done:* updating `CrewMember.Readiness` or adding a `MedicalCertificates` row. Those are the dashboard's demo data; a Workforce Readiness module should own them (`TODO(readiness-sync)`). Until then, the dashboard doesn't reflect finalized requests.
 - *Alternative:* also set `CrewMember.Readiness = Ready` and add a Peme certificate. That's quicker for the dashboard, but it writes into data no module owns.
 
@@ -1970,7 +1970,7 @@ The correction endpoint, its history, the outbox event and the SLA didn't change
 - **Final Next Action** (with outcome access):
   - `onboarding-deployment` (Cleared): "Ready for Onboarding" badge;
   - `onboarding-with-restrictions` (no restriction text without clinical access);
-  - `replacement-required` (Not Cleared): "Crew not cleared — {team} to arrange a replacement". The brief's "notified" isn't claimed, since nothing sends notifications yet (`TODO(notifications)`);
+  - `replacement-required` (Not Cleared): "Crew not cleared — {team} to arrange a replacement". The brief's "notified" isn't claimed, since the receiving team isn't told: the outbox dispatcher tells only the requester and the responsible person;
   - `clearance-expired`: "Medical clearance expired on {date} — a new request is required", with Create new request for whoever can create. The wizard can't be prefilled yet (`TODO(follow-up-prefill)`).
 - Without outcome access: `request-completed`, neutral.
 
@@ -2338,7 +2338,7 @@ Opening a restricted document directly wasn't tried in the browser, because the 
 
 | Area | Tags |
 |---|---|
-| Notifications and outbox dispatch | `notifications` (7), `clinic-integration` (7) |
+| Outbox dispatch | `crew-notifications`, `clinic-integration` (7). People are told in the app since 2026-12-28 ([outbox-dispatcher.md](outbox-dispatcher.md)) |
 | Actions not built | `actions` (Edit, Escalate, Cancel and Reschedule logic), `reopen` (2) |
 | Results | `validity-by-age-flag` |
 | Final stage | `receiving-team-by-purpose`, `readiness-sync`, `stage-document-replace` |
@@ -3056,5 +3056,5 @@ The rules are in section 19.3. In short: a Clinical thread, and everything from 
 
 ### 20.9 Outgoing messages
 
-Send Update to Crew, Notify Approver and Broadcast to Team post in their thread and write an outbox event whose payload holds ids only (section 19.5). The message shows **Queued**: no sender exists (Module 10, the email sender, was not built), and SMS is out of scope.
+Send Update to Crew, Notify Approver and Broadcast to Team post in their thread and write an outbox event whose payload holds ids only (section 19.5). A crew message shows **Queued**, and the other two **Notified in the app** (since 2026-12-28): no email sender exists (Module 10, the email sender, was not built), and SMS is out of scope.
 

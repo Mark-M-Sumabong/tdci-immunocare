@@ -237,18 +237,18 @@ public sealed record CorrectionOptionsResult(
     string? Code = null,
     MedicalRequestStage? Status = null);
 
-/// <summary>The outbox message recording or correcting results writes (R8): ids, codes and the date only.</summary>
+/// <summary>
+/// The outbox message recording or correcting results writes (R8): ids and the time only. Version 1 also had the result,
+/// the clearance and its date (Q15); whoever needs them reads the request, with its access rules.
+/// </summary>
 public sealed record MedicalClearanceRecordedEvent(
     int RequestId,
     int ClientId,
-    string MedicalResult,
-    string Clearance,
-    DateOnly? ValidUntil,
-    DateTimeOffset RecordedAt,
-    bool IsCorrection)
+    int RecordedBy,
+    DateTimeOffset RecordedAt)
 {
     public const string Type = "MedicalClearanceRecorded";
-    public const int PayloadVersion = 1;
+    public const int PayloadVersion = 2;
 
     public OutboxEvent ToOutbox() => new(Type, PayloadVersion, JsonSerializer.Serialize(this, DecisionJson.Options));
 }
@@ -441,7 +441,7 @@ public sealed class RequestResultsService(
         }
 
         var resultsRecord = record.ToRecord(userId, now, key);
-        var outbox = Event(state, resultsRecord, isCorrection: false);
+        var outbox = Event(state, resultsRecord);
         var version = await session.RecordAsync(resultsRecord, outbox, cancellationToken);
         return new ResultsCommandResult(ResultsOutcome.Done, new DecisionResult(state.Id, MedicalRequestStage.ForReview, version));
     }
@@ -545,7 +545,7 @@ public sealed class RequestResultsService(
         }
 
         var resultsRecord = record.ToRecord(userId, now, key);
-        var outbox = Event(state, resultsRecord, isCorrection: true);
+        var outbox = Event(state, resultsRecord);
         var version = await session.CorrectAsync(resultsRecord, reason!, outbox, cancellationToken);
         return new ResultsCommandResult(ResultsOutcome.Done, new DecisionResult(state.Id, MedicalRequestStage.ForReview, version));
     }
@@ -850,10 +850,8 @@ public sealed class RequestResultsService(
         return ids.ToList();
     }
 
-    private static OutboxEvent Event(ResultsState state, ResultsRecord record, bool isCorrection) =>
-        new MedicalClearanceRecordedEvent(
-            state.Id, state.ClientId, record.MedicalResult.ToString(), record.Clearance.ToString(),
-            record.ClearanceValidUntil, record.RecordedAt, isCorrection).ToOutbox();
+    private static OutboxEvent Event(ResultsState state, ResultsRecord record) =>
+        new MedicalClearanceRecordedEvent(state.Id, state.ClientId, record.RecordedBy, record.RecordedAt).ToOutbox();
 
     /// <summary>The checks before any field: the key, a signed-in user, the permission. Null when they pass.</summary>
     private ResultsCommandResult? Start(string? idempotencyKey)

@@ -6,6 +6,7 @@ using ImmunoCare.Application.Approvals;
 using ImmunoCare.Application.Communication;
 using ImmunoCare.Application.Dashboard;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Application.Notifications;
 using ImmunoCare.Application.Storage;
 using ImmunoCare.Application.Tracking;
 using ImmunoCare.Infrastructure.MedicalRequests;
@@ -17,6 +18,7 @@ using ImmunoCare.Infrastructure.Approvals;
 using ImmunoCare.Infrastructure.Communication;
 using ImmunoCare.Infrastructure.Context;
 using ImmunoCare.Infrastructure.Dashboard;
+using ImmunoCare.Infrastructure.Notifications;
 using ImmunoCare.Infrastructure.Persistence;
 using ImmunoCare.Infrastructure.Persistence.Seeding;
 using ImmunoCare.Infrastructure.Storage;
@@ -178,7 +180,7 @@ public static class DependencyInjection
         services.AddScoped<ISubmissionReadiness, SubmissionReadinessService>();
         services.AddScoped<IReviewDrafts, ReviewDraftService>();
 
-        // Step 5: Submit Request & Confirmation (section 14). The outbox has no dispatcher yet: TODO(notifications).
+        // Step 5: Submit Request & Confirmation (section 14).
         services.AddScoped<ISubmissionStore, SubmissionStore>();
         services.AddScoped<ISubmitMedicalRequests, SubmitMedicalRequestService>();
         services.AddScoped<ISubmissionConfirmationStore, SubmissionConfirmationStore>();
@@ -192,8 +194,8 @@ public static class DependencyInjection
         services.AddScoped<IWorkingCalendars, WorkingCalendars>();
         services.AddScoped<IRequestViewHistory, RequestViewHistory>();
 
-        // The Notes & Communication tab (medical-request-audit-communication.md, Part B). Outgoing updates are outbox
-        // rows only: Module 10 (the sender) is not built, so they stay "Queued".
+        // The Notes & Communication tab (medical-request-audit-communication.md, Part B). Updates to crew are outbox
+        // rows only: nothing can reach crew members, so they stay "Queued". TODO(crew-notifications).
         services.AddScoped<CommunicationAccess>();
         services.AddScoped<ICommunicationStore, CommunicationStore>();
         services.AddScoped<ICommunicationReadStore, CommunicationReadStore>();
@@ -203,6 +205,18 @@ public static class DependencyInjection
         services.AddScoped<INotificationInbox, NotificationInboxService>();
         services.AddScoped<ICommunicationFileStore, CommunicationFileStore>();
         services.AddScoped<ICommunicationFiles, CommunicationFileService>();
+
+        // The outbox dispatcher (outbox-dispatcher.md): in-app notices from outbox messages. The API's worker runs it.
+        var dispatcherSettings = configuration.GetSection(OutboxDispatcherSettings.Section).Get<OutboxDispatcherSettings>() ?? new OutboxDispatcherSettings();
+        if (dispatcherSettings.PollSeconds < 1 || dispatcherSettings.MaxAgeHours < 1)
+        {
+            throw new InvalidOperationException($"{OutboxDispatcherSettings.Section}:PollSeconds and MaxAgeHours must be 1 or more.");
+        }
+
+        services.AddSingleton(dispatcherSettings);
+        services.AddSingleton<OutboxMetrics>();
+        services.AddScoped<IOutboxDispatchStore, OutboxDispatchStore>();
+        services.AddScoped<IOutboxDispatcher, OutboxDispatcher>();
 
         // Request actions (medical-request-actions.md, Part 2). Each kind's handler is registered by its part (B to E).
         services.AddScoped<IChangeRequestStore, ChangeRequestStore>();
@@ -256,8 +270,8 @@ public static class DependencyInjection
         services.AddScoped<IAssignableUsers, AssignableUsers>();
         services.AddScoped<IRequestingUnitTeams, RequestingUnitTeams>();
 
-        // The approval decision (section 9.3). The outbox has no dispatcher yet: TODO(clinic-integration) delivers
-        // MedicalRequestApproved; TODO(notifications) tells the requester about either decision.
+        // The approval decision (section 9.3). TODO(clinic-integration) delivers MedicalRequestApproved to the clinic; the
+        // outbox dispatcher tells the requester about either decision.
         services.AddScoped<IRequestDecisionStore, RequestDecisionStore>();
         services.AddScoped<IRequestDecisions, RequestDecisionService>();
         services.AddScoped<IRequestActionStore, RequestActionStore>();

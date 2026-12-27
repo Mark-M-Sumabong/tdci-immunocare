@@ -39,7 +39,7 @@ export function OutgoingDialog({ kind, crewName, initialBody = '', onSend, onClo
   return (
     <FormDialog
       title={ct(`options.dialog.${kind}.title`)}
-      description={`${ct(`options.dialog.${kind}.description`, { name: crewName ?? ct('people.contactKinds.CrewMember') })} ${ct('options.dialog.queued')}`}
+      description={ct(`options.dialog.${kind}.description`, { name: crewName ?? ct('people.contactKinds.CrewMember') })}
       onSubmit={() => void submit()}
       onClose={onClose}
       submitLabel={ct('options.dialog.send')}

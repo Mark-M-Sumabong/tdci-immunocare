@@ -22,7 +22,7 @@ The detail page's header offers **Edit Request**, **Escalate** and **Cancel Requ
 | Commands | Approve and Reject (`RequestDecisionService`): version check, `Idempotency-Key`, status history entry, outbox event, refusals logged. | Cancel and Edit follow the same shape |
 | Editing after submission | The Step 1 form and `MedicalRequestDraftValidator` edit drafts only. The detail doc says Edit means changing a request while it is pending approval. | A details edit for Pending Approval requests (E1–E5) |
 | Change history | `ChangeHistoryScope` already records field changes on audited entities. | Edits are recorded by it, with no new table |
-| Escalate | Defined nowhere beyond "offered while open". There are no notifications to deliver it (`TODO(notifications)`). | X1 |
+| Escalate | Defined nowhere beyond "offered while open". There were no notifications to deliver it when this was written. | X1 |
 
 ## 2. Decisions to approve
 

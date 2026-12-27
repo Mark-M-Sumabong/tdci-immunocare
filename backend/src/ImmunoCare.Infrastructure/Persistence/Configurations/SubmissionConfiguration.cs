@@ -39,6 +39,7 @@ internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outb
         {
             t.HasCheckConstraint("CK_OutboxMessages_PayloadVersion", "\"PayloadVersion\" >= 1");
             t.HasCheckConstraint("CK_OutboxMessages_Attempts", "\"Attempts\" >= 0");
+            t.HasCheckConstraint("CK_OutboxMessages_Finished", "(\"ProcessedAt\" IS NULL) = (\"Outcome\" IS NULL)");
         });
     }
 }

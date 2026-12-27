@@ -303,7 +303,7 @@ public sealed class CommunicationController(
         await AnswerAsync(
             await commands.UpdateNoteItemAsync(itemId, input ?? new UpdateNoteItemInput(null, null, null, null, null), cancellationToken), "note item update", cancellationToken);
 
-    // ---- Outgoing updates (B6): outbox rows, shown "Queued" ----
+    // ---- Outgoing updates (B6): in the app for approvers and the team, "Queued" for crew ----
 
     /// <summary>Posts to the request's Crew thread (started on first use) and queues <c>CrewUpdateRequested</c>. Needs SendExternalUpdate.</summary>
     [HttpPost("medical-requests/{id:int}/updates/crew")]

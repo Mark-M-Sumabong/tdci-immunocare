@@ -59,7 +59,7 @@ public sealed class RequestActionServiceTests
         Assert.Equal(new DecisionResult(RequestId, MedicalRequestStage.Cancelled, 42), result.Result);
         Assert.Equal(new RequestCancellation(Creator, Now, "other", "Crew change, see the roster.", Key), store.Cancelled!.Value.Cancellation);
         var outbox = store.Cancelled.Value.Outbox;
-        Assert.Equal((MedicalRequestCancelledEvent.Type, 1), (outbox.Type, outbox.PayloadVersion));
+        Assert.Equal((MedicalRequestCancelledEvent.Type, 2), (outbox.Type, outbox.PayloadVersion));
         Assert.Equal(
             new MedicalRequestCancelledEvent(RequestId, 3, 458, "PendingApproval", "other", Creator, Now),
             JsonSerializer.Deserialize<MedicalRequestCancelledEvent>(outbox.Payload, new JsonSerializerOptions(JsonSerializerDefaults.Web)));

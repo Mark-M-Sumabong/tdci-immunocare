@@ -6,8 +6,8 @@ using ImmunoCare.Application.Tracking;
 using ImmunoCare.Domain.Auditing;
 using ImmunoCare.Domain.Communication;
 using ImmunoCare.Domain.Medical;
-using ImmunoCare.Infrastructure.Approvals;
 using ImmunoCare.Infrastructure.Persistence;
+using ImmunoCare.Infrastructure.Tracking;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -86,82 +86,11 @@ internal sealed class CommunicationSession(ImmunoCareDbContext db, IDbContextTra
         return await db.CommunicationNoteItems.AsNoTracking().SingleOrDefaultAsync(i => i.IdempotencyKey == key, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<MentionCandidate>> MentionCandidatesAsync(int requestId, IReadOnlyCollection<int> userIds, CancellationToken cancellationToken)
-    {
-        if (userIds.Count == 0)
-        {
-            return [];
-        }
+    public Task<IReadOnlyList<MentionCandidate>> MentionCandidatesAsync(int requestId, IReadOnlyCollection<int> userIds, CancellationToken cancellationToken) =>
+        RequestReaders.CandidatesAsync(db, requestId, userIds, cancellationToken);
 
-        var ids = userIds.Distinct().ToList();
-        var request = await db.MedicalRequests.AsNoTracking()
-            .Where(r => r.Id == requestId)
-            .Select(r => new
-            {
-                r.CreatedBy,
-                r.SubmittedBy,
-                r.Stage,
-                r.RequestingUnitId,
-                AssigneeUserId = db.MedicalRequestAssignments
-                    .Where(a => a.MedicalRequestId == r.Id && a.EndedAt == null)
-                    .Select(a => (int?)a.AssigneeUserId)
-                    .FirstOrDefault(),
-            })
-            .SingleOrDefaultAsync(cancellationToken);
-        if (request is null)
-        {
-            return [];
-        }
-
-        var users = await db.Users.AsNoTracking()
-            .Where(u => ids.Contains(u.Id))
-            .Select(u => new { u.Id, u.IsActive })
-            .ToListAsync(cancellationToken);
-        var granted = await PermissionsOfAsync(ids, cancellationToken);
-        var roles = (await db.UserRoles.AsNoTracking()
-                .Where(ur => ids.Contains(ur.UserId))
-                .Select(ur => new { ur.UserId, ur.Role!.Code })
-                .ToListAsync(cancellationToken))
-            .ToLookup(r => r.UserId, r => r.Code);
-        // The same rule as opening it: approvers and escalation recipients (request actions, X-7), the responsible person,
-        // the unit's team and view-all (Team Requests, T-1) too.
-        var named = await ChangeRequestVisibility.NamedOnAsync(db, requestId, cancellationToken);
-        var team = (await db.RequestingUnitMembers.AsNoTracking()
-                .Where(m => m.RequestingUnitId == request.RequestingUnitId && ids.Contains(m.UserId))
-                .Select(m => m.UserId)
-                .ToListAsync(cancellationToken))
-            .ToHashSet();
-        return users
-            .Select(u =>
-            {
-                var has = granted[u.Id].ToHashSet();
-                var opens = has.Contains(Permissions.MedicalRequestsView)
-                            && RequestAccessRules.For(
-                                new RequestAccessFacts(
-                                    request.Stage, request.CreatedBy, request.SubmittedBy, request.RequestingUnitId, request.AssigneeUserId,
-                                    named.UserIds.Contains(u.Id) || roles[u.Id].Any(named.RoleCodes.Contains)),
-                                new RequestScopeViewer(
-                                    u.Id,
-                                    has.Contains(Permissions.MedicalRequestsApprove),
-                                    has.Contains(Permissions.MedicalRequestsViewTeam),
-                                    has.Contains(Permissions.MedicalRequestsViewAll),
-                                    team.Contains(u.Id) ? [request.RequestingUnitId] : [])) != RequestAccess.None;
-                return new MentionCandidate(
-                    u.Id, u.IsActive, opens, has.Contains(Permissions.MedicalRequestsViewCommunication),
-                    has.Contains(Permissions.MedicalRequestsViewClinicalDocuments));
-            })
-            .ToList();
-    }
-
-    public async Task<IReadOnlyList<int>> ApproverUserIdsAsync(int requestId, CancellationToken cancellationToken) =>
-        await db.Users.AsNoTracking()
-            .Where(u => u.IsActive
-                        && u.Roles.Any(ur => ur.Role!.Permissions.Any(p => p.Permission == Permissions.MedicalRequestsApprove))
-                        && u.Roles.Any(ur => ur.Role!.Permissions.Any(p => p.Permission == Permissions.MedicalRequestsView))
-                        && db.MedicalRequests.Any(r => r.Id == requestId && r.Stage != MedicalRequestStage.Draft))
-            .OrderBy(u => u.Id)
-            .Select(u => u.Id)
-            .ToListAsync(cancellationToken);
+    public Task<IReadOnlyList<int>> ApproverUserIdsAsync(int requestId, CancellationToken cancellationToken) =>
+        RequestReaders.ApproverUserIdsAsync(db, requestId, cancellationToken);
 
     public async Task<IReadOnlyList<int>> ParticipantUserIdsAsync(int threadId, CancellationToken cancellationToken) =>
         await db.CommunicationParticipants.AsNoTracking()
@@ -248,16 +177,6 @@ internal sealed class CommunicationSession(ImmunoCareDbContext db, IDbContextTra
 
     private async Task AdvisoryLockAsync(string name, CancellationToken cancellationToken) =>
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({name}, 0))", cancellationToken);
-
-    private async Task<ILookup<int, string>> PermissionsOfAsync(IReadOnlyCollection<int> userIds, CancellationToken cancellationToken)
-    {
-        var rows = await db.UserRoles.AsNoTracking()
-            .Where(ur => userIds.Contains(ur.UserId))
-            .SelectMany(ur => ur.Role!.Permissions.Select(p => new { ur.UserId, p.Permission }))
-            .Distinct()
-            .ToListAsync(cancellationToken);
-        return rows.ToLookup(r => r.UserId, r => r.Permission);
-    }
 }
 
 /// <summary>The communication reads (B1, B7, B9): EF queries, so the client filter scopes every table.</summary>

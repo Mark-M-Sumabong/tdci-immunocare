@@ -348,7 +348,9 @@ public sealed class FitToWorkFinalTests(TestDatabase database) : IAsyncLifetime
         var payload = await database.ScalarAsync<string>($"""
             SELECT "Payload"::text FROM "OutboxMessages" WHERE "Type" = 'MedicalRequestCompleted' AND ("Payload" ->> 'requestId')::int = {id}
             """);
-        Assert.Contains("\"readiness\": \"ReadyForOnboarding\"", payload, StringComparison.Ordinal);
+        Assert.Contains("\"finalizedBy\"", payload, StringComparison.Ordinal);
+        Assert.DoesNotContain("Ready", payload, StringComparison.Ordinal);
+        Assert.DoesNotContain("Cleared", payload, StringComparison.Ordinal);
         Assert.DoesNotContain("crewing", payload, StringComparison.Ordinal);
 
         // The SLA outcome, in the same transaction (SLA tab, C1): the strip's own result, and one duration per step.

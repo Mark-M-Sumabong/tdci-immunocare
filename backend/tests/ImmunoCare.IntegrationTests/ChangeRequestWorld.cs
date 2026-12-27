@@ -198,7 +198,7 @@ internal sealed class WorldEditStore(ChangeRequestWorld world, ICurrentClient cu
             Items = [new() { Position = 1, ItemCode = "LAB", ItemName = "Laboratory", Price = 1500m, CompanyAmount = 1500m }],
         });
 
-    public Task ApplyAsync(int requestId, RequestEdit edit, CancellationToken cancellationToken)
+    public Task ApplyAsync(int requestId, int changeRequestId, RequestEdit edit, CancellationToken cancellationToken)
     {
         world.AppliedEdits.Add(edit);
         world.Editable = world.Editable with

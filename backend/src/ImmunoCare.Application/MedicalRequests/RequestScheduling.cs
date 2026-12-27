@@ -189,6 +189,7 @@ public sealed record MedicalRequestScheduledEvent(
 }
 
 /// <summary>The outbox message a reschedule writes (S11). The note is never included.</summary>
+/// <param name="ChangeRequestId">Since version 2: the change request it came from, whose requester was told in the app.</param>
 public sealed record MedicalRequestRescheduledEvent(
     int RequestId,
     int ClientId,
@@ -202,10 +203,11 @@ public sealed record MedicalRequestRescheduledEvent(
     string TimeZoneId,
     string ReasonCode,
     int ChangedBy,
-    DateTimeOffset ChangedAt)
+    DateTimeOffset ChangedAt,
+    int? ChangeRequestId = null)
 {
     public const string Type = "MedicalRequestRescheduled";
-    public const int PayloadVersion = 1;
+    public const int PayloadVersion = 2;
 
     public OutboxEvent ToOutbox() => new(Type, PayloadVersion, JsonSerializer.Serialize(this, DecisionJson.Options));
 }

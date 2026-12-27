@@ -11137,7 +11137,7 @@ export interface components {
             version: number;
         };
         /** @enum {unknown} */
-        NotificationKind: "Mention" | "ApproverNotified" | "Broadcast" | "ApprovalRequested" | "ApprovalDecided" | "EscalationRaised" | "EscalationUpdated" | "RequestAssigned" | "RequestUnassigned";
+        NotificationKind: "Mention" | "ApproverNotified" | "Broadcast" | "ApprovalRequested" | "ApprovalDecided" | "EscalationRaised" | "EscalationUpdated" | "RequestAssigned" | "RequestUnassigned" | "RequestSubmitted" | "RequestApproved" | "RequestRejected" | "RequestScheduled" | "RequestRescheduled" | "RequestCancelled" | "RequestEdited" | "RequestResultsUpdated" | "RequestCompleted";
         NotificationReadChange: {
             /** Format: int32 */
             id: number;

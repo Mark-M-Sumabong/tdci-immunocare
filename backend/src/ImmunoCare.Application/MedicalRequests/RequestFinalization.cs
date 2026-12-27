@@ -242,20 +242,18 @@ public sealed record FinalizeOptionsView(
     int ClosingNoteMaxLength);
 
 /// <summary>
-/// The outbox message finalizing writes (F3): ids, codes and dates only, never a restriction or a test result. The
-/// readiness is as finalized, never Expired.
+/// The outbox message finalizing writes (F3): ids and the time only. Version 1 also had the clearance, its date and the
+/// readiness; whoever needs them reads the request, with its access rules.
 /// </summary>
 public sealed record MedicalRequestCompletedEvent(
     int RequestId,
     int ClientId,
     int CrewMemberId,
-    string Clearance,
-    DateOnly? ValidUntil,
-    string Readiness,
+    int FinalizedBy,
     DateTimeOffset FinalizedAt)
 {
     public const string Type = "MedicalRequestCompleted";
-    public const int PayloadVersion = 1;
+    public const int PayloadVersion = 2;
 
     public OutboxEvent ToOutbox() => new(Type, PayloadVersion, JsonSerializer.Serialize(this, DecisionJson.Options));
 }
@@ -411,9 +409,7 @@ public sealed class RequestFinalizationService(
         }
 
         var record = new FinalizationRecord(userId, clock.GetUtcNow(), note, disposition, key);
-        var outbox = new MedicalRequestCompletedEvent(
-            state.Id, state.ClientId, state.CrewMemberId, clearance.ToString(), state.ValidUntil,
-            FinalizationRules.ReadinessFor(clearance).ToString(), record.FinalizedAt).ToOutbox();
+        var outbox = new MedicalRequestCompletedEvent(state.Id, state.ClientId, state.CrewMemberId, userId, record.FinalizedAt).ToOutbox();
         var version = await session.FinalizeAsync(record, outbox, cancellationToken);
         return new FinalizeCommandResult(FinalizeOutcome.Done, new DecisionResult(state.Id, MedicalRequestStage.Completed, version));
     }

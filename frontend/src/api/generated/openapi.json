@@ -21875,7 +21875,16 @@
           "EscalationRaised",
           "EscalationUpdated",
           "RequestAssigned",
-          "RequestUnassigned"
+          "RequestUnassigned",
+          "RequestSubmitted",
+          "RequestApproved",
+          "RequestRejected",
+          "RequestScheduled",
+          "RequestRescheduled",
+          "RequestCancelled",
+          "RequestEdited",
+          "RequestResultsUpdated",
+          "RequestCompleted"
         ]
       },
       "NotificationReadChange": {

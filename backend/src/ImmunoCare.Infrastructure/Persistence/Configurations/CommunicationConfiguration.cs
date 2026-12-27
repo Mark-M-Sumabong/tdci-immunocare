@@ -1,6 +1,7 @@
 using ImmunoCare.Domain.Clinics;
 using ImmunoCare.Domain.Communication;
 using ImmunoCare.Domain.Medical;
+using ImmunoCare.Domain.Messaging;
 using ImmunoCare.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -230,6 +231,15 @@ internal sealed class InAppNotificationConfiguration : IEntityTypeConfiguration<
         builder.ReferencesMessage(n => new { n.ClientId, n.MessageId });
 
         builder.ReferencesChangeRequest(n => new { n.ClientId, n.ChangeRequestId });
+
+        // The dispatcher's notices: from a message of the same client, and one per user and message (outbox-dispatcher.md).
+        builder.HasOne<OutboxMessage>().WithMany()
+            .HasForeignKey(n => new { n.ClientId, n.OutboxMessageId })
+            .HasPrincipalKey(m => new { m.ClientId, m.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(n => new { n.ClientId, n.OutboxMessageId, n.UserId })
+            .IsUnique()
+            .HasFilter("\"OutboxMessageId\" IS NOT NULL");
 
         // A user's notifications on a request, and their unread ones.
         builder.HasIndex(n => new { n.ClientId, n.UserId, n.MedicalRequestId, n.CreatedAt });

@@ -266,4 +266,4 @@ Problems:
 ## 5. Out of scope
 
 - Privacy decisions (P0-5), the month-end snapshot job (P1-4), and hosting and cloud choice (P1-1).
-- The outbox dispatcher, RLS, the backend refactors (`MedicalRequest.cs` setters, duplicated store write paths), and the remaining i18n. These are steps 3 and 4 of the review.
+- The outbox dispatcher (since built, 2026-12-28: [outbox-dispatcher.md](outbox-dispatcher.md)), RLS, the backend refactors (`MedicalRequest.cs` setters, duplicated store write paths), and the remaining i18n. These are steps 3 and 4 of the review.

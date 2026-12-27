@@ -14,6 +14,10 @@ const item = (id: number, changes: Partial<InboxItem> = {}): InboxItem => ({
   read: false,
   ...changes,
 })
+const REQUEST_EVENTS = [
+  'RequestSubmitted', 'RequestApproved', 'RequestRejected', 'RequestScheduled', 'RequestRescheduled', 'RequestCancelled', 'RequestEdited',
+  'RequestResultsUpdated', 'RequestCompleted',
+] as const
 const inbox = (ids: number[], nextBefore: number | null, unread = ids.length): Inbox => ({ unread, items: ids.map((id) => item(id)), nextBefore })
 const ids = (value: Inbox) => value.items.map((i) => i.id)
 
@@ -29,13 +33,18 @@ describe('inboxText', () => {
   })
 
   it('has a text for every kind and status, without a missing key', () => {
-    for (const kind of ['Mention', 'ApproverNotified', 'Broadcast', 'ApprovalRequested', 'ApprovalDecided', 'EscalationRaised', 'EscalationUpdated', 'RequestAssigned', 'RequestUnassigned'] as const) {
+    for (const kind of ['Mention', 'ApproverNotified', 'Broadcast', 'ApprovalRequested', 'ApprovalDecided', 'EscalationRaised', 'EscalationUpdated', 'RequestAssigned', 'RequestUnassigned', ...REQUEST_EVENTS] as const) {
       for (const changeStatus of ['PendingApproval', 'Applied', 'Rejected', 'Withdrawn', 'Open', 'InReview', 'Resolved', 'Closed', null] as const) {
         const said = inboxText(item(1, { kind, changeStatus }))
         expect(said).not.toMatch(/notifications\.|\{\{/)
       }
     }
     expect(inboxText(item(1, { kind: 'Mention', changeKind: null, changeStatus: null, byName: null }))).toBe('Someone mentioned you')
+  })
+
+  it.each(REQUEST_EVENTS)('%s says no outcome and no reason', (kind) => {
+    const said = inboxText(item(1, { kind, changeKind: null, changeStatus: null }))
+    expect(said).not.toMatch(/cleared|unfit|\bfit\b|restrict|correct|because|reason|positive|abnormal/i)
   })
 })
 
@@ -51,6 +60,10 @@ describe('inboxPath', () => {
     ['a mention', item(1, { kind: 'Mention', changeKind: null, changeStatus: null }), '/medical-requests/7/notes'],
   ])('%s', (_, value, path) => {
     expect(inboxPath(value)).toBe(path)
+  })
+
+  it.each(REQUEST_EVENTS)('%s leads to the request', (kind) => {
+    expect(inboxPath(item(1, { kind, changeKind: null, changeStatus: null }))).toBe('/medical-requests/7')
   })
 })
 

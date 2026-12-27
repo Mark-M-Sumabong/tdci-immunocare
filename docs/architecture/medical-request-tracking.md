@@ -25,7 +25,7 @@ All are present. Some have other names, or stand-ins approved for earlier tasks.
 | Request action pages, change requests, approval engine | `detail/actions/*`, `Approvals/*` | Reused |
 | Results and procedures list | `MedicalRequestProcedures`, the results record | Reused |
 | Cost permission | `medical-requests.view-cost` | Reused |
-| Outbox and in-app notifications | `OutboxMessages` (**no dispatcher**), `InAppNotifications` | Reused, see finding 6 |
+| Outbox and in-app notifications | `OutboxMessages` (no dispatcher then; [built 2026-12-28](outbox-dispatcher.md)), `InAppNotifications` | Reused, see finding 6 |
 | `AGENTS.md` | Doesn't exist | `docs/architecture/*`, as before |
 | Level 3 evaluator, module availability check | Neither exists. Access is `[RequirePermission]` with the codes in `Permissions.cs` | The same, as for every earlier feature |
 | `shared/components`, `StatMetricList`, `DataTableCard` | `frontend/src/components/`, `MetricList`, `DataTable` and `PaginatedTable` | Reused |

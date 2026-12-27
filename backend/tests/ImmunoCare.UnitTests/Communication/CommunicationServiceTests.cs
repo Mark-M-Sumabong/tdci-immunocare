@@ -474,7 +474,7 @@ public sealed class CommunicationServiceTests
     }
 
     [Fact]
-    public async Task OutgoingUpdates_ShowQueued()
+    public async Task AnUpdateToCrew_ShowsQueued()
     {
         var world = new World();
         await world.Commands().SendUpdateToCrewAsync(RequestId, new OutgoingInput("Bring your passport."), NewKey(), default);

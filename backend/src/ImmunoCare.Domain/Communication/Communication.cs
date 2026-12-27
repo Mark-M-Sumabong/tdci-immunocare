@@ -66,6 +66,23 @@ public enum NotificationKind
 
     /// <summary>This user no longer is.</summary>
     RequestUnassigned,
+
+    // Written by the outbox dispatcher (outbox-dispatcher.md): what happened, never a reason or a medical outcome.
+
+    /// <summary>A request waits for approval, and this user can approve it.</summary>
+    RequestSubmitted,
+
+    // For the requester and the responsible person.
+    RequestApproved,
+    RequestRejected,
+    RequestScheduled,
+    RequestRescheduled,
+    RequestCancelled,
+    RequestEdited,
+
+    /// <summary>Results were recorded or corrected; which of the two isn't said.</summary>
+    RequestResultsUpdated,
+    RequestCompleted,
 }
 
 /// <summary>A conversation about one request (table <c>CommunicationThreads</c>).</summary>
@@ -377,6 +394,9 @@ public sealed class InAppNotification : AuditableEntity, IClientOwned
 
     /// <summary>For the approval and escalation kinds: the change request it is about.</summary>
     public int? ChangeRequestId { get; set; }
+
+    /// <summary>The outbox message the dispatcher wrote it for: at most one notice per user and message. Null when a command wrote it.</summary>
+    public int? OutboxMessageId { get; set; }
 
     public DateTimeOffset? ReadAt { get; set; }
 }

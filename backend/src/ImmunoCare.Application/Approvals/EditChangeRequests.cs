@@ -25,7 +25,7 @@ public interface IRequestEditStore
     /// Applies <see cref="MedicalRequest.ApplyEdit"/> to the request, with a new estimate snapshot when the coverage
     /// changed and the <see cref="MedicalRequestEditedEvent"/>. The caller's commit saves it.
     /// </summary>
-    Task ApplyAsync(int requestId, RequestEdit edit, CancellationToken cancellationToken);
+    Task ApplyAsync(int requestId, int changeRequestId, RequestEdit edit, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -115,6 +115,7 @@ public sealed class EditChangeHandler(IRequestEditStore store, IChangeRequestRea
         var after = edit.After;
         await store.ApplyAsync(
             request.Id,
+            changeRequest.Id,
             new RequestEdit(
                 by, at, after.Priority!.Value, after.RequestingUnitId!.Value, after.DeploymentId, after.Remarks,
                 after.CoverageType, after.CompanySharePercent, edit.OverriddenFromPolicy, Guid.NewGuid()),

@@ -126,7 +126,7 @@ public sealed class RequestResultsServiceTests
     // ---- Record Results ----
 
     [Fact]
-    public async Task Record_FitToWork_CommitsTheRecord_WithAnOutboxEventOfIdsAndCodesOnly()
+    public async Task Record_FitToWork_CommitsTheRecord_WithAnOutboxEventOfIdsOnly()
     {
         var (service, store) = Service(InExamination());
 
@@ -138,9 +138,9 @@ public sealed class RequestResultsServiceTests
         Assert.Equal((MedicalResult.FitToWork, MedicalClearance.Cleared, Released, OneYear), (record.MedicalResult, record.Clearance, record.ResultsReleasedAt, record.ClearanceValidUntil));
         Assert.Equal((Clinician, Now, Key), (record.RecordedBy, record.RecordedAt, record.IdempotencyKey));
         Assert.Equal([new(PhysicalExam, "normal", ResultStatus.Cleared), new(ChestXray, "normal", ResultStatus.Cleared)], record.Procedures);
-        Assert.Equal((MedicalClearanceRecordedEvent.Type, 1), (outbox.Type, outbox.PayloadVersion));
+        Assert.Equal((MedicalClearanceRecordedEvent.Type, 2), (outbox.Type, outbox.PayloadVersion));
         Assert.Equal(
-            """{"requestId":1949,"clientId":3,"medicalResult":"FitToWork","clearance":"Cleared","validUntil":"2027-12-15","recordedAt":"2026-12-15T08:00:00+00:00","isCorrection":false}""",
+            """{"requestId":1949,"clientId":3,"recordedBy":44,"recordedAt":"2026-12-15T08:00:00+00:00"}""",
             outbox.Payload);
     }
 
@@ -370,7 +370,8 @@ public sealed class RequestResultsServiceTests
         Assert.Equal("data-entry-error", reason);
         Assert.Equal((MedicalResult.Unfit, MedicalClearance.NotCleared, (DateOnly?)null, Released), (record.MedicalResult, record.Clearance, record.ClearanceValidUntil, record.ResultsReleasedAt));
         Assert.Equal([new(PhysicalExam, "normal", ResultStatus.Cleared), new(ChestXray, "normal", ResultStatus.Cleared)], record.Procedures);
-        Assert.Contains("\"isCorrection\":true", outbox.Payload, StringComparison.Ordinal);
+        // Ids and the time only: not the outcome, nor that it was a correction.
+        Assert.Equal(["clientId", "recordedAt", "recordedBy", "requestId"], System.Text.Json.JsonDocument.Parse(outbox.Payload).RootElement.EnumerateObject().Select(p => p.Name).Order());
     }
 
     [Fact]

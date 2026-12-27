@@ -863,7 +863,7 @@ public sealed class CommunicationService(
 
     /// <summary>
     /// The three outgoing actions (B6): post to the audience's thread (starting one for crew and approvers when there is
-    /// none), notify in the app, and queue an outbox row with ids only. Delivery shows "Queued" until a sender exists.
+    /// none), notify in the app, and queue an outbox row with ids only. A crew update shows "Queued" until something can reach crew members.
     /// </summary>
     private async Task<CommunicationResult<CommunicationChange>> OutgoingAsync(
         int requestId, OutgoingInput input, string? idempotencyKey, ThreadAudience audience, CancellationToken cancellationToken)
@@ -992,7 +992,7 @@ public sealed class CommunicationService(
         return thread;
     }
 
-    /// <summary>Queues a message's outbox row; its delivery shows "Queued" until a sender exists (B6).</summary>
+    /// <summary>Queues a message's outbox row (B6).</summary>
     internal static async Task QueueAsync(
         ICommunicationSession session, CommunicationMessage message, OutboxEvent outbox, DateTimeOffset now, CancellationToken cancellationToken)
     {

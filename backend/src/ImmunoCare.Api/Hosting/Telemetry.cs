@@ -1,3 +1,4 @@
+using ImmunoCare.Application.Notifications;
 using ImmunoCare.Infrastructure.Observability;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
@@ -27,6 +28,7 @@ internal static class Telemetry
             .WithMetrics(metrics => metrics
                 .AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation()
+                .AddMeter(OutboxMetrics.MeterName)
                 .AddInfrastructureInstrumentation())
             .WithLogging();
 

@@ -287,7 +287,7 @@ public sealed class CancellationChangeHandler(IRequestCancellationStore store, I
         }
 
         var reason = changeRequest.ReasonCode ?? CancelReason.OtherCode;
-        var outbox = new MedicalRequestCancelledEvent(target.RequestId, target.ClientId, request.CrewMemberId, target.Stage.ToString(), reason, by, at).ToOutbox();
+        var outbox = new MedicalRequestCancelledEvent(target.RequestId, target.ClientId, request.CrewMemberId, target.Stage.ToString(), reason, by, at, changeRequest.Id).ToOutbox();
         await store.ApplyAsync(
             target.RequestId, new RequestCancellation(by, at, reason, changeRequest.ReasonText, Guid.NewGuid(), Approved: true), outbox, cancellationToken);
         return ApplyResult.Applied(JsonSerializer.Serialize(new { stage = target.Stage.ToString() }));
