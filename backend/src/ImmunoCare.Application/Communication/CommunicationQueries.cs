@@ -43,7 +43,8 @@ public sealed record MessageAttachmentView(int Id, string FileName, string Conte
 /// <param name="Source"><c>Portal</c>, <c>Email</c>, <c>Phone</c>, <c>InPerson</c> or <c>System</c>.</param>
 /// <param name="Body">The parsed text (B2); null once retracted.</param>
 /// <param name="Attachments">Null once retracted.</param>
-/// <param name="Delivery">For an outgoing update (B6): <c>Queued</c>, or <c>Sent</c> once a sender exists; null otherwise.</param>
+/// <param name="Delivery">For an outgoing update (B6): <c>Notified</c> (in the app, with the message) for approvers
+/// and the team; for crew <c>Queued</c>, or <c>Sent</c> once something can reach them. Null otherwise.</param>
 /// <param name="Editable">The viewer may edit it now (their own, within the window).</param>
 public sealed record MessageView(
     int Id,
@@ -97,7 +98,7 @@ public sealed record UnreadRow(int ThreadId, int MessageId, int ActorUserId, boo
 
 /// <summary>A message with what its view needs.</summary>
 /// <param name="ContactName">For a recorded message: the contact's name and detail.</param>
-/// <param name="Delivered">For an outgoing update: whether the outbox row was processed.</param>
+/// <param name="Delivered">For an outgoing update: whether its outbox row was processed. Only the crew's waits for that.</param>
 public sealed record MessageRow(
     CommunicationMessage Message,
     string? ContactName,
@@ -311,7 +312,7 @@ public sealed class CommunicationQueryService(
         }
 
         var now = clock.GetUtcNow();
-        var items = rows.Select(row => Message(row, people, eligible, context.UserId, now)).ToList();
+        var items = rows.Select(row => Message(row, thread.Audience, people, eligible, context.UserId, now)).ToList();
         return new CommunicationRead<MessagesView>(new MessagesView(items, hasOlder), null);
     }
 
@@ -532,7 +533,8 @@ public sealed class CommunicationQueryService(
     }
 
     /// <summary>A message for the viewer: a retracted one keeps its author and times, never its body or files (B4).</summary>
-    public static MessageView Message(MessageRow row, IReadOnlyDictionary<int, PersonView> people, IReadOnlySet<int> eligibleMentions, int viewerUserId, DateTimeOffset now)
+    public static MessageView Message(
+        MessageRow row, ThreadAudience audience, IReadOnlyDictionary<int, PersonView> people, IReadOnlySet<int> eligibleMentions, int viewerUserId, DateTimeOffset now)
     {
         var message = row.Message;
         var actor = Person(message.ActorUserId, people);
@@ -551,7 +553,7 @@ public sealed class CommunicationQueryService(
             message.IsRetracted ? null : MessageText.Parse(message.Body, eligibleMentions),
             message.IsRetracted ? null : row.Attachments,
             message.LooksClinical && !message.IsRetracted,
-            row.Delivered is { } delivered ? (delivered ? "Sent" : "Queued") : null,
+            row.Delivered is { } delivered ? (audience != ThreadAudience.Crew ? "Notified" : delivered ? "Sent" : "Queued") : null,
             message.ActorUserId == viewerUserId,
             message.CanEdit(viewerUserId, now),
             message.Version);

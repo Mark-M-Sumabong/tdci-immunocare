@@ -59,6 +59,8 @@ builder.Services.AddScoped<ICurrentPermissions, AccessTokenPermissions>();
 builder.Services.AddImmunoCareHealthChecks();
 // Roles, the OIDC client, standard lookups and the SLA backfill: in the background, one instance at a time (StartupTasks.cs).
 builder.Services.AddImmunoCareStartupTasks();
+// In-app notices from the outbox, in the background (outbox-dispatcher.md).
+builder.Services.AddHostedService<OutboxDispatcherWorker>();
 builder.AddImmunoCareTelemetry();
 builder.AddImmunoCareAuthentication();
 

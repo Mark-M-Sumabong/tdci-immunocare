@@ -446,8 +446,8 @@ public static class NextActionResolver
         // An InProgress request without a check-in record (older data) keeps its earlier Next Action (M11).
         MedicalRequestStage.InProgress => new NextActionView(AwaitingResults, new NextActionParams(), false),
         MedicalRequestStage.ForReview => new NextActionView(ClearanceReview, new NextActionParams(ApproverRoles: approverRoles), viewer.CanApprove),
-        // Finalized (F11): by readiness for viewers who can see the outcome, neutral for the others (R3). Nothing is
-        // sent to the receiving team yet (TODO(notifications)), so the text doesn't claim it was notified.
+        // Finalized (F11): by readiness for viewers who can see the outcome, neutral for the others (R3). The
+        // receiving team isn't notified (outbox-dispatcher.md: the requester and the responsible person are), so the text doesn't claim it.
         MedicalRequestStage.Completed when final is not null && !ClearanceAccess.CanSeeOutcome(viewer) => new NextActionView(
             RequestCompleted, new NextActionParams(ReceivingTeam: final.ReceivingTeam), false),
         MedicalRequestStage.Completed when final is not null => final.Readiness switch

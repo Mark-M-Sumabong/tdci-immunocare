@@ -5,8 +5,7 @@ import type { WhatsNextKey } from '../../types/medicalRequest.ts'
 
 /**
  * "What's Next?" on the submitted page: the API's keys (a config, section 14.13) with the browser's texts. It lists
- * what comes up for the request; notifications themselves aren't built yet (TODO(notifications)), so it doesn't
- * promise them.
+ * what comes up for the request, not which of it is notified (outbox-dispatcher.md).
  */
 export function WhatsNextPanel({ items }: { items: readonly WhatsNextKey[] }) {
   return (

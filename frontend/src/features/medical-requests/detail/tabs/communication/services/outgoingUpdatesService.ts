@@ -9,8 +9,8 @@ const PATHS: Record<OutgoingKind, string> = {
 }
 
 /**
- * The three outgoing updates (B6): each posts to its thread (created on first use) and queues an outbox event, shown as
- * "Queued" until a sender is built (Module 10). They need SendExternalUpdate (403), and are refused with 409
+ * The three outgoing updates (B6): each posts to its thread (created on first use) and queues an outbox event.
+ * Approvers and the team are notified in the app; an update to crew shows "Queued", because nothing can reach crew yet. They need SendExternalUpdate (403), and are refused with 409
  * `request-closed` on a closed request (B8).
  */
 export interface OutgoingUpdatesService {

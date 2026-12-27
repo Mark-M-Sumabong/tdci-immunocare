@@ -122,7 +122,7 @@ Logs and outbox payloads carry ids, codes and dates only. File names, result val
 
 ## 4. Outbox events
 
-Each command writes its outbox message in the same transaction as the change. Nothing dispatches them yet: `TODO(notifications)` and `TODO(clinic-integration)` will add the dispatcher.
+Each command writes its outbox message in the same transaction as the change. The [outbox dispatcher](outbox-dispatcher.md) then tells the right people in the app; its section 2 lists who, for these and the Communication tab's messages. Clinics (`TODO(clinic-integration)`) and crew members (`TODO(crew-notifications)`) are not reached yet.
 
 | Event | Written by | Payload (ids, codes, dates) |
 |---|---|---|
@@ -130,13 +130,13 @@ Each command writes its outbox message in the same transaction as the change. No
 | `MedicalRequestApproved` | Approve | request, client, crew, approver, time |
 | `MedicalRequestRejected` | Reject | request, client, crew, rejecter, time |
 | `MedicalRequestScheduled` | Confirm Schedule | request, client, crew, clinic, appointment date, start time, time zone, confirmer, time |
-| `MedicalRequestRescheduled` | Reschedule | the old and new clinic, date and time, plus who and when |
+| `MedicalRequestRescheduled` | Reschedule | the old and new clinic, date and time, plus who and when, and the approved change request's id |
 | `MedicalRequestCheckedIn` | Check-in | request, client, crew, clinic, time, who |
 | `MedicalRequestProgressUpdated` | Update Progress | request, client, crew, each procedure's kind, status and reason code, who, time (never a test's name) |
 | `MedicalClearanceRecorded` | Record Results, Correct Results | request, client, who, time (never the outcome, nor whether it is a correction) |
 | `MedicalRequestCompleted` | Finalize | request, client, crew, who, time (never the outcome) |
-| `MedicalRequestCancelled` | Cancel | request, client, crew, the status it left, reason code, who, time (never the note) |
-| `MedicalRequestEdited` | Edit Request | request, client, crew, the changed fields' names, who, time (never the values) |
+| `MedicalRequestCancelled` | Cancel | request, client, crew, the status it left, reason code, who, time, the approved change request's id (never the note) |
+| `MedicalRequestEdited` | Edit Request | request, client, crew, the changed fields' names, who, time, the approved change request's id (never the values) |
 
 Finalize also writes the crew member's current clearance to `CrewMedicalClearances` (F3): one current row per crew member and purpose. The previous row is marked superseded in the same transaction.
 
@@ -200,7 +200,7 @@ Frontend (`frontend/src/features/medical-requests/`):
 ## 6. Open work
 
 The feature's open TODOs are listed in the final report of Fit-to-Work / Final (IM-136):
-- notifications and the outbox dispatcher;
+- notifying crew members (`TODO(crew-notifications)`);
 - clinic integration;
 - Escalate, hidden until notifications exist (medical-request-actions.md, X1);
 - `TODO(reopen)`;

@@ -204,7 +204,8 @@ public sealed class RescheduleChangeHandler(IRequestRescheduleStore store, Resch
         var reason = changeRequest.ReasonCode ?? ChangeReason.OtherCode;
         var change = new ScheduleChangeDetails(clinicId, date, time, zone, reason, changeRequest.ReasonText, by, at, Guid.NewGuid());
         var outbox = new MedicalRequestRescheduledEvent(
-            target.RequestId, target.ClientId, request.Slot.CrewMemberId, held.ClinicId, held.Date, held.StartTime, clinicId, date, time, zone, reason, by, at).ToOutbox();
+            target.RequestId, target.ClientId, request.Slot.CrewMemberId, held.ClinicId, held.Date, held.StartTime, clinicId, date, time, zone, reason, by, at,
+            changeRequest.Id).ToOutbox();
         await store.ApplyAsync(target.RequestId, change, settings.MaxReschedules, outbox, cancellationToken);
         return ApplyResult.Applied(new RescheduleChange(held.ClinicId, held.Date, held.StartTime).ToJson());
     }

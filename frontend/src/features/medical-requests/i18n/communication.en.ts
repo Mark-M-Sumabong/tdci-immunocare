@@ -26,9 +26,10 @@ export const communicationTabEn = {
   sources: { Portal: 'Portal', Email: 'Email', Phone: 'Phone', InPerson: 'In person', System: 'System' },
   delivery: {
     Queued: 'Queued',
+    Notified: 'Notified in the app',
     Sent: 'Sent',
     Failed: 'Failed',
-    queuedHint: 'Waiting to be sent. Email delivery isn’t set up yet, so this stays queued.',
+    queuedHint: 'Waiting to be sent. Sending messages to crew isn’t set up yet, so this stays queued.',
   },
   people: {
     system: 'System',
@@ -255,21 +256,20 @@ export const communicationTabEn = {
     dialog: {
       crew: {
         title: 'Send Update to Crew',
-        description: 'Posted in the Crew thread and queued for {{name}}. Don’t include clinical details: crew updates point to the portal.',
+        description: 'Posted in the Crew thread and queued for {{name}}. Don’t include clinical details: crew updates point to the portal. It shows as Queued: sending messages to crew isn’t set up yet.',
       },
       approver: {
         title: 'Notify Approver',
-        description: 'Posted in the Approver thread. The request’s approvers who can read it are notified here and queued for email.',
+        description: 'Posted in the Approver thread. The request’s approvers who can read it are notified in the app.',
       },
       broadcast: {
         title: 'Broadcast to Team',
-        description: 'Posted in the Internal Team thread. Everyone on that thread is notified here and queued for email.',
+        description: 'Posted in the Internal Team thread. Everyone on that thread is notified in the app.',
       },
       message: 'Message',
       send: 'Send',
       sending: 'Sending…',
       cancel: 'Cancel',
-      queued: 'It shows as Queued until email delivery is set up.',
       bodyRequired: 'Write the message.',
     },
   },

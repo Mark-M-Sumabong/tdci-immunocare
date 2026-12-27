@@ -470,7 +470,7 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
 
         // Down needs no change request rows pointing at notifications; the other tests' rows go with the tables.
         Assert.Null(await TestDatabase.TryExecuteAsync(database.OwnerConnectionString, """UPDATE "InAppNotifications" SET "ChangeRequestId" = NULL"""));
-        Assert.Null(await TestDatabase.TryExecuteAsync(database.OwnerConnectionString, """DELETE FROM "InAppNotifications" WHERE "Kind" IN ('ApprovalRequested', 'ApprovalDecided', 'EscalationRaised', 'EscalationUpdated')"""));
+        Assert.Null(await TestDatabase.TryExecuteAsync(database.OwnerConnectionString, """DELETE FROM "InAppNotifications" WHERE "Kind" IN ('ApprovalRequested', 'ApprovalDecided', 'EscalationRaised', 'EscalationUpdated') OR "OutboxMessageId" IS NOT NULL"""));
         var before = await database.ScalarAsync<string>(existing);
 
         string all;

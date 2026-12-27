@@ -20,7 +20,7 @@ All are merged. These stand-ins were approved for the earlier tabs and are reuse
 | `ReasonDialog`, `FormDialog` | `components/FormDialog.tsx` and the feature's reason dialogs (Cancel, Reschedule) |
 | Per-tab PDF button | `FOOTER_PDF_BUTTONS` in `detail/footerPdf.ts`: it prints the tab (`TODO(pdf)`, decision 6) |
 | Attachments, upload rules, sensitivity | `MedicalRequestAttachment`, `AttachmentRules`, `DocumentType.Sensitivity` (Standard, Clinical, Clearance), `DocumentStage` |
-| Outbox | `OutboxMessages`, written in the command's transaction. **No dispatcher** (`TODO(notifications)`) |
+| Outbox | `OutboxMessages`, written in the command's transaction. No dispatcher then; [built 2026-12-28](outbox-dispatcher.md) |
 | Success audit, denial audit, view audit once per page load | `AuditLogs` (row changes, same transaction), `AccessLogs` (independent, fail closed), decision 7 |
 | ViewClinicalDocuments, ViewClinicalResults | Both are `medical-requests.view-clinical-documents` (R2: one permission for clinical documents and results). The outcome alone is `medical-requests.view-clearance` |
 | ViewCost | `medical-requests.view-cost` |
@@ -315,7 +315,7 @@ Decision 6, D7, S10 and C11 stand: **no server PDF.** "Download Audit Trail (PDF
 | **Broadcast to Team** | The Internal Team thread | Every internal participant of that thread, in-app | `TeamBroadcast` {clientId, requestId, threadId, messageId, userIds} |
 
 - **Delivery status** comes from the outbox row:
-  - **Queued** while `ProcessedAt` is null;
+  - **Queued** while `ProcessedAt` is null (since 2026-12-28 for crew messages only; Notify Approver and Broadcast show **Notified in the app**);
   - **Sent** and **Failed** exist only if Module 10 is built.
 - **Module 10 (email sender): recommended not now** (Q11). It needs a production provider, which depends on the cloud choice, which is still open. A folder-writing development sender alone would show "Sent" for mail that never leaves the machine.
 

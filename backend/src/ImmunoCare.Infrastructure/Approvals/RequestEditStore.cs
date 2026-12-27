@@ -93,7 +93,7 @@ internal sealed class RequestEditStore(ImmunoCareDbContext db) : IRequestEditSto
             .Include(e => e.Items)
             .SingleOrDefaultAsync(e => e.MedicalRequestId == requestId && e.IsCurrent, cancellationToken);
 
-    public async Task ApplyAsync(int requestId, RequestEdit edit, CancellationToken cancellationToken)
+    public async Task ApplyAsync(int requestId, int changeRequestId, RequestEdit edit, CancellationToken cancellationToken)
     {
         // Tracked, read under the session's row lock: its UPDATE still carries "WHERE xmin = version".
         var request = await db.MedicalRequests.SingleAsync(r => r.Id == requestId, cancellationToken);
@@ -108,7 +108,8 @@ internal sealed class RequestEditStore(ImmunoCareDbContext db) : IRequestEditSto
             await CostEstimates.AddOnCoverageChangedAsync(db, request, edit.EditedAt, edit.EditedBy, cancellationToken);
         }
 
-        var outbox = new MedicalRequestEditedEvent(request.Id, request.ClientId, request.CrewMemberId, changed, edit.EditedBy, edit.EditedAt).ToOutbox();
+        var outbox = new MedicalRequestEditedEvent(
+            request.Id, request.ClientId, request.CrewMemberId, changed, edit.EditedBy, edit.EditedAt, changeRequestId).ToOutbox();
         db.OutboxMessages.Add(new OutboxMessage
         {
             ClientId = request.ClientId,

@@ -221,11 +221,11 @@ public sealed class CommunicationTests(TestDatabase database) : IAsyncLifetime
             Assert.Equal(CommunicationOutcome.Invalid, (await Commands(scope).CreateNoteItemAsync(
                 id, new NoteItemInput("KeyNote", "Too late", firstId, null, null), Guid.NewGuid().ToString(), CancellationToken.None)).Outcome);
 
-            // Broadcast: an ids-only outbox row, Queued, and a notification for the colleague.
+            // Broadcast: an ids-only outbox row, and a notification for the colleague.
             var broadcast = await Commands(scope).BroadcastAsync(id, new OutgoingInput($"Team: {Secret} update"), Guid.NewGuid().ToString(), CancellationToken.None);
             Assert.Equal(CommunicationOutcome.Done, broadcast.Outcome);
             var page = (await Queries(scope).MessagesAsync(broadcast.Value!.ThreadId!.Value, null, null, null, CancellationToken.None))!.Value!;
-            Assert.Equal("Queued", page.Items[^1].Delivery);
+            Assert.Equal("Notified", page.Items[^1].Delivery);
 
             var retracted = (await Queries(scope).MessagesAsync(threadId, null, null, null, CancellationToken.None))!.Value!.Items[0];
             Assert.True(retracted.Retracted);

@@ -2000,6 +2000,9 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.Property<int?>("ModifiedBy")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("OutboxMessageId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTimeOffset?>("ReadAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -2018,6 +2021,10 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.HasIndex("ClientId", "MessageId");
 
                     b.HasIndex("ClientId", "ThreadId");
+
+                    b.HasIndex("ClientId", "OutboxMessageId", "UserId")
+                        .IsUnique()
+                        .HasFilter("\"OutboxMessageId\" IS NOT NULL");
 
                     b.HasIndex("ClientId", "UserId", "CreatedAt")
                         .HasDatabaseName("IX_InAppNotifications_Unread")
@@ -5587,8 +5594,15 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.Property<int?>("ModifiedBy")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset?>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset>("OccurredAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Outcome")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
 
                     b.Property<string>("Payload")
                         .IsRequired()
@@ -5607,8 +5621,6 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ClientId");
-
                     b.HasIndex("OccurredAt")
                         .HasDatabaseName("IX_OutboxMessages_Pending")
                         .HasFilter("\"ProcessedAt\" IS NULL");
@@ -5616,6 +5628,8 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.ToTable("OutboxMessages", t =>
                         {
                             t.HasCheckConstraint("CK_OutboxMessages_Attempts", "\"Attempts\" >= 0");
+
+                            t.HasCheckConstraint("CK_OutboxMessages_Finished", "(\"ProcessedAt\" IS NULL) = (\"Outcome\" IS NULL)");
 
                             t.HasCheckConstraint("CK_OutboxMessages_PayloadVersion", "\"PayloadVersion\" >= 1");
                         });
@@ -6667,6 +6681,12 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.HasOne("ImmunoCare.Domain.Communication.CommunicationMessage", null)
                         .WithMany()
                         .HasForeignKey("ClientId", "MessageId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ImmunoCare.Domain.Messaging.OutboxMessage", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "OutboxMessageId")
                         .HasPrincipalKey("ClientId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 

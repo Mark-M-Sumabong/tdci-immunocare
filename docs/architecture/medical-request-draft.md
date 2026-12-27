@@ -1549,7 +1549,7 @@ The browser makes one key per click of Submit Request and reuses it for retries 
 - A partial index on (`OccurredAt`) `WHERE "ProcessedAt" IS NULL`, for the dispatcher.
 - The row is written in the submission transaction, so the event exists only if the submission does.
 - It has the standard audit fields like every table (the database standards test requires them), so its insert is in the change history. The payload holds ids only.
-- **No dispatcher is built.** `TODO(clinic-integration)` and `TODO(notifications)` mark where it goes, with a one-line `IOutboxDispatcher` interface comment. No background service and no package.
+- **No dispatcher is built** in this module. The [outbox dispatcher](outbox-dispatcher.md) followed on 2026-12-28, for in-app notices; `TODO(clinic-integration)` marks what clinics still need.
 
 ### 14.8 Decision 7: the success banner's wording
 

@@ -393,7 +393,7 @@ public sealed class CommunicationEndpointTests(ApiFactory factory) : IClassFixtu
     // ---- Outgoing updates ----
 
     [Fact]
-    public async Task EachOutgoingUpdate_QueuesAnIdsOnlyOutboxEvent_AndShowsQueued()
+    public async Task EachOutgoingUpdate_QueuesAnIdsOnlyOutboxEvent_AndShowsItsDelivery()
     {
         await using var host = Start();
         var me = Requester(host);
@@ -415,10 +415,11 @@ public sealed class CommunicationEndpointTests(ApiFactory factory) : IClassFixtu
             (crewPayload.GetProperty("requestId").GetInt32(), crewPayload.GetProperty("crewMemberId").GetInt32(), crewPayload.GetProperty("messageId").GetInt32()));
         Assert.Equal([Approver, Colleague, Doctor], JsonDocument.Parse(host.World.Outbox[1].Payload).RootElement.GetProperty("userIds").EnumerateArray().Select(u => u.GetInt32()));
 
-        foreach (var sent in new[] { crew, approver, broadcast })
+        // The crew can't be reached yet; the others were notified with the message.
+        foreach (var (sent, delivery) in new[] { (crew, "Queued"), (approver, "Notified"), (broadcast, "Notified") })
         {
             var message = Message(await Get(me, $"/api/threads/{sent.GetProperty("threadId").GetInt32()}/messages"), sent.GetProperty("messageId").GetInt32());
-            Assert.Equal("Queued", message.GetProperty("delivery").GetString());
+            Assert.Equal(delivery, message.GetProperty("delivery").GetString());
         }
 
         // Approvers and the team's participants are told in the app; the crew is not a user.

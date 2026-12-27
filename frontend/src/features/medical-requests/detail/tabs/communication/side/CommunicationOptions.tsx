@@ -19,8 +19,8 @@ const KINDS: readonly OutgoingKind[] = ['crew', 'approver', 'broadcast']
 const ICONS = { crew: Send, approver: UserCheck, broadcast: Megaphone } as const
 
 /**
- * Send Update to Crew, Notify Approver and Broadcast to Team (B6). Each posts in its thread and queues the email
- * (shown as Queued: the email delivery of Module 10 isn't built). Unavailable on a closed request.
+ * Send Update to Crew, Notify Approver and Broadcast to Team (B6). Each posts in its thread. Approvers and
+ * the team are notified in the app; an update to crew stays Queued, because nothing can reach crew yet. Unavailable on a closed request.
  */
 export function CommunicationOptions({ canSendExternal, closed, crewName, onSend }: CommunicationOptionsProps) {
   const [open, setOpen] = useState<OutgoingKind | null>(null)

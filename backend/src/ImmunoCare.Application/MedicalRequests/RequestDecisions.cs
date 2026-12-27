@@ -113,7 +113,7 @@ public sealed record MedicalRequestApprovedEvent(int RequestId, int ClientId, in
     public OutboxEvent ToOutbox() => new(Type, PayloadVersion, JsonSerializer.Serialize(this, DecisionJson.Options));
 }
 
-/// <summary>The outbox message a rejection writes. TODO(notifications): tell the requester.</summary>
+/// <summary>The outbox message a rejection writes.</summary>
 public sealed record MedicalRequestRejectedEvent(int RequestId, int ClientId, int CrewMemberId, int RejectedBy, DateTimeOffset RejectedAt)
 {
     public const string Type = "MedicalRequestRejected";

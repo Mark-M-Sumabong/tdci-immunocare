@@ -13,6 +13,34 @@ export type InboxKind =
   | 'EscalationUpdated'
   | 'RequestAssigned'
   | 'RequestUnassigned'
+  | RequestEventKind
+
+/** What happened to a request, from the API's outbox dispatcher. Never says why, nor a medical outcome. */
+export type RequestEventKind =
+  | 'RequestSubmitted'
+  | 'RequestApproved'
+  | 'RequestRejected'
+  | 'RequestScheduled'
+  | 'RequestRescheduled'
+  | 'RequestCancelled'
+  | 'RequestEdited'
+  | 'RequestResultsUpdated'
+  | 'RequestCompleted'
+
+/** Notices about the request as a whole: they lead to its page. */
+const ABOUT_THE_REQUEST: ReadonlySet<InboxKind> = new Set<InboxKind>([
+  'RequestAssigned',
+  'RequestUnassigned',
+  'RequestSubmitted',
+  'RequestApproved',
+  'RequestRejected',
+  'RequestScheduled',
+  'RequestRescheduled',
+  'RequestCancelled',
+  'RequestEdited',
+  'RequestResultsUpdated',
+  'RequestCompleted',
+])
 
 /** One notice in the header bell. The API sends codes, the request's number and, for a message, who wrote it. */
 export type InboxItem = {
@@ -55,11 +83,11 @@ export function inboxText(item: InboxItem): string {
 }
 
 /**
- * Where a notice leads: an assignment to the request, a message to the Notes & Communication tab, a change to its action page. An edit or a reschedule
+ * Where a notice leads: an assignment or a request's event to the request, a message to the Notes & Communication tab, a change to its action page. An edit or a reschedule
  * that is applied, and any withdrawn change, has nothing left there, so it leads to the request.
  */
 export function inboxPath(item: InboxItem): string {
-  if (item.kind === 'RequestAssigned' || item.kind === 'RequestUnassigned') {
+  if (ABOUT_THE_REQUEST.has(item.kind)) {
     return appPaths.request(item.requestId)
   }
   if (!item.changeKind) {

@@ -59,7 +59,7 @@ The task's suggested names (`ClinicScheduled`, `InExamination`, `ResultsUploaded
 
 **The Step 5 change this needs (needs approval):**
 1. **Submission:** sets `PendingApproval` instead of `Requested` (domain, submit service, store, tests).
-2. **Outbox:** submission still writes `MedicalRequestSubmitted`, ids only (it is what an approver notification will use later). The clinic hand-off moves to a future `MedicalRequestApproved` event, written by the approval workflow. Nothing consumes either event yet, so `TODO(clinic-integration)` moves from submission to approval.
+2. **Outbox:** submission still writes `MedicalRequestSubmitted`, ids only (it is what an approver notification will use later). The clinic hand-off moves to a future `MedicalRequestApproved` event, written by the approval workflow. Nothing consumed either event then (the [outbox dispatcher](outbox-dispatcher.md) now tells people in the app), so `TODO(clinic-integration)` moves from submission to approval.
 3. **Texts:**
    - the success banner: "The request has been submitted and is waiting for approval."
    - What's Next: approval, then clinic scheduling, the examination, results and clearance
@@ -1970,7 +1970,7 @@ The correction endpoint, its history, the outbox event and the SLA didn't change
 - **Final Next Action** (with outcome access):
   - `onboarding-deployment` (Cleared): "Ready for Onboarding" badge;
   - `onboarding-with-restrictions` (no restriction text without clinical access);
-  - `replacement-required` (Not Cleared): "Crew not cleared — {team} to arrange a replacement". The brief's "notified" isn't claimed, since nothing sends notifications yet (`TODO(notifications)`);
+  - `replacement-required` (Not Cleared): "Crew not cleared — {team} to arrange a replacement". The brief's "notified" isn't claimed, since the receiving team isn't told: the outbox dispatcher tells only the requester and the responsible person;
   - `clearance-expired`: "Medical clearance expired on {date} — a new request is required", with Create new request for whoever can create. The wizard can't be prefilled yet (`TODO(follow-up-prefill)`).
 - Without outcome access: `request-completed`, neutral.
 
@@ -2338,7 +2338,7 @@ Opening a restricted document directly wasn't tried in the browser, because the 
 
 | Area | Tags |
 |---|---|
-| Notifications and outbox dispatch | `notifications` (7), `clinic-integration` (7) |
+| Outbox dispatch | `crew-notifications`, `clinic-integration` (7). People are told in the app since 2026-12-28 ([outbox-dispatcher.md](outbox-dispatcher.md)) |
 | Actions not built | `actions` (Edit, Escalate, Cancel and Reschedule logic), `reopen` (2) |
 | Results | `validity-by-age-flag` |
 | Final stage | `receiving-team-by-purpose`, `readiness-sync`, `stage-document-replace` |
@@ -3056,5 +3056,5 @@ The rules are in section 19.3. In short: a Clinical thread, and everything from 
 
 ### 20.9 Outgoing messages
 
-Send Update to Crew, Notify Approver and Broadcast to Team post in their thread and write an outbox event whose payload holds ids only (section 19.5). The message shows **Queued**: no sender exists (Module 10, the email sender, was not built), and SMS is out of scope.
+Send Update to Crew, Notify Approver and Broadcast to Team post in their thread and write an outbox event whose payload holds ids only (section 19.5). A crew message shows **Queued**, and the other two **Notified in the app** (since 2026-12-28): no email sender exists (Module 10, the email sender, was not built), and SMS is out of scope.
 

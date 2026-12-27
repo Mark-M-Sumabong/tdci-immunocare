@@ -95,6 +95,31 @@ public sealed partial class ChangeRequestEndpointTests
     }
 
     [Theory]
+    [InlineData(NotificationKind.RequestSubmitted)]
+    [InlineData(NotificationKind.RequestApproved)]
+    [InlineData(NotificationKind.RequestRejected)]
+    [InlineData(NotificationKind.RequestScheduled)]
+    [InlineData(NotificationKind.RequestRescheduled)]
+    [InlineData(NotificationKind.RequestCancelled)]
+    [InlineData(NotificationKind.RequestEdited)]
+    [InlineData(NotificationKind.RequestResultsUpdated)]
+    [InlineData(NotificationKind.RequestCompleted)]
+    public async Task ADispatchedNotice_SaysOnlyWhatHappened_ToWhichRequest(NotificationKind kind)
+    {
+        await using var host = Start();
+        host.World.Notifications.Add(new InAppNotification
+        {
+            Id = 1000, ClientId = Client, UserId = Requester, Kind = kind, MedicalRequestId = RequestId, OutboxMessageId = 5,
+        });
+
+        var item = Assert.Single(Items(await InboxOf(host, Requester)));
+
+        Assert.Equal((kind.ToString(), RequestId), (item.GetProperty("kind").GetString(), item.GetProperty("requestId").GetInt32()));
+        Assert.All(new[] { "changeKind", "changeStatus", "byName" }, name => Assert.Equal(JsonValueKind.Null, item.GetProperty(name).ValueKind));
+        Assert.False(item.GetProperty("awaitsYou").GetBoolean());
+    }
+
+    [Theory]
     [InlineData("{}")]
     [InlineData("""{"ids":[]}""")]
     [InlineData("""{"ids":[1],"upTo":2}""")]

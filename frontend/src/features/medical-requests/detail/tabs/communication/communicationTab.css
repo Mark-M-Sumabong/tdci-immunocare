@@ -272,6 +272,7 @@
   color: #92400e;
 }
 
+.comm-badge--notified,
 .comm-badge--sent {
   border-color: var(--green-600);
   color: var(--green-600);

@@ -76,22 +76,26 @@ public sealed record CancelReasonView(string Code, string Name, bool RequiresNot
 /// <summary>What the store reads about a request under the command's row lock.</summary>
 public sealed record ActionState(int Id, MedicalRequestStage Stage, uint Version, int? CreatedBy, int ClientId, int CrewMemberId);
 
-/// <summary>The outbox message a cancellation writes (C4): ids and codes, never the note. TODO(notifications).</summary>
+/// <summary>The outbox message a cancellation writes (C4): ids and codes, never the note.</summary>
+/// <param name="ChangeRequestId">Since version 2: the approved change request it came from, whose requester was told in the app.</param>
 public sealed record MedicalRequestCancelledEvent(
-    int RequestId, int ClientId, int CrewMemberId, string FromStatus, string ReasonCode, int CancelledBy, DateTimeOffset CancelledAt)
+    int RequestId, int ClientId, int CrewMemberId, string FromStatus, string ReasonCode, int CancelledBy, DateTimeOffset CancelledAt,
+    int? ChangeRequestId = null)
 {
     public const string Type = "MedicalRequestCancelled";
-    public const int PayloadVersion = 1;
+    public const int PayloadVersion = 2;
 
     public OutboxEvent ToOutbox() => new(Type, PayloadVersion, JsonSerializer.Serialize(this, ActionJson.Options));
 }
 
-/// <summary>The outbox message an edit writes (E5): which fields changed, never their values. TODO(notifications).</summary>
+/// <summary>The outbox message an edit writes (E5): which fields changed, never their values.</summary>
+/// <param name="ChangeRequestId">Since version 2: the change request it came from, whose requester was told in the app.</param>
 public sealed record MedicalRequestEditedEvent(
-    int RequestId, int ClientId, int CrewMemberId, IReadOnlyList<string> ChangedFields, int EditedBy, DateTimeOffset EditedAt)
+    int RequestId, int ClientId, int CrewMemberId, IReadOnlyList<string> ChangedFields, int EditedBy, DateTimeOffset EditedAt,
+    int? ChangeRequestId = null)
 {
     public const string Type = "MedicalRequestEdited";
-    public const int PayloadVersion = 1;
+    public const int PayloadVersion = 2;
 
     public OutboxEvent ToOutbox() => new(Type, PayloadVersion, JsonSerializer.Serialize(this, ActionJson.Options));
 }

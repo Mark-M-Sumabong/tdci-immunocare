@@ -244,7 +244,7 @@ export const requestDetailEn = {
         },
         'replacement-required': {
           heading: 'Replacement required',
-          // TODO(notifications): "notified" isn't claimed until notifications are sent.
+          // "Notified" isn't claimed: the requester and the responsible person are told, not this team.
           description: 'Crew not cleared — {{team}} to arrange a replacement.',
         },
         'clearance-expired': {
