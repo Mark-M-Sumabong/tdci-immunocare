@@ -306,6 +306,27 @@ public sealed class ResultsClearanceOverviewTests
     }
 
     [Fact]
+    public void CorrectResults_IsOffered_ToWhoeverRecordsResultsAndSeesThem_WhileInResultsAndClearance()
+    {
+        var recorder = Clinical with { CanRecordResults = true };
+        var facts = new RequestSchedulingFacts(false, 0, 2, true, HasResults: true, Clearance: MedicalClearance.Cleared);
+        bool Offered(MedicalRequestStage stage, RequestViewerContext viewer, RequestSchedulingFacts with) =>
+            RequestActionPolicy.Allowed(stage, viewer, with).Contains(RequestAction.CorrectResults);
+
+        Assert.True(Offered(MedicalRequestStage.ForReview, recorder, facts));
+        // Any outcome, Pending Further Evaluation too.
+        Assert.True(Offered(MedicalRequestStage.ForReview, recorder, facts with { Clearance = MedicalClearance.Pending }));
+
+        Assert.False(Offered(MedicalRequestStage.ForReview, Clinical with { CanApprove = true, CanFinalize = true }, facts));
+        Assert.False(Offered(MedicalRequestStage.ForReview, Outcome with { CanRecordResults = true }, facts));
+        Assert.False(Offered(MedicalRequestStage.ForReview, recorder.AsReadOnly(), facts));
+        Assert.False(Offered(MedicalRequestStage.ForReview, recorder, facts with { HasResults = false, Clearance = null }));
+        Assert.All(
+            Enum.GetValues<MedicalRequestStage>().Where(stage => stage != MedicalRequestStage.ForReview),
+            stage => Assert.False(Offered(stage, recorder, facts)));
+    }
+
+    [Fact]
     public void WithResults_UploadsGoToTheResultsClearanceStage()
     {
         Assert.Equal(DocumentStage.ResultsClearance, StageDocumentService.StageOf(MedicalRequestStage.ForReview, false, false, hasResults: true));

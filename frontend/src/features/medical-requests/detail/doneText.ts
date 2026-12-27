@@ -4,7 +4,7 @@ import { dt } from './detailText.ts'
 
 /** What the last dialog did, for the success banner. */
 export type Done =
-  | { kind: 'approved' | 'rejected' | 'confirmed' | 'checkedIn' | 'progressUpdated' | 'resultsRecorded' | 'cancelled' | 'reopenRequested' }
+  | { kind: 'approved' | 'rejected' | 'confirmed' | 'checkedIn' | 'progressUpdated' | 'resultsRecorded' | 'resultsCorrected' | 'cancelled' | 'reopenRequested' }
   | { kind: 'uploaded'; document: StageDocumentUploaded }
   | { kind: 'finalized'; team: string }
 

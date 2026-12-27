@@ -358,7 +358,7 @@ public sealed class TrackingTabsEndpointTests(ApiFactory factory) : IClassFixtur
         var all = Enum.GetValues<RequestAction>().Select(a => JsonSerializer.SerializeToElement(a).GetString()!).ToList();
         var catalog = RelatedActionCatalog.Of(all, reminderWaits: false);
         Assert.Equal(all.Count, catalog.Count);
-        Assert.Equal(["record-results"], catalog.Where(a => a.Opens == RelatedActionOpens.Dialog).Select(a => a.Code));
+        Assert.Equal(["record-results", "correct-results"], catalog.Where(a => a.Opens == RelatedActionOpens.Dialog).Select(a => a.Code));
         Assert.Equal(["edit", "escalate", "reopen"], catalog.Where(a => a.Opens == RelatedActionOpens.Page).Select(a => a.Code));
         Assert.Throws<InvalidOperationException>(() => RelatedActionCatalog.Of(["unheard-of"], false));
     }

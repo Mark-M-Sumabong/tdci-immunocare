@@ -5,6 +5,7 @@ import {
   Check,
   ClipboardCheck,
   FileCheck,
+  FilePen,
   Gauge,
   Hourglass,
   ListChecks,
@@ -73,6 +74,7 @@ const ACTION_ICONS: Record<RequestAction, typeof Pencil> = {
   reschedule: CalendarClock,
   'update-progress': ListChecks,
   'record-results': FileCheck,
+  'correct-results': FilePen,
   finalize: Send,
   'upload-document': Upload,
   escalate: TriangleAlert,
@@ -90,7 +92,7 @@ type HeaderActionsProps = {
 /**
  * The viewer's allowed actions, in a fixed order (section 9.2, A4). Approve, Reject, Confirm Schedule, Check In,
  * Update Progress and Upload Document open their dialogs.
- * Record Results & Clearance and Finalize & Release open their dialogs too.
+ * Record Results & Clearance, Correct Results and Finalize & Release open their dialogs too.
  * Edit, Reschedule and Escalate open their action pages, and so does Cancel once the request is approved; before that,
  * Cancel opens its dialog (medical-request-actions.md, X-9). Reopen opens its dialog.
  */

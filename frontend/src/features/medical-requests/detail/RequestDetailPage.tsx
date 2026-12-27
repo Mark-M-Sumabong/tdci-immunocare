@@ -144,6 +144,7 @@ export function RequestDetailPage({
   const [scheduling, setScheduling] = useState<SchedulingDialog | null>(null)
   const [examining, setExamining] = useState<ExaminationAction | null>(null)
   const [recording, setRecording] = useState(false)
+  const [correcting, setCorrecting] = useState(false)
   const [finalizing, setFinalizing] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const [reopening, setReopening] = useState(false)
@@ -184,6 +185,13 @@ export function RequestDetailPage({
         }
         setRecording(true)
         break
+      case 'correct-results':
+        // Needs the Overview's documents, as Record Results does.
+        if (activeTab !== 'overview') {
+          navigate(appPaths.request(id, from))
+        }
+        setCorrecting(true)
+        break
       case 'cancel':
         setCancelling(true)
         break
@@ -216,6 +224,7 @@ export function RequestDetailPage({
     setScheduling(null)
     setExamining(null)
     setRecording(false)
+    setCorrecting(false)
     setFinalizing(false)
     setCancelling(false)
     setReopening(false)
@@ -253,7 +262,7 @@ export function RequestDetailPage({
     loadedSections.flatMap((section) => (section.type === 'clinicScheduleDetails' ? [section.data] : []))[0] ?? null
   const progress: ExaminationProgress | null =
     loadedSections.flatMap((section) => (section.type === 'examinationProgress' ? [section.data] : []))[0] ?? null
-  // What Record Results chooses the final documents from: every document the viewer can open, at any stage.
+  // What Record Results and Correct Results choose the final documents from: every document the viewer can open, at any stage.
   const stageDocuments = loadedSections.flatMap((section) => (section.type === 'stageDocuments' ? section.data.documents : []))
   const readableDocuments = stageDocuments.filter((document): document is ReadableStageDocument => !isRestrictedDocument(document))
   // What Finalize shows as Valid Until: the Results & Clearance card's, when the viewer may see it.
@@ -509,6 +518,7 @@ export function RequestDetailPage({
 
       {recording && detail && schedule ? (
         <RecordResultsDialog
+          mode="record"
           requestId={id}
           requestNumber={detail.requestNumber}
           version={detail.version}
@@ -519,7 +529,22 @@ export function RequestDetailPage({
           timeZoneId={schedule.timeZoneId}
           service={service}
           onClose={() => setRecording(false)}
-          onRecorded={() => finish({ kind: 'resultsRecorded' })}
+          onSaved={() => finish({ kind: 'resultsRecorded' })}
+          onChanged={reload}
+        />
+      ) : null}
+
+      {correcting && detail && overview.state.kind === 'loaded' ? (
+        <RecordResultsDialog
+          mode="correct"
+          requestId={id}
+          requestNumber={detail.requestNumber}
+          documents={readableDocuments}
+          restrictedDocuments={stageDocuments.length - readableDocuments.length}
+          canUpload={detail.allowedActions.includes('upload-document')}
+          service={service}
+          onClose={() => setCorrecting(false)}
+          onSaved={() => finish({ kind: 'resultsCorrected' })}
           onChanged={reload}
         />
       ) : null}

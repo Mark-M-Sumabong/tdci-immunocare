@@ -40,7 +40,7 @@ When this page and those documents disagree, the code wins. Please fix whichever
 | `Rejected` | Rejected | Reject | Closed. The clinic slot is released. |
 | `Scheduled` | Clinic Scheduled | Confirm Schedule; Reschedule keeps it | The number of reschedules is capped. |
 | `InProgress` | Medical Examination | Check-in | Update Progress records each procedure. |
-| `ForReview` | Results & Clearance | Record Results | Results can be corrected here. A request whose outcome is Pending Further Evaluation can't be finalized. |
+| `ForReview` | Results & Clearance | Record Results | Results can be corrected here (Correct Results). A request whose outcome is Pending Further Evaluation can't be finalized. |
 | `Completed` | Fit-to-Work / Final | Finalize | Closed. The SLA clock stops. One status covers all three outcomes; the outcome is stored with the results (decision F1). |
 | `Cancelled` | Cancelled | Cancel | Closed. Allowed from Pending Approval, Approved or Scheduled, by the creator (with `create`) or an approver, with a reason. The clinic slot is released. Requests cancelled before this feature have no cancellation record. |
 
@@ -87,7 +87,7 @@ Administrator holds every permission by definition. The other standard roles are
 - **To confirm by the medical officer before go-live:** `record-results`, `view-clinical-documents`, `view-clearance` and `finalize`.
 - **How they are applied:** `SystemRoles.cs`, at every start of the API. No screen edits a role's permissions; an administrator can only give users roles.
 - **Browser check on dev, 2026-12-25 and 26 (IMC-REQ-2026-001935), passed from creation to release without an Administrator:** the Crewing Officer created, submitted, confirmed the schedule, checked in, recorded progress and finalized; the Medical Officer verified the documents, approved and recorded the results. The Crewing Officer saw the clearance but neither the test results nor the examination report. That test Medical Officer also holds HR Manager and the dev-only Document Reviewer role, so only `SystemRolesTests` shows that Medical Officer alone may verify.
-- **Found in that check:** the check-in dialog still said the request can't be cancelled afterwards, which X-6 changed (fixed 2026-12-26). **Still open:** recorded results can be corrected only through the API (`TODO(results-correction-ui)`), although the results dialog mentions corrections.
+- **Found in that check:** the check-in dialog still said the request can't be cancelled afterwards, which X-6 changed (fixed 2026-12-26). Recorded results could be corrected only through the API; Correct Results was added on 2026-12-27 ([medical-request-detail.md](medical-request-detail.md), 12.11).
 
 **Who can open a request (decision 8).** Every request is scoped to the user's company. Within it:
 - a user who can **approve** (`medical-requests.approve`: Administrator and Medical Officer) can open **any submitted request**;
@@ -204,7 +204,6 @@ The feature's open TODOs are listed in the final report of Fit-to-Work / Final (
 - clinic integration;
 - Escalate, hidden until notifications exist (medical-request-actions.md, X1);
 - `TODO(reopen)`;
-- a results correction screen;
 - PDF generation (a server-side summary PDF; the Request Details tab prints to PDF through the browser);
 - field encryption, antivirus scanning and retention;
 - the remaining tabs (Process Tracking, SLA & Performance, Cost & Coverage, Notes & Communication, Audit Trail);

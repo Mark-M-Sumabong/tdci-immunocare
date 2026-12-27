@@ -40,6 +40,7 @@ export const requestDetailEn = {
     reschedule: 'Reschedule',
     'update-progress': 'Update Progress',
     'record-results': 'Record Results & Clearance',
+    'correct-results': 'Correct Results',
     finalize: 'Finalize & Release',
     'upload-document': 'Upload Document',
     escalate: 'Escalate',
@@ -646,6 +647,7 @@ export const requestDetailEn = {
       checkedIn: { title: 'Crew member checked in', message: 'The medical examination has started. Record each test’s progress as the clinic reports it.' },
       progressUpdated: { title: 'Progress updated', message: 'The examination progress below shows the changes.' },
       resultsRecorded: { title: 'Results recorded', message: 'The results and clearance are released. The SLA stopped with this recording.' },
+      resultsCorrected: { title: 'Results corrected', message: 'This page shows the corrected results. The previous values are kept in the history.' },
       finalized: { title: 'Request finalized', message: 'The request is completed and released to {{team}}. It is now read-only.' },
     },
   },
@@ -740,6 +742,20 @@ export const requestDetailEn = {
     fixErrors: 'Check the highlighted fields.',
     submit: 'Record Results',
     busy: 'Recording…',
+    /** Correct Results (R7): the same form, starting from the recorded values. */
+    correct: {
+      title: 'Correct results for {{number}}',
+      description: 'Change only what was recorded wrongly; everything else stays as it is. Detailed values and findings stay in the uploaded reports.',
+      loading: 'Loading the recorded results…',
+      loadFailed: 'The recorded results could not be loaded: {{message}}',
+      reason: 'Reason for the correction',
+      reasonPlaceholder: 'Choose a reason',
+      reasonRequired: 'Choose why the results are corrected.',
+      nothingChanged: 'Nothing is changed yet. Change at least one value.',
+      note: 'The previous values, the reason and your name are kept in the history. The SLA doesn’t change. Results can’t be corrected after the request is finalized.',
+      submit: 'Save Correction',
+      busy: 'Saving…',
+    },
   },
   /** Finalize & Release to Deployment (section 13). */
   finalize: {

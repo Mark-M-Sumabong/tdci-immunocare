@@ -40,6 +40,11 @@ public sealed class ResultsEndpointTests(ApiFactory factory) : IClassFixture<Api
         host.CreateClient().SignedInAs(
             Clinician, Client, Permissions.MedicalRequestsView, Permissions.MedicalRequestsApprove, Permissions.MedicalRequestsRecordResults);
 
+    private static HttpClient AsCorrector(WebApplicationFactory<Program> host) =>
+        host.CreateClient().SignedInAs(
+            Clinician, Client, Permissions.MedicalRequestsView, Permissions.MedicalRequestsApprove, Permissions.MedicalRequestsRecordResults,
+            Permissions.MedicalRequestsViewClinicalDocuments);
+
     private static HttpClient AsViewer(WebApplicationFactory<Program> host) =>
         host.CreateClient().SignedInAs(Requester, Client, Permissions.MedicalRequestsView, Permissions.MedicalRequestsCreate);
 
@@ -241,6 +246,50 @@ public sealed class ResultsEndpointTests(ApiFactory factory) : IClassFixture<Api
             Log(host).Entries.Select(e => (e.Event, e.Detail)));
     }
 
+    // ---- Correction options ----
+
+    [Fact]
+    public async Task TheCorrectionOptions_GiveTheRecordedValues_AndEachReadIsLogged_WithoutThem()
+    {
+        await using var host = Host();
+        var client = AsCorrector(host);
+        await Body(await client.SendAsync(Post("results", Restricted(), NewKey())), HttpStatusCode.OK);
+
+        var body = await Body(await client.GetAsync($"{Base}/{RequestId}/results/correction-options"), HttpStatusCode.OK);
+
+        Assert.Equal(Version + 1, body.GetProperty("version").GetUInt32());
+        Assert.Equal(["entry-error", "other"], body.GetProperty("reasons").EnumerateArray().Select(r => r.GetProperty("code").GetString()));
+        var recorded = body.GetProperty("recorded");
+        Assert.Equal(("FitWithRestrictions", "ConditionallyCleared", Restrictions),
+            (recorded.GetProperty("medicalResult").GetString(), recorded.GetProperty("clearance").GetString(), recorded.GetProperty("restrictionSummary").GetString()));
+        var test = Assert.Single(recorded.GetProperty("procedures").EnumerateArray());
+        Assert.Equal((101, "abnormal", "Abnormal", "Flagged"),
+            (test.GetProperty("id").GetInt32(), test.GetProperty("resultCode").GetString(), test.GetProperty("resultName").GetString(), test.GetProperty("resultStatus").GetString()));
+        var entry = Assert.Single(Log(host).Entries);
+        Assert.Equal((AccessEvents.ClinicalResultsRead, $"request {RequestId}: results"), (entry.Event, entry.Detail));
+        Assert.Equal([ResultsWorld.CrewMemberId], entry.SubjectIds);
+    }
+
+    [Fact]
+    public async Task TheCorrectionOptions_AreRefused_WithoutAccess_BeforeResults_AndOnceClosed_ShowingNothing()
+    {
+        await using var host = Host();
+        var path = $"{Base}/{RequestId}/results/correction-options";
+
+        var early = await Body(await AsCorrector(host).GetAsync(path), HttpStatusCode.Conflict);
+        await Body(await AsClinician(host).SendAsync(Post("results", Restricted(), NewKey())), HttpStatusCode.OK);
+        var notClinical = await AsClinician(host).GetAsync(path);
+        var viewer = await AsViewer(host).GetAsync(path);
+        var unknown = await AsCorrector(host).GetAsync($"{Base}/9/results/correction-options");
+        world.Stage = MedicalRequestStage.Completed;
+        var closed = await Body(await AsCorrector(host).GetAsync(path), HttpStatusCode.Conflict);
+
+        Assert.Equal((ResultsCodes.NotForReview, "InProgress"), (Code(early), early.GetProperty("status").GetString()));
+        Assert.Equal((HttpStatusCode.Forbidden, HttpStatusCode.Forbidden, HttpStatusCode.NotFound), (notClinical.StatusCode, viewer.StatusCode, unknown.StatusCode));
+        Assert.Equal((ClosedRequests.Code, "Completed"), (Code(closed), closed.GetProperty("status").GetString()));
+        Assert.DoesNotContain(Log(host).Entries, e => e.Event == AccessEvents.ClinicalResultsRead);
+    }
+
     // ---- The in-memory world ----
 
     /// <summary>One checked-in request: the physical done, the evaluation pending, the report and certificate uploaded.</summary>
@@ -286,6 +335,15 @@ public sealed class ResultsEndpointTests(ApiFactory factory) : IClassFixture<Api
 
         public Task<ResultOptionsData?> OptionsAsync(int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken) =>
             Task.FromResult(requestId == RequestId ? new ResultOptionsData(2, Procedures(), Codes, []) : null);
+
+        public const int CrewMemberId = 66;
+
+        public Task<CorrectionOptionsData?> CorrectionOptionsAsync(int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken) =>
+            Task.FromResult(requestId == RequestId
+                ? new CorrectionOptionsData(
+                    CrewMemberId, State.Stage, version, State.TimeZoneId, State.CheckedInAt, recorded, new Dictionary<int, string> { [101] = "Abnormal" },
+                    [new("entry-error", "Entry error"), new("other", "Other")], new ResultOptionsData(2, Procedures(), Codes, []))
+                : null);
 
         public Task<KeyUse?> KeyUseAsync(Guid idempotencyKey, CancellationToken cancellationToken) =>
             Task.FromResult(keys.TryGetValue(idempotencyKey, out var use) ? use : (KeyUse?)null);

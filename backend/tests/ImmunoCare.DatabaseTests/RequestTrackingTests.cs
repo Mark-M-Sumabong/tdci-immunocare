@@ -818,6 +818,7 @@ public sealed class RequestTrackingTests(TestDatabase database) : IAsyncLifetime
                 await p.GetRequiredService<IStageDocumentStore>().GetRequestAsync(assigned, userId, false, token) is not null,
                 await p.GetRequiredService<IRequestExaminationStore>().WaiveReasonsAsync(assigned, userId, false, token) is not null,
                 await p.GetRequiredService<IRequestResultsStore>().OptionsAsync(assigned, userId, false, token) is not null,
+                await p.GetRequiredService<IRequestResultsStore>().CorrectionOptionsAsync(assigned, userId, false, token) is not null,
                 await p.GetRequiredService<IRequestFinalizationStore>().OptionsAsync(assigned, userId, false, token) is not null,
                 await p.GetRequiredService<Application.Approvals.IChangeRequestReadStore>().RequestAsync(assigned, userId, token) is not null,
             ];

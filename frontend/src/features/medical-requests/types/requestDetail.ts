@@ -38,6 +38,7 @@ export type RequestAction =
   | 'reschedule'
   | 'update-progress'
   | 'record-results'
+  | 'correct-results'
   | 'finalize'
   | 'upload-document'
   | 'escalate'
@@ -54,6 +55,7 @@ export const REQUEST_ACTION_ORDER: readonly RequestAction[] = [
   'reschedule',
   'update-progress',
   'record-results',
+  'correct-results',
   'finalize',
   'upload-document',
   'escalate',
@@ -618,7 +620,7 @@ export type ResultsInput = {
   documentIds: number[]
 }
 
-/** POST /{id}/results/corrections (R7): only what changes, with a reason. Not offered in the browser yet. */
+/** POST /{id}/results/corrections (R7): only what changes, with a reason. */
 export type ResultsCorrectionInput = { version: number; reasonCode: string } & Partial<Omit<ResultsInput, 'version'>>
 
 /** A result code the dialog offers for a test (R4). */
@@ -633,6 +635,26 @@ export type ResultOptions = {
   /** The clearances allowed with each medical result (R4). */
   clearances: Partial<Record<MedicalResult, MedicalClearance[]>>
   restrictionSummaryMaxLength: number
+}
+
+/** GET /{id}/results/correction-options (R7): what Correct Results starts from. Clinical data; each read is logged. */
+export type CorrectionOptions = {
+  /** The version the recorded values belong to; the correction sends it. */
+  version: number
+  checkedInAt: string | null
+  timeZoneId: string | null
+  reasons: { code: string; name: string }[]
+  recorded: {
+    /** The tests with a result, without the evaluation. `resultName` also for a code deactivated since. */
+    procedures: { id: number; resultCode: string; resultName: string; resultStatus: ResultStatus }[]
+    medicalResult: MedicalResult
+    clearance: MedicalClearance
+    restrictionSummary: string | null
+    releasedAt: string
+    validUntil: IsoDate | null
+    documentIds: number[]
+  }
+  options: ResultOptions
 }
 
 /** The problem codes of the results endpoints (section 12.7). */

@@ -66,7 +66,7 @@ public static class RelatedActionCatalog
     [
         Request("reschedule"), Request("upload-document"),
         Status("approve"), Status("reject"), Status("confirm-schedule"), Status("check-in"), Status("update-progress"),
-        Status("record-results", RelatedActionOpens.Dialog), Status("finalize"),
+        Status("record-results", RelatedActionOpens.Dialog), Status("correct-results", RelatedActionOpens.Dialog), Status("finalize"),
         Request(RelatedActions.Assign), Request(RelatedActions.RemindCrew), Request(RelatedActions.AddNote), Request(RelatedActions.Link),
         Request("edit", RelatedActionOpens.Page), Request("escalate", RelatedActionOpens.Page), Request("cancel"), Request("reopen", RelatedActionOpens.Page),
     ];

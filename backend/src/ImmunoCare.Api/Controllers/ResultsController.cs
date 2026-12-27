@@ -3,6 +3,7 @@ using ImmunoCare.Api.Authorization;
 using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Domain.Medical;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 
@@ -82,6 +83,44 @@ public sealed class ResultsController(
     public async Task<ActionResult<ResultOptionsView>> Options(int id, CancellationToken cancellationToken) =>
         await results.OptionsAsync(id, cancellationToken) is { } options ? Ok(options) : RequestNotFound();
 
+    /// <summary>
+    /// What the Correct Results form starts from (R7): the recorded values with their version, the reasons and the same
+    /// options as recording. Only in Results &amp; Clearance with recorded results (409 otherwise). It holds clinical
+    /// results, so it also needs clinical access, and each answer is logged as a clinical read before it is sent.
+    /// </summary>
+    [HttpGet("{id:int}/results/correction-options")]
+    [RequirePermission(Permissions.MedicalRequestsRecordResults)]
+    [RequirePermission(Permissions.MedicalRequestsViewClinicalDocuments)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<CorrectionOptionsView>> CorrectionOptions(int id, CancellationToken cancellationToken)
+    {
+        var result = await results.CorrectionOptionsAsync(id, cancellationToken);
+        switch (result.Outcome)
+        {
+            case ResultsOutcome.Done:
+                // Fail closed: no clinical results without a record that they were shown. The request only, never a value.
+                await accessLog.RecordAsync(
+                    new AccessEntry(
+                        AccessEvents.ClinicalResultsRead,
+                        SubjectType: SubjectTypes.CrewMember,
+                        SubjectIds: [result.CrewMemberId],
+                        Detail: string.Create(CultureInfo.InvariantCulture, $"request {id}: results")),
+                    cancellationToken);
+                return Ok(result.View);
+            case ResultsOutcome.NotFound:
+                return RequestNotFound();
+            case ResultsOutcome.Forbidden:
+                return Problem(title: "Forbidden", detail: "You can't correct results.", statusCode: StatusCodes.Status403Forbidden);
+            case ResultsOutcome.WrongStatus:
+                return WrongStatus(result.Code, result.Status);
+            default:
+                throw new InvalidOperationException($"Unexpected outcome {result.Outcome}.");
+        }
+    }
+
     private async Task<ActionResult<DecisionResult>> AnswerAsync(int id, string command, ResultsCommandResult result, CancellationToken cancellationToken)
     {
         if (ClosedRequestRefusals.EntryFor(id, command, result.Code) is { } closed)
@@ -111,9 +150,7 @@ public sealed class ResultsController(
             case ResultsOutcome.Forbidden:
                 return Problem(title: "Forbidden", detail: "You can't record results.", statusCode: StatusCodes.Status403Forbidden);
             case ResultsOutcome.WrongStatus:
-                var conflict = Coded("Status changed", "This request's status doesn't allow this. Reload it to see its status.", result.Code);
-                ((ProblemDetails)conflict.Value!).Extensions["status"] = result.Status?.ToString();
-                return conflict;
+                return WrongStatus(result.Code, result.Status);
             case ResultsOutcome.TestsUnfinished:
                 return Coded("Tests not finished", "Every test must be completed, waived or not required before the results are recorded.", result.Code);
             case ResultsOutcome.StaleVersion:
@@ -140,6 +177,14 @@ public sealed class ResultsController(
         {
             logger.LogError(e, "Could not record a refused results change in the access log.");
         }
+    }
+
+    /// <summary>The 409 for a status that doesn't allow the command, with the current <c>status</c>.</summary>
+    private ObjectResult WrongStatus(string? code, MedicalRequestStage? status)
+    {
+        var conflict = Coded("Status changed", "This request's status doesn't allow this. Reload it to see its status.", code);
+        ((ProblemDetails)conflict.Value!).Extensions["status"] = status?.ToString();
+        return conflict;
     }
 
     /// <summary>A 409 problem with the machine-readable <c>code</c>.</summary>

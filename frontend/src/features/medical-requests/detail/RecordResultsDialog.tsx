@@ -16,10 +16,10 @@ import { AttachmentLimits } from '../types/medicalRequest.ts'
 import {
   MEDICAL_RESULTS,
   clearanceHasValidity,
+  type CorrectionOptions,
   type DecisionResult,
   type MedicalClearance,
   type MedicalResult,
-  type ProcedureResultInput,
   type ReadableStageDocument,
   type RequestDocumentType,
   type ResultOptions,
@@ -27,6 +27,7 @@ import {
 } from '../types/requestDetail.ts'
 import { dt } from './detailText.ts'
 import { clinicZone, nowInZone } from './examinationShared.ts'
+import { correctedFields, rebasedForm, recordedForm, testsOf, type ResultsForm, type ResultsRow } from './resultsForm.ts'
 import { classifyCommandProblem, st, withoutFields } from './scheduleDialogShared.ts'
 
 /** The document types the results need (R12), as StandardDocumentTypes names them. */
@@ -38,7 +39,6 @@ const RESULT_STATUSES: readonly ResultStatus[] = ['Cleared', 'Flagged']
 type RecordResultsDialogProps = {
   requestId: number
   requestNumber: string
-  version: number
   /** The request's documents the viewer can open, from the Overview: the final documents are chosen from them. */
   documents: ReadableStageDocument[]
   /** How many of the request's documents the viewer can't open (M6): they can't be chosen. */
@@ -48,19 +48,23 @@ type RecordResultsDialogProps = {
    * chosen types itself. Without it the server alone checks the types.
    */
   canUpload: boolean
-  /** When the crew member was checked in: the results aren't released before it. */
-  checkedInAt: string | null
-  timeZoneId: string | null
   service: RequestDetailService
   onClose: () => void
-  onRecorded: (result: DecisionResult) => void
+  onSaved: (result: DecisionResult) => void
   onChanged: () => void
-}
+} & (
+  | {
+      mode: 'record'
+      version: number
+      /** When the crew member was checked in: the results aren't released before it. */
+      checkedInAt: string | null
+      timeZoneId: string | null
+    }
+  /** Correct Results (R7): the version, the check-in and the zone come with the recorded values. */
+  | { mode: 'correct' }
+)
 
 type Load<T> = { kind: 'loading' } | { kind: 'loaded'; value: T } | { kind: 'error'; message: string } | { kind: 'unavailable' }
-
-/** One test as the form holds it. */
-type Row = { resultCode: string; resultStatus: ResultStatus | '' }
 
 function rt(key: string, options?: Record<string, unknown>): string {
   return dt(`results.${key}`, options)
@@ -81,21 +85,16 @@ function addMonths(date: string, months: number): string {
  * documents, chosen from the request or uploaded here. No free text except the restriction summary for Fit with
  * Restrictions. The evaluation takes the medical result; Waived and Not Required tests take none. Same key rules as
  * the other dialogs: after no answer the next attempt reuses the key, so the results are never recorded twice.
+ *
+ * Correct Results (R7) is the same form, opened with the recorded values: it needs a reason and sends only what
+ * changed. When someone else changed the results meanwhile, it loads them again and keeps the user's own changes.
  */
-export function RecordResultsDialog({
-  requestId,
-  requestNumber,
-  version,
-  documents,
-  restrictedDocuments,
-  canUpload,
-  checkedInAt,
-  timeZoneId,
-  service,
-  onClose,
-  onRecorded,
-  onChanged,
-}: RecordResultsDialogProps) {
+export function RecordResultsDialog(props: RecordResultsDialogProps) {
+  const { requestId, requestNumber, documents, restrictedDocuments, canUpload, service, onClose, onSaved, onChanged } = props
+  const correcting = props.mode === 'correct'
+  // The recorded values a correction started from; null while recording, and until they are loaded.
+  const [correction, setCorrection] = useState<CorrectionOptions | null>(null)
+  const { version, checkedInAt, timeZoneId } = props.mode === 'record' ? props : (correction ?? { version: 0, checkedInAt: null, timeZoneId: null })
   const zone = clinicZone(timeZoneId)
   const earliest = checkedInAt ? (toZonedInputValue(checkedInAt, zone) ?? undefined) : undefined
 
@@ -103,16 +102,22 @@ export function RecordResultsDialog({
   // The types need upload-documents (the upload dialog's lookup); without it they are left out.
   const [types, setTypes] = useState<Load<RequestDocumentType[]>>(canUpload ? { kind: 'loading' } : { kind: 'unavailable' })
   const [attempt, setAttempt] = useState(0)
-  const [rows, setRows] = useState<Record<number, Row>>({})
-  const [medicalResult, setMedicalResult] = useState<MedicalResult | ''>('')
-  const [clearance, setClearance] = useState<MedicalClearance | ''>('')
-  const [summary, setSummary] = useState('')
-  const [releasedAt, setReleasedAt] = useState(() => nowInZone(zone))
-  const [validUntil, setValidUntil] = useState('')
-  // Valid Until follows the release date and the rule until the user changes it.
+  const [form, setForm] = useState<ResultsForm>(() => ({
+    rows: {},
+    medicalResult: '',
+    clearance: '',
+    summary: '',
+    releasedAt: nowInZone(zone),
+    validUntil: '',
+    documentIds: [],
+  }))
+  const { rows, medicalResult, clearance, summary, releasedAt, validUntil, documentIds: chosen } = form
+  const change = (values: Partial<ResultsForm>) => setForm((current) => ({ ...current, ...values }))
+  const [reasonCode, setReasonCode] = useState('')
+  // Valid Until follows the release date and the rule until the user changes it. A recorded one never moves by itself.
   const validEdited = useRef(false)
+  const corrected = useRef<CorrectionOptions | null>(null)
   const [available, setAvailable] = useState<ReadableStageDocument[]>(documents)
-  const [chosen, setChosen] = useState<number[]>([])
   const [uploadTypeId, setUploadTypeId] = useState('')
   const [uploadFile, setUploadFile] = useState<File | null>(null)
   const [uploading, setUploading] = useState(false)
@@ -130,16 +135,27 @@ export function RecordResultsDialog({
         set({ kind: 'error', message: describeProblem(problem) })
       }
     }
-    service.resultOptions(requestId, controller.signal).then((value) => {
-      setOptions({ kind: 'loaded', value })
-      setRows((current) =>
-        Object.fromEntries(
-          value.procedures
-            .filter((procedure) => procedure.codes.length > 0)
-            .map((procedure) => [procedure.id, current[procedure.id] ?? { resultCode: '', resultStatus: '' }]),
-        ),
-      )
-    }, failed(setOptions))
+    if (correcting) {
+      service.correctionOptions(requestId, controller.signal).then((value) => {
+        const before = corrected.current
+        const valueZone = clinicZone(value.timeZoneId)
+        corrected.current = value
+        validEdited.current = validEdited.current || Boolean(value.recorded.validUntil)
+        setCorrection(value)
+        setOptions({ kind: 'loaded', value: value.options })
+        setForm((current) => (before ? rebasedForm(current, before, value, valueZone) : recordedForm(value, valueZone)))
+      }, failed(setOptions))
+    } else {
+      service.resultOptions(requestId, controller.signal).then((value) => {
+        setOptions({ kind: 'loaded', value })
+        setForm((current) => ({
+          ...current,
+          rows: Object.fromEntries(
+            testsOf(value, null).map((test): [number, ResultsRow] => [test.id, current.rows[test.id] ?? { resultCode: '', resultStatus: '' }]),
+          ),
+        }))
+      }, failed(setOptions))
+    }
     if (canUpload) {
       service.documentTypes(requestId, controller.signal).then((value) => {
         setTypes({ kind: 'loaded', value })
@@ -148,10 +164,10 @@ export function RecordResultsDialog({
       }, failed(setTypes))
     }
     return () => controller.abort()
-  }, [requestId, service, canUpload, attempt])
+  }, [requestId, service, canUpload, correcting, attempt])
 
   const loaded = options.kind === 'loaded' ? options.value : null
-  const tests = loaded ? loaded.procedures.filter((procedure) => procedure.codes.length > 0) : []
+  const tests = loaded ? testsOf(loaded, correction) : []
   const allowedClearances: MedicalClearance[] = loaded && medicalResult ? (loaded.clearances[medicalResult] ?? []) : []
   const needsValidity = clearance !== '' && clearanceHasValidity(clearance)
   const releasedDate = releasedAt.slice(0, 10)
@@ -167,7 +183,7 @@ export function RecordResultsDialog({
   const defaultValidUntil = (released: string) => (loaded && released ? addMonths(released.slice(0, 10), loaded.validity.defaultMonths) : '')
 
   const chooseResult = (value: MedicalResult | '') => {
-    setMedicalResult(value)
+    change({ medicalResult: value })
     const allowed = loaded && value ? (loaded.clearances[value] ?? []) : []
     // One allowed clearance (Fit to Work, Unfit, Pending): chosen for the user.
     const next = allowed.length === 1 ? allowed[0] : allowed.includes(clearance as MedicalClearance) ? clearance : ''
@@ -176,28 +192,31 @@ export function RecordResultsDialog({
   }
 
   const chooseClearance = (value: MedicalClearance | '') => {
-    setClearance(value)
+    change({ clearance: value })
     if (value !== '' && clearanceHasValidity(value) && !validEdited.current) {
-      setValidUntil(defaultValidUntil(releasedAt))
+      change({ validUntil: defaultValidUntil(releasedAt) })
     }
     clear('clearance', 'validUntil', 'documentIds')
   }
 
   const changeReleased = (value: string) => {
-    setReleasedAt(value)
+    change({ releasedAt: value })
     if (!validEdited.current && needsValidity) {
-      setValidUntil(defaultValidUntil(value))
+      change({ validUntil: defaultValidUntil(value) })
     }
     clear('releasedAt', 'validUntil')
   }
 
-  const changeRow = (id: number, change: Partial<Row>) => {
-    setRows((current) => ({ ...current, [id]: { ...current[id], ...change } }))
+  const changeRow = (id: number, values: Partial<ResultsRow>) => {
+    setForm((current) => ({ ...current, rows: { ...current.rows, [id]: { ...current.rows[id], ...values } } }))
     clear(`${id}.resultCode`, `${id}.resultStatus`)
   }
 
   const toggle = (id: number) => {
-    setChosen((current) => (current.includes(id) ? current.filter((other) => other !== id) : [...current, id]))
+    setForm((current) => ({
+      ...current,
+      documentIds: current.documentIds.includes(id) ? current.documentIds.filter((other) => other !== id) : [...current.documentIds, id],
+    }))
     clear('documentIds')
   }
 
@@ -217,7 +236,7 @@ export function RecordResultsDialog({
       const document = await service.uploadDocument(requestId, uploadFile, Number(uploadTypeId))
       uploaded.current = true
       setAvailable((current) => [...current, { ...document, restricted: false }])
-      setChosen((current) => [...current, document.id])
+      setForm((current) => ({ ...current, documentIds: [...current.documentIds, document.id] }))
       setUploadFile(null)
       clear('documentIds')
     } catch (problem: unknown) {
@@ -274,10 +293,15 @@ export function RecordResultsDialog({
       }
     }
     const chosenCodes = available.filter((document) => chosen.includes(document.id)).map(codeOf)
-    if (chosen.length === 0 || (types.kind === 'loaded' && !chosenCodes.includes(REPORT_CODE))) {
+    // A recorded final document that isn't listed here has no type to check: the server checks it.
+    const typesKnown = types.kind === 'loaded' && chosenCodes.length === chosen.length
+    if (chosen.length === 0 || (typesKnown && !chosenCodes.includes(REPORT_CODE))) {
       errors.documentIds = rt('reportRequired')
-    } else if (needsValidity && types.kind === 'loaded' && !chosenCodes.includes(CERTIFICATE_CODE)) {
+    } else if (needsValidity && typesKnown && !chosenCodes.includes(CERTIFICATE_CODE)) {
       errors.documentIds = rt('certificateRequired')
+    }
+    if (correcting && reasonCode === '') {
+      errors.reasonCode = rt('correct.reasonRequired')
     }
     return errors
   }
@@ -296,11 +320,15 @@ export function RecordResultsDialog({
       setError(rt('fixErrors'))
       return
     }
-    const procedures: ProcedureResultInput[] = tests.map((test) => ({
-      id: test.id,
-      resultCode: rows[test.id].resultCode,
-      resultStatus: rows[test.id].resultStatus as ResultStatus,
-    }))
+    const changes = correction ? correctedFields(form, correction, zone, released) : null
+    if (changes && Object.keys(changes).length === 0) {
+      setFieldErrors({})
+      setError(rt('correct.nothingChanged'))
+      return
+    }
+    const procedures = changes
+      ? (changes.procedures ?? [])
+      : tests.map((test) => ({ id: test.id, resultCode: rows[test.id].resultCode, resultStatus: rows[test.id].resultStatus as ResultStatus }))
 
     running.current = true
     const key = pendingKey.current ?? crypto.randomUUID()
@@ -309,22 +337,24 @@ export function RecordResultsDialog({
     setError(null)
     setFieldErrors({})
     try {
-      const result = await service.recordResults(
-        requestId,
-        {
-          version,
-          procedures,
-          medicalResult,
-          clearance,
-          restrictionSummary: medicalResult === 'FitWithRestrictions' ? summary.trim() : null,
-          releasedAt: released,
-          validUntil: needsValidity ? validUntil : null,
-          documentIds: chosen,
-        },
-        key,
-      )
+      const result = changes
+        ? await service.correctResults(requestId, { version, reasonCode, ...changes }, key)
+        : await service.recordResults(
+            requestId,
+            {
+              version,
+              procedures,
+              medicalResult,
+              clearance,
+              restrictionSummary: medicalResult === 'FitWithRestrictions' ? summary.trim() : null,
+              releasedAt: released,
+              validUntil: needsValidity ? validUntil : null,
+              documentIds: chosen,
+            },
+            key,
+          )
       pendingKey.current = null
-      onRecorded(result)
+      onSaved(result)
     } catch (problem: unknown) {
       // The API keys a test's errors by its position in what was sent: procedures[0].resultCode, ...
       const fields = [
@@ -334,6 +364,7 @@ export function RecordResultsDialog({
         'releasedAt',
         'validUntil',
         'documentIds',
+        'reasonCode',
         ...procedures.flatMap((_, index) => [`procedures[${index}].resultCode`, `procedures[${index}].resultStatus`]),
       ]
       const outcome = classifyCommandProblem(problem, fields)
@@ -351,6 +382,10 @@ export function RecordResultsDialog({
       )
       if (outcome.changed) {
         onChanged()
+        if (correcting) {
+          // The recorded values may have changed too: load them, keeping the user's own changes.
+          setAttempt((n) => n + 1)
+        }
       }
     } finally {
       running.current = false
@@ -363,12 +398,12 @@ export function RecordResultsDialog({
 
   return (
     <FormDialog
-      title={rt('title', { number: requestNumber })}
-      description={<p>{rt('description')}</p>}
+      title={rt(correcting ? 'correct.title' : 'title', { number: requestNumber })}
+      description={<p>{rt(correcting ? 'correct.description' : 'description')}</p>}
       onSubmit={() => void submit()}
       onClose={close}
-      submitLabel={rt('submit')}
-      busyLabel={rt('busy')}
+      submitLabel={rt(correcting ? 'correct.submit' : 'submit')}
+      busyLabel={rt(correcting ? 'correct.busy' : 'busy')}
       cancelLabel={st('cancel')}
       busy={busy}
       error={error}
@@ -376,11 +411,11 @@ export function RecordResultsDialog({
     >
       {options.kind === 'loading' ? (
         <p className="request-detail__status" role="status">
-          {rt('loading')}
+          {rt(correcting ? 'correct.loading' : 'loading')}
         </p>
       ) : problem ? (
         <div className="results-form__problem" role="alert">
-          <p>{rt('loadFailed', { message: problem })}</p>
+          <p>{rt(correcting ? 'correct.loadFailed' : 'loadFailed', { message: problem })}</p>
           <button type="button" className="button button--small" onClick={() => setAttempt((n) => n + 1)}>
             {rt('retry')}
           </button>
@@ -475,7 +510,7 @@ export function RecordResultsDialog({
                 name="restrictionSummary"
                 value={summary}
                 onChange={(value) => {
-                  setSummary(value)
+                  change({ summary: value })
                   clear('restrictionSummary')
                 }}
                 maxLength={summaryMax}
@@ -512,7 +547,7 @@ export function RecordResultsDialog({
                   value={validUntil}
                   onChange={(value) => {
                     validEdited.current = true
-                    setValidUntil(value)
+                    change({ validUntil: value })
                     clear('validUntil')
                   }}
                   min={releasedDate || undefined}
@@ -612,8 +647,26 @@ export function RecordResultsDialog({
             ) : null}
           </fieldset>
 
+          {correction ? (
+            <SelectField
+              label={rt('correct.reason')}
+              name="reasonCode"
+              options={correction.reasons.map((reason) => ({ value: reason.code, label: reason.name }))}
+              placeholder={rt('correct.reasonPlaceholder')}
+              value={reasonCode}
+              onChange={(value) => {
+                setReasonCode(value)
+                clear('reasonCode')
+              }}
+              required
+              requiredText={st('required')}
+              error={fieldErrors.reasonCode}
+              disabled={disabled}
+            />
+          ) : null}
+
           <InfoCallout tone="info">
-            <p>{rt('sla')}</p>
+            <p>{rt(correcting ? 'correct.note' : 'sla')}</p>
           </InfoCallout>
         </div>
       ) : null}

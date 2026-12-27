@@ -70,7 +70,7 @@ describe('step 4', () => {
 
   it('has a name for every action, and a page for each one that needs it', () => {
     const codes = [...catalog.matchAll(/(?:Request|Status)\("([a-z-]+)"/g)].map((match) => match[1])
-    expect(codes.length).toBe(13)
+    expect(codes.length).toBe(14)
     expect([...codes, 'assign', 'remind-crew', 'add-note', 'link'].filter((code) => shortcutLabel(code) === null)).toEqual([])
     const pages = [...catalog.matchAll(/\("([a-z-]+)", RelatedActionOpens\.Page\)/g)].map((match) => actionPagePath(7, action(match[1], 'page')))
     expect(pages).toEqual(['/medical-requests/7/edit?from=team', '/medical-requests/7/escalate?from=team', '/medical-requests/7/cancel?from=team'])
@@ -81,6 +81,7 @@ describe('step 4', () => {
     const codes = [...catalog.matchAll(/(?:Request|Status)\("([a-z-]+)"(, RelatedActionOpens\.Page)?/g)].filter((match) => !match[2]).map((match) => match[1])
     expect([...codes, 'assign', 'remind-crew', 'add-note', 'link'].filter((code) => !panel.includes(`case '${code}':`))).toEqual([])
     expect(needsOverview('check-in')).toBe(true)
+    expect(needsOverview('correct-results')).toBe(true)
     expect(needsOverview('assign')).toBe(false)
   })
 

@@ -43,7 +43,7 @@ type ActionPanelProps = {
 
 /**
  * The chosen action's form (decision 7): the request page's own component, with its checks and its command, drawn in
- * place. Record Results stays a dialog over the page, as clinical data shouldn't stay open beside other panels.
+ * place. Record Results and Correct Results stay a dialog over the page, as clinical data shouldn't stay open beside other panels.
  */
 export function ActionPanel(props: ActionPanelProps) {
   const { code, view, reminder, services, onClose, onDone, onChanged } = props
@@ -159,6 +159,7 @@ export function ActionPanel(props: ActionPanelProps) {
     case 'check-in':
     case 'update-progress':
     case 'record-results':
+    case 'correct-results':
     case 'finalize': {
       const { state } = overview
       if (state.kind === 'loading') {
@@ -191,7 +192,7 @@ export function NotAvailable() {
 }
 
 type StageFormProps = ActionPanelProps & {
-  code: 'confirm-schedule' | 'check-in' | 'update-progress' | 'record-results' | 'finalize'
+  code: 'confirm-schedule' | 'check-in' | 'update-progress' | 'record-results' | 'correct-results' | 'finalize'
   common: { requestId: number; requestNumber: string; service: typeof apiRequestDetailService; onClose: () => void; onChanged: () => void }
   overview: RequestOverview
 }
@@ -246,13 +247,29 @@ function StageForm({ code, view, common, overview, onClose, onDone }: StageFormP
       <>
         <p className="hub__note">{ft('actions.inDialog')}</p>
         <RecordResultsDialog
+          mode="record"
           {...form}
           documents={readable}
           restrictedDocuments={documents.length - readable.length}
           canUpload={canUpload}
           checkedInAt={schedule.checkedInAt ?? null}
           timeZoneId={schedule.timeZoneId}
-          onRecorded={() => onDone({ kind: 'resultsRecorded' })}
+          onSaved={() => onDone({ kind: 'resultsRecorded' })}
+        />
+      </>
+    )
+  }
+  if (code === 'correct-results') {
+    return (
+      <>
+        <p className="hub__note">{ft('actions.inDialog')}</p>
+        <RecordResultsDialog
+          mode="correct"
+          {...common}
+          documents={readable}
+          restrictedDocuments={documents.length - readable.length}
+          canUpload={canUpload}
+          onSaved={() => onDone({ kind: 'resultsCorrected' })}
         />
       </>
     )

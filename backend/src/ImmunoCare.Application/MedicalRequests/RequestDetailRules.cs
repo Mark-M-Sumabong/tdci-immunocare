@@ -134,6 +134,9 @@ public enum RequestAction
     [JsonStringEnumMemberName("record-results")]
     RecordResults,
 
+    [JsonStringEnumMemberName("correct-results")]
+    CorrectResults,
+
     [JsonStringEnumMemberName("finalize")]
     Finalize,
 
@@ -193,6 +196,11 @@ public static class RequestActionPolicy
         if (CanRecordResults(stage, viewer, scheduling))
         {
             actions.Add(RequestAction.RecordResults);
+        }
+
+        if (CanCorrectResults(stage, viewer, scheduling))
+        {
+            actions.Add(RequestAction.CorrectResults);
         }
 
         if (CanFinalize(stage, viewer, scheduling))
@@ -278,6 +286,13 @@ public static class RequestActionPolicy
     /// <summary>Record Results &amp; Clearance: checked in, every test finished, and the viewer records results (R10).</summary>
     public static bool CanRecordResults(MedicalRequestStage stage, RequestViewerContext viewer, RequestSchedulingFacts scheduling) =>
         stage == MedicalRequestStage.InProgress && viewer.CanRecordResults && scheduling.CheckedIn && scheduling.TestsFinished;
+
+    /// <summary>
+    /// Correct Results (R7): recorded results in Results &amp; Clearance, whatever the outcome, until the request is
+    /// finalized. The form shows every recorded value, so it also needs clinical access: nobody corrects what they can't see.
+    /// </summary>
+    public static bool CanCorrectResults(MedicalRequestStage stage, RequestViewerContext viewer, RequestSchedulingFacts scheduling) =>
+        stage == MedicalRequestStage.ForReview && scheduling.HasResults && viewer.CanRecordResults && ClearanceAccess.CanSeeClinicalResults(viewer);
 
     /// <summary>
     /// Finalize &amp; Release (F8, F11): recorded results in Results &amp; Clearance with an outcome other than Pending,

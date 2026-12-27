@@ -47,7 +47,7 @@ export function actionPagePath(id: number, action: Pick<RelatedAction, 'code' | 
 }
 
 /** The actions whose forms need what the request page's Overview holds: the appointment, the procedures or the documents. */
-const NEEDS_OVERVIEW: readonly RequestAction[] = ['confirm-schedule', 'check-in', 'update-progress', 'record-results', 'finalize']
+const NEEDS_OVERVIEW: readonly RequestAction[] = ['confirm-schedule', 'check-in', 'update-progress', 'record-results', 'correct-results', 'finalize']
 
 export function needsOverview(code: string): boolean {
   return (NEEDS_OVERVIEW as readonly string[]).includes(code)

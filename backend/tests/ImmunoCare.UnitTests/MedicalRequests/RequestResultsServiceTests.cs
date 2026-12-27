@@ -95,7 +95,7 @@ public sealed class RequestResultsServiceTests
         new(44, reason, null, null, null, null, null, null, null);
 
     private static (RequestResultsService Service, FakeStore Store) Service(
-        ResultsState? state, bool canRecord = true, bool canApprove = false, IReadOnlyList<ValidityRuleFacts>? rules = null)
+        ResultsState? state, bool canRecord = true, bool canApprove = false, IReadOnlyList<ValidityRuleFacts>? rules = null, bool clinical = false)
     {
         var store = new FakeStore(state, rules ?? []);
         var granted = new List<string>();
@@ -107,6 +107,11 @@ public sealed class RequestResultsServiceTests
         if (canApprove)
         {
             granted.Add(Permissions.MedicalRequestsApprove);
+        }
+
+        if (clinical)
+        {
+            granted.Add(Permissions.MedicalRequestsViewClinicalDocuments);
         }
 
         return (new RequestResultsService(store, new FakeUser(Clinician), new FakePermissions([.. granted]), new FixedClock(Now)), store);
@@ -449,6 +454,54 @@ public sealed class RequestResultsServiceTests
         Assert.Null(await service.OptionsAsync(RequestId, CancellationToken.None));
     }
 
+    // ---- Correction options ----
+
+    [Fact]
+    public async Task CorrectionOptions_GiveTheRecordedValues_TheirVersion_TheReasons_AndTheRecordingOptions()
+    {
+        var (service, store) = Service(ForReview(), clinical: true);
+
+        var result = await service.CorrectionOptionsAsync(RequestId, CancellationToken.None);
+
+        Assert.Equal((ResultsOutcome.Done, FakeStore.CrewMemberId), (result.Outcome, result.CrewMemberId));
+        Assert.Equal((Clinician, false), store.AskedAs);
+        var view = result.View!;
+        Assert.Equal((44u, CheckedInAt, Manila), (view.Version, view.CheckedInAt, view.TimeZoneId));
+        Assert.Equal(["data-entry-error", "late-result"], view.Reasons.Select(r => r.Code));
+        Assert.Equal((MedicalResult.FitToWork, MedicalClearance.Cleared, Released, OneYear),
+            (view.Recorded.MedicalResult, view.Recorded.Clearance, view.Recorded.ReleasedAt, view.Recorded.ValidUntil));
+        Assert.Equal([Report, Certificate], view.Recorded.DocumentIds);
+        // The evaluation isn't a test here: its result is the medical result.
+        Assert.Equal([new(PhysicalExam, "normal", "Normal", ResultStatus.Cleared), new(ChestXray, "normal", "Normal", ResultStatus.Cleared)], view.Recorded.Procedures);
+        Assert.Equal(["normal", "abnormal"], view.Options.Procedures.Single(p => p.Id == PhysicalExam).Codes.Select(c => c.Code));
+        Assert.Contains("\"medicalResult\":\"FitToWork\"", JsonSerializer.Serialize(view, Web), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task CorrectionOptions_NeedRecordingAndClinicalAccess(bool canRecord, bool clinical)
+    {
+        var (service, store) = Service(ForReview(), canRecord, canApprove: true, clinical: clinical);
+
+        Assert.Equal(ResultsOutcome.Forbidden, (await service.CorrectionOptionsAsync(RequestId, CancellationToken.None)).Outcome);
+        Assert.Null(store.AskedAs);
+    }
+
+    [Fact]
+    public async Task CorrectionOptions_OutsideResultsAndClearance_GiveNoValues()
+    {
+        async Task<CorrectionOptionsResult> Ask(ResultsState? state) =>
+            await Service(state, clinical: true).Service.CorrectionOptionsAsync(RequestId, CancellationToken.None);
+
+        Assert.Equal(new CorrectionOptionsResult(ResultsOutcome.WrongStatus, Code: ResultsCodes.NotForReview, Status: MedicalRequestStage.InProgress), await Ask(InExamination()));
+        Assert.Equal(new CorrectionOptionsResult(ResultsOutcome.WrongStatus, Code: ResultsCodes.NotForReview, Status: MedicalRequestStage.ForReview), await Ask(ForReview() with { Recorded = null }));
+        Assert.Equal(
+            new CorrectionOptionsResult(ResultsOutcome.WrongStatus, Code: ClosedRequests.Code, Status: MedicalRequestStage.Completed),
+            await Ask(ForReview() with { Stage = MedicalRequestStage.Completed }));
+        Assert.Equal(new CorrectionOptionsResult(ResultsOutcome.NotFound), await Ask(null));
+    }
+
     // ---- Fakes ----
 
     private sealed class FakeStore(ResultsState? state, IReadOnlyList<ValidityRuleFacts> rules) : IRequestResultsStore, IRequestResultsSession
@@ -476,6 +529,20 @@ public sealed class RequestResultsServiceTests
             Task.FromResult(state?.Id == requestId
                 ? new ResultOptionsData(state.PurposeId, state.Procedures, Codes, rules)
                 : null);
+
+        public const int CrewMemberId = 66;
+
+        public Task<CorrectionOptionsData?> CorrectionOptionsAsync(int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken)
+        {
+            AskedAs = (viewerUserId, viewerCanApprove);
+            return Task.FromResult(state?.Id == requestId
+                ? new CorrectionOptionsData(
+                    CrewMemberId, state.Stage, state.Version, state.TimeZoneId, state.CheckedInAt, state.Recorded,
+                    new Dictionary<int, string> { [PhysicalExam] = "Normal", [ChestXray] = "Normal" },
+                    [new("data-entry-error", "Data entry error"), new("late-result", "Late result")],
+                    new ResultOptionsData(state.PurposeId, state.Procedures, Codes, rules))
+                : null);
+        }
 
         public Task<KeyUse?> KeyUseAsync(Guid idempotencyKey, CancellationToken cancellationToken) =>
             Task.FromResult(Keys.TryGetValue(idempotencyKey, out var use) ? use : (KeyUse?)null);

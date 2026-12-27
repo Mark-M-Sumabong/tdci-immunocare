@@ -194,6 +194,49 @@ public sealed record ProcedureResultOptions(
 
 public sealed record ValidityRuleView(int DefaultMonths, int MaxMonths);
 
+/// <summary>
+/// GET .../{id}/results/correction-options (R7): the recorded values the Correct Results form starts from, the reasons,
+/// and what recording offers. Clinical data: each answer is logged as a clinical read.
+/// </summary>
+/// <param name="Version">The version these values belong to: the correction sends it back.</param>
+/// <param name="TimeZoneId">The clinic's zone, for the release time.</param>
+public sealed record CorrectionOptionsView(
+    uint Version,
+    DateTimeOffset? CheckedInAt,
+    string? TimeZoneId,
+    IReadOnlyList<CorrectionReasonView> Reasons,
+    RecordedResultsView Recorded,
+    ResultOptionsView Options);
+
+/// <summary>An active <see cref="ResultCorrectionReason"/>.</summary>
+public sealed record CorrectionReasonView(string Code, string Name);
+
+/// <param name="Procedures">The tests with a result; the evaluation's is the medical result.</param>
+public sealed record RecordedResultsView(
+    IReadOnlyList<RecordedProcedureResultView> Procedures,
+    [property: JsonConverter(typeof(JsonStringEnumConverter<MedicalResult>))] MedicalResult MedicalResult,
+    [property: JsonConverter(typeof(JsonStringEnumConverter<MedicalClearance>))] MedicalClearance Clearance,
+    string? RestrictionSummary,
+    DateTimeOffset ReleasedAt,
+    DateOnly? ValidUntil,
+    IReadOnlyList<int> DocumentIds);
+
+/// <param name="ResultName">The code's name, also when it was deactivated since.</param>
+public sealed record RecordedProcedureResultView(
+    int Id,
+    string ResultCode,
+    string ResultName,
+    [property: JsonConverter(typeof(JsonStringEnumConverter<ResultStatus>))] ResultStatus ResultStatus);
+
+/// <param name="Outcome">Done, NotFound, Forbidden or WrongStatus (with <paramref name="Code"/> and <paramref name="Status"/>).</param>
+/// <param name="CrewMemberId">For the access log only.</param>
+public sealed record CorrectionOptionsResult(
+    ResultsOutcome Outcome,
+    CorrectionOptionsView? View = null,
+    int CrewMemberId = 0,
+    string? Code = null,
+    MedicalRequestStage? Status = null);
+
 /// <summary>The outbox message recording or correcting results writes (R8): ids, codes and the date only.</summary>
 public sealed record MedicalClearanceRecordedEvent(
     int RequestId,
@@ -218,6 +261,9 @@ public interface IRequestResultsStore
 
     /// <summary>The request's procedures, purpose and the client's options; null when the request isn't visible or is a draft.</summary>
     Task<ResultOptionsData?> OptionsAsync(int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken);
+
+    /// <summary>The recorded results and what a correction offers; null when the request isn't visible or is a draft.</summary>
+    Task<CorrectionOptionsData?> CorrectionOptionsAsync(int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken);
 }
 
 /// <summary>What the result options are built from.</summary>
@@ -226,6 +272,21 @@ public sealed record ResultOptionsData(
     IReadOnlyList<ProcedureResultState> Procedures,
     IReadOnlyDictionary<ProcedureKind, IReadOnlyList<ResultCodeView>> Codes,
     IReadOnlyList<ValidityRuleFacts> ValidityRules);
+
+/// <summary>What the correction options are built from.</summary>
+/// <param name="Version">Read before the values, so a change in between makes the correction stale, never silently wrong.</param>
+/// <param name="Recorded">Null until recorded, and for older ForReview requests (R11).</param>
+/// <param name="ResultNames">The recorded codes' names by procedure id, deactivated codes included.</param>
+public sealed record CorrectionOptionsData(
+    int CrewMemberId,
+    MedicalRequestStage Stage,
+    uint Version,
+    string? TimeZoneId,
+    DateTimeOffset? CheckedInAt,
+    RecordedResults? Recorded,
+    IReadOnlyDictionary<int, string> ResultNames,
+    IReadOnlyList<CorrectionReasonView> Reasons,
+    ResultOptionsData Options);
 
 /// <summary>One results transaction.</summary>
 public interface IRequestResultsSession : IAsyncDisposable
@@ -260,6 +321,9 @@ public interface IRequestResults
 
     /// <summary>The dialog's options; null when the viewer can't open the request or can't record results (404).</summary>
     Task<ResultOptionsView?> OptionsAsync(int requestId, CancellationToken cancellationToken);
+
+    /// <summary>The Correct Results form's values and options. Needs clinical access as well as recording results.</summary>
+    Task<CorrectionOptionsResult> CorrectionOptionsAsync(int requestId, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -498,6 +562,52 @@ public sealed class RequestResultsService(
             return null;
         }
 
+        return OptionsView(data);
+    }
+
+    public async Task<CorrectionOptionsResult> CorrectionOptionsAsync(int requestId, CancellationToken cancellationToken)
+    {
+        if (currentUser.UserId is not { } userId)
+        {
+            return new CorrectionOptionsResult(ResultsOutcome.NotFound);
+        }
+
+        if (!permissions.Has(Permissions.MedicalRequestsRecordResults) || !permissions.Has(Permissions.MedicalRequestsViewClinicalDocuments))
+        {
+            return new CorrectionOptionsResult(ResultsOutcome.Forbidden);
+        }
+
+        if (await store.CorrectionOptionsAsync(requestId, userId, permissions.Has(Permissions.MedicalRequestsApprove), cancellationToken) is not { } data)
+        {
+            return new CorrectionOptionsResult(ResultsOutcome.NotFound);
+        }
+
+        if (ClosedRequests.IsClosed(data.Stage))
+        {
+            return new CorrectionOptionsResult(ResultsOutcome.WrongStatus, Code: ClosedRequests.Code, Status: data.Stage);
+        }
+
+        if (data is not { Stage: MedicalRequestStage.ForReview, Recorded: { } recorded })
+        {
+            return new CorrectionOptionsResult(ResultsOutcome.WrongStatus, Code: ResultsCodes.NotForReview, Status: data.Stage);
+        }
+
+        var tests = data.Options.Procedures
+            .Where(p => p is { ResultCode: not null, ResultStatus: not null } && p.Kind != ProcedureKind.Evaluation)
+            .Select(p => new RecordedProcedureResultView(p.Id, p.ResultCode!, data.ResultNames.GetValueOrDefault(p.Id, p.ResultCode!), p.ResultStatus!.Value))
+            .ToList();
+        return new CorrectionOptionsResult(
+            ResultsOutcome.Done,
+            new CorrectionOptionsView(
+                data.Version, data.CheckedInAt, data.TimeZoneId, data.Reasons,
+                new RecordedResultsView(
+                    tests, recorded.MedicalResult, recorded.Clearance, recorded.RestrictionSummary, recorded.ReleasedAt, recorded.ValidUntil, recorded.DocumentIds),
+                OptionsView(data.Options)),
+            data.CrewMemberId);
+    }
+
+    private static ResultOptionsView OptionsView(ResultOptionsData data)
+    {
         var rule = ClearanceValidity.Resolve(data.ValidityRules, data.PurposeId);
         return new ResultOptionsView(
             data.Procedures

@@ -8483,6 +8483,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/medical-requests/{id}/results/correction-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CorrectionOptionsView"];
+                        "application/json": components["schemas"]["CorrectionOptionsView"];
+                        "text/json": components["schemas"]["CorrectionOptionsView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/medical-requests/lookups/document-types": {
         parameters: {
             query?: never;
@@ -10021,6 +10093,20 @@ export interface components {
             /** Format: int32 */
             id: null | number;
         };
+        CorrectionOptionsView: {
+            /** Format: uint32 */
+            version: number;
+            /** Format: date-time */
+            checkedInAt: null | string;
+            timeZoneId: null | string;
+            reasons: components["schemas"]["CorrectionReasonView"][];
+            recorded: components["schemas"]["RecordedResultsView"];
+            options: components["schemas"]["ResultOptionsView"];
+        };
+        CorrectionReasonView: {
+            code: string;
+            name: string;
+        };
         CostBreakdownSection: {
             basis: string;
             incomplete: boolean;
@@ -11346,6 +11432,24 @@ export interface components {
             /** Format: date-time */
             receivedAt: null | string;
         };
+        RecordedProcedureResultView: {
+            /** Format: int32 */
+            id: number;
+            resultCode: string;
+            resultName: string;
+            resultStatus: components["schemas"]["ResultStatus"];
+        };
+        RecordedResultsView: {
+            procedures: components["schemas"]["RecordedProcedureResultView"][];
+            medicalResult: components["schemas"]["MedicalResult"];
+            clearance: components["schemas"]["MedicalClearance"];
+            restrictionSummary: null | string;
+            /** Format: date-time */
+            releasedAt: string;
+            /** Format: date */
+            validUntil: null | string;
+            documentIds: number[];
+        };
         RejectDocumentInput: {
             /** Format: uint32 */
             version: null | number;
@@ -11412,7 +11516,7 @@ export interface components {
             version: null | number;
         };
         /** @enum {unknown} */
-        RequestAction: "edit" | "approve" | "reject" | "confirm-schedule" | "check-in" | "reschedule" | "update-progress" | "record-results" | "finalize" | "upload-document" | "escalate" | "cancel" | "reopen";
+        RequestAction: "edit" | "approve" | "reject" | "confirm-schedule" | "check-in" | "reschedule" | "update-progress" | "record-results" | "correct-results" | "finalize" | "upload-document" | "escalate" | "cancel" | "reopen";
         RequestComponentView: {
             name: string;
             conditional: boolean;

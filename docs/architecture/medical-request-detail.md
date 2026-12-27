@@ -1548,11 +1548,11 @@ Status: pending, waiting for the test data to be set up.
 - **The stop time is when the results were recorded in ImmunoCare**, not the Results Released time typed in the dialog, so a late or wrong entry can't move the SLA. The released time is shown separately. *Alternative:* stop at the typed released time (closer to the clinic's event, but editable).
 - Requests without a results record (the seeded `ForReview` and `Completed` ones) keep today's behaviour: running at `ForReview`, stopped at `Completed`.
 
-**R7. Correcting results (backend only now).**
+**R7. Correcting results** (the backend on 2026-12-09, the screen on 2026-12-27: 12.11).
 - While the request is `ForReview`, a user with `record-results` can correct any part with a **required reason** (a lookup: `entry-error`, `clinic-amended-report`, `other`; seeded, marked for review). No free-text reason, so no medical details are typed in.
 - The previous values are kept in `MedicalRequestResultChanges` (append-only, as the procedure changes). Each correction writes the history, an outbox event and the change history.
 - A correction doesn't move the SLA stop time.
-- `TODO(results-correction-ui)`. Not possible after `Completed`.
+- Not possible after `Completed`.
 
 **R8. Outbox.** `MedicalClearanceRecorded`: requestId, clientId, medical result code, clearance code, valid until, recorded at, and whether it is a correction. **No per-test results and no restriction text.** Consumers find the crew member through the request.
 
@@ -1564,9 +1564,9 @@ Status: pending, waiting for the test data to be set up.
 | | Record Results | Correct Results | Upload Document | Escalate | Reschedule, Update Progress, Cancel |
 |---|---|---|---|---|---|
 | InProgress, every test finished | `record-results` | — | as today | as today | as today (Cancel —) |
-| ForReview, any outcome | — | `record-results` (API only, R7) | `upload-documents`, stage `results-clearance` | as today | — |
+| ForReview with recorded results, any outcome | — | `record-results` and `view-clinical-documents` (R7, 12.11) | `upload-documents`, stage `results-clearance` | as today | — |
 
-- **Header order:** Edit, Approve, Reject, Confirm Schedule, Check In, Reschedule, Update Progress, Record Results, Upload Document, Escalate, Cancel.
+- **Header order:** Edit, Approve, Reject, Confirm Schedule, Check In, Reschedule, Update Progress, Record Results, Correct Results, Upload Document, Escalate, Cancel.
 - **Next Action** (with `view-clearance`):
   - Cleared: `proceed-to-fit-to-work`, "Proceed to Fit-to-Work / Final".
   - Conditionally Cleared: `review-restrictions`.
@@ -1594,6 +1594,7 @@ Status: pending, waiting for the test data to be set up.
 | `POST /api/medical-requests/{id}/results` | `{ "version", "procedures": [{ "id", "resultCode", "resultStatus" }], "medicalResult", "clearance", "restrictionSummary"?, "releasedAt", "validUntil"?, "documentIds": [] }` + `Idempotency-Key` | `{ "id", "status": "ForReview", "version" }` |
 | `POST /api/medical-requests/{id}/results/corrections` | the same fields, changed ones only, + `"reasonCode"` + `Idempotency-Key` | as above |
 | `GET /api/medical-requests/{id}/result-options` | — | the result codes per procedure, the validity rule for the request's purpose (`defaultMonths`, `maxMonths`), the allowed clearance per result |
+| `GET /api/medical-requests/{id}/results/correction-options` | — | the recorded values with their version, the correction reasons, the check-in and time zone, and the result options (12.11) |
 
 **New 409 codes:** `not-in-examination`, `tests-unfinished`, `not-for-review` (corrections), `stale-version`, `idempotency-key-reused`, `procedure-not-on-request`, `document-not-on-request`. Field errors (400): a code not valid for the procedure's kind, an inconsistent clearance, the restriction summary rule, a released time in the future or before check-in, Valid Until outside the rule, missing final documents.
 
@@ -1741,7 +1742,7 @@ Status: pending, waiting for the test data to be set up.
   - The five new Next Action keys.
   - The `results-clearance` document stage, `final` on readable stage documents, and `stoppedAt` on the SLA (frame and card), with the frame's final `elapsedDays`.
   - The inputs, the result options and the problem codes of section 12.7.
-- **Service:** `recordResults`, `correctResults` (no dialog uses it yet, `TODO(results-correction-ui)`) and `resultOptions`. The POSTs send `Idempotency-Key`.
+- **Service:** `recordResults`, `correctResults` (used since 12.11) and `resultOptions`. The POSTs send `Idempotency-Key`.
 - **Labels and tones** (`statusConfig.ts`): medical result, clearance and test result status. Green for fit or cleared, amber for restrictions or flagged, red for unfit or not cleared, blue for pending. The label always says which.
 - **Frame:**
   - The header shows the clearance chip after the status, only when the frame sends `outcome`.
@@ -1826,6 +1827,23 @@ Status: pending, waiting for the test data to be set up.
 6. Print shows only what the server sent.
 
 Status: pending, waiting for the test data (the database is migrated).
+
+### 12.11 Correct Results: the screen (2026-12-27)
+
+**Built**
+- **Action `correct-results`** (`RequestActionPolicy.CanCorrectResults`): `ForReview` with recorded results, whatever the outcome, for a viewer who holds `record-results` and can see clinical results. The form shows every recorded value, so nobody corrects what they can't see, as for Finalize (F11). Read-only viewers, older requests without results (R11) and closed requests don't get it. No grant changed: the standard roles with `record-results` (Administrator, Medical Officer) hold both.
+- **`GET .../results/correction-options`:** the recorded values with their version, the active reasons, the check-in and time zone, and the same options as recording.
+  - It needs `record-results` and `view-clinical-documents` (403), and answers 409 `not-for-review` or `request-closed` with `status`.
+  - Each answer is logged as `medical-request.clinical-results-read` before it is sent (fail closed), without a value.
+  - A recorded result code that was deactivated since comes with its name.
+- **The dialog** is `RecordResultsDialog` with `mode="correct"`; what it holds and sends is in `detail/resultsForm.ts`, with unit tests.
+  - It opens with the recorded values, needs a reason from the lookup (no free text) and sends only what changed. Without a change it says so and sends nothing.
+  - The release time is compared as the field shows it, so its seconds are never sent as a change. A recorded Valid Until doesn't follow a changed release date.
+  - After a conflict it loads the recorded values again and keeps the user's own changes.
+- **Where:** the request header, after Record Results, and Step 4 of Track Request, as a dialog. Not on the Next Action card, where finalizing stays the main step.
+- Success shows "Results corrected", without a clinical detail.
+
+The correction endpoint, its history, the outbox event and the SLA didn't change.
 
 ## 13. The Fit-to-Work / Final stage and Finalize & Release
 
@@ -2322,7 +2340,7 @@ Opening a restricted document directly wasn't tried in the browser, because the 
 |---|---|
 | Notifications and outbox dispatch | `notifications` (7), `clinic-integration` (7) |
 | Actions not built | `actions` (Edit, Escalate, Cancel and Reschedule logic), `reopen` (2) |
-| Results | `results-correction-ui`, `validity-by-age-flag` |
+| Results | `validity-by-age-flag` |
 | Final stage | `receiving-team-by-purpose`, `readiness-sync`, `stage-document-replace` |
 | Documents and storage | `pdf` (2), `av-scan` (3), `object-storage`, `orphan-sweep` (2), `retention` |
 | Security | `field-encryption` (4) |

@@ -72,13 +72,54 @@ internal sealed class RequestResultsStore(ImmunoCareDbContext db, ICurrentClient
             return null;
         }
 
+        return await OptionsDataAsync(requestId, purposeId.Value, cancellationToken);
+    }
+
+    public async Task<CorrectionOptionsData?> CorrectionOptionsAsync(
+        int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken)
+    {
+        // The version is read first: values changed after it only make the correction stale.
+        var request = await db.MedicalRequests.AsNoTracking()
+            .Where(r => r.Id == requestId && r.Stage != MedicalRequestStage.Draft && (r.CreatedBy == viewerUserId || viewerCanApprove
+                || db.MedicalRequestAssignments.Any(a => a.MedicalRequestId == r.Id && a.AssigneeUserId == viewerUserId && a.EndedAt == null)))
+            .SingleOrDefaultAsync(cancellationToken);
+        if (request is null)
+        {
+            return null;
+        }
+
+        var documentIds = await db.MedicalRequests.AsNoTracking()
+            .Where(r => r.Id == requestId)
+            .SelectMany(r => r.ResultDocuments)
+            .Select(d => d.MedicalRequestAttachmentId)
+            .OrderBy(id => id)
+            .ToListAsync(cancellationToken);
+        var names = await db.MedicalRequestProcedures.AsNoTracking()
+            .Where(p => p.MedicalRequestId == requestId && p.ResultCode != null)
+            .Select(p => new { p.Id, Name = db.ResultCodes.Where(c => c.Kind == p.Kind && c.Code == p.ResultCode).Select(c => c.Name).FirstOrDefault() })
+            .ToListAsync(cancellationToken);
+        var reasons = await db.ResultCorrectionReasons.AsNoTracking()
+            .Where(r => r.IsActive)
+            .OrderBy(r => r.SortOrder).ThenBy(r => r.Name)
+            .Select(r => new CorrectionReasonView(r.Code, r.Name))
+            .ToListAsync(cancellationToken);
+        return new CorrectionOptionsData(
+            request.CrewMemberId, request.Stage, request.Version, request.AppointmentTimeZoneId, request.CheckedInAt,
+            ResultCodes.Recorded(request, documentIds),
+            names.Where(n => n.Name is not null).ToDictionary(n => n.Id, n => n.Name!),
+            reasons,
+            await OptionsDataAsync(requestId, request.PurposeId, cancellationToken));
+    }
+
+    private async Task<ResultOptionsData> OptionsDataAsync(int requestId, int purposeId, CancellationToken cancellationToken)
+    {
         var procedures = await db.MedicalRequestProcedures.AsNoTracking()
             .Where(p => p.MedicalRequestId == requestId)
             .OrderBy(p => p.SortOrder).ThenBy(p => p.Id)
             .Select(p => new ProcedureResultState(p.Id, p.Name, p.Kind, p.IsConditional, p.Status, p.ResultCode, p.ResultStatus))
             .ToListAsync(cancellationToken);
         return new ResultOptionsData(
-            purposeId.Value, procedures, await ResultCodes.ActiveAsync(db, cancellationToken), await ResultCodes.ValidityRulesAsync(db, cancellationToken));
+            purposeId, procedures, await ResultCodes.ActiveAsync(db, cancellationToken), await ResultCodes.ValidityRulesAsync(db, cancellationToken));
     }
 
     /// <summary>The request's attachments that can be final documents: included and not deleted, with their type's code.</summary>
@@ -89,9 +130,15 @@ internal sealed class RequestResultsStore(ImmunoCareDbContext db, ICurrentClient
             .ToListAsync(cancellationToken);
 }
 
-/// <summary>The client's active result codes and validity rules, shared by the options and the session.</summary>
+/// <summary>The recorded results, and the client's active result codes and validity rules, shared by the options and the session.</summary>
 internal static class ResultCodes
 {
+    /// <summary>Null until recorded, and for older requests without a results record (R11).</summary>
+    public static RecordedResults? Recorded(MedicalRequest request, IReadOnlyList<int> documentIds) =>
+        request is { HasResults: true, MedicalResult: { } result, Clearance: { } clearance, ResultsReleasedAt: { } releasedAt }
+            ? new RecordedResults(result, clearance, request.RestrictionSummary, releasedAt, request.ClearanceValidUntil, documentIds)
+            : null;
+
     public static async Task<IReadOnlyDictionary<ProcedureKind, IReadOnlyList<ResultCodeView>>> ActiveAsync(
         ImmunoCareDbContext db, CancellationToken cancellationToken)
     {
@@ -129,11 +176,7 @@ internal sealed class RequestResultsSession(
         request.PurposeId,
         request.AppointmentTimeZoneId,
         request.CheckedInAt,
-        request is { HasResults: true, MedicalResult: { } result, Clearance: { } clearance, ResultsReleasedAt: { } releasedAt }
-            ? new RecordedResults(
-                result, clearance, request.RestrictionSummary, releasedAt, request.ClearanceValidUntil,
-                request.ResultDocuments.Select(d => d.MedicalRequestAttachmentId).Order().ToList())
-            : null,
+        ResultCodes.Recorded(request, request.ResultDocuments.Select(d => d.MedicalRequestAttachmentId).Order().ToList()),
         request.Procedures
             .OrderBy(p => p.SortOrder).ThenBy(p => p.Id)
             .Select(p => new ProcedureResultState(p.Id, p.Name, p.Kind, p.IsConditional, p.Status, p.ResultCode, p.ResultStatus))

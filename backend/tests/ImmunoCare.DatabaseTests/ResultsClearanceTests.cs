@@ -209,7 +209,7 @@ public sealed class ResultsClearanceTests(TestDatabase database) : IAsyncLifetim
 
     private RequestResultsService Results(IServiceProvider provider, DateTimeOffset now) => new(
         provider.GetRequiredService<IRequestResultsStore>(), provider.GetRequiredService<ICurrentUser>(),
-        new Granted(Permissions.MedicalRequestsRecordResults, Permissions.MedicalRequestsApprove), new FixedClock(now));
+        new Granted(Permissions.MedicalRequestsRecordResults, Permissions.MedicalRequestsApprove, Permissions.MedicalRequestsViewClinicalDocuments), new FixedClock(now));
 
     private static string CodeFor(ProcedureKind kind) => kind switch
     {
@@ -440,6 +440,32 @@ public sealed class ResultsClearanceTests(TestDatabase database) : IAsyncLifetim
         Assert.Equal(["within-normal", "abnormal"], options.Procedures.First(p => p.Kind == ProcedureKind.Laboratory).Codes.Select(c => c.Code));
         Assert.Empty(options.Procedures.Single(p => p.Kind == ProcedureKind.DrugTest).Codes);
         Assert.Empty(options.Procedures.Single(p => p.Kind == ProcedureKind.Evaluation).Codes);
+    }
+
+    [DatabaseFact]
+    public async Task TheCorrectionOptions_ReadTheRecordedValues_TheirVersion_AndTheActiveReasons()
+    {
+        var day = Thursday(6);
+        var (id, report, certificate) = await ExaminedRequestAsync(day);
+        var saved = await RecordAsync(id, await RestrictedAsync(id, day, report, certificate), NewKey(), At(day, 16));
+        Assert.Equal(ResultsOutcome.Done, saved.Outcome);
+
+        CorrectionOptionsResult result;
+        await using (var scope = Demo(medicalOfficerId))
+        {
+            result = await Results(scope.ServiceProvider, At(day, 17)).CorrectionOptionsAsync(id, CancellationToken.None);
+        }
+
+        Assert.Equal(ResultsOutcome.Done, result.Outcome);
+        Assert.True(result.CrewMemberId > 0);
+        var view = result.View!;
+        Assert.Equal(saved.Result!.Version, view.Version);
+        Assert.Equal(["entry-error", "clinic-amended-report", "other"], view.Reasons.Select(r => r.Code));
+        Assert.Equal((MedicalResult.FitWithRestrictions, MedicalClearance.ConditionallyCleared, Restrictions, At(day, 15), day.AddMonths(12)),
+            (view.Recorded.MedicalResult, view.Recorded.Clearance, view.Recorded.RestrictionSummary, view.Recorded.ReleasedAt, view.Recorded.ValidUntil));
+        Assert.Equal(new[] { report, certificate }.Order(), view.Recorded.DocumentIds);
+        Assert.Contains(view.Recorded.Procedures, p => p is { ResultCode: "within-normal", ResultName: "Within Normal Limits", ResultStatus: ResultStatus.Cleared });
+        Assert.Equal(view.Options.Procedures.Where(p => p.Codes.Count > 0).Select(p => p.Id), view.Recorded.Procedures.Select(p => p.Id));
     }
 
     [DatabaseFact]
