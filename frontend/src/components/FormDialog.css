@@ -46,3 +46,35 @@
     animation: none;
   }
 }
+
+/* In place, inside a FormPanelHost. */
+.form-panel {
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.form-panel__title {
+  margin: 0 0 12px;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--navy-800);
+  /* Clear of the app's fixed header when the focus scrolls to it. */
+  scroll-margin-top: 90px;
+}
+
+.form-panel__title:focus {
+  outline: none;
+}
+
+.form-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}

@@ -23,7 +23,6 @@ import {
   type RequestDecision,
   type RequestTabId,
   type ReadableStageDocument,
-  type StageDocumentUploaded,
 } from '../types/requestDetail.ts'
 import { CancelDialog } from './CancelDialog.tsx'
 import { CheckInDialog } from './CheckInDialog.tsx'
@@ -35,8 +34,8 @@ import { pageOf } from './actions/actionPages.ts'
 import { PendingChangeCallout } from './actions/PendingChangeCallout.tsx'
 import { ReopenDialog } from './actions/cancel/ReopenDialog.tsx'
 import { ReopenLinks } from './actions/cancel/ReopenLinks.tsx'
-import { at } from './actions/actionText.ts'
 import { dt, listLabel } from './detailText.ts'
+import { doneText, type Done } from './doneText.ts'
 import { FOOTER_PDF_BUTTONS } from './footerPdf.ts'
 import { OverviewTab } from './OverviewTab.tsx'
 import { RequestDetailsTab } from './RequestDetailsTab.tsx'
@@ -568,27 +567,3 @@ export function RequestDetailPage({
 }
 
 type SchedulingDialog = Extract<RequestAction, 'confirm-schedule' | 'upload-document'>
-
-/** What the last dialog did, for the success banner. */
-type Done =
-  | { kind: 'approved' | 'rejected' | 'confirmed' | 'checkedIn' | 'progressUpdated' | 'resultsRecorded' | 'cancelled' | 'reopenRequested' }
-  | { kind: 'uploaded'; document: StageDocumentUploaded }
-  | { kind: 'finalized'; team: string }
-
-function doneText(done: Done, part: 'title' | 'message'): string {
-  switch (done.kind) {
-    case 'approved':
-    case 'rejected':
-      return dt(`decision.done.${done.kind}.${part}`)
-    case 'cancelled':
-      return dt(`cancelRequest.done.${part}`)
-    case 'reopenRequested':
-      return at(`reopen.done.${part}`)
-    case 'uploaded':
-      return dt(`scheduling.done.uploaded.${part}`, { name: done.document.fileName })
-    case 'finalized':
-      return dt(`scheduling.done.finalized.${part}`, { team: done.team })
-    default:
-      return dt(`scheduling.done.${done.kind}.${part}`)
-  }
-}

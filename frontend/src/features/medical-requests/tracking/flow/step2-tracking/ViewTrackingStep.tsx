@@ -1,7 +1,7 @@
 import { UserRoundCheck } from 'lucide-react'
 import { appPaths, navigate } from '../../../../../routes/appRoute.ts'
 import { formatMoment } from '../../../create/format.ts'
-import { SlaTurnaroundCard } from '../../../detail/OverviewTab.tsx'
+import { SlaTurnaroundCard } from '../../../detail/overviewCards.tsx'
 import { RequestSummary } from '../../../detail/RequestFrameParts.tsx'
 import { NextActionCard } from '../../../detail/sharedCards.tsx'
 import type { RequestTracking } from '../../types.ts'
@@ -46,7 +46,7 @@ export function ViewTrackingStep({ view, busy }: { view: RequestTracking; busy: 
         <ProgressDonutCard view={view} />
       </div>
       <div className="track__lower">
-        <ActivityLogCard view={view} />
+        <ActivityLogCard activity={view.activity} frame={frame} />
         <DocumentsResultsStatusCard documents={view.documents} />
       </div>
       <LinkedRequestsCard links={view.links} />

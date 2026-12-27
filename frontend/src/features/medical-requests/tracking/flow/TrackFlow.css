@@ -276,8 +276,53 @@
   list-style: none;
 }
 
+/* ---------- Step 3 ---------- */
+/* Without the tab's timeline and Next Action there is nothing for its side column. */
+.track__documents .request-details {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.track__documents .request-details__side:empty {
+  display: none;
+}
+
+.track__shared {
+  align-self: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* ---------- Step 4 ---------- */
+.track__actions {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.track__actions > * {
+  margin: 0;
+}
+
+.track__action-groups,
+.track__panel,
+.track__change-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.track__change-form > :not(dialog) {
+  margin: 0;
+}
+
+.track__preset--waiting {
+  color: var(--muted);
+}
+
 @media (max-width: 1180px) {
   .track__search,
+  .track__actions,
   .track__lower {
     grid-template-columns: minmax(0, 1fr);
   }

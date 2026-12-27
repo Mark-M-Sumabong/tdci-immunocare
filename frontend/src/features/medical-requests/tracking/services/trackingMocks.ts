@@ -1,6 +1,6 @@
 import { addDays } from '../../../../components/calendar/calendarDates.ts'
 import { ApiProblem } from '../../services/http.ts'
-import type { RequestPreview, RequestTracking, TrackingFilters, TrackingItem, TrackingMatch, TrackingSearchQuery } from '../types.ts'
+import type { RelatedActions, RequestPreview, RequestTracking, TrackingChange, TrackingFilters, TrackingItem, TrackingMatch, TrackingSearchQuery } from '../types.ts'
 import type { TrackingServices } from './index.ts'
 
 // Made-up requests for tests and demos. Names and clinics are invented. The mocks keep the API's rules that the screens
@@ -189,7 +189,32 @@ function tracking(request: TrackingItem): RequestTracking {
   }
 }
 
+const REMINDED_NEXT = '2026-12-28T02:00:00Z'
+
 export function mockTrackingServices(): TrackingServices {
+  const open = (id: number) => {
+    const request = sampleRequests.find((r) => r.id === id)
+    if (!request) {
+      throw new ApiProblem('not-found', 404, 'The request was not found.')
+    }
+    return request
+  }
+  // What the commands changed, so the next load shows it, as with the API.
+  const assignees = new Map<number, number | null>()
+  const reminded = new Set<number>()
+  const links = new Set<string>()
+  const changed = (patch: Partial<TrackingChange> = {}): TrackingChange => ({ id: 1, nextReminderAt: null, looksClinical: false, ...patch })
+  const related = (request: TrackingItem): RelatedActions => {
+    const closed = CLOSED.includes(request.status) || request.status === 'Completed'
+    const waits = reminded.has(request.id)
+    const action = (code: string, available = true) => ({ code, group: 'request', opens: 'panel', available })
+    return {
+      actions: closed ? [action('link')] : [action('assign'), action('remind-crew', !waits), action('link')],
+      reminder: closed ? null : { templates: ['contact-us'], nextAt: waits ? REMINDED_NEXT : null },
+      history: { events: null, steps: [], hasMore: false },
+      recommendations: closed || assignees.get(request.id) ? [] : [{ key: 'assign', action: 'assign', tab: null }],
+    }
+  }
   const file = async (rows: readonly TrackingItem[]) => ({
     blob: new Blob([['Request ID', ...rows.map((r) => r.requestNumber)].join('\r\n')], { type: 'text/csv' }),
     fileName: 'medical-requests-2026-12-26.csv',
@@ -251,10 +276,7 @@ export function mockTrackingServices(): TrackingServices {
     },
     preview: {
       get: async (id, tab) => {
-        const request = sampleRequests.find((r) => r.id === id)
-        if (!request) {
-          throw new ApiProblem('not-found', 404, 'The request was not found.')
-        }
+        const request = open(id)
         return { ...preview(request), tab, sections: [] }
       },
     },
@@ -277,11 +299,57 @@ export function mockTrackingServices(): TrackingServices {
     },
     tracking: {
       get: async (id) => {
-        const request = sampleRequests.find((r) => r.id === id)
-        if (!request) {
-          throw new ApiProblem('not-found', 404, 'The request was not found.')
+        const request = open(id)
+        const userId = assignees.get(id)
+        return { ...tracking(request), assignee: userId ? { userId, name: `User ${userId}`, assignedAt: '2026-12-27T02:00:00Z' } : null }
+      },
+    },
+    tabs: {
+      get: async (id, tab) => {
+        const request = open(id)
+        return { context: 'tracking', tab, layout: request.status, sections: [], restricted: tab === 'activity-history' ? 'audit-trail' : null }
+      },
+    },
+    actions: { get: async (id) => related(open(id)) },
+    commands: {
+      assignableUsers: async (_id, text) => ({
+        items: [
+          { id: 1, name: 'User 1', roles: ['Crewing Officer'] },
+          { id: 2, name: 'User 2', roles: ['Medical Officer'] },
+        ].filter((user) => user.name.toLowerCase().includes(text.toLowerCase())),
+        hasMore: false,
+      }),
+      assign: async (id, input) => {
+        open(id)
+        if ((assignees.get(id) ?? null) !== input.previousAssigneeUserId) {
+          throw new ApiProblem('conflict', 409, 'Someone else changed who is responsible. Reload and try again.', { code: 'stale' })
         }
-        return tracking(request)
+        assignees.set(id, input.assigneeUserId)
+        return changed()
+      },
+      remindCrew: async (id) => {
+        open(id)
+        if (reminded.has(id)) {
+          throw new ApiProblem('conflict', 409, 'A reminder was sent for this request in the last 24 hours.', { code: 'reminder-limit' })
+        }
+        reminded.add(id)
+        return changed({ nextReminderAt: REMINDED_NEXT })
+      },
+      link: async (id, input) => {
+        const other = open(input.requestId)
+        if (input.type !== 'Related' && other.crew.id !== open(id).crew.id) {
+          throw new ApiProblem('validation', 400, 'Validation failed', { fieldErrors: { type: ['Both requests need the same crew member.'] } })
+        }
+        const pair = [id, input.requestId].sort((a, b) => a - b).join('-')
+        if (links.has(pair)) {
+          throw new ApiProblem('conflict', 409, 'These two requests are already linked.', { code: 'already-linked' })
+        }
+        links.add(pair)
+        return changed()
+      },
+      unlink: async (id) => {
+        open(id)
+        return changed()
       },
     },
   }

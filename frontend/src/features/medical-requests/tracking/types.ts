@@ -1,13 +1,16 @@
 import type { ApiSchemas } from '../../../api/apiTypes.ts'
 import type { ProcessTrackingDetailsData, ProcessTrackingRow } from '../detail/tabs/processTracking/types.ts'
 import type { AuditEvent } from '../detail/tabs/audit/types.ts'
+import type { SlaInsight, SlaSection } from '../detail/tabs/sla/types.ts'
 import type {
   DocumentBadge,
+  DocumentsTabSection,
   DocumentStage,
   ExaminationResults,
   FinalDetails,
   MissingPendingRow,
   NextAction,
+  OverviewSection,
   OverviewTimelineItem,
   RequestDetail,
   RequestDetailsTab,
@@ -138,3 +141,61 @@ export type RequestTracking = Omit<Api['RequestTrackingView'], 'frame' | 'sla' |
   activity: { events: AuditEvent[] | null; steps: ProcessTrackingRow[] | null; hasMore: boolean }
   documents: { documents: DocumentStatus[]; results: { status: string; releasedAt: string | null } }
 }
+
+/** Step 3's tabs (decision 6). The last one is the request page's own tab, with its own endpoints. */
+export const TRACKING_TABS = ['request-details', 'medical-procedures', 'documents-results', 'sla-performance', 'activity-history', 'notes-communication'] as const
+
+export type TrackingTab = (typeof TRACKING_TABS)[number]
+
+/** A sentence of the analysis: one of the SLA tab's insights, or one about the request. */
+export type RequestAnalysisItem = Omit<SlaInsight, 'params'> & { source: string; params: Record<string, string> }
+
+type CardSectionData = Pick<PreviewSectionData, 'requestInformation' | 'documentStatusList' | 'activityLog' | 'processTrackingDetails'> &
+  Pick<
+    { [S in OverviewSection as S['type']]: S['data'] },
+    | 'requestTimeline'
+    | 'requestedSchedule'
+    | 'clinicScheduleDetails'
+    | 'scheduledProcedures'
+    | 'examinationProgress'
+    | 'examinationResults'
+    | 'examinationSummary'
+    | 'resultsClearanceDetails'
+  > & {
+    trackingInsight: { items: RequestAnalysisItem[] }
+    linkedRequests: { links: TrackingLink[] }
+    assignmentHistory: Api['AssignmentHistorySection']
+  }
+
+/** A section drawn as one card, or `error: true` when the server couldn't build it. */
+export type TrackingCardSection = {
+  [T in keyof CardSectionData]: { type: T; data: CardSectionData[T]; error?: false } | { type: T; data?: undefined; error: true }
+}[keyof CardSectionData]
+
+/** GET /{id}/tabs/{tab}?context=tracking: Step 3. The sections are the request page's own, by tab and status. */
+export type TrackingTabContent = Omit<Api['TrackingTabView'], 'tab' | 'sections' | 'allowedActions' | 'restricted'> & {
+  tab: TrackingTab
+  sections: (TrackingCardSection | DocumentsTabSection | SlaSection)[]
+  /** The documents tab's own. */
+  allowedActions?: 'upload'[]
+  restricted: 'outcome' | 'audit-trail' | null
+}
+
+/** GET /{id}/tracking/actions: Step 4. */
+export type RelatedActions = Omit<Api['RelatedActionsView'], 'history'> & { history: RequestTracking['activity'] }
+export type RelatedAction = Api['RelatedActionView']
+export type Recommendation = Api['RecommendationView']
+
+export type AssignableUsers = Api['AssignableUsersView']
+export type AssignableUser = Api['AssignableUserView']
+export type AssignInput = Api['AssignInput']
+export type CrewReminderInput = Api['CrewReminderInput']
+export type TrackingChange = Api['TrackingChange']
+
+/** What this request is to the other one. All but the first need the same crew member. */
+export const LINK_TYPES = ['Related', 'FollowUp', 'Duplicate', 'Replaces'] as const
+
+export type LinkType = (typeof LINK_TYPES)[number]
+
+/** The most characters of an assignment's or a reminder's note. */
+export const TRACKING_NOTE_MAX = 500

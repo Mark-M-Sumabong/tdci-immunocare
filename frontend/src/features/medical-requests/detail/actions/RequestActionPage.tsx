@@ -10,7 +10,7 @@ import { apiRequestDetailService, type RequestDetailService } from '../../servic
 import { isDraftReference } from '../../types/requestDetail.ts'
 import { formatMoment } from '../../create/format.ts'
 import { dt } from '../detailText.ts'
-import { CancellationDetailsCard } from '../OverviewTab.tsx'
+import { CancellationDetailsCard } from '../overviewCards.tsx'
 import { NextActionCard, TimelineCard } from '../sharedCards.tsx'
 import { usePrintTime } from '../usePrintTime.ts'
 import { useRequestFrame, useRequestOverview, type Loaded } from '../useRequestDetail.ts'

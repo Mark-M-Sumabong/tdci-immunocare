@@ -113,6 +113,16 @@ export function shortcutLabel(code: string): string | null {
   return hasText(`medicalRequests.detail.actions.${code}`) ? dt(`actions.${code}`) : null
 }
 
+/** A reminder's name; an unknown one is shown as sent. */
+export function reminderLabel(code: string): string {
+  return hasText(`medicalRequests.tracking.track.actions.reminder.templates.${code}`) ? ft(`actions.reminder.templates.${code}`) : code
+}
+
+/** A recommendation's sentence; null for one this screen doesn't know yet. */
+export function recommendationText(key: string): string | null {
+  return hasText(`medicalRequests.tracking.track.actions.recommendations.${key}`) ? ft(`actions.recommendations.${key}`) : null
+}
+
 /** A link's relation; an unknown one is shown as sent. */
 export function relationLabel(relation: string): string {
   return hasText(`medicalRequests.tracking.track.view.relations.${relation}`) ? ft(`view.relations.${relation}`) : relation

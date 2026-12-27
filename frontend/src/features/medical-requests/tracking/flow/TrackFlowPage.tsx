@@ -14,6 +14,6 @@ export function TrackFlowPage({ route, services = apiTrackingServices }: TrackFl
     <SearchRequestStep services={services} />
   ) : (
     // Keyed by the request only: its steps share one load, which counts as one view.
-    <TrackedRequest key={route.id} id={route.id} step={route.step} services={services} />
+    <TrackedRequest key={route.id} id={route.id} step={route.step} part={route.part} services={services} />
   )
 }

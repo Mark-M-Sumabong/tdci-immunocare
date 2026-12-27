@@ -561,7 +561,6 @@ Details settled while building:
 - **Quick Track** opens its list on this page, not in the hub: the hub filters by date range and the presets don't, so the numbers would differ. A preset always shows a list, also with one request.
 - **The Crew / Employee filter** finds people through the hub's By Crew list, because Create Request's lookup needs `medical-requests.create`. That list's search also looks at a request's number, service type and clinic, so such a word can suggest crew members too. The choice goes to the search as `crewId`; `by=crewId` matches the start of a crew ID, so it can't name one person.
 - **One load for steps 2 to 4**, so walking through the steps logs one view. Refresh loads again and logs another. Nothing refreshes by itself.
-- **Steps 3 and 4** show a notice with a link to the request's own page until Part D.
 - **Shared parts:** `RequestSummary` can leave out its SLA items and progress bar and take extra items, `SlaTurnaroundCard` can take a title, and the preview's document list is now `hub/DocumentStatusList.tsx`. The pages that already used them look the same.
 
 ### Module D1: Full Details and Related Actions, backend
@@ -588,3 +587,27 @@ Details settled while building:
 - **A reminder that has to wait** stays in the list with `available: false`, and `reminder.nextAt` says when. Every other action the viewer can't do is left out.
 - **Recommendations** (at most five) come from the status, the issues, the documents' status and the viewer's actions. A step someone else has to take is named without an action. The rules are for business review.
 - **The log:** each tab and the actions page count as a view, once in 30 minutes. Clinical results, clinical documents and audit rows are logged every time.
+
+### Module D2: Full Details and Related Actions, frontend
+
+Under `frontend/src/features/medical-requests/tracking/flow/`:
+
+| Part | Where |
+|---|---|
+| Step 3: the tabs, their sections, the footer | `step3-details/` (`FullDetailsPage`, `TabSectionsRenderer`, `FullDetailsFooter`) |
+| Step 4: the list, the panel, the new forms | `step4-actions/` (`RelatedActionsPage`, `ActionPanel`, `AssignNotifyForm`, `SendCrewReminderForm`, `LinkRequestForm`) |
+| Reschedule and Cancel in the panel | `step4-actions/ChangeRequestPanels.tsx`, over the pages' own hooks, forms and footers |
+| A dialog's form drawn in place (T-5) | `components/FormPanelHost.tsx`, `formPanel.ts`, `FormDialog.tsx` |
+| The Overview's cards in a file of their own (T-6) | `detail/overviewCards.tsx` |
+
+Details settled while building:
+
+- **Every tab and every action is an address**, so it can be bookmarked and shared. A tab the viewer doesn't have opens the first one; an action they can't do says so.
+- **Edit, Escalate and Reopen** leave step 4 for their page, also from step 2's shortcuts. Back skips the address in between.
+- **After an action** steps 2 to 4 load again. The hub loads its rows each time it is opened, so it needs nothing more.
+- **A form that was refused stays open** with what was entered, even when the reload no longer offers its action.
+- **Unsaved changes:** anything typed or chosen counts. Another action, a tab or Back asks first. Close doesn't ask, as in the dialogs; for Reschedule and Cancel it does, as on their pages.
+- **Show history** in Documents & Results loads the replaced documents from the request page's endpoint, because the tracking tab only answers the current ones.
+- **Removing a link** is part of the Link form, and asks first.
+- **Download Report** and Print open the print dialog. Share copies the address of the tab.
+- **The texts are checked against the server's lists:** `laterSteps.test.ts` reads the action, recommendation and analysis keys from the C# files, so a new one without a text fails.
