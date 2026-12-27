@@ -52,6 +52,7 @@ builder.Services.AddImmunoCareOpenApi();
 // Every error response is RFC 9457 "problem details" JSON with a traceId to match the server log;
 // exception messages and stack traces never reach the client.
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<UnstorableTextHandler>();
 builder.Services.AddInfrastructure(builder.Configuration);
 // What the viewer may do on a request (detail page): read from the access token's permission claims.
 builder.Services.AddHttpContextAccessor();

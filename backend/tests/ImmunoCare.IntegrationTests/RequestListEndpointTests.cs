@@ -8,6 +8,7 @@ using ImmunoCare.Domain.Medical;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace ImmunoCare.IntegrationTests;
 
@@ -321,6 +322,28 @@ public sealed class RequestListEndpointTests(ApiFactory factory) : IClassFixture
         Assert.Null(world.Asked);
     }
 
+    /// <summary>PostgreSQL refuses the null character (22021; 22P05 inside JSON, wrapped by EF Core): the sender's mistake, not a crash.</summary>
+    [Theory]
+    [InlineData("22021", false)]
+    [InlineData("22P05", true)]
+    public async Task Text_the_database_cannot_store_answers_400(string sqlState, bool wrapped)
+    {
+        var refusal = new PostgresException("invalid byte sequence", "ERROR", "ERROR", sqlState);
+        world.Failure = wrapped ? new InvalidOperationException("saving", refusal) : refusal;
+
+        var problem = await Body(await AsRequester(Host()).GetAsync($"{Base}?search=%00ab"), HttpStatusCode.BadRequest);
+
+        Assert.Equal("Text not valid", problem.GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public async Task Any_other_database_error_still_answers_500()
+    {
+        world.Failure = new PostgresException("gone", "ERROR", "ERROR", "42P01");
+
+        await Body(await AsRequester(Host()).GetAsync(Base), HttpStatusCode.InternalServerError);
+    }
+
     private sealed class ListWorld : IRequestListStore
     {
         public List<RequestListRow> Rows { get; set; } = [];
@@ -333,11 +356,18 @@ public sealed class RequestListEndpointTests(ApiFactory factory) : IClassFixture
 
         public int OwnPending { get; set; }
 
+        public Exception? Failure { get; set; }
+
         public (RequestListQuery Query, int UserId)? Asked { get; private set; }
 
         public Task<RequestListPage> ListAsync(RequestListQuery query, int userId, CancellationToken cancellationToken)
         {
             Asked = (query, userId);
+            if (Failure is not null)
+            {
+                throw Failure;
+            }
+
             return Task.FromResult(new RequestListPage(Rows, HasMore, Counts, PriorityCounts, OwnPending));
         }
     }

@@ -100,25 +100,28 @@ function TrendChart({ points }: { points: ReadinessTrendPoint[] }) {
       </svg>
 
       {/* The same numbers as a table, for screen readers. */}
-      <table className="visually-hidden">
-        <caption>Medical readiness by month</caption>
-        <thead>
-          <tr>
-            <th scope="col">Month</th>
-            <th scope="col">Ready</th>
-            <th scope="col">Target</th>
-          </tr>
-        </thead>
-        <tbody>
-          {points.map((p) => (
-            <tr key={p.month}>
-              <th scope="row">{formatMonth(p.month)}</th>
-              <td>{formatOneDecimal(p.readyPercent)}%</td>
-              <td>{formatOneDecimal(p.targetPercent)}%</td>
+      {/* The wrapper is hidden, not the table: a table ignores a 1px width and would widen the page. */}
+      <div className="visually-hidden">
+        <table>
+          <caption>Medical readiness by month</caption>
+          <thead>
+            <tr>
+              <th scope="col">Month</th>
+              <th scope="col">Ready</th>
+              <th scope="col">Target</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {points.map((p) => (
+              <tr key={p.month}>
+                <th scope="row">{formatMonth(p.month)}</th>
+                <td>{formatOneDecimal(p.readyPercent)}%</td>
+                <td>{formatOneDecimal(p.targetPercent)}%</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }

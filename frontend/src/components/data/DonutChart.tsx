@@ -90,32 +90,35 @@ export function DonutChart({ title, slices, total, columns }: DonutChartProps) {
           ))}
         </ul>
       </div>
-      <table className="visually-hidden">
-        <caption>{title}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{columns.item}</th>
-            <th scope="col">{columns.amount}</th>
-            <th scope="col">{columns.percent}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {slices.map((slice) => (
-            <tr key={slice.id}>
-              <th scope="row">{slice.label}</th>
-              <td>{slice.amount}</td>
-              <td>{formatPercentText(slice.percent)}</td>
+      {/* The wrapper is hidden, not the table: a table ignores a 1px width and would widen the page. */}
+      <div className="visually-hidden">
+        <table>
+          <caption>{title}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{columns.item}</th>
+              <th scope="col">{columns.amount}</th>
+              <th scope="col">{columns.percent}</th>
             </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr>
-            <th scope="row">{total.label}</th>
-            <td>{total.amount}</td>
-            <td />
-          </tr>
-        </tfoot>
-      </table>
+          </thead>
+          <tbody>
+            {slices.map((slice) => (
+              <tr key={slice.id}>
+                <th scope="row">{slice.label}</th>
+                <td>{slice.amount}</td>
+                <td>{formatPercentText(slice.percent)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">{total.label}</th>
+              <td>{total.amount}</td>
+              <td />
+            </tr>
+          </tfoot>
+        </table>
+      </div>
     </figure>
   )
 }

@@ -22,7 +22,8 @@ export function RequestCard({ request }: { request: SubmissionConfirmation }) {
   const headingId = useId()
   const empty = t('medicalRequests.create.summary.empty')
   const text = (key: string) => t(`medicalRequests.create.submit.card.${key}`)
-  const crew = [request.crewMember.displayName, request.crewMember.employeeNumber].filter(Boolean).join(' · ')
+  // The display name already ends with the crew ID.
+  const crew = request.crewMember.displayName || request.crewMember.employeeNumber
   const services = request.services.map((service) => service.name).join(', ')
   const appointment = request.appointment
     ? t('medicalRequests.create.submit.card.appointmentValue', {

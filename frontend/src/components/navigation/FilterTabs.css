@@ -1,4 +1,6 @@
 .filter-tabs {
+  /* Keeps the hidden count texts inside the scrolling strip; without it they widen the page on a phone. */
+  position: relative;
   display: flex;
   gap: 6px;
   overflow-x: auto;
