@@ -290,7 +290,8 @@ public sealed class ResultsClearanceTests(TestDatabase database) : IAsyncLifetim
         var payload = await database.ScalarAsync<string>($"""
             SELECT "Payload"::text FROM "OutboxMessages" WHERE "Type" = 'MedicalClearanceRecorded' AND ("Payload" ->> 'requestId')::int = {id}
             """);
-        Assert.Contains("\"clearance\": \"ConditionallyCleared\"", payload, StringComparison.Ordinal);
+        Assert.Contains("\"recordedBy\"", payload, StringComparison.Ordinal);
+        Assert.DoesNotContain("Cleared", payload, StringComparison.Ordinal);
         Assert.DoesNotContain("heights", payload, StringComparison.Ordinal);
         Assert.DoesNotContain("normal", payload, StringComparison.Ordinal);
 

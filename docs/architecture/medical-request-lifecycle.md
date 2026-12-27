@@ -133,8 +133,8 @@ Each command writes its outbox message in the same transaction as the change. No
 | `MedicalRequestRescheduled` | Reschedule | the old and new clinic, date and time, plus who and when |
 | `MedicalRequestCheckedIn` | Check-in | request, client, crew, clinic, time, who |
 | `MedicalRequestProgressUpdated` | Update Progress | request, client, crew, each procedure's kind, status and reason code, who, time (never a test's name) |
-| `MedicalClearanceRecorded` | Record Results, Correct Results | request, client, result code, clearance code, Valid Until, time, whether it is a correction |
-| `MedicalRequestCompleted` | Finalize | request, client, crew, clearance code, Valid Until, readiness as finalized, time |
+| `MedicalClearanceRecorded` | Record Results, Correct Results | request, client, who, time (never the outcome, nor whether it is a correction) |
+| `MedicalRequestCompleted` | Finalize | request, client, crew, who, time (never the outcome) |
 | `MedicalRequestCancelled` | Cancel | request, client, crew, the status it left, reason code, who, time (never the note) |
 | `MedicalRequestEdited` | Edit Request | request, client, crew, the changed fields' names, who, time (never the values) |
 

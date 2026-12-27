@@ -88,11 +88,12 @@ public sealed class FinalizationEndpointTests(ApiFactory factory) : IClassFixtur
         var (record, outbox) = Assert.Single(world.Finalized);
         Assert.Equal((Hr, disposition, "Released to the crewing team."), (record.FinalizedBy, record.DispositionCode, record.ClosingNote));
 
-        // The outbox message: ids and codes only.
+        // The outbox message: ids only, never the outcome.
         Assert.Equal(MedicalRequestCompletedEvent.Type, outbox.Type);
         var payload = JsonDocument.Parse(outbox.Payload).RootElement;
-        Assert.Equal((CrewMemberId, clearance.ToString(), readiness),
-            (payload.GetProperty("crewMemberId").GetInt32(), payload.GetProperty("clearance").GetString(), payload.GetProperty("readiness").GetString()));
+        Assert.Equal((CrewMemberId, Hr), (payload.GetProperty("crewMemberId").GetInt32(), payload.GetProperty("finalizedBy").GetInt32()));
+        Assert.DoesNotContain(clearance.ToString(), outbox.Payload, StringComparison.Ordinal);
+        Assert.DoesNotContain(readiness, outbox.Payload, StringComparison.Ordinal);
         Assert.DoesNotContain("crewing team", outbox.Payload, StringComparison.Ordinal);
         Assert.Empty(Log(host).Entries);
     }

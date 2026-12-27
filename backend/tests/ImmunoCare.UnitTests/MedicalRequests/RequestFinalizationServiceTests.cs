@@ -78,7 +78,7 @@ public sealed class RequestFinalizationServiceTests
     // ---- Each outcome ----
 
     [Fact]
-    public async Task Cleared_IsFinalized_WithAnOutboxEventOfIdsAndCodesOnly()
+    public async Task Cleared_IsFinalized_WithAnOutboxEventOfIdsOnly()
     {
         var (service, store) = Service(ForReview(), canApprove: true);
 
@@ -88,9 +88,9 @@ public sealed class RequestFinalizationServiceTests
         Assert.Equal(new DecisionResult(RequestId, MedicalRequestStage.Completed, 46), result.Result);
         var (record, outbox) = store.FinalizedWith!.Value;
         Assert.Equal(new FinalizationRecord(Hr, Now, "Released to the crewing team.", null, Key), record);
-        Assert.Equal((MedicalRequestCompletedEvent.Type, 1), (outbox.Type, outbox.PayloadVersion));
+        Assert.Equal((MedicalRequestCompletedEvent.Type, 2), (outbox.Type, outbox.PayloadVersion));
         Assert.Equal(
-            """{"requestId":1949,"clientId":3,"crewMemberId":458,"clearance":"Cleared","validUntil":"2027-12-15","readiness":"ReadyForOnboarding","finalizedAt":"2026-12-16T02:00:00+00:00"}""",
+            """{"requestId":1949,"clientId":3,"crewMemberId":458,"finalizedBy":52,"finalizedAt":"2026-12-16T02:00:00+00:00"}""",
             outbox.Payload);
         Assert.Equal((Hr, true), store.AskedAs);
     }
@@ -103,7 +103,7 @@ public sealed class RequestFinalizationServiceTests
         var result = await Finalize(service, Input());
 
         Assert.Equal(FinalizeOutcome.Done, result.Outcome);
-        Assert.Contains("\"readiness\":\"ReadyWithRestrictions\"", store.FinalizedWith!.Value.Outbox.Payload, StringComparison.Ordinal);
+        Assert.DoesNotContain("Restrictions", store.FinalizedWith!.Value.Outbox.Payload, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -118,7 +118,7 @@ public sealed class RequestFinalizationServiceTests
         var (record, outbox) = store.FinalizedWith!.Value;
         Assert.Equal("replacement-requested", record.DispositionCode);
         Assert.Equal(
-            """{"requestId":1949,"clientId":3,"crewMemberId":458,"clearance":"NotCleared","validUntil":null,"readiness":"NotReady","finalizedAt":"2026-12-16T02:00:00+00:00"}""",
+            """{"requestId":1949,"clientId":3,"crewMemberId":458,"finalizedBy":52,"finalizedAt":"2026-12-16T02:00:00+00:00"}""",
             outbox.Payload);
     }
 

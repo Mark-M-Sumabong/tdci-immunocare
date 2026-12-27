@@ -386,7 +386,7 @@ No other tab changes, for any status.
 | Q12 | The 30-second poll while a thread is open? | **Yes,** only while open and visible, new messages only | Conversations feel stale without it, and the cost is one small query per open thread per 30 s |
 | Q13 | Closed requests? | **Internal posts, recorded external messages and note items allowed; external posts and outgoing actions refused** (B8) | Follow-up after closing is real work, but nothing should go out to a clinic or crew member about a closed request |
 | Q14 | `AuditLogs` stores clinical values in plain text, shown on the Audit page (pre-existing) | **A separate follow-up story:** mask the clinical columns in the change history (as passwords are), and decide who reads the old rows. Not in this task | It predates this task and changes the existing Audit page. It should be decided on its own, but not forgotten |
-| Q15 | The `MedicalClearanceRecorded` outbox payload carries the result and clearance (pre-existing) | **A separate follow-up: ids only,** with a new `PayloadVersion` | It breaks the outbox rule. Nothing reads it yet (there is no dispatcher), so fixing it now is free |
+| Q15 | The `MedicalClearanceRecorded` outbox payload carries the result and clearance (pre-existing) | **A separate follow-up: ids only,** with a new `PayloadVersion` | It breaks the outbox rule. Nothing reads it yet (there is no dispatcher), so fixing it now is free. **Done 2026-12-28:** version 2 has ids and the time only |
 
 ## 6. Modules
 
