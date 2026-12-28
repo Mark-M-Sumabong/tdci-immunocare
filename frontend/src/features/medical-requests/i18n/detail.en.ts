@@ -295,7 +295,8 @@ export const requestDetailEn = {
       /** The final layout only (F7). */
       actual: 'Actual Turnaround',
       variance: 'Variance',
-      varianceDays: '{{sign}}{{days}} day',
+      varianceDays_one: '{{sign}}{{days}} day',
+      varianceDays_other: '{{sign}}{{days}} days',
       faster: '{{percent}}% faster',
       slower: '{{percent}}% slower',
       onTarget: 'on target',

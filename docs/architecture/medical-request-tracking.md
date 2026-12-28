@@ -646,4 +646,4 @@ Covered by automated tests only:
 ### Open
 
 - Crew reminders stay "Queued" until a sender exists (IM-233). Until then crew must be contacted another way.
-- The SLA tab's Variance can read "−5.0 day" instead of "days".
+- ~~The SLA & Turnaround card's Variance can read "−5.0 day" instead of "days".~~ Fixed 2026-12-28.

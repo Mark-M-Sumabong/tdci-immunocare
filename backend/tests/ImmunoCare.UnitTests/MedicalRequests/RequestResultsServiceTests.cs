@@ -428,6 +428,24 @@ public sealed class RequestResultsServiceTests
         Assert.Contains(RequestResultsService.ClearanceInconsistent, inconsistent.Errors![ResultsFields.Clearance]);
     }
 
+    /// <summary>Whichever of the two dates is corrected, the clearance can't end before its release.</summary>
+    [Fact]
+    public async Task Correct_CantEndTheClearanceBeforeItsRelease()
+    {
+        var (service, store) = Service(ForReview());
+        var movedEarlier = await Correct(service, Correction() with { ValidUntil = new DateOnly(2026, 12, 14) });
+
+        // Only the release is sent; the recorded Valid Until is then the one that is too early.
+        var dayBefore = CheckedInAt.AddDays(-1);
+        var ended = ForReview() with { CheckedInAt = dayBefore, Recorded = Recorded with { ReleasedAt = dayBefore, ValidUntil = new DateOnly(2026, 12, 14) } };
+        var (other, otherStore) = Service(ended);
+        var releasedLater = await Correct(other, Correction() with { ReleasedAt = Released });
+
+        Assert.All([movedEarlier, releasedLater], r => Assert.Contains(RequestResultsService.ValidUntilBeforeRelease, r.Errors![ResultsFields.ValidUntil]));
+        Assert.Null(store.CorrectedWith);
+        Assert.Null(otherStore.CorrectedWith);
+    }
+
     // ---- Result options ----
 
     [Fact]

@@ -68,6 +68,12 @@ export function formatDays(days: number): string {
   return oneDecimal.format(days)
 }
 
+/** The final turnaround against its target, signed: "−5.0 days", "+1.0 day". */
+export function varianceDaysText(days: number): string {
+  const count = Math.abs(days)
+  return dt('overview.slaTurnaround.varianceDays', { count, sign: days > 0 ? '+' : days < 0 ? '−' : '', days: formatDays(count) })
+}
+
 /** The SLA's remaining time: days left, overdue, "Starts at approval" before it starts, or "—". */
 export function remainingText(sla: Pick<SlaSummary, 'status' | 'remaining'>): string {
   if (sla.remaining) {

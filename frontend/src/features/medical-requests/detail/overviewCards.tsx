@@ -19,7 +19,7 @@ import type {
   SlaTurnaround,
 } from '../types/requestDetail.ts'
 import { statusLabel } from '../statusConfig.ts'
-import { approverText, coverageLabel, dt, formatDays, remainingText, requestKindLabel, slaFinalText, slaLabel, slaTone } from './detailText.ts'
+import { approverText, coverageLabel, dt, formatDays, remainingText, requestKindLabel, slaFinalText, slaLabel, slaTone, varianceDaysText } from './detailText.ts'
 import { PriorityBadge } from '../PriorityBadge.tsx'
 import { Moment } from './sharedCards.tsx'
 import { useDocumentViewer } from './useDocumentViewer.tsx'
@@ -248,10 +248,7 @@ export function SlaTurnaroundCard({ sla, title }: { sla: SlaTurnaround; title?: 
                 label: text('variance'),
                 value: (
                   <DeltaIndicator
-                    value={text('varianceDays', {
-                      sign: variance.days > 0 ? '+' : variance.days < 0 ? '−' : '',
-                      days: formatDays(Math.abs(variance.days)),
-                    })}
+                    value={varianceDaysText(variance.days)}
                     label={
                       variance.days < 0
                         ? text('faster', { percent: variance.percent })

@@ -1929,7 +1929,7 @@ The correction endpoint, its history, the outbox event and the SLA didn't change
 **F7. SLA variance.**
 - **Actual** = the final turnaround (R6, frozen at the results recording, rounded down to 0.1).
 - **Variance** = actual − target, in working days. Both are on one decimal, so it is exact.
-- **Percentage** = |variance| / target × 100, rounded half away from zero to a whole percent: "-0.4 day (13% faster)", "+0.6 day (20% slower)", "0.0 day (on target)".
+- **Percentage** = |variance| / target × 100, rounded half away from zero to a whole percent: "-0.4 days (13% faster)", "+0.6 days (20% slower)", "0.0 days (on target)".
 - Met when actual ≤ target, otherwise Breached, as today.
 - The server calculates all of it, and the fields are sent only in the final layout.
 
@@ -2307,7 +2307,7 @@ Opening a restricted document directly wasn't tried in the browser, because the 
 
 #### Small issues found (not fixed)
 
-1. The SLA variance says "−5.0 day": it should be "days" when the number isn't 1.
+1. The SLA variance says "−5.0 day": it should be "days" when the number isn't 1. **Fixed 2026-12-28.**
 2. The Not Cleared final card labels the decision time "Cleared On". "Decided On" would fit every outcome.
 3. Record Results suggests the release time rounded down to the minute. Right after a check-in in the same minute, the server refuses it as "before the check-in" until the time is changed. A suggested time at or after the check-in would avoid this.
 4. "Create Another Request" on the confirmation page goes to `/?draft=…` instead of `/medical-requests/create?draft=…`.
