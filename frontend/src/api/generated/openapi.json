@@ -20043,7 +20043,8 @@
           "clientId",
           "clientName",
           "roles",
-          "permissions"
+          "permissions",
+          "inTeam"
         ],
         "type": "object",
         "properties": {
@@ -20075,6 +20076,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "inTeam": {
+            "type": "boolean"
           }
         }
       },

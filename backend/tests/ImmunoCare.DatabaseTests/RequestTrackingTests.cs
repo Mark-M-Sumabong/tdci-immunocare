@@ -1003,6 +1003,9 @@ public sealed class RequestTrackingTests(TestDatabase database) : IAsyncLifetime
 
         Assert.Equal([unitId], (await Teams(t => t.OfUserAsync(member, CancellationToken.None)))!.RequestingUnitIds);
         Assert.Equal(TeamChangeOutcome.Done, await Teams(t => t.SetAsync(member, [otherUnitId, otherUnitId], CancellationToken.None)));
+        // Where Team Requests opens (AuthenticatedUser.InTeam) follows at once.
+        Task<bool> InTeam(int userId) => InAsync(As(database.DemoUserId), async p => (await p.GetRequiredService<IUserAccounts>().FindActiveAsync(userId, CancellationToken.None))!.InTeam);
+        Assert.Equal((true, false), (await InTeam(member), await InTeam(stranger)));
         Assert.Equal([otherUnitId], (await Teams(t => t.OfUserAsync(member, CancellationToken.None)))!.RequestingUnitIds);
         Assert.Equal("read", await AccessAsync(member, elsewhere, Permissions.MedicalRequestsViewTeam));
         Assert.Equal("none", await AccessAsync(member, ofUnit, Permissions.MedicalRequestsViewTeam));

@@ -11,6 +11,8 @@ export type CurrentUser = {
   roles: string[]
   /** Permissions in the current access token: exactly what the API allows right now. */
   permissions: string[]
+  /** Whether the user is in a requesting unit now: where Team Requests opens. It grants nothing. */
+  inTeam: boolean
 }
 
 export const CURRENT_USER_TIMEOUT_MS = 15_000

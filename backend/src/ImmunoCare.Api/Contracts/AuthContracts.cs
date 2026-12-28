@@ -11,6 +11,7 @@ public sealed record LoginRequest(
 /// The signed-in user, for the top bar and to decide which modules the menu shows.
 /// <see cref="Permissions"/> are those in the current access token: exactly what the API allows right now.
 /// </summary>
+/// <param name="InTeam">Whether the user is in a requesting unit now, to choose where Team Requests opens. It grants nothing.</param>
 public sealed record CurrentUserResponse(
     int UserId,
     string Email,
@@ -18,4 +19,5 @@ public sealed record CurrentUserResponse(
     int ClientId,
     string ClientName,
     IReadOnlyList<string> Roles,
-    IReadOnlyList<string> Permissions);
+    IReadOnlyList<string> Permissions,
+    bool InTeam);

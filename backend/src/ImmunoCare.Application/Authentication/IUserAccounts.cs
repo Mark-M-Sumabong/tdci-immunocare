@@ -4,6 +4,7 @@ namespace ImmunoCare.Application.Authentication;
 /// An active user of an active client, as needed to issue tokens. <see cref="Permissions"/> is every
 /// permission granted by any of the user's roles; it goes into the access token.
 /// </summary>
+/// <param name="InTeam">Whether the user is in a requesting unit now (medical-request-tracking.md, decision 1).</param>
 public sealed record AuthenticatedUser(
     int UserId,
     int ClientId,
@@ -11,7 +12,8 @@ public sealed record AuthenticatedUser(
     string Email,
     string DisplayName,
     IReadOnlyList<string> Roles,
-    IReadOnlyList<string> Permissions);
+    IReadOnlyList<string> Permissions,
+    bool InTeam = false);
 
 /// <param name="RoleCode">Code of one of the client's roles, e.g. "ADMINISTRATOR".</param>
 public sealed record NewUser(string ClientCode, string Email, string DisplayName, string Password, string RoleCode);

@@ -56,6 +56,6 @@ public sealed class AuthController(IUserAccounts users) : ControllerBase
 
         // Permissions from the access token (what the API enforces now), roles from the database (for display).
         var permissions = User.FindAll(ImmunoCareClaims.Permission).Select(c => c.Value).Distinct().Order(StringComparer.Ordinal).ToList();
-        return new CurrentUserResponse(user.UserId, user.Email, user.DisplayName, user.ClientId, user.ClientName, user.Roles, permissions);
+        return new CurrentUserResponse(user.UserId, user.Email, user.DisplayName, user.ClientId, user.ClientName, user.Roles, permissions, user.InTeam);
     }
 }

@@ -10916,6 +10916,7 @@ export interface components {
             clientName: string;
             roles: string[];
             permissions: string[];
+            inTeam: boolean;
         };
         DashboardInsight: {
             id: string;

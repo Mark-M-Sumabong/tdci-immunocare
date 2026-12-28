@@ -141,8 +141,11 @@ public static class RecommendationRules
             items.Add(new RecommendationView(RecommendationKeys.AwaitChange, null, null));
         }
 
+        // While a cancellation waits, the request isn't moved on: nobody is told to schedule, examine or complete it.
+        var ending = change == ChangeRequestKind.Cancellation;
+
         // After the check-in the request's documents can't be changed any more.
-        var documentsOpen = DocumentReviewRules.ReviewOpen(stage);
+        var documentsOpen = DocumentReviewRules.ReviewOpen(stage) && !ending;
         if (documentsOpen && Has(RequestIssueCodes.DocumentRejected))
         {
             Look(RecommendationKeys.ReplaceDocuments, TrackingTabNames.DocumentsResults);
@@ -161,6 +164,8 @@ public static class RecommendationRules
 
         switch (stage)
         {
+            case var _ when ending:
+                break;
             case MedicalRequestStage.PendingApproval when Can("approve"):
                 Do(RecommendationKeys.Decide, "approve");
                 break;

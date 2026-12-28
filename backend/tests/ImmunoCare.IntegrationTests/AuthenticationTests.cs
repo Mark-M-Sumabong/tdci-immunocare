@@ -124,6 +124,7 @@ public sealed class AuthenticationTests(ApiFactory factory) : IClassFixture<ApiF
         Assert.Equal("Demo Maritime Services (fictional)", me.GetProperty("clientName").GetString());
         Assert.Equal(["Viewer"], Strings(me, "roles"));
         Assert.Equal([Permissions.DashboardView, Permissions.ReportsView], Strings(me, "permissions"));
+        Assert.False(me.GetProperty("inTeam").GetBoolean());
     }
 
     [Fact]

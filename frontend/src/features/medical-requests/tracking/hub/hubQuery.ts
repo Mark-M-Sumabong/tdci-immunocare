@@ -61,15 +61,19 @@ export function visibleTabs(can: { viewTeam: boolean; viewAll: boolean; export: 
   return HUB_TABS.filter((tab) => (tab === 'team' ? can.viewTeam : tab === 'all' ? can.viewAll : tab === 'export' ? can.export : true))
 }
 
-/** What the menu's "Team Requests" opens: the team's when the user may see them, otherwise their own. */
-export function defaultTab(tabs: readonly HubTab[]): HubTab {
+/**
+ * What the menu's "Team Requests" opens: the team's when the user may see them, otherwise their own. Someone in no team
+ * who may see everything gets that instead of a team tab that is always empty.
+ */
+export function defaultTab(tabs: readonly HubTab[], inTeam: boolean): HubTab {
+  if (!inTeam && tabs.includes('all')) return 'all'
   return tabs.includes('team') ? 'team' : 'my'
 }
 
 /** The state of an address. Anything unknown, or a tab the user doesn't have, falls back, so an old link still opens a valid list. */
-export function readHubQuery(search: string, tabs: readonly HubTab[]): HubQuery {
+export function readHubQuery(search: string, tabs: readonly HubTab[], inTeam: boolean): HubQuery {
   const params = new URLSearchParams(search)
-  const tab = tabs.find((known) => known === params.get('tab')) ?? defaultTab(tabs)
+  const tab = tabs.find((known) => known === params.get('tab')) ?? defaultTab(tabs, inTeam)
   const status = [...HUB_STATUS_GROUPS, ...HUB_STATUSES].find((known) => known === params.get('status')) ?? ''
   const from = params.get('from') ?? ''
   const to = params.get('to') ?? ''
@@ -93,9 +97,9 @@ export function readHubQuery(search: string, tabs: readonly HubTab[]): HubQuery 
 }
 
 /** The address's query, without what is at its default. No leading `?`. */
-export function writeHubQuery(query: HubQuery, tabs: readonly HubTab[]): string {
+export function writeHubQuery(query: HubQuery, tabs: readonly HubTab[], inTeam: boolean): string {
   const params = new URLSearchParams()
-  if (query.tab !== defaultTab(tabs)) params.set('tab', query.tab)
+  if (query.tab !== defaultTab(tabs, inTeam)) params.set('tab', query.tab)
   if (query.q.trim()) params.set('q', query.q.trim())
   if (query.serviceType) params.set('service', String(query.serviceType))
   if (query.clinicId) params.set('clinic', String(query.clinicId))

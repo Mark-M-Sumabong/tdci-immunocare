@@ -20,7 +20,7 @@ import {
 
 const TODAY = '2026-12-26'
 const all = [...HUB_TABS]
-const read = (search: string) => readHubQuery(search, all)
+const read = (search: string) => readHubQuery(search, all, true)
 
 describe('the hub’s tabs', () => {
   it('follow the user’s permissions', () => {
@@ -29,9 +29,18 @@ describe('the hub’s tabs', () => {
   })
 
   it('open on the team’s requests, or on the user’s own without that permission', () => {
-    expect(defaultTab(all)).toBe('team')
-    expect(defaultTab(['my', 'crew', 'clinic'])).toBe('my')
-    expect(readHubQuery('?tab=all', ['my', 'crew', 'clinic']).tab).toBe('my')
+    expect(defaultTab(all, true)).toBe('team')
+    expect(defaultTab(['my', 'crew', 'clinic'], true)).toBe('my')
+    expect(readHubQuery('?tab=all', ['my', 'crew', 'clinic'], true).tab).toBe('my')
+  })
+
+  it('open on everything for someone in no team who may see it', () => {
+    expect(defaultTab(all, false)).toBe('all')
+    expect(defaultTab(['my', 'team', 'crew', 'clinic'], false)).toBe('team')
+    // The address leaves the start tab out, and an address that names one still opens it.
+    expect(writeHubQuery(readHubQuery('', all, false), all, false)).toBe('')
+    expect(readHubQuery('?tab=team', all, false).tab).toBe('team')
+    expect(writeHubQuery(readHubQuery('?tab=team', all, false), all, false)).toBe('tab=team')
   })
 
   it('ask for their scope, and never for more than the user can open', () => {
@@ -57,13 +66,13 @@ describe('the hub’s tabs', () => {
 
 describe('the hub’s address', () => {
   it('is empty at the defaults and comes back the same otherwise', () => {
-    expect(writeHubQuery(read(''), all)).toBe('')
+    expect(writeHubQuery(read(''), all, true)).toBe('')
     for (const search of [
       'tab=crew&q=ana&service=1&clinic=3&crew=7&status=with-issues&range=90d&sort=crew&page=4',
       'tab=my&range=custom&from=2026-01-01&to=2026-06-30',
       'status=Completed&sort=-appointment',
     ]) {
-      expect(writeHubQuery(read(search), all)).toBe(search)
+      expect(writeHubQuery(read(search), all, true)).toBe(search)
     }
   })
 

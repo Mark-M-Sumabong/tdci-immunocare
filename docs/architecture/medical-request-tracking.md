@@ -1,6 +1,6 @@
 # Medical requests: Team Requests and Track Another Request
 
-**Status:** Module 0 approved 2026-12-26, all recommendations included. All eight modules (A1 to D2) are built; section 7 says what each holds. The final verification is in progress.
+**Status:** Module 0 approved 2026-12-26, all recommendations included. All eight modules (A1 to D2) are built and verified (2026-12-28). Section 7 says what each holds; section 8 has the checks and what is still open.
 
 Two features share this document:
 
@@ -61,7 +61,7 @@ All are present. Some have other names, or stand-ins approved for earlier tasks.
 
 - **Drafts are in no scope.** They stay in My Requests, for their creator.
 - **Only current membership counts.** A user who changes unit loses the old unit's requests and gains the new unit's. A request edited to another unit moves with it.
-- **No team:** the Team tab says "You aren't in a team yet. Ask an administrator to add you."
+- **No team:** the Team tab says "You aren't in a team yet. Ask an administrator to add you." Someone in no team who may see all requests starts on All Requests instead (added 2026-12-28).
 - **Membership is set by an administrator** (`users.manage`) on the Users page. Changes are audited by the existing change history. Nobody is added automatically.
 
 **Opening and acting are separated:**
@@ -510,7 +510,7 @@ Details settled while building:
 Details settled while building:
 
 - **The filters' choices** have their own endpoint. Create Request's lookups need `medical-requests.create`, which approvers and medical officers don't have.
-- **First tab:** Team Requests with `view-team`, otherwise My Requests. Tabs the user has no permission for aren't shown.
+- **First tab:** Team Requests with `view-team`, otherwise My Requests. Someone in no team who has `view-all` starts on All Requests; `inTeam` in `GET /api/auth/me` says whether the user is in one, and grants nothing. Tabs the user has no permission for aren't shown.
 - **A tile** applies its status and drops the search, service type, clinic and crew member, because its number counts without them. The table's total is then the tile's number. The counts can be a minute old.
 - **Avg. Turnaround** opens the completed requests. Closed is a line under Total.
 - **Completed** is called "Completed" here, as on its tile and in the export.
@@ -585,7 +585,7 @@ Details settled while building:
 - **The activity log** shows ten rows without the views, as in Step 2.
 - **Related actions** are exactly Step 2's shortcuts, in Step 4's order. An action without a place in the list fails a test instead of going missing.
 - **A reminder that has to wait** stays in the list with `available: false`, and `reminder.nextAt` says when. Every other action the viewer can't do is left out.
-- **Recommendations** (at most five) come from the status, the issues, the documents' status and the viewer's actions. A step someone else has to take is named without an action. The rules are for business review.
+- **Recommendations** (at most five) come from the status, the issues, the documents' status and the viewer's actions. A step someone else has to take is named without an action. While a cancellation waits for approval, the next step and the document steps are left out, because the request may end. The rules are for business review.
 - **The log:** each tab and the actions page count as a view, once in 30 minutes. Clinical results, clinical documents and audit rows are logged every time.
 
 ### Module D2: Full Details and Related Actions, frontend
@@ -611,3 +611,39 @@ Details settled while building:
 - **Removing a link** is part of the Link form, and asks first.
 - **Download Report** and Print open the print dialog. Share copies the address of the tab.
 - **The texts are checked against the server's lists:** `laterSteps.test.ts` reads the action, recommendation and analysis keys from the C# files, so a new one without a text fails.
+
+## 8. Final verification (2026-12-28)
+
+### Checks
+
+- The Release build, all backend tests (unit, API and database), the type check, lint, frontend tests and the frontend build pass.
+- **With the development data,** mainly as the Crewing Officer and the Administrator: the hub, the search and steps 2 to 4 of the tracking flow. The HR Manager and Clinic Coordinator were used for the start tab and the closing screens.
+- **One test request went through to its end** (IMC-REQ-2026-001928): assigned, a crew reminder, a document, a reschedule, and a cancellation with all three approval levels. It is Cancelled, its appointment is given up, and the hub, the tracking page and the related actions agree.
+
+### Changed during the verification
+
+| Change | Why |
+|---|---|
+| Team Requests starts on All Requests for people in no team who may see everything | Their Team tab is always empty |
+| No next step is recommended while a cancellation waits | "Confirm the schedule" was suggested for a request that was about to end |
+
+### Not tried in the browser
+
+Covered by automated tests only:
+
+- In step 4's panel: submitting Add Note, Approve, Reject, Confirm Schedule, Check In, Update Progress, Record Results and Finalize. Approve, Confirm Schedule, Check In, Record Results and Finalize were used for real on the request's own page, with the same forms.
+- Share, Download Report and Print, and how a page looks on paper.
+
+### For the business to decide
+
+| Question | Recommendation | Reason |
+|---|---|---|
+| Are the seven "With Issues" rules and the recommendation rules right? | Review them with real requests | They use what the system records, not an agreed policy. Almost every request of the test data has an issue, so the tile says little there. |
+| Should Previous Medical Record and Vaccination Record be clinical documents? They are "Standard" now. | **Yes**; the medical officer decides | They hold medical information, and people without clinical access can open them |
+| Should a Vaccination request have its own steps? | **Later**, as a task of its own | Steps are tied to the statuses (Q4) |
+| Who belongs to which requesting unit? | An administrator fills this in before go-live | Without it every Team tab is empty |
+
+### Open
+
+- Crew reminders stay "Queued" until a sender exists (IM-233). Until then crew must be contacted another way.
+- The SLA tab's Variance can read "−5.0 day" instead of "days".

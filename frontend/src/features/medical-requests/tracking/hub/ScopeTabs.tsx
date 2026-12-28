@@ -6,9 +6,9 @@ import { ht } from './hubText.ts'
 const TRACK = 'track'
 
 /** Whose requests: each tab is its own address. Track Request is a page of its own; the others keep this one. */
-export function ScopeTabs({ query, tabs, onTab }: { query: HubQuery; tabs: readonly HubTab[]; onTab: (tab: HubTab) => void }) {
+export function ScopeTabs({ query, tabs, inTeam, onTab }: { query: HubQuery; tabs: readonly HubTab[]; inTeam: boolean; onTab: (tab: HubTab) => void }) {
   const address = (tab: HubTab) => {
-    const search = writeHubQuery(switchTab(query, tab), tabs)
+    const search = writeHubQuery(switchTab(query, tab), tabs, inTeam)
     return `${appPaths.teamRequests}${search ? `?${search}` : ''}`
   }
   return (

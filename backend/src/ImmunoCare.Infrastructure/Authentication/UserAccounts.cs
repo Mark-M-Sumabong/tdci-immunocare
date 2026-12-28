@@ -117,6 +117,8 @@ internal sealed class UserAccounts(
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)
             .ToList();
+        var inTeam = await db.RequestingUnitMembers.IgnoreQueryFilters()
+            .AnyAsync(m => m.UserId == account.Id && m.ClientId == account.ClientId, cancellationToken);
         return new AuthenticatedUser(
             account.Id,
             account.ClientId,
@@ -124,7 +126,8 @@ internal sealed class UserAccounts(
             account.Email,
             account.DisplayName,
             roles.Select(r => r.Name).Order(StringComparer.Ordinal).ToList(),
-            permissions);
+            permissions,
+            inTeam);
     }
 
     public async Task<CreateUserResult> CreateAsync(NewUser newUser, CancellationToken cancellationToken)

@@ -6,6 +6,7 @@ using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Application.Tracking;
+using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Medical;
 using Microsoft.AspNetCore.Mvc.Testing;
 using static ImmunoCare.IntegrationTests.TrackingWorld;
@@ -339,6 +340,24 @@ public sealed class TrackingTabsEndpointTests(ApiFactory factory) : IClassFixtur
         {
             Assert.Contains(recommended, first);
         }
+    }
+
+    [Theory]
+    [InlineData(MedicalRequestStage.PendingApproval, RecommendationKeys.Decide)]
+    [InlineData(MedicalRequestStage.Approved, RecommendationKeys.ConfirmSchedule)]
+    [InlineData(MedicalRequestStage.Scheduled, RecommendationKeys.InformCrew)]
+    public async Task WhileACancellationWaits_NobodyIsToldToMoveTheRequestOn(MedicalRequestStage stage, string next)
+    {
+        await using var host = Host(stage);
+        var client = As(host, MedicalOfficer, Everything);
+        string[] steps = [next, RecommendationKeys.VerifyDocuments, RecommendationKeys.UploadDocuments, RecommendationKeys.ReplaceDocuments];
+        Assert.Contains(next, Of((await Actions(client)).GetProperty("recommendations"), "key"));
+
+        world.Data = world.Data with { PendingChange = ChangeRequestKind.Cancellation };
+        var waiting = Of((await Actions(client)).GetProperty("recommendations"), "key");
+
+        Assert.Equal(RecommendationKeys.AwaitChange, waiting[0]);
+        Assert.Empty(waiting.Intersect(steps));
     }
 
     [Fact]

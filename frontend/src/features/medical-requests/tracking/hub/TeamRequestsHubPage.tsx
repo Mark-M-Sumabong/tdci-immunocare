@@ -61,7 +61,7 @@ export function TeamRequestsHubPage({ services = apiTrackingServices }: { servic
       }),
     [user.permissions],
   )
-  const [query, setQuery] = useState<HubQuery>(() => readHubQuery(window.location.search, tabs))
+  const [query, setQuery] = useState<HubQuery>(() => readHubQuery(window.location.search, tabs, user.inTeam))
   const [selection, setSelection] = useState<Selection>(NOTHING_SELECTED)
   const [selectionFull, setSelectionFull] = useState(false)
   const [open, setOpen] = useState<TrackingItem | null>(null)
@@ -72,10 +72,10 @@ export function TeamRequestsHubPage({ services = apiTrackingServices }: { servic
 
   // Replace, not push: filtering isn't a step Back should undo. Back to List on a request returns to this address.
   useEffect(() => {
-    const search = writeHubQuery(query, tabs)
+    const search = writeHubQuery(query, tabs, user.inTeam)
     window.history.replaceState(null, '', `${appPaths.teamRequests}${search ? `?${search}` : ''}`)
     rememberListAddress('team', search)
-  }, [query, tabs])
+  }, [query, tabs, user.inTeam])
 
   // Another list: rows chosen on the last one, and what was said about them, no longer apply.
   const showList = useCallback((change: (current: HubQuery) => HubQuery) => {
@@ -183,7 +183,7 @@ export function TeamRequestsHubPage({ services = apiTrackingServices }: { servic
         <p className="hub__subtitle">{ht('subtitle')}</p>
 
         <DashboardTiles dashboard={dashboard} status={query.status} onApply={(status) => showList((current) => applyTile(current, status))} />
-        <ScopeTabs query={query} tabs={tabs} onTab={(tab: HubTab) => showList((current) => switchTab(current, tab))} />
+        <ScopeTabs inTeam={user.inTeam} query={query} tabs={tabs} onTab={(tab: HubTab) => showList((current) => switchTab(current, tab))} />
 
         <div className={`hub__layout${open ? ' hub__layout--open' : ''}`}>
           <div className="hub__main">
