@@ -397,6 +397,8 @@ export const requestDetailEn = {
       finalStatus: 'Final Status',
       clearanceType: 'Clearance Type',
       clearedOn: 'Cleared On',
+      /** Instead of Cleared On when the crew member was not cleared. */
+      decidedOn: 'Decided On',
       validUntil: 'Valid Until',
       readiness: 'Deployment Readiness',
       disposition: 'Disposition',

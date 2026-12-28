@@ -2224,7 +2224,7 @@ Built from the brief's written description of the completed-request mockup (the 
 
 **Built**
 - **Fit-to-Work / Final Details** (`detail/finalCards.tsx`):
-  - with outcome access: Final Status and Deployment Readiness badges (Expired as the server reads it), Clearance Type, Cleared On, Valid Until with its period, and the disposition for Not Cleared;
+  - with outcome access: Final Status and Deployment Readiness badges (Expired as the server reads it), Clearance Type, Cleared On (Decided On for Not Cleared), Valid Until with its period, and the disposition for Not Cleared;
   - for every viewer: Next Step (the receiving team), Finalized On and By, and the closing note;
   - Download Clearance and View Certificate (the audited preview) when the certificate is readable;
   - without outcome access: "The outcome is shown to authorized users only".
@@ -2308,7 +2308,7 @@ Opening a restricted document directly wasn't tried in the browser, because the 
 #### Small issues found (not fixed)
 
 1. The SLA variance says "−5.0 day": it should be "days" when the number isn't 1. **Fixed 2026-12-28.**
-2. The Not Cleared final card labels the decision time "Cleared On". "Decided On" would fit every outcome.
+2. The Not Cleared final card labels the decision time "Cleared On". "Decided On" would fit every outcome. **Fixed 2026-12-28:** Not Cleared says "Decided On"; the cleared outcomes keep "Cleared On".
 3. Record Results suggests the release time rounded down to the minute. Right after a check-in in the same minute, the server refuses it as "before the check-in" until the time is changed. A suggested time at or after the check-in would avoid this.
 4. "Create Another Request" on the confirmation page goes to `/?draft=…` instead of `/medical-requests/create?draft=…`.
 5. Opening `/medical-requests/create` directly shows the dashboard. Only the menu reaches the wizard.

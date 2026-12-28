@@ -29,8 +29,9 @@ type FinalDetailsCardProps = {
 
 /**
  * Fit-to-Work / Final Details. When, by whom and to which team for every viewer, with the closing note. The final
- * status, clearance type, Cleared On, Valid Until, readiness (Expired once Valid Until has passed) and the certificate
- * only when the server sent them (view-clearance or clinical access); otherwise "shown to authorized users only".
+ * status, clearance type, Cleared On (Decided On when not cleared), Valid Until, readiness (Expired once Valid Until
+ * has passed) and the certificate only when the server sent them (view-clearance or clinical access); otherwise "shown
+ * to authorized users only".
  * Never the restriction summary (F8).
  */
 export function FinalDetailsCard({ requestId, details, documents, service, compact = false }: FinalDetailsCardProps) {
@@ -54,7 +55,7 @@ export function FinalDetailsCard({ requestId, details, documents, service, compa
         { id: 'clearance-type', label: text('clearanceType'), value: details.clearanceType },
         {
           id: 'cleared-on',
-          label: text('clearedOn'),
+          label: text(details.finalStatus === 'not-cleared' ? 'decidedOn' : 'clearedOn'),
           value: details.clearedOn ? <time dateTime={details.clearedOn}>{formatMoment(details.clearedOn)}</time> : null,
         },
         ...(details.validUntil
