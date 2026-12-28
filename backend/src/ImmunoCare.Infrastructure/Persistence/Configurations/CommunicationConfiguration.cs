@@ -81,6 +81,7 @@ internal sealed class CommunicationThreadConfiguration : IEntityTypeConfiguratio
         builder.HasIdempotencyKey(t => new { t.ClientId, t.IdempotencyKey }, "CommunicationThreads");
 
         builder.Property(t => t.Subject).HasMaxLength(CommunicationThread.SubjectMaxLength);
+        builder.Property(t => t.Kind).HasDefaultValue(ThreadKind.General);
         builder.Property(t => t.Version).IsRowVersion();
         builder.ToTable(t =>
         {

@@ -52,6 +52,7 @@ export const slaTabEn = {
     },
     days: '{{days}} days',
     soFar: '{{days}} so far',
+    paused: '{{days}} days paused for clarification',
     notRecorded: 'Not recorded',
     variance: { faster: 'faster', slower: 'slower', even: 'on target' },
     timeliness: { OnTime: 'On Time', Late: 'Late', InProgress: 'In Progress', NotStarted: 'Not Started' },

@@ -1,0 +1,95 @@
+/* Clarifications (medical-request-actions.md, Part 3, Module D1). The layout, tiles and preview are the hub's. */
+.clarification-conversation {
+  display: grid;
+  gap: 10px;
+}
+
+.clarification-conversation .comm-messages {
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.clarification-conversation__awaiting {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.clarification-crew {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+/* Too narrow for both: the badges go under the names. */
+.clarification-crew > .hub__stack {
+  flex: 1 1 200px;
+}
+
+.clarification-crew__badge {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.clarification-suggest,
+.clarification-replace,
+.clarification-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.clarification-replace {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--blue-100);
+  font-size: 14px;
+}
+
+.clarification-recipients {
+  gap: 10px;
+}
+
+/* Many officers: the list scrolls, the dialog stays short. */
+.clarification-recipients__group {
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.clarification-crew-hint {
+  display: block;
+}
+
+.clarification-documents,
+.clarification-recommendations {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+}
+
+.clarification-recommendations li + li {
+  margin-top: 6px;
+}
+
+.clarification-side {
+  display: grid;
+  gap: 14px;
+}
+
+.clarification-banner {
+  margin-bottom: 14px;
+}
+
+.clarification-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.clarification-row-actions {
+  display: inline-flex;
+  gap: 4px;
+}

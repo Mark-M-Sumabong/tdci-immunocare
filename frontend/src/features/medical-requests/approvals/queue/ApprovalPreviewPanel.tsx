@@ -36,6 +36,8 @@ type ApprovalPreviewPanelProps = {
   round: number
   services: ApprovalsServices
   onDecide: (action: BulkAction, item: ApprovalItem) => void
+  canClarify: boolean
+  onClarify: (item: ApprovalItem) => void
   onClose: () => void
 }
 
@@ -43,7 +45,7 @@ type ApprovalPreviewPanelProps = {
  * The preview (Screen 1): beside the table on wide screens, a drawer on small ones, with its own buttons. It never
  * shows results or costs. The checklist and the suggestion are only for someone who could decide the request now.
  */
-export function ApprovalPreviewPanel({ item, round, services, onDecide, onClose }: ApprovalPreviewPanelProps) {
+export function ApprovalPreviewPanel({ item, round, services, onDecide, canClarify, onClarify, onClose }: ApprovalPreviewPanelProps) {
   const isNew = item.kind === 'NewRequest'
   const info = useKept(`${item.requestId}-${round}`, (signal) => services.approval.info(item.requestId, signal))
   // The row may be older than what this panel shows. The buttons and the version follow what is on screen.
@@ -56,7 +58,7 @@ export function ApprovalPreviewPanel({ item, round, services, onDecide, onClose 
       onClose={onClose}
       closeLabel={qt('preview.close')}
       className="hub__preview approvals-preview print-hidden"
-      actions={<ApprovalActionBar compact items={[current]} canBulk={false} onDecide={(action) => onDecide(action, current)} />}
+      actions={<ApprovalActionBar compact items={[current]} canBulk={false} onDecide={(action) => onDecide(action, current)} canClarify={canClarify} onClarify={() => onClarify(current)} />}
     >
       {/* Another item starts empty: one request's details never stand under another's number. */}
       <PreviewBody key={item.itemKey} item={current} info={{ ...info, value: read }} round={round} services={services} />

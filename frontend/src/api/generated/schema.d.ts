@@ -2565,6 +2565,711 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/approvals/clarifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    tab?: string;
+                    q?: string;
+                    department?: number;
+                    serviceType?: number;
+                    priority?: string;
+                    clinicId?: number;
+                    from?: string;
+                    to?: string;
+                    page?: number;
+                    pageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ClarificationsListView"];
+                        "application/json": components["schemas"]["ClarificationsListView"];
+                        "text/json": components["schemas"]["ClarificationsListView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/approvals/clarifications/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    fresh?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ClarificationsDashboardView"];
+                        "application/json": components["schemas"]["ClarificationsDashboardView"];
+                        "text/json": components["schemas"]["ClarificationsDashboardView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medical-requests/{id}/clarifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RequestClarificationsView"];
+                        "application/json": components["schemas"]["RequestClarificationsView"];
+                        "text/json": components["schemas"]["RequestClarificationsView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["SendClarificationInput"];
+                    "text/json": null | components["schemas"]["SendClarificationInput"];
+                    "application/*+json": null | components["schemas"]["SendClarificationInput"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ClarificationSavedView"];
+                        "application/json": components["schemas"]["ClarificationSavedView"];
+                        "text/json": components["schemas"]["ClarificationSavedView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medical-requests/{id}/clarifications/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ClarificationOptionsView"];
+                        "application/json": components["schemas"]["ClarificationOptionsView"];
+                        "text/json": components["schemas"]["ClarificationOptionsView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medical-requests/{id}/clarifications/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    reason?: string;
+                };
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ClarificationTemplateView"];
+                        "application/json": components["schemas"]["ClarificationTemplateView"];
+                        "text/json": components["schemas"]["ClarificationTemplateView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medical-requests/{id}/clarifications/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["ClarificationDraftInput"];
+                    "text/json": null | components["schemas"]["ClarificationDraftInput"];
+                    "application/*+json": null | components["schemas"]["ClarificationDraftInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ClarificationSavedView"];
+                        "application/json": components["schemas"]["ClarificationSavedView"];
+                        "text/json": components["schemas"]["ClarificationSavedView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medical-requests/{id}/clarifications/{clarificationId}/respond": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    id: number;
+                    clarificationId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["RespondClarificationInput"];
+                    "text/json": null | components["schemas"]["RespondClarificationInput"];
+                    "application/*+json": null | components["schemas"]["RespondClarificationInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ClarificationSavedView"];
+                        "application/json": components["schemas"]["ClarificationSavedView"];
+                        "text/json": components["schemas"]["ClarificationSavedView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medical-requests/{id}/clarifications/{clarificationId}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    id: number;
+                    clarificationId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["WithdrawClarificationInput"];
+                    "text/json": null | components["schemas"]["WithdrawClarificationInput"];
+                    "application/*+json": null | components["schemas"]["WithdrawClarificationInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ClarificationSavedView"];
+                        "application/json": components["schemas"]["ClarificationSavedView"];
+                        "text/json": components["schemas"]["ClarificationSavedView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/medical-requests/{id}/confirm-schedule": {
         parameters: {
             query?: never;
@@ -10508,6 +11213,160 @@ export interface components {
             /** Format: date-time */
             checkedInAt: null | string;
         };
+        ClarificationDraftFileView: {
+            /** Format: int32 */
+            id: number;
+            fileName: string;
+            documentType: string;
+            /** Format: int64 */
+            sizeBytes: number;
+        };
+        ClarificationDraftInput: {
+            reasonCode: null | string;
+            message: null | string;
+            recipientUserIds: null | number[];
+            attachmentIds: null | number[];
+            crewUpdate: null | boolean;
+        };
+        ClarificationDraftView: {
+            reasonCode: null | string;
+            message: null | string;
+            recipientUserIds: number[];
+            files: components["schemas"]["ClarificationDraftFileView"][];
+            crewUpdate: boolean;
+        };
+        ClarificationItemView: {
+            /** Format: int32 */
+            clarificationId: number;
+            /** Format: uint32 */
+            version: number;
+            status: components["schemas"]["ClarificationStatus"];
+            /** Format: int32 */
+            round: number;
+            reasonCode: null | string;
+            reasonName: null | string;
+            requestedByName: null | string;
+            /** Format: date-time */
+            sentAt: null | string;
+            /** Format: date-time */
+            dueAt: null | string;
+            time: null | components["schemas"]["ApprovalTimeLeft"];
+            /** Format: date-time */
+            answeredAt: null | string;
+            answeredByName: null | string;
+            allowedActions: string[];
+            request: components["schemas"]["ApprovalItemView"];
+        };
+        ClarificationOptionsView: {
+            /** Format: int32 */
+            requestId: number;
+            /** Format: uint32 */
+            requestVersion: number;
+            reasons: components["schemas"]["NamedCode"][];
+            recipients: components["schemas"]["ClarificationRecipientView"][];
+            /** Format: int32 */
+            messageMaxLength: number;
+            /** Format: int32 */
+            maxAttachments: number;
+            /** Format: int32 */
+            responseWorkingHours: number;
+            /** Format: int32 */
+            hoursPerWorkingDay: number;
+            /** Format: date-time */
+            dueAt: string;
+            /** Format: date */
+            targetCompletion: string;
+            /** Format: int32 */
+            targetWorkingDays: number;
+            /** Format: int32 */
+            round: number;
+            /** Format: int32 */
+            roundsLeft: number;
+            cannotAskCode: null | string;
+            crewUpdateAllowed: boolean;
+            draft: null | components["schemas"]["ClarificationDraftView"];
+        };
+        /** @enum {unknown} */
+        ClarificationRecipientGroup: "Requester" | "DeploymentOfficer" | "ClinicCoordinator" | "Other";
+        ClarificationRecipientView: {
+            /** Format: int32 */
+            userId: number;
+            name: string;
+            group: components["schemas"]["ClarificationRecipientGroup"];
+            preselected: boolean;
+            canRespond: boolean;
+        };
+        ClarificationRoundView: {
+            /** Format: int32 */
+            id: number;
+            /** Format: uint32 */
+            version: number;
+            status: components["schemas"]["ClarificationStatus"];
+            /** Format: int32 */
+            round: number;
+            reasonCode: null | string;
+            reasonName: null | string;
+            requestedByName: null | string;
+            recipientNames: string[];
+            /** Format: int32 */
+            threadId: number;
+            /** Format: date-time */
+            sentAt: string;
+            /** Format: date-time */
+            dueAt: string;
+            time: null | components["schemas"]["ApprovalTimeLeft"];
+            /** Format: date-time */
+            answeredAt: null | string;
+            answeredByName: null | string;
+            /** Format: date-time */
+            endedAt: null | string;
+            changes: null | components["schemas"]["RevisionView"];
+            allowedActions: string[];
+        };
+        ClarificationSavedView: {
+            /** Format: int32 */
+            id: number;
+            looksClinical: boolean;
+        };
+        ClarificationsCounts: {
+            /** Format: int32 */
+            clarification: number;
+            /** Format: int32 */
+            pendingResponse: number;
+            /** Format: int32 */
+            revised: number;
+        };
+        ClarificationsDashboardView: {
+            /** Format: int32 */
+            open: number;
+            /** Format: int32 */
+            averageMinutes: null | number;
+            /** Format: int32 */
+            answered: number;
+            /** Format: int32 */
+            minutesPerDay: number;
+            /** Format: int32 */
+            compliancePercent: null | number;
+            /** Format: int32 */
+            counted: number;
+            /** Format: date-time */
+            calculatedAt: string;
+        };
+        ClarificationsListView: {
+            items: components["schemas"]["ClarificationItemView"][];
+            counts: components["schemas"]["ClarificationsCounts"];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
+        /** @enum {unknown} */
+        ClarificationStatus: "Draft" | "Open" | "Answered" | "Closed" | "Withdrawn";
+        ClarificationTemplateView: {
+            text: string;
+        };
         ClinicDetails: {
             /** Format: int32 */
             id: number;
@@ -11568,6 +12427,7 @@ export interface components {
             delivery: null | string;
             mine: boolean;
             editable: boolean;
+            retractable: boolean;
             /** Format: uint32 */
             version: number;
         };
@@ -11605,6 +12465,10 @@ export interface components {
         MonthAvailabilityView: {
             month: string;
             days: components["schemas"]["DayAvailabilityView"][];
+        };
+        NamedCode: {
+            code: string;
+            name: string;
         };
         NamedReference: {
             /** Format: int32 */
@@ -11675,7 +12539,7 @@ export interface components {
             version: number;
         };
         /** @enum {unknown} */
-        NotificationKind: "Mention" | "ApproverNotified" | "Broadcast" | "ApprovalRequested" | "ApprovalDecided" | "EscalationRaised" | "EscalationUpdated" | "RequestAssigned" | "RequestUnassigned" | "RequestSubmitted" | "RequestApproved" | "RequestRejected" | "RequestScheduled" | "RequestRescheduled" | "RequestCancelled" | "RequestEdited" | "RequestResultsUpdated" | "RequestCompleted";
+        NotificationKind: "Mention" | "ApproverNotified" | "Broadcast" | "ApprovalRequested" | "ApprovalDecided" | "EscalationRaised" | "EscalationUpdated" | "RequestAssigned" | "RequestUnassigned" | "RequestSubmitted" | "RequestApproved" | "RequestRejected" | "RequestScheduled" | "RequestRescheduled" | "RequestCancelled" | "RequestEdited" | "RequestResultsUpdated" | "RequestCompleted" | "ClarificationRequested" | "ClarificationAnswered" | "ClarificationWithdrawn";
         NotificationReadChange: {
             /** Format: int32 */
             id: number;
@@ -12065,6 +12929,16 @@ export interface components {
         };
         /** @enum {unknown} */
         RequestAction: "edit" | "approve" | "reject" | "confirm-schedule" | "check-in" | "reschedule" | "update-progress" | "record-results" | "correct-results" | "finalize" | "upload-document" | "escalate" | "cancel" | "reopen";
+        RequestClarificationsView: {
+            /** Format: int32 */
+            requestId: number;
+            rounds: components["schemas"]["ClarificationRoundView"][];
+            /** Format: int32 */
+            roundsLeft: number;
+            canAsk: boolean;
+            cannotAskCode: null | string;
+            suggestEscalation: boolean;
+        };
         RequestComponentView: {
             name: string;
             conditional: boolean;
@@ -12127,6 +13001,8 @@ export interface components {
             escalationLevel?: null | number;
             reopenedFrom?: null | components["schemas"]["RequestLinkView"];
             reopenedAs?: null | components["schemas"]["RequestLinkView"];
+            /** @default false */
+            readOnly: boolean;
         };
         RequestingUnitView: {
             /** Format: int32 */
@@ -12369,6 +13245,12 @@ export interface components {
             version: null | number;
             summary: null | string;
         };
+        RespondClarificationInput: {
+            /** Format: uint32 */
+            version: null | number;
+            message: null | string;
+            attachmentIds: null | number[];
+        };
         ResultCodeView: {
             code: string;
             name: string;
@@ -12433,6 +13315,19 @@ export interface components {
             /** Format: uint32 */
             version: number;
             readiness: components["schemas"]["ReadinessResult"];
+        };
+        RevisedDocumentView: {
+            documentType: string;
+            replaces: boolean;
+        };
+        RevisedFieldView: {
+            field: string;
+            before: null | string;
+            after: null | string;
+        };
+        RevisionView: {
+            fields: components["schemas"]["RevisedFieldView"][];
+            documents: components["schemas"]["RevisedDocumentView"][];
         };
         RoleReference: {
             /** Format: int32 */
@@ -12549,6 +13444,15 @@ export interface components {
             serviceTypeId: number;
             code: string;
             name: string;
+        };
+        SendClarificationInput: {
+            /** Format: uint32 */
+            version: null | number;
+            reasonCode: null | string;
+            message: null | string;
+            recipientUserIds: null | number[];
+            attachmentIds: null | number[];
+            crewUpdate: null | boolean;
         };
         ServiceCoverageInput: {
             /** Format: uint32 */
@@ -12770,6 +13674,8 @@ export interface components {
                 status: "Completed" | "InProgress" | "Pending" | "Skipped" | "Cancelled";
                 inProgress: boolean;
                 notRecorded: boolean;
+                /** Format: double */
+                pausedDays?: null | number;
             }[];
         };
         SubjectName: {
@@ -12880,6 +13786,8 @@ export interface components {
             participants: components["schemas"]["PersonView"][];
             /** Format: uint32 */
             version: number;
+            /** @default General */
+            kind: string;
         };
         ThreadsView: {
             items: components["schemas"]["ThreadSummaryView"][];
@@ -13164,6 +14072,10 @@ export interface components {
             name: string;
         };
         WithdrawChangeRequestInput: {
+            /** Format: uint32 */
+            version: null | number;
+        };
+        WithdrawClarificationInput: {
             /** Format: uint32 */
             version: null | number;
         };

@@ -1,4 +1,5 @@
 using ImmunoCare.Application.Tracking;
+using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Infrastructure.Approvals;
 using ImmunoCare.Infrastructure.Persistence;
@@ -28,23 +29,38 @@ internal static class RequestScopeReads
     /// <summary>The scope's requests; never a draft.</summary>
     /// <param name="viewer">With their units (<see cref="WithUnitsAsync"/>).</param>
     /// <param name="roleCodes">The viewer's roles, for the approvals and escalations that name a role.</param>
-    public static IQueryable<MedicalRequest> In(ImmunoCareDbContext db, RequestScope scope, RequestScopeViewer viewer, string[] roleCodes) =>
+    /// <param name="withClarified">
+    /// Also the requests a clarification was sent to the viewer about (medical-request-actions.md, X-20). Only for opening
+    /// one, its notices and its clarifications: lists, figures and commands leave them out, as being asked a question
+    /// gives neither an overview nor anything to do.
+    /// </param>
+    public static IQueryable<MedicalRequest> In(
+        ImmunoCareDbContext db, RequestScope scope, RequestScopeViewer viewer, string[] roleCodes, bool withClarified = false) =>
         RequestScopeFilter.Apply(
             db.MedicalRequests.AsNoTracking(),
             scope,
             viewer,
-            new RequestScopeSources(db.MedicalRequestAssignments, ChangeRequestVisibility.NamedRequestIds(db, viewer.UserId, roleCodes)));
+            new RequestScopeSources(db.MedicalRequestAssignments, ChangeRequestVisibility.NamedRequestIds(db, viewer.UserId, roleCodes))
+            {
+                ClarifiedRequestIds = withClarified ? ClarifiedRequestIds(db, viewer.UserId) : null,
+            });
 
-    /// <summary>Everything the viewer may open: the accessible scope, and their own drafts.</summary>
+    /// <summary>The requests with a clarification sent to the user, whatever became of it; never a draft's.</summary>
+    public static IQueryable<int> ClarifiedRequestIds(ImmunoCareDbContext db, int userId) =>
+        db.RequestClarifications
+            .Where(c => c.Status != ClarificationStatus.Draft && c.Recipients.Any(r => r.UserId == userId))
+            .Select(c => c.MedicalRequestId);
+
+    /// <summary>Everything the viewer may open: the accessible scope, what they were asked about, and their own drafts.</summary>
     public static IQueryable<MedicalRequest> Readable(ImmunoCareDbContext db, RequestScopeViewer viewer, string[] roleCodes)
     {
-        var accessible = In(db, RequestScope.Accessible, viewer, roleCodes);
+        var accessible = In(db, RequestScope.Accessible, viewer, roleCodes, withClarified: true);
         return db.MedicalRequests.AsNoTracking().Where(r => r.CreatedBy == viewer.UserId || accessible.Any(a => a.Id == r.Id));
     }
 
     public static async Task<IQueryable<MedicalRequest>> InAsync(
-        ImmunoCareDbContext db, RequestScope scope, RequestScopeViewer viewer, CancellationToken cancellationToken) =>
-        In(db, scope, await WithUnitsAsync(db, viewer, cancellationToken), await RoleCodesAsync(db, viewer, cancellationToken));
+        ImmunoCareDbContext db, RequestScope scope, RequestScopeViewer viewer, CancellationToken cancellationToken, bool withClarified = false) =>
+        In(db, scope, await WithUnitsAsync(db, viewer, cancellationToken), await RoleCodesAsync(db, viewer, cancellationToken), withClarified);
 
     public static async Task<IQueryable<MedicalRequest>> ReadableAsync(
         ImmunoCareDbContext db, RequestScopeViewer viewer, CancellationToken cancellationToken) =>

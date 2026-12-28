@@ -192,6 +192,8 @@ public sealed class BulkDecisionService(IRequestDecisions decisions, IApprovalSu
                 return new BulkItemResult(requestId, BulkItemOutcome.Decided);
             case DecideOutcome.OwnRequest:
                 return new BulkItemResult(requestId, BulkItemOutcome.Skipped, DecisionCodes.OwnRequest, Refusal: result.Refusal);
+            case DecideOutcome.ClarificationOpen:
+                return new BulkItemResult(requestId, BulkItemOutcome.Skipped, DecisionCodes.ClarificationOpen);
             case DecideOutcome.Forbidden:
                 return new BulkItemResult(requestId, BulkItemOutcome.Skipped, BulkCodes.NotApprover);
             case DecideOutcome.NotPendingApproval:

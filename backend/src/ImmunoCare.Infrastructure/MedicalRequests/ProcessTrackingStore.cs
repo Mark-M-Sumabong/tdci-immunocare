@@ -79,7 +79,11 @@ internal sealed class ProcessTrackingStore(ImmunoCareDbContext db) : IProcessTra
                     db.Users.Where(u => u.Id == c.SubmittedBy).Select(u => u.DisplayName).FirstOrDefault(),
                     c.EscalationLevel))
             .ToListAsync(cancellationToken);
-        return new ProcessTrackingData(row.CreatedAt, row.Steps, changeRequests) { Activities = await ActivitiesAsync(requestId, cancellationToken) };
+        return new ProcessTrackingData(row.CreatedAt, row.Steps, changeRequests)
+        {
+            Activities = await ActivitiesAsync(requestId, cancellationToken),
+            Clarifications = await Approvals.RequestClarifications.TimesAsync(db, requestId, cancellationToken),
+        };
     }
 
     /// <summary>Team Requests: who was made responsible, or no longer is, and the reminders to the crew member.</summary>

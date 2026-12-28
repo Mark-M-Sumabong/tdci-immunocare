@@ -81,7 +81,7 @@ export const approvalsQueueEn = {
   status: {
     Pending: 'Pending Approval',
     ClarificationRequested: 'Clarification Requested',
-    Revised: 'Revised',
+    Revised: 'Clarification Answered',
     Approved: 'Approved',
     Rejected: 'Rejected',
     Cancelled: 'Cancelled',
@@ -111,7 +111,6 @@ export const approvalsQueueEn = {
     approve: 'Approve Request',
     reject: 'Reject Request',
     clarify: 'Request Clarification',
-    clarifySoon: 'Asking for clarification isn’t available yet.',
     escalate: 'Escalate',
     details: 'View Full Details',
     change: 'Review Change',
@@ -120,7 +119,7 @@ export const approvalsQueueEn = {
       bulk: 'You can decide one request at a time. Select only one.',
       changes: 'A change to a request is decided on its own page. Click it, then choose Review Change.',
       notAllowed: 'Not every selected request can be decided by you now.',
-      several: 'Escalate and View Full Details work on one request at a time.',
+      several: 'Request Clarification, Escalate and View Full Details work on one request at a time.',
     },
   },
   preview: {

@@ -111,7 +111,7 @@ public sealed class CommunicationFileService(
 
     public async Task<MessageFileResult> UploadAsync(int requestId, MessageFileUploadInput input, CancellationToken cancellationToken)
     {
-        var (missing, context) = await access.OpenAsync(requestId, Permissions.MedicalRequestsPostMessage, cancellationToken);
+        var (missing, context) = await access.OpenAsync(requestId, Permissions.MedicalRequestsPostMessage, cancellationToken, answering: true);
         if (missing is not null)
         {
             return new MessageFileResult(MessageFileOutcome.Refused, MissingPermission: missing);
@@ -180,7 +180,7 @@ public sealed class CommunicationFileService(
 
     public async Task<CommunicationRead<IReadOnlyList<DocumentTypeView>>?> DocumentTypesAsync(int requestId, CancellationToken cancellationToken)
     {
-        var (missing, context) = await access.OpenAsync(requestId, Permissions.MedicalRequestsPostMessage, cancellationToken);
+        var (missing, context) = await access.OpenAsync(requestId, Permissions.MedicalRequestsPostMessage, cancellationToken, answering: true);
         if (missing is not null)
         {
             return new CommunicationRead<IReadOnlyList<DocumentTypeView>>(null, missing);

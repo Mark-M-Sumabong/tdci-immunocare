@@ -54,6 +54,9 @@ public static class OutboxRules
         new(EscalationOpenedEvent.Type, OutboxAudience.Nobody, null, EscalationOpenedEvent.PayloadVersion),
         new(ApproverNotifiedEvent.Type, OutboxAudience.Nobody, null, ApproverNotifiedEvent.PayloadVersion),
         new(TeamBroadcastEvent.Type, OutboxAudience.Nobody, null, TeamBroadcastEvent.PayloadVersion),
+        new(ClarificationRequestedEvent.Type, OutboxAudience.Nobody, null, ClarificationRequestedEvent.PayloadVersion),
+        new(ClarificationAnsweredEvent.Type, OutboxAudience.Nobody, null, ClarificationAnsweredEvent.PayloadVersion),
+        new(ClarificationWithdrawnEvent.Type, OutboxAudience.Nobody, null, ClarificationWithdrawnEvent.PayloadVersion),
 
         new(CrewUpdateRequestedEvent.Type, OutboxAudience.CrewMember, null, CrewUpdateRequestedEvent.PayloadVersion),
         new(CrewReminderRequestedEvent.Type, OutboxAudience.CrewMember, null, CrewReminderRequestedEvent.PayloadVersion),

@@ -49,6 +49,7 @@ export const communicationTabEn = {
     lastActivity: 'Last activity {{time}}',
     closed: 'Closed',
     clinical: 'Clinical',
+    clarification: 'Clarification',
     participants_one: '{{count}} participant',
     participants_other: '{{count}} participants',
     open: 'Open thread {{subject}}',
@@ -62,6 +63,7 @@ export const communicationTabEn = {
 
   thread: {
     choose: 'Choose a thread to read it, or start a new one.',
+    chooseOnly: 'Choose a thread to read it.',
     loadingMessages: 'Loading messages…',
     loadOlder: 'Load older messages',
     loadingOlder: 'Loading older messages…',

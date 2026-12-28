@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { MessagesSquare } from 'lucide-react'
 import { InfoCallout } from '../../../../../components/feedback/InfoCallout.tsx'
 import { Panel } from '../../../../../components/Panel.tsx'
-import { useDocumentViewer, type DocumentContentSource } from '../../useDocumentViewer.tsx'
 import { ct, word } from './communicationText.ts'
+import type { CommunicationPermissions } from './communicationPermissions.ts'
 import { canPostWhenClosed, recordableContacts, takesRecordedMessages, visibleThreads } from './conversation.ts'
 import { Composer } from './messages/Composer.tsx'
 import { ThreadView } from './messages/ThreadView.tsx'
+import { useMessageFileViewer } from './messages/useMessageFileViewer.tsx'
 import { NoteItemDialog, type NoteDialogTarget } from './notes/NoteItemDialog.tsx'
 import { NotesActionsDecisionsPanel } from './notes/NotesActionsDecisionsPanel.tsx'
 import type { CommunicationServices } from './services/index.ts'
@@ -16,18 +17,9 @@ import { SystemNotifications } from './side/SystemNotifications.tsx'
 import { AudienceFilters } from './threads/AudienceFilters.tsx'
 import { NewThreadDialog } from './threads/NewThreadDialog.tsx'
 import { RecentThreads } from './threads/RecentThreads.tsx'
-import type { Audience, Message, MessageAttachment, Person } from './types.ts'
+import type { Audience, Person } from './types.ts'
 import { useCommunicationTab } from './useCommunication.ts'
 import './communicationTab.css'
-
-/** What the viewer may do here (section 19): the server enforces each one too. */
-export type CommunicationPermissions = {
-  canPost: boolean
-  canRecord: boolean
-  canManageNotes: boolean
-  canSendExternal: boolean
-  canViewClinical: boolean
-}
 
 type NotesCommunicationTabProps = {
   requestId: number
@@ -49,27 +41,7 @@ export function NotesCommunicationTab({ requestId, services, permissions, closed
   const [noteTarget, setNoteTarget] = useState<NoteDialogTarget | null>(null)
   const [contacts, setContacts] = useState<Person[]>([])
 
-  // A message's files are read through their message (audited there): the viewer's source carries the message's id.
-  const fileMessage = useRef(0)
-  const fileSource = useMemo<DocumentContentSource>(
-    () => ({ documentContent: (_requestId, attachmentId, disposition, signal) => services.files.content(fileMessage.current, attachmentId, disposition, signal) }),
-    [services],
-  )
-  const viewer = useDocumentViewer(requestId, fileSource)
-  const openFile = useCallback(
-    (message: Message, file: MessageAttachment) => {
-      fileMessage.current = message.id
-      viewer.view(file)
-    },
-    [viewer],
-  )
-  const downloadFile = useCallback(
-    (message: Message, file: MessageAttachment) => {
-      fileMessage.current = message.id
-      void viewer.download(file)
-    },
-    [viewer],
-  )
+  const viewer = useMessageFileViewer(requestId, services.files)
 
   // The request's contacts, for recording a reply on a thread that has none on it: loaded once, only for recorders.
   useEffect(() => {
@@ -146,8 +118,8 @@ export function NotesCommunicationTab({ requestId, services, permissions, closed
               onMarkAsNote={(message, kind) => setNoteTarget({ mode: 'create', kind, source: message })}
               onEdit={state.edit}
               onRetract={state.retract}
-              onOpenFile={openFile}
-              onDownloadFile={downloadFile}
+              onOpenFile={viewer.openFile}
+              onDownloadFile={viewer.downloadFile}
               composer={
                 <Composer
                   key={selected.id}
@@ -165,7 +137,7 @@ export function NotesCommunicationTab({ requestId, services, permissions, closed
             />
           ) : (
             <Panel title={ct('columnsLabel')} className="comm-panel">
-              <p className="comm-status">{ct('thread.choose')}</p>
+              <p className="comm-status">{ct(permissions.canPost ? 'thread.choose' : 'thread.chooseOnly')}</p>
             </Panel>
           )}
           {viewer.downloadError ? (

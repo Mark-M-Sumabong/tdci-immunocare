@@ -659,7 +659,15 @@ public sealed record StepPerformanceRowView(
     StepTimeliness? Timeliness,
     ProcessStepStatus Status,
     bool InProgress,
-    bool NotRecorded);
+    bool NotRecorded)
+{
+    /// <summary>
+    /// The Approval step only: how much of <see cref="ActualDays"/> it waited for clarifications, which doesn't count
+    /// towards the approval's due time (medical-request-actions.md, Part 3, decision 7). Left out without one.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? PausedDays { get; init; }
+}
 
 public sealed record StepPerformanceSection(IReadOnlyList<StepPerformanceRowView> Rows);
 
@@ -704,7 +712,11 @@ public sealed record SlaTabFacts(
     IReadOnlyList<ProcessStep>? Steps,
     SlaPerformanceSettings Settings,
     IReadOnlyList<StepMedian> Medians,
-    SlaAnalyticsFacts? Analytics);
+    SlaAnalyticsFacts? Analytics)
+{
+    /// <summary>The clarifications sent while the request waited for approval.</summary>
+    public IReadOnlyList<Approvals.ClarificationTimeFact> Clarifications { get; init; } = [];
+}
 
 /// <summary>Builds the SLA &amp; Performance tab's sections (section 16.4). Each section is built on its own.</summary>
 public static class SlaTabBuilder
@@ -787,7 +799,12 @@ public static class SlaTabBuilder
             s.Timeliness,
             s.Step.Status,
             s.Step.Status == ProcessStepStatus.InProgress,
-            s.NotRecorded))
+            s.NotRecorded)
+        {
+            PausedDays = s.Step.Step.Key == RequestMilestones.Approved
+                ? Approvals.ClarificationTimes.PausedDays(c.Facts.Clarifications, c.Facts.Calendar, c.Facts.Now)
+                : null,
+        })
         .ToList());
 
     private static SlaRequestPerformanceSection RequestPerformance(Context c) => c.Projection is { } p

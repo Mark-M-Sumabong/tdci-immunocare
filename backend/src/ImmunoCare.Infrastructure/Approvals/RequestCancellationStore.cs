@@ -1,5 +1,6 @@
 using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Approvals;
+using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Medical;
@@ -13,7 +14,7 @@ namespace ImmunoCare.Infrastructure.Approvals;
 /// An approved cancellation's reads and its change (medical-request-actions.md, Part 2, decisions 13 to 15). It shares the
 /// change request session's DbContext and transaction, under its lock on the request, as <see cref="RequestRescheduleStore"/> does.
 /// </summary>
-internal sealed class RequestCancellationStore(ImmunoCareDbContext db) : IRequestCancellationStore
+internal sealed class RequestCancellationStore(ImmunoCareDbContext db, IRequestJournal journal) : IRequestCancellationStore
 {
     public Task<CancellableRequest?> FindAsync(int requestId, CancellationToken cancellationToken) =>
         db.MedicalRequests.AsNoTracking()
@@ -36,6 +37,6 @@ internal sealed class RequestCancellationStore(ImmunoCareDbContext db) : IReques
     {
         // Tracked, read under the session's row lock: its UPDATE still carries "WHERE xmin = version".
         var request = await db.MedicalRequests.SingleAsync(r => r.Id == requestId, cancellationToken);
-        await RequestCancellations.ApplyAsync(db, request, cancellation, outbox, cancellationToken);
+        await RequestCancellations.ApplyAsync(db, journal, request, cancellation, outbox, cancellationToken);
     }
 }

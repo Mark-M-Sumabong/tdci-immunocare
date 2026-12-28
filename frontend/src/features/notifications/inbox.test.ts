@@ -33,13 +33,19 @@ describe('inboxText', () => {
   })
 
   it('has a text for every kind and status, without a missing key', () => {
-    for (const kind of ['Mention', 'ApproverNotified', 'Broadcast', 'ApprovalRequested', 'ApprovalDecided', 'EscalationRaised', 'EscalationUpdated', 'RequestAssigned', 'RequestUnassigned', ...REQUEST_EVENTS] as const) {
+    for (const kind of ['Mention', 'ApproverNotified', 'Broadcast', 'ApprovalRequested', 'ApprovalDecided', 'EscalationRaised', 'EscalationUpdated', 'RequestAssigned', 'RequestUnassigned', 'ClarificationRequested', 'ClarificationAnswered', 'ClarificationWithdrawn', ...REQUEST_EVENTS] as const) {
       for (const changeStatus of ['PendingApproval', 'Applied', 'Rejected', 'Withdrawn', 'Open', 'InReview', 'Resolved', 'Closed', null] as const) {
         const said = inboxText(item(1, { kind, changeStatus }))
         expect(said).not.toMatch(/notifications\.|\{\{/)
       }
     }
     expect(inboxText(item(1, { kind: 'Mention', changeKind: null, changeStatus: null, byName: null }))).toBe('Someone mentioned you')
+  })
+
+  it('leads a clarification to its conversation', () => {
+    const asked = item(1, { kind: 'ClarificationRequested', changeKind: null, changeStatus: null })
+    expect(inboxText(asked)).toBe('A clarification was requested from you')
+    expect(inboxPath(asked)).toMatch(/notes$/)
   })
 
   it.each(REQUEST_EVENTS)('%s says no outcome and no reason', (kind) => {

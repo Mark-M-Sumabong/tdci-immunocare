@@ -18,6 +18,9 @@ public sealed record ProcessTrackingData(DateTimeOffset DraftCreatedAt, string? 
 {
     /// <summary>Assignments and crew reminders, for their <c>subEvent</c> rows (medical-request-tracking.md, decision 8).</summary>
     public IReadOnlyList<Tracking.TrackingActivityFact> Activities { get; init; } = [];
+
+    /// <summary>The clarifications sent about it (medical-request-actions.md, Part 3, decision 7).</summary>
+    public IReadOnlyList<Approvals.ClarificationTimeFact> Clarifications { get; init; } = [];
 }
 
 /// <summary>Everything the tab is built from.</summary>
@@ -34,6 +37,9 @@ public sealed record ProcessTrackingFacts(
 {
     /// <summary>Assignments and crew reminders, shown the same way.</summary>
     public IReadOnlyList<Tracking.TrackingActivityFact> Activities { get; init; } = [];
+
+    /// <summary>Clarifications, shown the same way.</summary>
+    public IReadOnlyList<Approvals.ClarificationTimeFact> Clarifications { get; init; } = [];
 }
 
 /// <summary>The tab's reads (Infrastructure), for a request the caller has already opened (decision 8).</summary>
@@ -443,7 +449,7 @@ public static class ProcessTrackingBuilder
             _ => Row(s, Responsible(s), null, new ProcessRemarkView(Text: s.Step.Description)),
         }).ToList();
         var changeRequests = c.Facts.ChangeRequests ?? [];
-        if (changeRequests.Count == 0 && c.Facts.Activities.Count == 0)
+        if (changeRequests.Count == 0 && c.Facts.Activities.Count == 0 && c.Facts.Clarifications.Count == 0)
         {
             return new(steps);
         }
@@ -454,6 +460,7 @@ public static class ProcessTrackingBuilder
         var stoppedAt = steps.Find(r => r.Status == ProcessStepStatus.Cancelled)?.Key;
         var subEvents = Approvals.ChangeRequestSubEvents.Rows(changeRequests)
             .Concat(Tracking.TrackingSubEvents.Rows(c.Facts.Activities, c.Data.History))
+            .Concat(Approvals.ClarificationSubEvents.Rows(c.Facts.Clarifications, c.Facts.Shared.Calendar))
             .Select(e => e.ParentKey is { } parent && keys.Contains(parent) ? e : e with { ParentKey = stoppedAt })
             .ToList();
         var rows = new List<ProcessTrackingRowView>();

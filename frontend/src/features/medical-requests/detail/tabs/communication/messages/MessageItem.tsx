@@ -78,7 +78,7 @@ export function MessageItem({ message, focused, canMarkAsNote, onMarkAsNote, onE
     ...(message.editable && !message.retracted
       ? [{ key: 'edit', label: ct('message.edit'), run: () => setEditing(message.body ? documentSource(message.body) : '') }]
       : []),
-    ...(message.mine && !message.retracted ? [{ key: 'retract', label: ct('message.retract'), run: () => setConfirmRetract(true) }] : []),
+    ...(message.retractable && !message.retracted ? [{ key: 'retract', label: ct('message.retract'), run: () => setConfirmRetract(true) }] : []),
   ]
 
   const saveEdit = async () => {

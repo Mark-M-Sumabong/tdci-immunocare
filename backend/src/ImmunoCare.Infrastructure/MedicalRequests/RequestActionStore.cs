@@ -1,5 +1,7 @@
 using ImmunoCare.Application.Abstractions;
+using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Domain.Messaging;
 using ImmunoCare.Infrastructure.Approvals;
@@ -14,7 +16,7 @@ namespace ImmunoCare.Infrastructure.MedicalRequests;
 /// filters and by the lock's <c>ClientId</c>. Visibility follows decision 8: someone who can approve opens any
 /// submitted request, and everyone opens the requests they created.
 /// </summary>
-internal sealed class RequestActionStore(ImmunoCareDbContext db, ICurrentClient currentClient) : IRequestActionStore
+internal sealed class RequestActionStore(ImmunoCareDbContext db, ICurrentClient currentClient, IRequestJournal journal) : IRequestActionStore
 {
     public async Task<IRequestActionSession?> BeginAsync(int requestId, int viewerUserId, bool viewerCanApprove, CancellationToken cancellationToken)
     {
@@ -44,7 +46,7 @@ internal sealed class RequestActionStore(ImmunoCareDbContext db, ICurrentClient 
 
             // Read under the lock, tracked: the session changes this very instance.
             var request = await db.MedicalRequests.SingleAsync(r => r.Id == requestId, cancellationToken);
-            return new RequestActionSession(db, transaction, request);
+            return new RequestActionSession(db, transaction, request, journal);
         }
         catch
         {
@@ -73,14 +75,17 @@ internal static class RequestCancellations
 {
     /// <summary>
     /// Inside the caller's transaction: the request with its status history, which frees its slot; its open escalation
-    /// closed; the outbox message; and its SLA outcome (SLA tab, C1). Costs are left as they are: an estimate has no
+    /// and its clarification closed; the outbox message; and its SLA outcome (SLA tab, C1). Costs are left as they are: an estimate has no
     /// status, and there is no cancellation policy to charge.
     /// </summary>
     public static async Task ApplyAsync(
-        ImmunoCareDbContext db, MedicalRequest request, RequestCancellation cancellation, OutboxEvent outbox, CancellationToken cancellationToken)
+        ImmunoCareDbContext db, IRequestJournal journal, MedicalRequest request, RequestCancellation cancellation, OutboxEvent outbox,
+        CancellationToken cancellationToken)
     {
         request.Cancel(cancellation);
         await OpenEscalations.CloseAsync(db, request.Id, cancellation.CancelledBy, cancellation.CancelledAt, cancellationToken);
+        await RequestClarifications.CloseAsync(
+            db, journal, request.Id, cancellation.CancelledBy, cancellation.CancelledAt, ClarificationEnd.RequestCancelled, cancellationToken);
         db.OutboxMessages.Add(new OutboxMessage
         {
             ClientId = request.ClientId,
@@ -100,7 +105,8 @@ internal static class RequestCancellations
 internal sealed class RequestActionSession(
     ImmunoCareDbContext db,
     IDbContextTransaction transaction,
-    MedicalRequest request) : IRequestActionSession
+    MedicalRequest request,
+    IRequestJournal journal) : IRequestActionSession
 {
     private bool committed;
 
@@ -117,7 +123,7 @@ internal sealed class RequestActionSession(
     {
         // The row is locked, so the version can't have moved; the UPDATE still carries "WHERE xmin = version".
         db.Entry(request).Property(r => r.Version).OriginalValue = State.Version;
-        await RequestCancellations.ApplyAsync(db, request, cancellation, outbox, cancellationToken);
+        await RequestCancellations.ApplyAsync(db, journal, request, cancellation, outbox, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         committed = true;
         return request.Version;

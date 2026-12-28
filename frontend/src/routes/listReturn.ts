@@ -7,6 +7,7 @@ const BASE: Record<RequestList, string> = {
   'my-requests': appPaths.myRequests,
   approvals: appPaths.approvals,
   changes: appPaths.approvalChanges,
+  clarifications: appPaths.clarifications,
   team: appPaths.teamRequests,
   track: appPaths.track,
 }

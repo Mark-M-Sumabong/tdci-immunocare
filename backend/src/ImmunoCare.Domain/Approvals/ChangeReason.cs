@@ -16,6 +16,9 @@ public enum ChangeReasonSet
 
     /// <summary>Why a cancelled request is reopened (decision 16).</summary>
     Reopen,
+
+    /// <summary>What needs clarification before a new request is decided (Part 3, decision 9).</summary>
+    Clarification,
 }
 
 /// <summary>

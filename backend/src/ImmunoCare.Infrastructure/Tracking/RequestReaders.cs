@@ -1,6 +1,7 @@
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.Communication;
 using ImmunoCare.Application.Tracking;
+using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Infrastructure.Approvals;
 using ImmunoCare.Infrastructure.Persistence;
@@ -56,6 +57,12 @@ internal static class RequestReaders
         // The same rule as opening it: approvers and escalation recipients (request actions, X-7), the responsible person,
         // the unit's team and view-all (Team Requests, T-1) too.
         var named = await ChangeRequestVisibility.NamedOnAsync(db, requestId, cancellationToken);
+        // Whoever a clarification was sent to reads it, without its clinical information (request actions, X-20).
+        var asked = (await db.RequestClarifications.AsNoTracking()
+                .Where(c => c.MedicalRequestId == requestId && c.Status != ClarificationStatus.Draft)
+                .SelectMany(c => c.Recipients.Select(r => r.UserId))
+                .ToListAsync(cancellationToken))
+            .ToHashSet();
         var team = (await db.RequestingUnitMembers.AsNoTracking()
                 .Where(m => m.RequestingUnitId == request.RequestingUnitId && ids.Contains(m.UserId))
                 .Select(m => m.UserId)
@@ -65,20 +72,22 @@ internal static class RequestReaders
             .Select(u =>
             {
                 var has = granted[u.Id].ToHashSet();
-                var opens = has.Contains(Permissions.MedicalRequestsView)
-                            && RequestAccessRules.For(
-                                new RequestAccessFacts(
-                                    request.Stage, request.CreatedBy, request.SubmittedBy, request.RequestingUnitId, request.AssigneeUserId,
-                                    named.UserIds.Contains(u.Id) || roles[u.Id].Any(named.RoleCodes.Contains)),
-                                new RequestScopeViewer(
-                                    u.Id,
-                                    has.Contains(Permissions.MedicalRequestsApprove),
-                                    has.Contains(Permissions.MedicalRequestsViewTeam),
-                                    has.Contains(Permissions.MedicalRequestsViewAll),
-                                    team.Contains(u.Id) ? [request.RequestingUnitId] : [])) != RequestAccess.None;
+                var facts = new RequestAccessFacts(
+                    request.Stage, request.CreatedBy, request.SubmittedBy, request.RequestingUnitId, request.AssigneeUserId,
+                    named.UserIds.Contains(u.Id) || roles[u.Id].Any(named.RoleCodes.Contains))
+                {
+                    ClarificationSentToViewer = asked.Contains(u.Id),
+                };
+                var viewer = new RequestScopeViewer(
+                    u.Id,
+                    has.Contains(Permissions.MedicalRequestsApprove),
+                    has.Contains(Permissions.MedicalRequestsViewTeam),
+                    has.Contains(Permissions.MedicalRequestsViewAll),
+                    team.Contains(u.Id) ? [request.RequestingUnitId] : []);
+                var opens = has.Contains(Permissions.MedicalRequestsView) && RequestAccessRules.For(facts, viewer) != RequestAccess.None;
                 return new MentionCandidate(
                     u.Id, u.IsActive, opens, has.Contains(Permissions.MedicalRequestsViewCommunication),
-                    has.Contains(Permissions.MedicalRequestsViewClinicalDocuments));
+                    has.Contains(Permissions.MedicalRequestsViewClinicalDocuments) && !RequestAccessRules.OnlyThroughClarification(facts, viewer));
             })
             .ToList();
     }

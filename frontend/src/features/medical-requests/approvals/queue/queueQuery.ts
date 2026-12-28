@@ -48,18 +48,13 @@ export const NO_FILTERS: QueueFilters = { q: '', department: null, serviceType: 
 
 const id = (value: string | null) => (value && /^[1-9]\d{0,8}$/.test(value) ? Number(value) : null)
 
-/** The state of an address. Anything unknown falls back, so an old link still opens a valid list. */
-export function readQueueQuery(search: string): QueueQuery {
-  const params = new URLSearchParams(search)
-  const tab = APPROVALS_TABS.find((known) => known === params.get('tab')) ?? 'pending'
+/** The filters of an address; the clarifications' lists have the same ones. */
+export function readFilters(params: URLSearchParams): QueueFilters {
   const from = params.get('from') ?? ''
   const to = params.get('to') ?? ''
   const range = QUEUE_RANGES.find((known) => known === params.get('range')) ?? 'any'
   const dated = range === 'custom' && isValidRange(from, to)
-  const page = Number(params.get('page'))
-  const sorts: readonly string[] = QUEUE_SORTS[tab]
   return {
-    tab,
     q: (params.get('q') ?? '').trim().slice(0, HUB_MAX_SEARCH),
     department: id(params.get('department')),
     serviceType: id(params.get('service')),
@@ -68,15 +63,30 @@ export function readQueueQuery(search: string): QueueQuery {
     range: range === 'custom' && !dated ? 'any' : range,
     from: dated ? from : '',
     to: dated ? to : '',
-    sort: sorts.find((known) => known === params.get('sort')) ?? sorts[0],
-    page: Number.isInteger(page) && page > 1 && page <= 1_000_000 ? page : 1,
   }
 }
 
-/** The address's query, without what is at its default. No leading `?`. */
-export function writeQueueQuery(query: QueueQuery): string {
-  const params = new URLSearchParams()
-  if (query.tab !== 'pending') params.set('tab', query.tab)
+/** The page of an address; the first when it isn't one. */
+export function readPage(params: URLSearchParams): number {
+  const page = Number(params.get('page'))
+  return Number.isInteger(page) && page > 1 && page <= 1_000_000 ? page : 1
+}
+
+/** The state of an address. Anything unknown falls back, so an old link still opens a valid list. */
+export function readQueueQuery(search: string): QueueQuery {
+  const params = new URLSearchParams(search)
+  const tab = APPROVALS_TABS.find((known) => known === params.get('tab')) ?? 'pending'
+  const sorts: readonly string[] = QUEUE_SORTS[tab]
+  return {
+    ...readFilters(params),
+    tab,
+    sort: sorts.find((known) => known === params.get('sort')) ?? sorts[0],
+    page: readPage(params),
+  }
+}
+
+/** Adds the filters that are set to an address's query. */
+export function writeFilters(params: URLSearchParams, query: QueueFilters): void {
   if (query.q.trim()) params.set('q', query.q.trim())
   if (query.department) params.set('department', String(query.department))
   if (query.serviceType) params.set('service', String(query.serviceType))
@@ -87,6 +97,13 @@ export function writeQueueQuery(query: QueueQuery): string {
     params.set('from', query.from)
     params.set('to', query.to)
   }
+}
+
+/** The address's query, without what is at its default. No leading `?`. */
+export function writeQueueQuery(query: QueueQuery): string {
+  const params = new URLSearchParams()
+  if (query.tab !== 'pending') params.set('tab', query.tab)
+  writeFilters(params, query)
   if (query.sort !== QUEUE_SORTS[query.tab][0]) params.set('sort', query.sort)
   if (query.page > 1) params.set('page', String(query.page))
   return params.toString()
@@ -104,15 +121,22 @@ export function queueDates(query: Pick<QueueQuery, 'range' | 'from' | 'to'>, tod
   }
 }
 
-export function listQueryOf(query: QueueQuery, today: string): ApprovalsListQuery {
+/** The filters as the API takes them. */
+export function filterParams(query: QueueFilters, today: string): Omit<ApprovalsListQuery, 'tab' | 'sort' | 'page' | 'pageSize'> {
   return {
-    tab: query.tab,
     q: query.q.length >= HUB_MIN_SEARCH ? query.q : undefined,
     department: query.department,
     serviceType: query.serviceType,
     clinicId: query.clinicId,
     priority: query.priority || undefined,
     ...queueDates(query, today),
+  }
+}
+
+export function listQueryOf(query: QueueQuery, today: string): ApprovalsListQuery {
+  return {
+    tab: query.tab,
+    ...filterParams(query, today),
     sort: query.sort,
     page: query.page,
     pageSize: QUEUE_PAGE_SIZE,

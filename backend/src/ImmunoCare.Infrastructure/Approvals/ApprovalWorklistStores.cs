@@ -35,7 +35,7 @@ internal sealed class ApprovalWorklistStore(ImmunoCareDbContext db, IWorkingCale
         }
 
         var waiting = await SubmittedInAsync(
-            WhereFilter(db.MedicalRequests.AsNoTracking().Where(r => r.Stage == MedicalRequestStage.PendingApproval), filter), filter, cancellationToken);
+            calendars, WhereFilter(db, db.MedicalRequests.AsNoTracking().Where(r => r.Stage == MedicalRequestStage.PendingApproval), filter), filter, cancellationToken);
         var rows = await waiting
             .Where(r => (r.SubmittedBy ?? r.CreatedBy) != viewer.UserId)
             .Select(r => new
@@ -48,14 +48,19 @@ internal sealed class ApprovalWorklistStore(ImmunoCareDbContext db, IWorkingCale
                 Steps = db.MedicalRequestProcessSnapshots.Where(s => s.MedicalRequestId == r.Id).Select(s => s.Steps).FirstOrDefault(),
             })
             .ToListAsync(cancellationToken);
-        return [.. rows.Select(r => new PendingRequestFact(r.Id, r.Stage, r.Priority, r.Submitter, r.SubmittedAt, ProcessSnapshotJson.Read(r.Steps), []))];
+        var clarifications = await RequestClarifications.SentAsync(db, [.. rows.Select(r => r.Id)], cancellationToken);
+        return
+        [
+            .. rows.Select(r => new PendingRequestFact(
+                r.Id, r.Stage, r.Priority, r.Submitter, r.SubmittedAt, ProcessSnapshotJson.Read(r.Steps), ClarificationRules.Paused(clarifications[r.Id]))),
+        ];
     }
 
     public async Task<IReadOnlyDictionary<int, MedicalRequestPriority>> PrioritiesAsync(
         IReadOnlyCollection<int> requestIds, ApprovalsFilter filter, CancellationToken cancellationToken)
     {
         var ids = requestIds.ToList();
-        return await WhereFilter(db.MedicalRequests.AsNoTracking().Where(r => ids.Contains(r.Id)), filter)
+        return await WhereFilter(db, db.MedicalRequests.AsNoTracking().Where(r => ids.Contains(r.Id)), filter)
             .Select(r => new { r.Id, r.Priority })
             .ToDictionaryAsync(r => r.Id, r => r.Priority, cancellationToken);
     }
@@ -94,8 +99,9 @@ internal sealed class ApprovalWorklistStore(ImmunoCareDbContext db, IWorkingCale
         var who = await RequestScopeReads.WithUnitsAsync(db, viewer, cancellationToken);
         var codes = (await ChangeRequestVisibility.RoleCodesAsync(db, viewer.UserId, cancellationToken)).ToArray();
         var named = ChangeRequestVisibility.NamedRequestIds(db, viewer.UserId, codes);
+        var asked = RequestScopeReads.ClarifiedRequestIds(db, viewer.UserId);
         var rows = await (
-                from r in RequestScopeReads.In(db, RequestScope.Accessible, who, codes)
+                from r in RequestScopeReads.In(db, RequestScope.Accessible, who, codes, withClarified: true)
                 where ids.Contains(r.Id)
                 join p in db.MedicalRequestPurposes on r.PurposeId equals p.Id
                 join u in db.RequestingUnits on r.RequestingUnitId equals u.Id
@@ -129,8 +135,11 @@ internal sealed class ApprovalWorklistStore(ImmunoCareDbContext db, IWorkingCale
                     Assignee = db.MedicalRequestAssignments
                         .Where(a => a.MedicalRequestId == r.Id && a.EndedAt == null).Select(a => (int?)a.AssigneeUserId).FirstOrDefault(),
                     Named = named.Contains(r.Id),
+                    Asked = asked.Contains(r.Id),
                 })
             .ToListAsync(cancellationToken);
+
+        var clarifications = await RequestClarifications.SentAsync(db, ids, cancellationToken);
 
         // Read apart: as a part of the query above, PostgreSQL ranks every decision of the company first.
         var decisions = (await Decisions
@@ -166,11 +175,11 @@ internal sealed class ApprovalWorklistStore(ImmunoCareDbContext db, IWorkingCale
             r.SubmittedByName,
             r.RequestedAt,
             ProcessSnapshotJson.Read(r.Steps),
-            [],
-            null,
+            ClarificationRules.Paused(clarifications[r.Id]),
+            ClarificationRules.StateOf([.. clarifications[r.Id]]),
             decisions.GetValueOrDefault(r.Id),
             r.EscalationOpen,
-            RequestAccessRules.For(new RequestAccessFacts(r.Stage, r.CreatedBy, r.SubmittedBy, r.RequestingUnitId, r.Assignee, r.Named), who)))];
+            RequestAccessRules.For(new RequestAccessFacts(r.Stage, r.CreatedBy, r.SubmittedBy, r.RequestingUnitId, r.Assignee, r.Named) { ClarificationSentToViewer = r.Asked }, who)))];
     }
 
     public async Task<ApprovalsFilterOptionsView> FilterOptionsAsync(RequestScopeViewer viewer, CancellationToken cancellationToken)
@@ -196,9 +205,14 @@ internal sealed class ApprovalWorklistStore(ImmunoCareDbContext db, IWorkingCale
 
     /// <summary>The scope with every filter but the dates, which mean something else in Approved and Rejected.</summary>
     private async Task<IQueryable<MedicalRequest>> FilteredAsync(ApprovalsFilter filter, RequestScopeViewer viewer, CancellationToken cancellationToken) =>
-        WhereFilter(await RequestScopeReads.InAsync(db, RequestScope.Accessible, viewer, cancellationToken), filter);
+        WhereFilter(db, await RequestScopeReads.InAsync(db, RequestScope.Accessible, viewer, cancellationToken), filter);
 
-    private IQueryable<MedicalRequest> WhereFilter(IQueryable<MedicalRequest> requests, ApprovalsFilter filter)
+    /// <summary>The filter on requests waiting for approval, with the dates of their submission; for the clarification tabs too.</summary>
+    internal static Task<IQueryable<MedicalRequest>> WaitingAsync(
+        ImmunoCareDbContext db, IWorkingCalendars calendars, IQueryable<MedicalRequest> requests, ApprovalsFilter filter, CancellationToken cancellationToken) =>
+        SubmittedInAsync(calendars, WhereFilter(db, requests.Where(r => r.Stage == MedicalRequestStage.PendingApproval), filter), filter, cancellationToken);
+
+    private static IQueryable<MedicalRequest> WhereFilter(ImmunoCareDbContext db, IQueryable<MedicalRequest> requests, ApprovalsFilter filter)
     {
         if (filter.RequestingUnitId is { } unitId)
         {
@@ -235,11 +249,12 @@ internal sealed class ApprovalWorklistStore(ImmunoCareDbContext db, IWorkingCale
                 return await DecidedInAsync(requests, MedicalRequestStage.Rejected, [MedicalRequestStage.Rejected], filter, cancellationToken);
             case ApprovalsTab.Escalated:
                 return await SubmittedInAsync(
+                    calendars,
                     requests.Where(r => db.ChangeRequests.Any(c => c.MedicalRequestId == r.Id && c.Kind == ChangeRequestKind.Escalation
                         && (c.Status == ChangeRequestStatus.Open || c.Status == ChangeRequestStatus.InReview))),
                     filter, cancellationToken);
             case ApprovalsTab.All:
-                return await SubmittedInAsync(requests, filter, cancellationToken);
+                return await SubmittedInAsync(calendars, requests, filter, cancellationToken);
             default:
                 throw new ArgumentOutOfRangeException(nameof(tab), tab, "Pending isn't a scoped tab.");
         }
@@ -260,24 +275,24 @@ internal sealed class ApprovalWorklistStore(ImmunoCareDbContext db, IWorkingCale
                     && (h.ToStatus == MedicalRequestStage.Approved || h.ToStatus == MedicalRequestStage.Rejected))));
         }
 
-        var (from, to) = await DaysAsync(filter, cancellationToken);
+        var (from, to) = await DaysAsync(calendars, filter, cancellationToken);
         return requests.Where(r => decisions.Any(h => h.MedicalRequestId == r.Id && h.ToStatus == decision && h.ChangedAt >= from && h.ChangedAt < to));
     }
 
-    private async Task<IQueryable<MedicalRequest>> SubmittedInAsync(
-        IQueryable<MedicalRequest> requests, ApprovalsFilter filter, CancellationToken cancellationToken)
+    private static async Task<IQueryable<MedicalRequest>> SubmittedInAsync(
+        IWorkingCalendars calendars, IQueryable<MedicalRequest> requests, ApprovalsFilter filter, CancellationToken cancellationToken)
     {
         if (filter.From is null && filter.To is null)
         {
             return requests;
         }
 
-        var (from, to) = await DaysAsync(filter, cancellationToken);
+        var (from, to) = await DaysAsync(calendars, filter, cancellationToken);
         return requests.Where(r => r.RequestedAt >= from && r.RequestedAt < to);
     }
 
     /// <summary>Whole days on the company's calendar.</summary>
-    private async Task<(DateTimeOffset From, DateTimeOffset To)> DaysAsync(ApprovalsFilter filter, CancellationToken cancellationToken)
+    private static async Task<(DateTimeOffset From, DateTimeOffset To)> DaysAsync(IWorkingCalendars calendars, ApprovalsFilter filter, CancellationToken cancellationToken)
     {
         var calendar = await calendars.GetAsync(cancellationToken);
         return (
@@ -402,8 +417,10 @@ internal sealed class ApprovalsDashboardStore(ImmunoCareDbContext db) : IApprova
                 from h in db.MedicalRequestStatusHistory.AsNoTracking()
                 where h.FromStatus == MedicalRequestStage.PendingApproval && h.ToStatus == MedicalRequestStage.Approved && h.ChangedAt >= since
                 join r in accessible on h.MedicalRequestId equals r.Id
-                select new { SubmittedAt = r.RequestedAt ?? r.CreatedAt, h.ChangedAt })
+                select new { r.Id, SubmittedAt = r.RequestedAt ?? r.CreatedAt, h.ChangedAt })
             .ToListAsync(cancellationToken);
+
+        var clarifications = await RequestClarifications.SentAsync(db, [.. approved.Select(a => a.Id).Distinct()], cancellationToken);
 
         var escalations = db.ChangeRequests.AsNoTracking()
             .Where(c => c.Kind == ChangeRequestKind.Escalation && accessible.Any(r => r.Id == c.MedicalRequestId));
@@ -413,7 +430,7 @@ internal sealed class ApprovalsDashboardStore(ImmunoCareDbContext db) : IApprova
 
         return new ApprovalsDashboardFacts(
             atDayStart,
-            [.. approved.Select(a => new ApprovedRequestFact(a.SubmittedAt, a.ChangedAt, []))],
+            [.. approved.Select(a => new ApprovedRequestFact(a.SubmittedAt, a.ChangedAt, ClarificationRules.Paused(clarifications[a.Id])))],
             escalatedNow,
             escalatedBefore,
             teamScope is { } scope ? await SlaAsync(scope, viewer, cancellationToken) : null);

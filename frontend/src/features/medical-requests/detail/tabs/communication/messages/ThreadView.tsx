@@ -118,6 +118,7 @@ export function ThreadView({
           </h3>
           <p className="comm-thread__meta">
             <span className="comm-badge">{word('audiences', thread.audience)}</span>
+            {thread.kind === 'Clarification' ? <span className="comm-badge">{ct('threads.clarification')}</span> : null}
             {thread.sensitivity === 'Clinical' ? <span className="comm-badge comm-badge--clinical">{ct('threads.clinical')}</span> : null}
             {thread.status === 'Closed' ? <span className="comm-badge comm-badge--closed">{ct('threads.closed')}</span> : null}
             <span className="comm-muted">{ct('thread.started', { name: personName(thread.createdBy), time: formatMoment(thread.createdAt) })}</span>

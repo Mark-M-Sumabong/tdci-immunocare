@@ -256,6 +256,11 @@ public sealed class TrackingTabsEndpointTests(ApiFactory factory) : IClassFixtur
 
         Assert.Equal(["upload"], mine.GetProperty("allowedActions").EnumerateArray().Select(a => a.GetString()));
         Assert.Empty(theirs.GetProperty("allowedActions").EnumerateArray());
+
+        // The request itself says so too, for the tabs that decide what to offer in the browser.
+        var frame = await As(host, TeamReader, Permissions.MedicalRequestsViewTeam).GetFromJsonAsync<JsonElement>($"{Base}/{RequestId}");
+        Assert.True(frame.GetProperty("readOnly").GetBoolean());
+        Assert.False((await AsRequester(host).GetFromJsonAsync<JsonElement>($"{Base}/{RequestId}")).TryGetProperty("readOnly", out _));
         Assert.False((await Tab(AsRequester(host), "sla-performance")).TryGetProperty("allowedActions", out _));
     }
 

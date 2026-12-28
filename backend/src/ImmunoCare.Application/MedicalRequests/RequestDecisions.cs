@@ -44,6 +44,9 @@ public static class DecisionCodes
 
     /// <summary>Approve with needed documents missing, pending review or rejected (D4): 409 with <c>missing</c>.</summary>
     public const string DocumentsNotVerified = "documents-not-verified";
+
+    /// <summary>A clarification still waits for its answer (medical-request-actions.md, X-16): 409.</summary>
+    public const string ClarificationOpen = "clarification-open";
 }
 
 /// <summary>The 200 answer of a decision, and of its replay.</summary>
@@ -80,6 +83,9 @@ public enum DecideOutcome
 
     /// <summary>Approve only: a needed document isn't verified (D4): 409 <c>documents-not-verified</c>, with <see cref="DecideResult.Missing"/>.</summary>
     DocumentsNotVerified,
+
+    /// <summary>A clarification waits for its answer (X-16): 409 <c>clarification-open</c>.</summary>
+    ClarificationOpen,
 }
 
 /// <param name="Status">For <see cref="DecideOutcome.NotPendingApproval"/>: the request's current status.</param>
@@ -154,6 +160,9 @@ public interface IRequestDecisionSession : IAsyncDisposable
 
     /// <summary>The decision already made on the request, for "Already decided by {name}" (X-17); null without one.</summary>
     Task<RequestDecisionFact?> EarlierDecisionAsync(CancellationToken cancellationToken) => Task.FromResult<RequestDecisionFact?>(null);
+
+    /// <summary>Whether a clarification waits for its answer (X-16), read under the row lock. None can before Module C2.</summary>
+    Task<bool> ClarificationOpenAsync(CancellationToken cancellationToken) => Task.FromResult(false);
 
     /// <summary>
     /// D4: the needed requirements of the request's snapshot without a verified current document, read under the row
@@ -260,6 +269,12 @@ public sealed class RequestDecisionService(
             return new DecideResult(
                 DecideOutcome.OwnRequest, Code: DecisionCodes.OwnRequest,
                 Refusal: $"request {requestId}: {Verb(decision)} refused, {DecisionCodes.OwnRequest}");
+        }
+
+        // Before the version: the requester may be revising the request because of the question.
+        if (await session.ClarificationOpenAsync(cancellationToken))
+        {
+            return new DecideResult(DecideOutcome.ClarificationOpen, Code: DecisionCodes.ClarificationOpen);
         }
 
         if (state.Version != version)

@@ -24,7 +24,18 @@ const columns = (): DataColumn<StepPerformanceRow>[] => [
   { id: 'number', header: slaText('steps.columns.number'), cell: (row) => row.number, className: 'sla-tab__number' },
   { id: 'step', header: slaText('steps.columns.step'), cell: (row) => row.name, primary: true },
   { id: 'target', header: slaText('steps.columns.target'), cell: (row) => slaText('steps.days', { days: formatDays(row.targetDays) }), align: 'end' },
-  { id: 'actual', header: slaText('steps.columns.actual'), cell: actualText, align: 'end' },
+  {
+    id: 'actual',
+    header: slaText('steps.columns.actual'),
+    cell: (row) => (
+      <>
+        {actualText(row)}
+        {/* Time a clarification waited for its answer, already left out of the figure. */}
+        {row.pausedDays ? <span className="sla-tab__paused">{slaText('steps.paused', { days: formatDays(row.pausedDays) })}</span> : null}
+      </>
+    ),
+    align: 'end',
+  },
   {
     id: 'variance',
     header: slaText('steps.columns.variance'),

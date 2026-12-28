@@ -30,6 +30,7 @@ Only the connection string is required. Addresses that are set must parse, and `
 
 These checks stay where the settings are read, so every command gets them:
 - `MedicalRequests:MinDaysBeforeJoining`, `Scheduling:MaxReschedules` and `Scheduling:MinRescheduleNoticeWorkingDays` (default 1), and `Reopen:WithinDays` (default 30), must be 0 or more (Infrastructure).
+- `Clarifications:ResponseWorkingHours` (office hours to answer, default 9: one working day) and `Clarifications:MaxRounds` (questions about one request, default 3) must be 1 or more (Infrastructure).
 - `Attachments:Storage:Provider` must be a known provider (Infrastructure).
 - `Notifications:Dispatcher:PollSeconds` (default 10) and `Notifications:Dispatcher:MaxAgeHours` (default 72) must be 1 or more (Infrastructure). See [notifications.md](notifications.md).
 - A certificate that is set but can't be read fails when it is loaded.

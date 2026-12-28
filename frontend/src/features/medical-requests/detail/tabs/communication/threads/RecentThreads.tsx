@@ -47,6 +47,7 @@ export function RecentThreads({ threads, audienceName, selectedId, onSelect, onN
                   </span>
                   <span className="comm-thread-item__meta">
                     <span className="comm-badge">{word('audiences', thread.audience)}</span>
+                    {thread.kind === 'Clarification' ? <span className="comm-badge">{ct('threads.clarification')}</span> : null}
                     {thread.status === 'Closed' ? <span className="comm-badge comm-badge--closed">{ct('threads.closed')}</span> : null}
                     <span className="comm-muted">{formatMoment(thread.lastActivityAt)}</span>
                   </span>

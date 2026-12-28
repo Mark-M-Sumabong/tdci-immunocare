@@ -89,7 +89,7 @@ describe('the time left', () => {
 describe('the action bar', () => {
   it('has each button on only when every item allows it', () => {
     expect(barState([], true)).toMatchObject({ approve: false, reject: false, escalate: false, details: false, hint: 'none' })
-    expect(barState([critical], false)).toEqual({ approve: true, reject: true, escalate: true, details: true, change: false, hint: null })
+    expect(barState([critical], false)).toEqual({ approve: true, reject: true, clarify: false, escalate: true, details: true, change: false, hint: null })
     expect(barState([critical, noClinic], true)).toMatchObject({ approve: true, reject: true, escalate: false, details: false, hint: 'several' })
     expect(barState([critical, approved], true)).toMatchObject({ approve: false, reject: false, hint: 'notAllowed' })
   })
@@ -100,10 +100,21 @@ describe('the action bar', () => {
     expect(barState([change], true)).toMatchObject({ approve: false, change: true, escalate: true, details: true })
   })
 
-  it('shows Request Clarification switched off, saying why', () => {
-    const html = renderToStaticMarkup(createElement(ApprovalActionBar, { items: [critical], canBulk: true, onDecide: () => undefined }))
-    expect(html).toContain('Asking for clarification isn’t available yet.')
-    expect(html.match(/disabled=""/g)).toHaveLength(1)
+  it('asks for clarification about one new request at a time, one that has no open question', () => {
+    const can = (items: Parameters<typeof barState>[0], canClarify = true) => barState(items, true, canClarify).clarify
+    expect(can([critical])).toBe(true)
+    expect(can([{ ...critical, status: 'Revised' }])).toBe(true)
+    expect(can([{ ...critical, status: 'ClarificationRequested' }])).toBe(false)
+    expect(can([critical, noClinic])).toBe(false)
+    expect(can([change])).toBe(false)
+    expect(can([critical], false)).toBe(false)
+  })
+
+  it('shows Request Clarification only to someone who may read the conversation', () => {
+    const bar = (canClarify: boolean) => renderToStaticMarkup(createElement(ApprovalActionBar, { items: [critical], canBulk: true, canClarify, onDecide: () => undefined }))
+    expect(bar(true)).toContain('Request Clarification')
+    expect(bar(true)).not.toContain('disabled')
+    expect(bar(false)).not.toContain('Request Clarification')
   })
 
   it('offers a decided request only its details', () => {

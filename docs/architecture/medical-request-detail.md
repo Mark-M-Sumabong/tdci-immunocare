@@ -2907,7 +2907,7 @@ The decisions (B1 to B10) are in [medical-request-audit-communication.md](medica
 | `GET /api/threads/{threadId}/messages?before=&after=&pageSize=` | ViewCommunication | Newest page first. `before` loads older messages; `after` is the poll (B7). `after` is an addition to the task's contract |
 | `POST /api/threads/{threadId}/messages` | PostMessage; RecordExternalMessage for recorded messages | `{ body, attachmentIds, recorded?: { contactKind, contactId, source, receivedAt } }` |
 | `PATCH /api/messages/{messageId}` | PostMessage | Edit within 15 minutes (B4); `{ body, version }` |
-| `POST /api/messages/{messageId}/retract` | PostMessage | The author or recorder; `{ version }` |
+| `POST /api/messages/{messageId}/retract` | PostMessage; for one's own answer to a clarification, RespondClarification is enough | The author or recorder; `{ version }` |
 | `POST /api/threads/{threadId}/read` | ViewCommunication | `{ lastMessageId }` |
 | `GET /api/medical-requests/{id}/note-items?kind=` | ViewCommunication | Notes, actions and decisions, with counts per kind |
 | `POST /api/medical-requests/{id}/note-items` | ManageNoteItems | `{ kind, text, sourceMessageId?, assigneeUserId?, dueDate? }` |

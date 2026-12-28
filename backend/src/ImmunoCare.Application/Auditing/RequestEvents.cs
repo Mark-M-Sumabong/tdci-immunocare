@@ -76,6 +76,12 @@ public static class RequestEventCodes
     public const string CrewReminderSent = "reminder.crew-sent";
     public const string LinkCreated = "link.created";
     public const string LinkRemoved = "link.removed";
+
+    // Clarifications (medical-request-actions.md, Part 3): never the question, the answer or the people.
+    public const string ClarificationRequested = "clarification.requested";
+    public const string ClarificationAnswered = "clarification.answered";
+    public const string ClarificationWithdrawn = "clarification.withdrawn";
+    public const string ClarificationClosed = "clarification.closed";
 }
 
 /// <summary>The journal's parameter names (A2). Values are ids, codes, dates (<c>yyyy-MM-dd</c>), times (<c>HH:mm</c>) and counts only.</summary>
@@ -134,6 +140,9 @@ public static class EventParams
 
     /// <summary>A change request's id (internal: never shown).</summary>
     public const string ChangeRequestId = "changeRequestId";
+
+    /// <summary>Which question about the request it is, from 1.</summary>
+    public const string Round = "round";
 
     /// <summary>An approval step's or escalation's level.</summary>
     public const string Level = "level";
@@ -243,6 +252,10 @@ public static class RequestEventCatalog
         new(RequestEventCodes.CrewReminderSent, RequestEventCategory.Communication, EventSensitivity.Standard, "Reminder to crew queued", AccessAction.Update),
         new(RequestEventCodes.LinkCreated, RequestEventCategory.Request, EventSensitivity.Standard, "Request linked", AccessAction.Create),
         new(RequestEventCodes.LinkRemoved, RequestEventCategory.Request, EventSensitivity.Standard, "Request link removed", AccessAction.Update),
+        new(RequestEventCodes.ClarificationRequested, RequestEventCategory.Approval, EventSensitivity.Standard, "Clarification requested", AccessAction.Create),
+        new(RequestEventCodes.ClarificationAnswered, RequestEventCategory.Approval, EventSensitivity.Standard, "Clarification answered", AccessAction.Update),
+        new(RequestEventCodes.ClarificationWithdrawn, RequestEventCategory.Approval, EventSensitivity.Standard, "Clarification withdrawn", AccessAction.Update),
+        new(RequestEventCodes.ClarificationClosed, RequestEventCategory.Approval, EventSensitivity.Standard, "Clarification closed", AccessAction.Update),
     ];
 
     private static readonly Dictionary<string, RequestEventDefinition> ByCode = All.ToDictionary(d => d.Code, StringComparer.Ordinal);

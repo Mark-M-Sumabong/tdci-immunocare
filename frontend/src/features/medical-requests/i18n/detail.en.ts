@@ -506,6 +506,7 @@ export const requestDetailEn = {
       forbidden: 'Your role does not allow approving or rejecting requests.',
       notFound: 'This request is no longer available.',
       changed: 'This request was changed by someone else. The page now shows its latest state; check it before deciding.',
+      clarificationOpen: 'A clarification about this request waits for an answer. Decide once it is answered, or withdraw it first.',
       alreadyDecided: 'Already decided by {{name}} on {{time}}.',
       someoneElse: 'someone else',
       documentsNotVerified: 'These documents must be verified before approval: {{list}}.',

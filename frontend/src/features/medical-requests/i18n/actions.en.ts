@@ -473,6 +473,9 @@ export const actionsEn = {
     escalationResolved: 'The escalation was resolved.',
     escalatedFurther: 'The escalation moved to the next level.',
     escalationWithdrawn: 'The escalation was withdrawn.',
+    answered: 'Your response was submitted. The request is back for a decision.',
+    answeredClinical:
+      'Your response was submitted. It may hold a medical detail that everyone in the conversation can read: if it does, retract it in Notes & Communication.',
     reopenRequested: 'Your request to reopen was sent for approval. This request stays cancelled.',
   },
   approval: {

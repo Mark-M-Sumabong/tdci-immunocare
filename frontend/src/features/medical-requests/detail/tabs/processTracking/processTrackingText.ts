@@ -67,7 +67,9 @@ export function remarkText(remark: ProcessRemark | null): string {
     params.outcome = hasText(`medicalRequests.detail.${outcome}`) ? dt(outcome) : params.outcome
   }
   const time = params.time ? formatTime(params.time) : ''
-  return dt(key, { ...params, time, context: time ? 'time' : params.level ? 'level' : undefined })
+  // A pause too short to show in tenths of a day: "0.0 days" would read as no pause.
+  const brief = params.pausedDays !== undefined && Number(params.pausedDays) === 0
+  return dt(key, { ...params, time, context: time ? 'time' : params.level ? 'level' : brief ? 'brief' : undefined })
 }
 
 /** The owner as one line for print and screen readers: "Maria Lopez · HR – Planning & Deployment". */

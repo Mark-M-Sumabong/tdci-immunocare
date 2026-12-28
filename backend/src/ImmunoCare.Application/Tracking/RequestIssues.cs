@@ -1,3 +1,4 @@
+using ImmunoCare.Application.Approvals;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Domain.Medical;
 
@@ -27,7 +28,11 @@ public sealed record RequestIssueFacts(
     bool EscalationOpen,
     IReadOnlyList<ProcessStep>? Steps,
     IReadOnlyList<RequirementData> Requirements,
-    IReadOnlyList<ReviewDocumentData> Documents);
+    IReadOnlyList<ReviewDocumentData> Documents)
+{
+    /// <summary>When its approval waited for a clarification; that time doesn't count (medical-request-actions.md, X-18).</summary>
+    public IReadOnlyList<PausedInterval> Paused { get; init; } = [];
+}
 
 /// <summary>
 /// The With Issues rules, on open requests only. Every one can be seen today by anyone who opens the request: a
@@ -105,12 +110,17 @@ public static class RequestIssueRules
         return (rejected, missing);
     }
 
-    /// <summary>Pending Approval for longer than the Approval step's target, in working time since the submission.</summary>
+    /// <summary>Pending Approval for longer than the Approval step's target, in working time since the submission without the paused time.</summary>
     private static bool ApprovalOverdue(RequestIssueFacts facts, WorkingCalendar calendar, DateTimeOffset now)
     {
         if (facts.Sla is not { Stage: MedicalRequestStage.PendingApproval, RequestedAt: { } submitted })
         {
             return false;
+        }
+
+        if (facts.Paused.Count > 0)
+        {
+            return ApprovalTiming.OfRequest(submitted, facts.Steps, facts.Paused, calendar, now) is { Overdue: true };
         }
 
         var target = (facts.Steps ?? StandardProcessDefinition.Steps).FirstOrDefault(s => s.Key == RequestMilestones.Approved)?.TargetWorkingDays;

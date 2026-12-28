@@ -1,17 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Send } from 'lucide-react'
 import { RichTextComposer } from '../../../../../../components/communication/RichTextComposer.tsx'
 import { looksClinical, type MentionCandidate } from '../../../../../../components/communication/richText.ts'
-import { SelectField } from '../../../../../../components/form/SelectField.tsx'
-import { AttachmentLimits } from '../../../../types/medicalRequest.ts'
-import { composerTexts, ct, personName, problemText } from '../communicationText.ts'
+import { composerTexts, ct, personName } from '../communicationText.ts'
 import { contactKey, localDateTimeNow, receivedAtIso } from '../conversation.ts'
 import type { CommunicationServices } from '../services/index.ts'
-import { MAX_FILES_PER_MESSAGE, MESSAGE_MAX_LENGTH, type DocumentType, type MessageFile, type Person, type PostMessageInput, type ThreadSummary } from '../types.ts'
-import { AttachmentChip } from './AttachmentChip.tsx'
+import { MESSAGE_MAX_LENGTH, type MessageFile, type Person, type PostMessageInput, type ThreadSummary } from '../types.ts'
 import { RecordExternalToggle, type RecordDraft } from './RecordExternalToggle.tsx'
-
-type Upload = { key: string; name: string; size: number; state: 'uploading' } | { key: string; name: string; size: number; state: 'failed'; message: string }
+import { useMessageFiles } from './useMessageFiles.tsx'
 
 type ComposerProps = {
   requestId: number
@@ -37,33 +33,15 @@ type ComposerProps = {
  */
 export function Composer({ requestId, thread, services, clinicalKeywords, canPost, canRecord, recordable, postsRefused, onSend }: ComposerProps) {
   const [text, setText] = useState('')
-  const [files, setFiles] = useState<MessageFile[]>([])
-  const [uploads, setUploads] = useState<Upload[]>([])
-  const [types, setTypes] = useState<DocumentType[] | null>(null)
-  const [typesError, setTypesError] = useState<string | null>(null)
-  const [typeId, setTypeId] = useState('')
-  const [fileError, setFileError] = useState<string | undefined>(undefined)
+  const { files, setFiles, uploading, attachment } = useMessageFiles(requestId, services.files, thread.sensitivity === 'Clinical')
   const [record, setRecord] = useState<RecordDraft>({ on: false, contactKey: '', source: 'Email', receivedAt: localDateTimeNow() })
   const [receivedAtError, setReceivedAtError] = useState<string | undefined>(undefined)
   const [error, setError] = useState<string | undefined>(undefined)
   const [sending, setSending] = useState(false)
-  const uploadCounter = useRef(0)
 
   const recording = canRecord && record.on
   const writable = canPost && !postsRefused
   const usable = writable || recording
-
-  // The document types, loaded once the files are first wanted. A Standard thread can't take clinical files (B3).
-  const loadTypes = useCallback(() => {
-    if (types !== null) {
-      return
-    }
-    services.files.documentTypes(requestId).then(
-      (value) => setTypes(value),
-      (problem) => setTypesError(problemText(problem)),
-    )
-  }, [types, services, requestId])
-  const usableTypes = useMemo(() => (types ?? []).filter((type) => thread.sensitivity === 'Clinical' || !type.clinical), [types, thread.sensitivity])
 
   const searchMentions = useCallback(
     async (query: string, signal: AbortSignal): Promise<MentionCandidate[]> => {
@@ -73,37 +51,10 @@ export function Composer({ requestId, thread, services, clinicalKeywords, canPos
     [services, requestId, thread.id],
   )
 
-  const addFiles = (chosen: File[]) => {
-    setFileError(undefined)
-    const type = Number(typeId)
-    if (!type) {
-      setFileError(ct('composer.files.chooseType'))
-      return
-    }
-    if (files.length + uploads.filter((upload) => upload.state === 'uploading').length + chosen.length > MAX_FILES_PER_MESSAGE) {
-      setFileError(ct('composer.files.tooMany'))
-      return
-    }
-    for (const file of chosen) {
-      uploadCounter.current += 1
-      const key = `upload-${uploadCounter.current}`
-      setUploads((list) => [...list, { key, name: file.name, size: file.size, state: 'uploading' }])
-      services.files.upload(requestId, file, type).then(
-        (uploaded) => {
-          setUploads((list) => list.filter((upload) => upload.key !== key))
-          setFiles((list) => [...list, uploaded])
-        },
-        (problem) =>
-          setUploads((list) => list.map((upload) => (upload.key === key ? { key, name: file.name, size: file.size, state: 'failed', message: problemText(problem) } : upload))),
-      )
-    }
-  }
-
   const clinicalNotice = thread.sensitivity === 'Standard' && looksClinical(text, clinicalKeywords) ? ct('composer.clinicalNotice') : null
-  const busyUploading = uploads.some((upload) => upload.state === 'uploading')
 
   const submit = async () => {
-    if (sending || busyUploading || !usable) {
+    if (sending || uploading || !usable) {
       return
     }
     if (!text.trim()) {
@@ -167,56 +118,10 @@ export function Composer({ requestId, thread, services, clinicalKeywords, canPos
           error={error}
           notice={clinicalNotice}
           searchMentions={recording ? undefined : searchMentions}
-          attachment={{
-            prompt: ct('composer.files.prompt'),
-            browseLabel: ct('composer.files.browse'),
-            hint: ct('composer.files.hint'),
-            accept: AttachmentLimits.Accept,
-            error: fileError ?? typesError ?? undefined,
-            disabled: files.length >= MAX_FILES_PER_MESSAGE,
-            onFiles: addFiles,
-            children: (
-              <>
-                {types === null && !typesError ? <LoadOnMount load={loadTypes} /> : null}
-                {usableTypes.length > 0 ? (
-                  <SelectField
-                    label={ct('composer.files.type')}
-                    value={typeId}
-                    onChange={setTypeId}
-                    placeholder={ct('composer.files.chooseType')}
-                    options={usableTypes.map((type) => ({ value: String(type.id), label: type.name }))}
-                  />
-                ) : null}
-              </>
-            ),
-            attached:
-              files.length > 0 || uploads.length > 0 ? (
-                  <div className="comm-message__files">
-                    {files.map((file) => (
-                      <AttachmentChip
-                        key={file.id}
-                        fileName={file.fileName}
-                        documentType={file.documentType}
-                        sizeBytes={file.sizeBytes}
-                        onRemove={() => setFiles((list) => list.filter((item) => item.id !== file.id))}
-                      />
-                    ))}
-                    {uploads.map((upload) => (
-                      <AttachmentChip
-                        key={upload.key}
-                        fileName={upload.name}
-                        documentType=""
-                        sizeBytes={upload.size}
-                        status={upload.state === 'uploading' ? ct('composer.files.uploading') : ct('composer.files.failed', { message: upload.message })}
-                        onRemove={upload.state === 'failed' ? () => setUploads((list) => list.filter((item) => item.key !== upload.key)) : undefined}
-                      />
-                    ))}
-                  </div>
-                ) : null,
-          }}
+          attachment={attachment}
           footer={
             <div className="comm-actions">
-              <button type="button" className="button button--primary" onClick={() => void submit()} disabled={sending || busyUploading}>
+              <button type="button" className="button button--primary" onClick={() => void submit()} disabled={sending || uploading}>
                 <Send size={16} aria-hidden="true" />
                 {sending ? ct('composer.sending') : ct('composer.send')}
               </button>
@@ -226,12 +131,4 @@ export function Composer({ requestId, thread, services, clinicalKeywords, canPos
       ) : null}
     </div>
   )
-}
-
-/** Runs `load` once when shown: the document types are fetched when the files are first opened. */
-function LoadOnMount({ load }: { load: () => void }) {
-  useEffect(() => {
-    load()
-  }, [load])
-  return null
 }

@@ -273,8 +273,8 @@ public sealed partial class RequestActionApprovalTests
     {
         var id = await ApprovedRequestAsync(76);
         await DispatchAllAsync();
-        // Going back takes the dispatcher's notices, which the version before can't read, and no others.
-        var notices = await CountAsync("""SELECT count(*) FROM "InAppNotifications" WHERE "OutboxMessageId" IS NULL""");
+        // Going back takes the dispatcher's and the clarifications' notices, which the version before can't read, and no others.
+        var notices = await CountAsync("""SELECT count(*) FROM "InAppNotifications" WHERE "OutboxMessageId" IS NULL AND "Kind" NOT LIKE 'Clarification%'""");
 
         int recent, old, crew, reminder;
         await using (var owner = TestDatabase.Services(database.OwnerConnectionString))

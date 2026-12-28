@@ -65,6 +65,9 @@ function classify(error: unknown, field: 'note' | 'reason'): Outcome {
       if (error.decided) {
         return outcome(alreadyDecided(error.decided), { changed: true })
       }
+      if (error.code === 'clarification-open') {
+        return outcome(dt('decision.problems.clarificationOpen'), { changed: true })
+      }
       // not-pending-approval, stale-version, or the key already used for the other decision.
       return outcome(dt('decision.problems.changed'), { changed: true })
     default:

@@ -163,6 +163,12 @@ public static class Permissions
     /// <summary>Approve or reject several requests at once; also needs medical-requests.approve. Medical Officer.</summary>
     public const string MedicalRequestsBulkApprove = "medical-requests.bulk-approve";
 
+    /// <summary>
+    /// Answer a clarification, as the requester or someone it was sent to (decision 5). Medical and Crewing Officer, HR
+    /// Manager and Clinic Coordinator.
+    /// </summary>
+    public const string MedicalRequestsRespondClarification = "medical-requests.respond-clarification";
+
     public const string CrewRecordsView = "crew-records.view";
     public const string CrewRecordsEdit = "crew-records.edit";
 
@@ -225,6 +231,7 @@ public static class Permissions
         new(MedicalRequestsLink, "Medical Requests", "Link requests to each other"),
         new(MedicalRequestsViewApprovalsQueue, "Medical Requests", "View the approvals queue"),
         new(MedicalRequestsBulkApprove, "Medical Requests", "Approve or reject several requests at once"),
+        new(MedicalRequestsRespondClarification, "Medical Requests", "Answer clarifications about requests"),
         new(CrewRecordsView, "Crew Medical Records", "View crew medical records"),
         new(CrewRecordsEdit, "Crew Medical Records", "Edit crew medical records"),
         new(ClinicsView, "Clinic Management", "View clinics and contracts"),

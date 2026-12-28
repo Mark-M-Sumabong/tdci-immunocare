@@ -163,7 +163,10 @@ public sealed class RequestScopeTests
             false, false, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true);
         var readOnly = full.AsReadOnly();
 
-        Assert.Empty(RequestDetailBuilder.Detail(data with { ReadOnly = true }, readOnly, OverviewBaseline.Calendar, OverviewBaseline.Now).AllowedActions);
+        var seen = RequestDetailBuilder.Detail(data with { ReadOnly = true }, readOnly, OverviewBaseline.Calendar, OverviewBaseline.Now);
+        Assert.Empty(seen.AllowedActions);
+        Assert.True(seen.ReadOnly);
+        Assert.False(RequestDetailBuilder.Detail(data, full, OverviewBaseline.Calendar, OverviewBaseline.Now).ReadOnly);
         Assert.Equal(RequestDetailTabs.Visible(full), RequestDetailTabs.Visible(readOnly));
         Assert.Equal(ClearanceAccess.CanSeeOutcome(full), ClearanceAccess.CanSeeOutcome(readOnly));
         Assert.True(readOnly.CanViewClinicalDocuments && readOnly.CanViewCost && readOnly.CanViewSlaAnalytics && readOnly.CanViewAccessLog);

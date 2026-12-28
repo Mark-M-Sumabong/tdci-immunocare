@@ -224,7 +224,7 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
 
         // The new roles see the requests they are routed and discuss them (IM-232), and an escalation's recipients may resolve it.
         Assert.Equal(
-            "dashboard.view,medical-requests.assign,medical-requests.export,medical-requests.manage-note-items,medical-requests.post-message,medical-requests.resolve-escalation,"
+            "dashboard.view,medical-requests.assign,medical-requests.export,medical-requests.manage-note-items,medical-requests.post-message,medical-requests.resolve-escalation,medical-requests.respond-clarification,"
             + "medical-requests.view,medical-requests.view-all,medical-requests.view-approvals-queue,medical-requests.view-audit-trail,medical-requests.view-communication,"
             + "medical-requests.view-cost,medical-requests.view-sla-analytics,medical-requests.view-team",
             await PermissionsOfAsync("HR-MANAGER"));
@@ -470,7 +470,7 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
 
         // Down needs no change request rows pointing at notifications; the other tests' rows go with the tables.
         Assert.Null(await TestDatabase.TryExecuteAsync(database.OwnerConnectionString, """UPDATE "InAppNotifications" SET "ChangeRequestId" = NULL"""));
-        Assert.Null(await TestDatabase.TryExecuteAsync(database.OwnerConnectionString, """DELETE FROM "InAppNotifications" WHERE "Kind" IN ('ApprovalRequested', 'ApprovalDecided', 'EscalationRaised', 'EscalationUpdated') OR "OutboxMessageId" IS NOT NULL"""));
+        Assert.Null(await TestDatabase.TryExecuteAsync(database.OwnerConnectionString, """DELETE FROM "InAppNotifications" WHERE "Kind" IN ('ApprovalRequested', 'ApprovalDecided', 'EscalationRaised', 'EscalationUpdated') OR "Kind" LIKE 'Clarification%' OR "OutboxMessageId" IS NOT NULL"""));
         var before = await database.ScalarAsync<string>(existing);
 
         string all;

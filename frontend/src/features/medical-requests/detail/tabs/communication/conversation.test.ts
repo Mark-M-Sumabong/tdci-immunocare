@@ -45,6 +45,7 @@ const message = (id: number, over: Partial<Message> = {}): Message =>
     delivery: null,
     mine: false,
     editable: false,
+    retractable: false,
     version: 1,
     ...over,
   }) as Message

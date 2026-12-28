@@ -1,9 +1,10 @@
 import { approvalsQueueEn } from './approvalsQueue.en.ts'
+import { clarificationsEn } from './clarifications.en.ts'
 
 /** The approvals queue (docs/architecture/medical-request-approvals.md), under `medicalRequests.approvals.*`. */
 export const approvalsEn = {
   title: 'Approvals',
-  views: { label: 'What to approve', approvals: 'New requests', queue: 'Approvals queue', changes: 'Changes' },
+  views: { label: 'What to approve', approvals: 'New requests', queue: 'Approvals queue', changes: 'Changes', clarifications: 'Clarifications' },
   changes: {
     subtitle: 'Changes and escalations waiting for you, the earliest due first. Open one to decide.',
     showLabel: 'Show',
@@ -28,6 +29,7 @@ export const approvalsEn = {
   },
   /** The queue of medical-request-actions.md, Part 3. */
   queue: approvalsQueueEn,
+  clarifications: clarificationsEn,
   subtitle: 'Requests waiting for your approval, most urgent first. Your own requests are approved by someone else.',
   caption: 'Requests waiting for approval',
   searchLabel: 'Search the approval queue',

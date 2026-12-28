@@ -41,7 +41,11 @@ public sealed record RequestScopeViewer(int UserId, bool CanApprove, bool CanVie
 /// <summary>The other tables the scopes read, already limited to the session's company.</summary>
 /// <param name="Assignments">Every assignment; the filter takes the open ones.</param>
 /// <param name="NamedRequestIds">The requests whose approvals or escalations name the user (X-7).</param>
-public sealed record RequestScopeSources(IQueryable<MedicalRequestAssignment> Assignments, IQueryable<int> NamedRequestIds);
+public sealed record RequestScopeSources(IQueryable<MedicalRequestAssignment> Assignments, IQueryable<int> NamedRequestIds)
+{
+    /// <summary>The requests with a clarification sent to the user, drafts excluded (medical-request-actions.md, X-20); null leaves them out.</summary>
+    public IQueryable<int>? ClarifiedRequestIds { get; init; }
+}
 
 /// <summary>Limits a query of requests to a scope. The caller's query is already limited to the session's company.</summary>
 public static class RequestScopeFilter
@@ -83,7 +87,7 @@ public static class RequestScopeFilter
                 }
 
                 var team = viewer.CanViewTeam;
-                var named = sources.NamedRequestIds;
+                var named = sources.ClarifiedRequestIds is { } clarified ? sources.NamedRequestIds.Union(clarified) : sources.NamedRequestIds;
                 return submitted.Where(r => r.CreatedBy == userId || r.SubmittedBy == userId
                     || (team && units.Contains(r.RequestingUnitId))
                     || assignments.Any(a => a.MedicalRequestId == r.Id && a.AssigneeUserId == userId && a.EndedAt == null)
@@ -111,7 +115,11 @@ public enum RequestAccess
 /// <param name="AssigneeUserId">The responsible person now; null without one.</param>
 /// <param name="NamesViewer">An approval or escalation of it names the viewer (X-7).</param>
 public sealed record RequestAccessFacts(
-    MedicalRequestStage Stage, int? CreatedBy, int? SubmittedBy, int RequestingUnitId, int? AssigneeUserId, bool NamesViewer);
+    MedicalRequestStage Stage, int? CreatedBy, int? SubmittedBy, int RequestingUnitId, int? AssigneeUserId, bool NamesViewer)
+{
+    /// <summary>A clarification about it was sent to the viewer: reading only (medical-request-actions.md, X-20).</summary>
+    public bool ClarificationSentToViewer { get; init; }
+}
 
 /// <summary>Opening and acting, separated (decision 1).</summary>
 public static class RequestAccessRules
@@ -134,10 +142,18 @@ public static class RequestAccessRules
             return RequestAccess.Act;
         }
 
-        return viewer.CanViewAll
-            || request.SubmittedBy == viewer.UserId
-            || (viewer.CanViewTeam && viewer.UnitIds.Contains(request.RequestingUnitId))
-                ? RequestAccess.Read
-                : RequestAccess.None;
+        return request.ClarificationSentToViewer || ReadsWithoutClarification(request, viewer) ? RequestAccess.Read : RequestAccess.None;
     }
+
+    /// <summary>
+    /// The viewer opens the request only because a clarification was sent to them (X-20): the details must then leave out
+    /// clinical information, costs and outcomes, whatever permissions they hold.
+    /// </summary>
+    public static bool OnlyThroughClarification(RequestAccessFacts request, RequestScopeViewer viewer) =>
+        request.ClarificationSentToViewer && For(request with { ClarificationSentToViewer = false }, viewer) == RequestAccess.None;
+
+    private static bool ReadsWithoutClarification(RequestAccessFacts request, RequestScopeViewer viewer) =>
+        viewer.CanViewAll
+            || request.SubmittedBy == viewer.UserId
+            || (viewer.CanViewTeam && viewer.UnitIds.Contains(request.RequestingUnitId));
 }

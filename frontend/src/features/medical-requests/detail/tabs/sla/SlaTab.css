@@ -24,6 +24,12 @@
   font-size: 13px;
 }
 
+.sla-tab__paused {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 /* Time per step under the SLA bar: name, state, then the time against the target. */
 .sla-tab__steps {
   display: grid;

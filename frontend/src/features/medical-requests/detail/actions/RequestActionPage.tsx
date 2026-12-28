@@ -11,6 +11,7 @@ import { isDraftReference } from '../../types/requestDetail.ts'
 import { formatMoment } from '../../create/format.ts'
 import { dt } from '../detailText.ts'
 import { CancellationDetailsCard } from '../overviewCards.tsx'
+import { RequestClarification } from '../RequestClarification.tsx'
 import { NextActionCard, TimelineCard } from '../sharedCards.tsx'
 import { usePrintTime } from '../usePrintTime.ts'
 import { useRequestFrame, useRequestOverview, type Loaded } from '../useRequestDetail.ts'
@@ -51,7 +52,7 @@ import type { StepDecision } from './types.ts'
 import { useChangeReasons, useChangeRequest, useRejectionReasons } from './useChangeRequest.ts'
 
 /** What just happened on the page, for its banner. */
-type Done = StepDecision | EscalationDone | 'withdraw' | 'updated' | 'submitted' | 'draft' | 'crewNotified' | 'escalated' | 'escalationWithdrawn' | 'reopenRequested'
+type Done = StepDecision | EscalationDone | 'withdraw' | 'updated' | 'submitted' | 'draft' | 'crewNotified' | 'escalated' | 'escalationWithdrawn' | 'reopenRequested' | 'answered' | 'answeredClinical'
 
 /** The reason list each page's change request uses. */
 const REASON_SETS = { edit: 'edit', reschedule: 'reschedule', escalate: 'escalation', cancel: 'cancellation' } as const
@@ -251,6 +252,17 @@ export function RequestActionPage({
             <LoadProblem loaded={overview} />
           )}
           {nextChange ? <ChangeNextAction changeRequest={nextChange} /> : nextAction ? <NextActionCard nextAction={nextAction} actions={[]} onAction={() => {}} /> : null}
+          {editing && detail.status === 'PendingApproval' ? (
+            <RequestClarification
+              requestId={id}
+              requestNumber={detail.requestNumber}
+              version={detail.version}
+              place="beside"
+              unsaved={edit.dirty}
+              onAnswered={({ looksClinical }) => finish(looksClinical ? 'answeredClinical' : 'answered')}
+              onChanged={reload}
+            />
+          ) : null}
           {action === 'edit' && detail.visibleTabs.includes('audit-trail') ? <ChangeLogCard requestId={id} version={detail.version} /> : null}
         </>
       }

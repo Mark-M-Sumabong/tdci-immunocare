@@ -48,6 +48,10 @@ public static class StandardApprovals
         new(ChangeReasonSet.Reopen, "deployment-reinstated", "Deployment reinstated", 20),
         new(ChangeReasonSet.Reopen, "crew-available-again", "Crew member available again", 30),
         new(ChangeReasonSet.Reopen, ChangeReason.OtherCode, "Other", 90),
+
+        // What needs clarification (Part 3, decision 9). The suggested texts go by these codes.
+        .. ClarificationReasons.Standard.Select((r, i) =>
+            new StandardChangeReason(ChangeReasonSet.Clarification, r.Code, r.Name, r.Code == ChangeReason.OtherCode ? 90 : (i + 1) * 10)),
     ];
 
     public static readonly IReadOnlyList<StandardPolicy> Policies =

@@ -28,6 +28,8 @@ type FormDialogProps = {
   submitDisabled?: boolean
   /** The id of the text that explains a blocked submit button (e.g. a ChecklistGate's summary). */
   submitDescribedBy?: string
+  /** More buttons between Cancel and the submit button, e.g. Save as Draft. The caller disables them while busy. */
+  extraActions?: ReactNode
 }
 
 /**
@@ -50,6 +52,7 @@ export function FormDialog({
   size,
   submitDisabled = false,
   submitDescribedBy,
+  extraActions,
 }: FormDialogProps) {
   const formId = useId()
   const panel = useContext(FormPanelContext)
@@ -66,6 +69,7 @@ export function FormDialog({
       <button type="button" className="button" onClick={onClose} disabled={busy}>
         {cancelLabel}
       </button>
+      {extraActions}
       <button
         type="submit"
         form={formId}

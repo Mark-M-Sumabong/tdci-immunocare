@@ -1,5 +1,4 @@
 import { useEffect } from 'react'
-import { Permission, hasPermission } from '../../../../../auth/permissions.ts'
 import { useSession } from '../../../../../auth/sessionContext.ts'
 import { ErrorBoundary } from '../../../../../components/feedback/ErrorBoundary.tsx'
 import { InfoCallout } from '../../../../../components/feedback/InfoCallout.tsx'
@@ -7,6 +6,7 @@ import { RoutedTabs } from '../../../../../components/navigation/RoutedTabs.tsx'
 import { appPaths, navigate } from '../../../../../routes/appRoute.ts'
 import { formatMoment } from '../../../create/format.ts'
 import { dt } from '../../../detail/detailText.ts'
+import { communicationPermissions } from '../../../detail/tabs/communication/communicationPermissions.ts'
 import { NotesCommunicationTab } from '../../../detail/tabs/communication/NotesCommunicationTab.tsx'
 import { apiCommunicationServices } from '../../../detail/tabs/communication/services/index.ts'
 import { usePrintTime } from '../../../detail/usePrintTime.ts'
@@ -60,13 +60,7 @@ export function FullDetailsPage({ detail, part, service, round, onChanged }: Ful
           <NotesCommunicationTab
             requestId={id}
             services={apiCommunicationServices}
-            permissions={{
-              canPost: hasPermission(user.permissions, Permission.MedicalRequestsPostMessage),
-              canRecord: hasPermission(user.permissions, Permission.MedicalRequestsRecordExternalMessage),
-              canManageNotes: hasPermission(user.permissions, Permission.MedicalRequestsManageNoteItems),
-              canSendExternal: hasPermission(user.permissions, Permission.MedicalRequestsSendExternalUpdate),
-              canViewClinical: hasPermission(user.permissions, Permission.MedicalRequestsViewClinicalDocuments),
-            }}
+            permissions={communicationPermissions(user.permissions, detail.readOnly === true)}
             closed={detail.closed === true}
             crewName={detail.crew.displayName}
             me={{ userId: user.userId, name: user.displayName }}

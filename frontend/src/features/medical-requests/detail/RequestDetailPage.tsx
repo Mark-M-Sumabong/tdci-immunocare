@@ -38,6 +38,7 @@ import { dt, listLabel } from './detailText.ts'
 import { doneText, type Done } from './doneText.ts'
 import { FOOTER_PDF_BUTTONS } from './footerPdf.ts'
 import { OverviewTab } from './OverviewTab.tsx'
+import { RequestClarification } from './RequestClarification.tsx'
 import { RequestDetailsTab } from './RequestDetailsTab.tsx'
 import { HeaderActions, HeaderMeta, RequestSummary } from './RequestFrameParts.tsx'
 import { isFinalized } from './requestFrame.ts'
@@ -52,6 +53,7 @@ import { apiSlaService, type SlaService } from './tabs/sla/services/slaService.t
 import { useSla } from './tabs/sla/useSla.ts'
 import { AuditTrailTab } from './tabs/audit/AuditTrailTab.tsx'
 import { apiAuditServices, type AuditServices } from './tabs/audit/services/index.ts'
+import { communicationPermissions } from './tabs/communication/communicationPermissions.ts'
 import { NotesCommunicationTab } from './tabs/communication/NotesCommunicationTab.tsx'
 import { apiCommunicationServices, type CommunicationServices } from './tabs/communication/services/index.ts'
 import { RecordResultsDialog } from './RecordResultsDialog.tsx'
@@ -327,6 +329,18 @@ export function RequestDetailPage({
           <ReopenLinks detail={detail} from={from} />
           {detail.pendingChange ? <PendingChangeCallout requestId={id} kind={detail.pendingChange} from={from} /> : null}
           {detail.escalationLevel ? <PendingChangeCallout requestId={id} kind="Escalation" level={detail.escalationLevel} from={from} /> : null}
+          {detail.status === 'PendingApproval' ? (
+            <RequestClarification
+              requestId={id}
+              requestNumber={detail.requestNumber}
+              version={detail.version}
+              place="banner"
+              from={from}
+              canRevise={detail.allowedActions.includes('edit')}
+              onAnswered={({ looksClinical }) => finish({ kind: 'clarificationAnswered', number: detail.requestNumber, looksClinical })}
+              onChanged={reload}
+            />
+          ) : null}
           <RoutedTabs
             label={dt('tabs.label')}
             activeId={activeTab}
@@ -392,13 +406,7 @@ export function RequestDetailPage({
               <NotesCommunicationTab
                 requestId={id}
                 services={communicationServices}
-                permissions={{
-                  canPost: hasPermission(user.permissions, Permission.MedicalRequestsPostMessage),
-                  canRecord: hasPermission(user.permissions, Permission.MedicalRequestsRecordExternalMessage),
-                  canManageNotes: hasPermission(user.permissions, Permission.MedicalRequestsManageNoteItems),
-                  canSendExternal: hasPermission(user.permissions, Permission.MedicalRequestsSendExternalUpdate),
-                  canViewClinical: hasPermission(user.permissions, Permission.MedicalRequestsViewClinicalDocuments),
-                }}
+                permissions={communicationPermissions(user.permissions, detail.readOnly === true)}
                 closed={detail.closed === true}
                 crewName={detail.crew.displayName}
                 me={{ userId: user.userId, name: user.displayName }}

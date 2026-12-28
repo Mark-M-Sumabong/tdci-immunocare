@@ -28,6 +28,7 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
         viewer = await RequestScopeReads.WithUnitsAsync(db, viewer, cancellationToken);
         var visible = RequestScopeReads.Readable(db, viewer, codes);
         var named = Approvals.ChangeRequestVisibility.NamedRequestIds(db, viewer.UserId, codes);
+        var asked = RequestScopeReads.ClarifiedRequestIds(db, viewer.UserId);
         var row = await (
                 from r in visible
                 where r.Id == requestId
@@ -60,6 +61,9 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
                         .Select(a => (int?)a.AssigneeUserId)
                         .FirstOrDefault(),
                     NamesViewer = named.Contains(r.Id),
+                    Asked = asked.Contains(r.Id),
+                    AwaitsAnswer = db.RequestClarifications.Any(c => c.MedicalRequestId == r.Id && c.Status == ClarificationStatus.Open
+                        && ((r.SubmittedBy ?? r.CreatedBy) == viewer.UserId || c.Recipients.Any(p => p.UserId == viewer.UserId))),
                 })
             .SingleOrDefaultAsync(cancellationToken);
         if (row is null)
@@ -153,6 +157,11 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
             .Select(c => c.EscalationLevel)
             .FirstOrDefaultAsync(cancellationToken);
 
+        var access = new RequestAccessFacts(
+            request.Stage, request.CreatedBy, request.SubmittedBy, request.RequestingUnitId, row.AssigneeUserId, row.NamesViewer)
+        {
+            ClarificationSentToViewer = row.Asked,
+        };
         return new RequestDetailData(
             request.Id,
             request.Stage,
@@ -198,10 +207,11 @@ internal sealed class RequestDetailStore(ImmunoCareDbContext db) : IRequestDetai
             request.Stage == MedicalRequestStage.Cancelled && await db.ChangeRequests.AsNoTracking().AnyAsync(
                 c => c.MedicalRequestId == requestId && c.Kind == ChangeRequestKind.Reopen && c.Status == ChangeRequestStatus.PendingApproval, cancellationToken),
             // T-3: those who only read it get no actions.
-            ReadOnly: RequestAccessRules.For(
-                new RequestAccessFacts(
-                    request.Stage, request.CreatedBy, request.SubmittedBy, request.RequestingUnitId, row.AssigneeUserId, row.NamesViewer),
-                viewer) != RequestAccess.Act);
+            ReadOnly: RequestAccessRules.For(access, viewer) != RequestAccess.Act)
+        {
+            OnlyThroughClarification = RequestAccessRules.OnlyThroughClarification(access, viewer),
+            AwaitsViewersAnswer = row.AwaitsAnswer,
+        };
 
         // Decision 16: both ways, by number; CanOpen says whether to link it.
         Task<RequestLinkView?> LinkAsync(IQueryable<MedicalRequest> other) =>

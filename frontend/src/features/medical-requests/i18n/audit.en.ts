@@ -187,6 +187,13 @@ export const auditTabEn = {
       withdrawn: { label: 'Escalation withdrawn', detail: 'Withdrawn at level {{level}}', generic: 'Escalation withdrawn' },
       closed: { label: 'Escalation closed', detail: 'Closed with the request, at level {{level}}', generic: 'Escalation closed' },
     },
+    /** Clarifications: never the question, the answer or the people. */
+    clarification: {
+      requested: { label: 'Clarification requested', detail: 'Round {{round}} sent', detail_brief: 'Clarification requested', generic: 'Clarification requested' },
+      answered: { label: 'Clarification answered', detail: 'Round {{round}} answered', detail_brief: 'Clarification answered', generic: 'Clarification answered' },
+      withdrawn: { label: 'Clarification withdrawn', detail: 'Round {{round}} withdrawn', detail_brief: 'Clarification withdrawn', generic: 'Clarification withdrawn' },
+      closed: { label: 'Clarification closed', detail: 'Round {{round}} closed', detail_brief: 'Clarification closed', generic: 'Clarification closed' },
+    },
     /** Team Requests (medical-request-tracking.md): never who was assigned, the note, or the other request's number. */
     assignment: {
       changed: {

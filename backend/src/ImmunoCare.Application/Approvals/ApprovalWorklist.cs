@@ -111,6 +111,13 @@ public sealed record ApprovalsListQuery(ApprovalsTab Tab, ApprovalsFilter Filter
             errors.Add("sort", SortMessage);
         }
 
+        var filter = ReadFilter(input, errors);
+        return errors.IsEmpty ? new ApprovalsListQuery(tab, filter, sort, input.Page ?? 1, input.PageSize ?? DefaultPageSize) : null;
+    }
+
+    /// <summary>The filter, with the page's checks: the same for the queue and the clarifications.</summary>
+    internal static ApprovalsFilter ReadFilter(ApprovalsListInput input, FieldErrors errors)
+    {
         IReadOnlyList<MedicalRequestPriority>? priorities = null;
         if (string.Equals(input.Priority?.Trim(), UrgentOrCritical, StringComparison.OrdinalIgnoreCase))
         {
@@ -136,14 +143,7 @@ public sealed record ApprovalsListQuery(ApprovalsTab Tab, ApprovalsFilter Filter
             errors.Add(MedicalRequestFields.PageSize, $"The page size must be between 1 and {TrackingListQuery.MaxPageSize}.");
         }
 
-        return errors.IsEmpty
-            ? new ApprovalsListQuery(
-                tab,
-                new ApprovalsFilter(text, input.Department, input.ServiceType, priorities, input.ClinicId, input.From, input.To),
-                sort,
-                input.Page ?? 1,
-                input.PageSize ?? DefaultPageSize)
-            : null;
+        return new ApprovalsFilter(text, input.Department, input.ServiceType, priorities, input.ClinicId, input.From, input.To);
     }
 
     public static ApprovalsSort DefaultSort(ApprovalsTab tab) => tab switch
@@ -166,7 +166,7 @@ public sealed record ApprovalsListQuery(ApprovalsTab Tab, ApprovalsFilter Filter
 /// <summary>What ordering the user's new requests needs, and nothing else: there can be many.</summary>
 /// <param name="Submitter">Its submitter, or its creator.</param>
 /// <param name="Steps">The process snapshot; null uses the standard steps.</param>
-/// <param name="Paused">Its clarifications' waiting times; none before Part C.</param>
+/// <param name="Paused">Its clarifications' waiting times; none before Module C2.</param>
 public sealed record PendingRequestFact(
     int RequestId,
     MedicalRequestStage Stage,

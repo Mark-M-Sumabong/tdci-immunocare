@@ -108,7 +108,14 @@ export const processTrackingEn = {
     reopen: 'Reopen Request',
     assignment: 'Responsible person',
     'crew-reminder': 'Reminder to crew',
+    clarification: 'Clarification',
     unknown: 'Change request',
+    /** The approval's target is paused from the question to its answer, in working days. */
+    'clarification-requested': 'Round {{round}} sent',
+    'clarification-answered': 'Round {{round}} answered; the approval target was paused for {{pausedDays}} days',
+    'clarification-answered_brief': 'Round {{round}} answered; the approval target was paused for less than 0.1 days',
+    'clarification-withdrawn': 'Round {{round}} withdrawn; the approval target was paused for {{pausedDays}} days',
+    'clarification-withdrawn_brief': 'Round {{round}} withdrawn; the approval target was paused for less than 0.1 days',
     /** What an assignment or a reminder did; nothing reaches crew until a sender exists (IM-233). */
     activity: {
       assigned: 'Assigned to {{name}}',

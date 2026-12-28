@@ -92,6 +92,8 @@ public sealed class RequestDecisionController(
                 return problem;
             case DecideOutcome.StaleVersion:
                 return Coded(StatusCodes.Status409Conflict, "Request changed", "This request was changed since you opened it. Reload it and try again.", result);
+            case DecideOutcome.ClarificationOpen:
+                return Coded(StatusCodes.Status409Conflict, "Clarification open", "A clarification about this request is waiting for an answer. Decide after it is answered, or withdraw it.", result);
             case DecideOutcome.KeyReused:
                 return Coded(StatusCodes.Status409Conflict, "Key already used", "This Idempotency-Key was already used for the other decision.", result);
             case DecideOutcome.DocumentsNotVerified:

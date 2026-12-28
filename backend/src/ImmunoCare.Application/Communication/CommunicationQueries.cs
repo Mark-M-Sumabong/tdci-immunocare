@@ -14,6 +14,7 @@ namespace ImmunoCare.Application.Communication;
 /// <param name="ContactId">A clinic contact's or crew member's id, for recording a message from them; null for users.</param>
 public sealed record PersonView(string Kind, string? Name, string? Detail, int? UserId = null, int? ContactId = null);
 
+/// <param name="Kind"><c>General</c>, or <c>Clarification</c> for one round of a clarification.</param>
 public sealed record ThreadSummaryView(
     int Id,
     string Subject,
@@ -25,7 +26,8 @@ public sealed record ThreadSummaryView(
     DateTimeOffset LastActivityAt,
     int Unread,
     IReadOnlyList<PersonView> Participants,
-    uint Version);
+    uint Version,
+    string Kind = nameof(ThreadKind.General));
 
 /// <summary>Unread messages per audience, and in all visible threads.</summary>
 public sealed record AudienceCountsView(int All, int InternalTeam, int Clinic, int Crew, int Approver);
@@ -45,7 +47,8 @@ public sealed record MessageAttachmentView(int Id, string FileName, string Conte
 /// <param name="Attachments">Null once retracted.</param>
 /// <param name="Delivery">For an outgoing update (B6): <c>Notified</c> (in the app, with the message) for approvers
 /// and the team; for crew <c>Queued</c>, or <c>Sent</c> once something can reach them. Null otherwise.</param>
-/// <param name="Editable">The viewer may edit it now (their own, within the window).</param>
+/// <param name="Editable">The viewer may edit it now (their own, within the window, on a request they may write on).</param>
+/// <param name="Retractable">The viewer may retract it now: their own, on a request they may write on, or their answer to a clarification.</param>
 public sealed record MessageView(
     int Id,
     PersonView Author,
@@ -61,6 +64,7 @@ public sealed record MessageView(
     string? Delivery,
     bool Mine,
     bool Editable,
+    bool Retractable,
     uint Version);
 
 /// <param name="HasOlder">More messages before the first one returned (load with <c>before</c>).</param>
@@ -255,7 +259,8 @@ public sealed class CommunicationQueryService(
                 row.LastActivityAt,
                 unread[row.Thread.Id],
                 participants[row.Thread.Id].Select(Participant).ToList(),
-                row.Thread.Version))
+                row.Thread.Version,
+                row.Thread.Kind.ToString()))
             .ToList();
 
         var system = (await store.SystemEventsAsync(requestId, cancellationToken)).Count(e => SystemCategories.Contains(e.Category));
@@ -312,7 +317,10 @@ public sealed class CommunicationQueryService(
         }
 
         var now = clock.GetUtcNow();
-        var items = rows.Select(row => Message(row, thread.Audience, people, eligible, context.UserId, now)).ToList();
+        var writes = !context.Request.ReadOnly && access.Has(Permissions.MedicalRequestsPostMessage);
+        var items = rows
+            .Select(row => Message(row, thread.Audience, people, eligible, context.UserId, now, writes, writes || access.MayRetractAsAnswer(thread, row.Message)))
+            .ToList();
         return new CommunicationRead<MessagesView>(new MessagesView(items, hasOlder), null);
     }
 
@@ -534,7 +542,8 @@ public sealed class CommunicationQueryService(
 
     /// <summary>A message for the viewer: a retracted one keeps its author and times, never its body or files (B4).</summary>
     public static MessageView Message(
-        MessageRow row, ThreadAudience audience, IReadOnlyDictionary<int, PersonView> people, IReadOnlySet<int> eligibleMentions, int viewerUserId, DateTimeOffset now)
+        MessageRow row, ThreadAudience audience, IReadOnlyDictionary<int, PersonView> people, IReadOnlySet<int> eligibleMentions, int viewerUserId, DateTimeOffset now,
+        bool mayEdit, bool mayRetract)
     {
         var message = row.Message;
         var actor = Person(message.ActorUserId, people);
@@ -555,7 +564,8 @@ public sealed class CommunicationQueryService(
             message.LooksClinical && !message.IsRetracted,
             row.Delivered is { } delivered ? (audience != ThreadAudience.Crew ? "Notified" : delivered ? "Sent" : "Queued") : null,
             message.ActorUserId == viewerUserId,
-            message.CanEdit(viewerUserId, now),
+            mayEdit && message.CanEdit(viewerUserId, now),
+            mayRetract && message.CanRetract(viewerUserId),
             message.Version);
     }
 

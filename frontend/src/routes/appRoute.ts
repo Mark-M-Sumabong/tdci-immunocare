@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react'
 import type { RequestTabId } from '../features/medical-requests/types/requestDetail.ts'
 import { hasLeaveGuard, requestLeave } from './leaveGuard.ts'
 
-/** Approvals' two views; `changes` holds the changes waiting for the user (medical-request-actions.md, section 16). */
-export const APPROVAL_VIEWS = ['approvals', 'changes'] as const
+/**
+ * Approvals' views (medical-request-actions.md): `changes` holds the changes waiting for the user (section 16),
+ * `clarifications` the questions asked about new requests (Part 3).
+ */
+export const APPROVAL_VIEWS = ['approvals', 'changes', 'clarifications'] as const
 
 export type ApprovalView = (typeof APPROVAL_VIEWS)[number]
 
@@ -44,6 +47,8 @@ export type AppRoute =
   | { kind: 'approvals' }
   /** `/medical-requests/approvals/changes`: the changes and escalations waiting for the user. */
   | { kind: 'approval-changes' }
+  /** `/medical-requests/approvals/clarifications`: questions about new requests, and their answers. */
+  | { kind: 'clarifications' }
   /** `/medical-requests/team`: the Team Requests hub (medical-request-tracking.md). */
   | { kind: 'team-requests' }
   /** `/medical-requests/track`: Track Another Request, step 1. */
@@ -70,6 +75,7 @@ export const appPaths = {
   myRequests: '/medical-requests/mine',
   approvals: '/medical-requests/approvals',
   approvalChanges: '/medical-requests/approvals/changes',
+  clarifications: '/medical-requests/approvals/clarifications',
   teamRequests: '/medical-requests/team',
   track: '/medical-requests/track',
   /** A step of the tracking flow for one request, and the tab or action chosen in it. */
@@ -84,6 +90,7 @@ const REQUEST = new RegExp(`^/medical-requests/${ID}(?:/([a-z][a-z-]{0,39}))?/?$
 const MY_REQUESTS = /^\/medical-requests\/mine\/?$/
 const APPROVALS = /^\/medical-requests\/approvals\/?$/
 const APPROVAL_CHANGES = /^\/medical-requests\/approvals\/changes\/?$/
+const CLARIFICATIONS = /^\/medical-requests\/approvals\/clarifications\/?$/
 const TEAM_REQUESTS = /^\/medical-requests\/team\/?$/
 const TRACK = /^\/medical-requests\/track\/?$/
 const TRACK_REQUEST = new RegExp(`^/medical-requests/track/${ID}(?:/(details|actions)(?:/([a-z][a-z-]{0,39}))?)?/?$`)
@@ -111,6 +118,9 @@ export function readRoute(pathname: string = window.location.pathname, search: s
   }
   if (APPROVAL_CHANGES.test(pathname)) {
     return { kind: 'approval-changes' }
+  }
+  if (CLARIFICATIONS.test(pathname)) {
+    return { kind: 'clarifications' }
   }
   if (TEAM_REQUESTS.test(pathname)) {
     return { kind: 'team-requests' }

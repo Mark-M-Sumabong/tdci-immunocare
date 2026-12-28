@@ -68,6 +68,19 @@ public sealed record RequestViewerContext(
         CanReopen = false,
         CanCancel = false,
     };
+
+    /// <summary>
+    /// The same viewer for a request they can open only because a clarification was sent to them (medical-request-actions.md,
+    /// X-20): reading only, and nothing clinical, no outcome, no cost and no audit trail, whatever permissions they hold.
+    /// </summary>
+    public RequestViewerContext AsAskedOnly() => AsReadOnly() with
+    {
+        CanViewClinicalDocuments = false,
+        CanViewClearance = false,
+        CanViewCost = false,
+        CanViewAuditTrail = false,
+        CanViewAccessLog = false,
+    };
 }
 
 /// <summary>What the scheduling and examination actions depend on (S12, M13).</summary>

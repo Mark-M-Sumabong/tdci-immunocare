@@ -283,6 +283,19 @@ public static class DependencyInjection
         services.AddScoped<IApprovalsDashboardStore, ApprovalsDashboardStore>();
         services.AddScoped<IApprovalsDashboard, ApprovalsDashboardService>();
         services.AddScoped<IBulkDecisions, BulkDecisionService>();
+
+        // Clarifications:ResponseWorkingHours and MaxRounds (decision 5), for business review.
+        var clarificationSettings = configuration.GetSection(ClarificationSettings.Section).Get<ClarificationSettings>() ?? new ClarificationSettings();
+        if (clarificationSettings.ResponseWorkingHours < 1 || clarificationSettings.MaxRounds < 1)
+        {
+            throw new InvalidOperationException($"{ClarificationSettings.Section}:ResponseWorkingHours and MaxRounds must be 1 or more.");
+        }
+
+        services.AddSingleton(clarificationSettings);
+        services.AddScoped<IClarificationStore, ClarificationStore>();
+        services.AddScoped<IClarificationReadStore, ClarificationReadStore>();
+        services.AddScoped<IClarificationCommands, ClarificationCommandService>();
+        services.AddScoped<IClarificationQueries, ClarificationQueryService>();
         services.AddScoped<IRequestActionStore, RequestActionStore>();
         services.AddScoped<IRequestActions, RequestActionService>();
 

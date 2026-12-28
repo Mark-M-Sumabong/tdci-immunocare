@@ -80,6 +80,10 @@ public sealed class RequestJournalTests
         { RequestEventCodes.CrewReminderSent, EventSensitivity.Standard, """{"kind":"contact-us"}""" },
         { RequestEventCodes.LinkCreated, EventSensitivity.Standard, """{"kind":"follow-up-of"}""" },
         { RequestEventCodes.LinkRemoved, EventSensitivity.Standard, """{"kind":"followed-by"}""" },
+        { RequestEventCodes.ClarificationRequested, EventSensitivity.Standard, """{"threadId":4,"round":1,"reasonCode":"coverage-unclear","recipients":2}""" },
+        { RequestEventCodes.ClarificationAnswered, EventSensitivity.Standard, """{"threadId":4,"round":1,"change":"replied"}""" },
+        { RequestEventCodes.ClarificationWithdrawn, EventSensitivity.Standard, """{"threadId":4,"round":1}""" },
+        { RequestEventCodes.ClarificationClosed, EventSensitivity.Standard, """{"threadId":4,"round":1,"change":"decided"}""" },
     };
 
     [Fact]

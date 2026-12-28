@@ -195,6 +195,21 @@ public sealed class BulkDecisionTests
             }.Distinct().Count());
     }
 
+    [Theory]
+    [InlineData("approve")]
+    [InlineData("reject")]
+    public async Task ARequestWithAnOpenClarification_IsSkipped(string action)
+    {
+        var world = new World(1, 2);
+        world.ClarificationWaits.Add(1);
+
+        var answer = await Decide(world, Input(action, action == "reject" ? "Not needed" : null, 1, 2));
+
+        Assert.Equal(
+            [(1, BulkItemOutcome.Skipped, "clarification-open"), (2, BulkItemOutcome.Decided, null)],
+            Shown(answer));
+    }
+
     /// <summary>The requests, as the decision store and the summaries see them.</summary>
     private sealed class World : IRequestDecisionStore
     {
@@ -206,6 +221,8 @@ public sealed class BulkDecisionTests
         public int? Broken { get; init; }
 
         public HashSet<int> NotPassing { get; } = [];
+
+        public HashSet<int> ClarificationWaits { get; } = [];
 
         public IReadOnlyList<UnverifiedRequirement> Unverified { get; init; } = [];
 
@@ -259,6 +276,8 @@ public sealed class BulkDecisionTests
                     .Select(c => (MedicalRequestStage?)Stage(c.Details)).FirstOrDefault());
 
             public Task<IReadOnlyList<UnverifiedRequirement>> UnverifiedDocumentsAsync(CancellationToken cancellationToken) => Task.FromResult(world.Unverified);
+
+            public Task<bool> ClarificationOpenAsync(CancellationToken cancellationToken) => Task.FromResult(world.ClarificationWaits.Contains(state.Id));
 
             public Task<uint> CommitAsync(DecisionDetails details, OutboxEvent outbox, CancellationToken cancellationToken)
             {

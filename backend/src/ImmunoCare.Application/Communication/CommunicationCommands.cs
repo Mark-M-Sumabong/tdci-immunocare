@@ -226,10 +226,23 @@ public sealed class CommunicationAccess(IRequestDetailStore requests, ICurrentCl
     public bool Has(string permission) => permissions.Has(permission);
 
     /// <summary>
+    /// An answer to a clarification can be taken back by whoever wrote it, even when they can only read the request: it
+    /// may hold a medical detail (medical-request-actions.md, section 28). Retracting only; editing stays with PostMessage.
+    /// </summary>
+    public bool MayRetractAsAnswer(CommunicationThread thread, CommunicationMessage message)
+    {
+        ArgumentNullException.ThrowIfNull(thread);
+        ArgumentNullException.ThrowIfNull(message);
+        return thread.Kind == ThreadKind.Clarification && message.ActorUserId == UserId && Has(Permissions.MedicalRequestsRespondClarification);
+    }
+
+    /// <summary>
     /// ViewCommunication and then <paramref name="permission"/> (refused without reading anything), then the request: null
     /// when the viewer can't open it, it is a draft, or the tab isn't visible to them.
     /// </summary>
-    public async Task<(string? MissingPermission, CommunicationContext? Context)> OpenAsync(int requestId, string? permission, CancellationToken cancellationToken)
+    /// <param name="answering">For the files of a clarification's answer: a reader it waits for may add them.</param>
+    public async Task<(string? MissingPermission, CommunicationContext? Context)> OpenAsync(
+        int requestId, string? permission, CancellationToken cancellationToken, bool answering = false)
     {
         if (currentUser.UserId is not { } userId || currentClient.ClientId is not { } clientId)
         {
@@ -252,7 +265,8 @@ public sealed class CommunicationAccess(IRequestDetailStore requests, ICurrentCl
 
         // Someone who only reads the request, through their team or as view-all, reads its messages and writes nothing
         // (medical-request-tracking.md, T-3).
-        if (data.ReadOnly && permission is not null)
+        if (data.ReadOnly && permission is not null
+            && !(answering && data.AwaitsViewersAnswer && permissions.Has(Permissions.MedicalRequestsRespondClarification)))
         {
             return (permission, null);
         }
@@ -609,7 +623,7 @@ public sealed class CommunicationService(
     public async Task<CommunicationResult<CommunicationChange>> RetractMessageAsync(int messageId, VersionInput input, CancellationToken cancellationToken)
     {
         await using var session = await store.BeginAsync(cancellationToken);
-        var (refusal, context, thread, message) = await MessageAsync(session, messageId, cancellationToken);
+        var (refusal, context, thread, message) = await MessageAsync(session, messageId, cancellationToken, retracting: true);
         if (refusal is not null)
         {
             return refusal;
@@ -1158,14 +1172,18 @@ public sealed class CommunicationService(
     }
 
     private async Task<(CommunicationResult<CommunicationChange>? Refusal, CommunicationContext? Context, CommunicationThread? Thread, CommunicationMessage? Message)> MessageAsync(
-        ICommunicationSession session, int messageId, CancellationToken cancellationToken)
+        ICommunicationSession session, int messageId, CancellationToken cancellationToken, bool retracting = false)
     {
         if (await session.MessageAsync(messageId, cancellationToken) is not { } message)
         {
             return (CommunicationResult<CommunicationChange>.NotFound, null, null, null);
         }
 
-        var (refusal, context, thread) = await ThreadAsync(session, message.ThreadId, Permissions.MedicalRequestsPostMessage, cancellationToken);
+        // Taking back one's own answer needs only that the request can still be read.
+        var permission = retracting && await session.ThreadAsync(message.ThreadId, cancellationToken) is { } own && access.MayRetractAsAnswer(own, message)
+            ? null
+            : Permissions.MedicalRequestsPostMessage;
+        var (refusal, context, thread) = await ThreadAsync(session, message.ThreadId, permission, cancellationToken);
         return (refusal, context, thread, message);
     }
 

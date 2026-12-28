@@ -44,6 +44,7 @@ internal sealed class CommunicationSession(ImmunoCareDbContext db, IDbContextTra
     {
         var id = await db.CommunicationThreads.AsNoTracking()
             .Where(t => t.MedicalRequestId == requestId && t.Audience == audience && t.Status == ThreadStatus.Open
+                        && t.Kind == ThreadKind.General
                         && (canViewClinical || t.Sensitivity == ThreadSensitivity.Standard))
             .OrderByDescending(t => t.CreatedAt).ThenByDescending(t => t.Id)
             .Select(t => (int?)t.Id)

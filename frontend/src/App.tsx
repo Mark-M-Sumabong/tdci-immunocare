@@ -29,6 +29,9 @@ const SubmittedPage = lazy(() =>
 )
 const MyRequestsPage = lazy(() => import('./features/medical-requests/list/MyRequestsPage.tsx').then((module) => ({ default: module.MyRequestsPage })))
 const ApprovalsPage = lazy(() => import('./features/medical-requests/list/ApprovalsPage.tsx').then((module) => ({ default: module.ApprovalsPage })))
+const ClarificationsPage = lazy(() =>
+  import('./features/medical-requests/approvals/clarifications/ClarificationsPage.tsx').then((module) => ({ default: module.ClarificationsPage })),
+)
 const ApprovalsQueuePage = lazy(() =>
   import('./features/medical-requests/approvals/queue/ApprovalsQueuePage.tsx').then((module) => ({ default: module.ApprovalsQueuePage })),
 )
@@ -149,6 +152,14 @@ export default function App() {
         <NoAccessPage title={findNavLabel(MY_REQUESTS)} hasAnyPage={startPage(user.permissions) !== null} />
       )
     }
+    if (route.kind === 'clarifications') {
+      // The people who are asked don't approve, so this needs no queue permission: only what the conversation needs.
+      return canOpen(user.permissions, APPROVALS) && hasPermission(user.permissions, Permission.MedicalRequestsViewCommunication) ? (
+        <ClarificationsPage />
+      ) : (
+        <NoAccessPage title={findNavLabel(APPROVALS)} hasAnyPage={startPage(user.permissions) !== null} />
+      )
+    }
     if (route.kind === 'approvals' || route.kind === 'approval-changes') {
       // The detail page's breadcrumb and Back to List lead here when a request was opened from the queue (A6).
       return canOpen(user.permissions, APPROVALS) ? (
@@ -158,7 +169,7 @@ export default function App() {
         ) : route.kind === 'approvals' && canApprove ? (
           <ApprovalsPage />
         ) : (
-          <ApprovalChangesPage canApprove={canApprove} canViewQueue={canViewQueue} />
+          <ApprovalChangesPage />
         )
       ) : (
         <NoAccessPage title={findNavLabel(APPROVALS)} hasAnyPage={startPage(user.permissions) !== null} />
@@ -200,6 +211,7 @@ export default function App() {
         return CREATE_REQUEST
       case 'approvals':
       case 'approval-changes':
+      case 'clarifications':
         return APPROVALS
       case 'team-requests':
       case 'track':

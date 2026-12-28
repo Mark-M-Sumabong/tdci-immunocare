@@ -150,7 +150,7 @@ public sealed class EditChangeHandler(IRequestEditStore store, IChangeRequestRea
         ];
     }
 
-    private static EditChange Stored(string json)
+    internal static EditChange Stored(string json)
     {
         using var document = JsonDocument.Parse(json);
         return EditChange.Parse(document.RootElement, new FieldErrors()) ?? throw new InvalidOperationException("A stored edit can't be read.");

@@ -36,10 +36,6 @@ function ct(key: string, options?: Record<string, unknown>): string {
 type Load = { kind: 'loading' } | { kind: 'loaded'; shown: ChangesShown; list: ApprovalChanges } | { kind: 'failed'; message: string }
 
 type ApprovalChangesPageProps = {
-  /** Also offers the queue of new requests. */
-  canApprove: boolean
-  /** The Approvals queue is the other view (medical-request-actions.md, X-15). */
-  canViewQueue?: boolean
   service?: ApprovalChangesService
 }
 
@@ -47,7 +43,7 @@ type ApprovalChangesPageProps = {
  * `/medical-requests/approvals/changes`: the approval steps and escalations waiting for the user, and their past
  * decisions (medical-request-actions.md, section 16). Deciding happens on the change's own page, never from the list (P5).
  */
-export function ApprovalChangesPage({ canApprove, canViewQueue = false, service = apiApprovalChanges }: ApprovalChangesPageProps) {
+export function ApprovalChangesPage({ service = apiApprovalChanges }: ApprovalChangesPageProps) {
   const [shown, setShown] = useState<ChangesShown>(() => readShown(window.location.search))
   const [load, setLoad] = useState<Load>({ kind: 'loading' })
   const [retries, setRetries] = useState(0)
@@ -82,7 +78,7 @@ export function ApprovalChangesPage({ canApprove, canViewQueue = false, service 
         icon={<BadgeCheck size={22} />}
         meta={<p className="my-requests__subtitle">{ct('subtitle')}</p>}
       />
-      {canApprove || canViewQueue ? <ApprovalsViews active="changes" queue={canViewQueue} /> : null}
+      <ApprovalsViews active="changes" />
       <FilterTabs
         className="my-requests__tabs"
         tabs={CHANGES_SHOWN.map((id) => ({ id, label: ct(`show.${id}`), count: id === 'pending' && shown === id ? list?.pending.length : undefined }))}

@@ -224,6 +224,10 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
 
     public DbSet<ChangeRequest> ChangeRequests => Set<ChangeRequest>();
 
+    public DbSet<RequestClarification> RequestClarifications => Set<RequestClarification>();
+
+    public DbSet<RequestClarificationRecipient> RequestClarificationRecipients => Set<RequestClarificationRecipient>();
+
     public DbSet<ChangeRequestAttachment> ChangeRequestAttachments => Set<ChangeRequestAttachment>();
 
     public DbSet<ChangeReason> ChangeReasons => Set<ChangeReason>();

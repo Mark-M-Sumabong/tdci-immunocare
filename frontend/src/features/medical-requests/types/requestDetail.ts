@@ -142,6 +142,8 @@ export type RequestDetail = {
   /** The cancelled request this one was copied from, and the copy a cancelled one was reopened as. Absent otherwise. */
   reopenedFrom?: RequestLink
   reopenedAs?: RequestLink
+  /** The viewer can read it and do nothing else (T-3). Absent otherwise. */
+  readOnly?: true
 }
 
 export type RequestLink = { id: number; number: string; canOpen: boolean }
@@ -521,6 +523,7 @@ export type DecisionProblemCode =
   | 'idempotency-key-reused'
   | 'request-closed'
   | 'documents-not-verified'
+  | 'clarification-open'
 
 
 // ---- The Clinic Scheduled stage (section 10.3) ----

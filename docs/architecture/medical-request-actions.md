@@ -1445,3 +1445,261 @@ Section 22 asked to keep the rule that a request without a vessel can't be appro
 | Where does the user see their earlier decisions on changes? | **Keep the Changes view beside the queue** | The queue's tabs cover new requests and waiting change steps; only Changes lists past change decisions |
 | Should the HR Manager approve new requests? | **Decide with the business before Part C** | Today only the Medical Officer and the Administrator can, so an HR Manager's Pending tab holds change steps only. It would be a new grant |
 | Should the earlier Approvals page go? | **Keep it until real users have used the queue** | Someone with approve but not view-approvals-queue still needs it |
+
+## 25. Built: Module C1, the clarification rules (2026-12-28)
+
+The Domain and Application parts of decisions 5 to 10. There are no tables, endpoints, grants or screens yet, so nobody can use it, and what users see today is the same.
+
+| File, under `backend/src/` | What it holds |
+|---|---|
+| `Domain/Approvals/RequestClarification.cs` | The record, its recipients and its states |
+| `Application/Approvals/Clarifications.cs` | Limits, who may ask and be asked, reasons and texts, paused time, sub-events, what changed, outbox events |
+| `Application/Approvals/ClarificationCommands.cs` | Save and discard a draft, send, respond, withdraw |
+| `Application/Approvals/ClarificationQueries.cs` | The three tabs, the figures, a request's rounds, the dialog's choices and the suggested text |
+
+**Changed in existing code (approved in section 18).** Each has no effect until Module C2 supplies clarifications.
+
+| Change | Item |
+|---|---|
+| Approve and reject answer 409 `clarification-open` while one waits; bulk skips the request | X-16 |
+| "Approval overdue" in With Issues leaves the paused time out | X-18 |
+| A recipient can open the request, read only | X-20 |
+| Process Tracking gets a sub-event for asked, answered and withdrawn; the Approval row of SLA & Performance gets `pausedDays` | Decision 7 |
+| Four audit events, three notification kinds and three outbox events | Decision 8 |
+
+### Decided while building
+
+- **A withdrawn question uses no round.** It got no answer.
+- **Anyone who could decide the request may withdraw its question**, so it never waits for an approver who is away.
+- **`clarification-open` comes before the version check.** It is the more useful answer to an approver with an old page.
+- **Whoever asks must read communication as well as approve**: the question is a conversation.
+- **At least one chosen person must be able to answer.** Others may be included to know about it.
+- **The requester can answer without being chosen**, and then joins the conversation.
+- **An answer may be a message, a revision, or both.** A revision is an edit of the details or a new document since the question was sent. New requests don't use the approval engine, so there is no change request to link: the round shows the difference instead.
+- **What changed shows the first value before and the last one after.** A value put back is no change. Clinical documents are left out for people without clinical access.
+- **Suggested texts name only missing or rejected Standard documents.** The name of a clinical one can say what is examined.
+- **The crew update is a fixed text** that says nothing of the question.
+- **A clarification overdue without an answer counts as late in Response SLA Compliance**, also when it is withdrawn after its due time. One withdrawn earlier doesn't count.
+
+### Checks
+
+- 2,246 unit tests pass, 117 of them new: every state with every step, who may ask, answer and withdraw, the three rounds and the escalation suggestion, the pause and the resuming, the texts against the clinical words, the tabs and the figures.
+- The 761 API, 294 database and 322 frontend tests pass, with none of them changed for this module. Release build, type check, lint and frontend build pass.
+- Not checked: anything against a real database. The stores come with Module C2.
+
+### For Module C2
+
+- **Database:** map the entities; one open clarification per request and one draft per approver and request (unique indexes); `CommunicationThreads.Kind`, with "the request's approver thread" (`ThreadForAsync`) never finding a clarification's; leave the draft's text out of the change history.
+- **Reasons:** a Clarification set beside the other reason lists, seeded from `ClarificationReasons.Standard`.
+- **Existing stores:** `ClarificationOpenAsync` under the decision's lock; close the answered one on a decision and any on a cancellation, with `ClarificationRules.Close`; fill `Paused`, `Clarification`, `Clarifications` and `ClarifiedRequestIds`.
+- **X-20:** apply `OnlyThroughClarification` to every read of clinical documents, costs and outcomes, not only the request's page.
+- **Settings:** response time and rounds from configuration.
+- **Frontend texts** for the notifications, audit events and sub-events, before the first row can appear.
+- **Permission:** add `medical-requests.respond-clarification` to the catalogue, then its grants (below).
+
+### Open questions
+
+| Question | Recommendation | Why |
+|---|---|---|
+| Who gets `medical-requests.respond-clarification`? | **Medical Officer, Crewing Officer, HR Manager and Clinic Coordinator**, as decision 11 planned | They submit requests or are the ones asked. The permission alone gives nothing: the user must also be the requester or a recipient. The Administrator has every permission |
+| Are the reasons and suggested texts right? | **Use them, and let the business review them before go-live** | They are short, hold nothing clinical, and are only suggestions the approver can change |
+| Is one working day to answer, and three rounds, right? | **Yes, to start** | Both become settings in C2, so changing them needs no new code |
+
+## 26. Built: Module C2, the clarifications' data and endpoints (2026-12-28)
+
+Clarifications now work through the API. Their screens are Module D1 (section 27).
+
+| Part | Where |
+|---|---|
+| Migration `20261228054233_Clarifications`: `RequestClarifications`, `RequestClarificationRecipients`, `CommunicationThreads.Kind` | Script `docs/operations/sql/clarifications.sql` |
+| Tables, unique indexes and check constraints | `Infrastructure/Persistence/Configurations/ClarificationConfiguration.cs` |
+| Commands and reads on PostgreSQL | `Infrastructure/Approvals/ClarificationStores.cs` |
+| The ten endpoints of section 20 | `Api/Controllers/ClarificationsController.cs` |
+| Six reasons for each company | `StandardApprovals.Reasons`, added when the API starts |
+| Response time and rounds | `Clarifications:ResponseWorkingHours` and `Clarifications:MaxRounds` ([configuration.md](../operations/configuration.md)) |
+
+**Grants (approved 2026-12-28):** `medical-requests.respond-clarification` for Medical Officer, Crewing Officer, HR Manager and Clinic Coordinator. The API adds them to existing companies when it starts. The migration adds none.
+
+**Now in effect in existing code:** X-16 (approve, reject and bulk), X-18 (With Issues), X-19 (thread kind), X-20 (a recipient's read-only access), the sub-events of Process Tracking, the pause in the queue, the tiles and the Approval row, and closing with a decision or a cancellation.
+
+**Frontend texts only:** the three notices in the bell, the four audit events, the sub-events, and the message when approving a request with an open clarification.
+
+### Decided while building
+
+- **Someone who was only asked sees the request in few places.** They can open it, get its notice and find it in the clarification tabs. It isn't in their Approvals queue, tracking lists, dashboards or filters, and they can't be assigned through it or link it.
+- **They see nothing clinical, no outcome, no cost, and no audit trail or access log**, whatever permissions they hold. The remarks field is left out of what changed, because it is free text.
+- **They may add files for their answer** while the question waits for them. Ordinary messages stay refused.
+- **The lists need `view` and `view-communication`, not the queue's permission.** The people who are asked don't approve.
+- **A cancellation that ends an unanswered question tells its people** that it needs no answer any more, with the same notice as a withdrawal.
+- **A draft's text is masked in the change history**, as message texts are.
+- **Rolling the migration back** deletes the clarifications, their notices and the reason list, which the version before doesn't know. The conversations stay, as ordinary ones.
+
+### Fixed while testing
+
+The due time was on the office's clock, which PostgreSQL refuses to store. No question could be sent. It is now stored in UTC.
+
+### Checks
+
+- 2,247 unit, 784 API, 304 database and 323 frontend tests pass. New: 23 API and 10 database tests. Release build, type check, lint and frontend build pass.
+- The database tests cover the whole path from question to approval, drafts, a revision as the answer, the limit of three rounds, two people at once, X-20, another company, overdue, withdrawal, cancellation, and that no text reaches the audit, journal or outbox.
+- The script ran on an empty test database: up, up again, down and up.
+- Two existing migration tests now leave the clarification notices out of their counts, as they did for the other kinds a rollback removes. The HR Manager's expected permissions have the new one.
+- The development database was migrated on 2026-12-28. The Approvals queue and a request opened normally afterwards.
+
+### For Module D1
+
+- The Approval row of SLA & Performance sends `pausedDays`, which no screen shows yet.
+- The threads list sends each thread's `kind`, for a label on clarifications.
+
+### Open questions
+
+| Question | Recommendation | Why |
+|---|---|---|
+| May someone who was only asked read the request's other Standard conversations? | **Yes, keep it** | They already need permission to read communication, and the answer is often there. Clinical conversations stay hidden |
+
+## 27. Built: Module D1, the clarification screens (2026-12-28)
+
+An approver can ask for clarification from the queue or from the clarifications page. The people asked see a banner on the request and answer with a reply, a revision or both. The request then shows under Revised Requests, with what changed.
+
+| Part | Where (`frontend/src/features/medical-requests/`) |
+|---|---|
+| Page `/medical-requests/approvals/clarifications`: tiles, tabs, filters, table, figures, recommendation, details | `approvals/clarifications/ClarificationsPage.tsx` and the files beside it |
+| Send Clarification Request | `approvals/clarifications/SendClarificationDialog.tsx`, `RecipientPicker.tsx` |
+| Answer and withdraw | `approvals/clarifications/RespondToClarificationDialog.tsx`, `WithdrawClarificationDialog.tsx` |
+| Banner on the request page, and the question beside the Edit form | `detail/ClarificationBanner.tsx`, `detail/RequestClarification.tsx` |
+| Services and mocks | `approvals/services/clarifications.ts`, `clarificationTemplates.ts`, `clarificationsMocks.ts` |
+| Texts | `i18n/clarifications.en.ts` |
+
+**One addition to the API:** a draft now returns its files with their names (`draft.files`, instead of `draft.attachmentIds`), so the dialog can show them. Only the draft's writer gets it.
+
+### Decided while building
+
+- **The page is open to everyone with `view` and `view-communication`.** The people who are asked may not have the queue. They see only the three clarification lists.
+- **For My Approval, Approved and Rejected open the queue on that list,** with the same filters. The queue has the decisions, so they aren't built twice. Their counts come from a queue query that returns no rows, so nobody is logged as shown.
+- **The form is only in the dialog.** Screen 2 also drew its buttons in the page's footer. There the footer has Back to Approvals, and the details panel has the buttons for the clarification shown.
+- **Request Clarification shows only to someone who can approve and read communication.** It is on for one new request with no open question. The dialog says when the three rounds are used and leads to Escalate.
+- **"AI Assist" is "Insert suggested text".** It asks first when something else is typed.
+- **The recommendation comes from the approval checklist:** one line for each check that didn't pass. It names no result and no cost.
+- **Submit Response is off beside the Edit form while changes aren't saved.** Otherwise the answer would go without them.
+- **When a message may hold a medical detail,** the confirmation says so and advises retracting it.
+
+### Changed in existing screens
+
+- The queue's Request Clarification button works. It was switched off.
+- Approvals has a third view, Clarifications.
+- The Approval row of SLA & Performance shows the days paused for a clarification.
+- Clarification conversations have a label in Notes & Communication.
+- A dialog's buttons wrap when they don't fit. On a phone, Cancel was pushed off the screen.
+- The composer's file handling moved to `useMessageFiles` and `useMessageFileViewer`, so the dialogs share it. It works as before.
+
+### Checks
+
+- 2,247 unit, 784 API, 304 database and 343 frontend tests pass (20 new, all frontend). Release build, type check, lint and frontend build pass.
+- In the browser with made-up data, wide and phone: a question sent from the queue, a draft saved and continued, the suggested text with its confirmation, an answer, the revised list with what changed, and the banner.
+- In the browser on the development API, read only: the clarifications page as the Test HR Manager, a waiting request's page, and the Send dialog as the Test Medical Officer with the real reasons, people and suggested text. It was cancelled, so nothing was sent or saved.
+- Not checked then: a real question from sending to approval through the screens, and an uploaded file. Section 28 has both. The question beside the Edit form on the Edit page itself is still unchecked in a browser.
+
+### Open questions
+
+| Question | Recommendation | Why |
+|---|---|---|
+| Who approves the six reasons and their suggested texts? | **HR and the medical officer, before go-live** | They are my wording, and requesters will read them |
+
+## 28. Final verification of the queue and clarifications (2026-12-28)
+
+This completes the Approvals queue and Request Clarification.
+
+### The rules in short
+
+| Topic | Rule |
+|---|---|
+| Queue | Pending holds only what the user can decide: new requests for those with approve, and change steps routed to them. The other tabs hold what they can open. The scope is the hub's own, and the company always comes from the session |
+| Own requests | Nobody decides, or asks about, their own request |
+| Bulk | At most 25. Approval skips every request whose checklist doesn't pass in full, with the reason. Rejection needs a reason, which each request gets. Each request is its own decision, with its own history, audit entry and event |
+| Two approvers | The first decision wins. The second sees "Already decided by {name}" |
+| Asking | One open question for each request and at most three rounds; after that, Escalate is suggested. A withdrawn question uses no round |
+| While it is open | The request can't be approved or rejected, singly or in bulk |
+| Answering | The requester, or a person it was sent to, with a message, a revision or both. The request then shows under Revised Requests |
+| Time | The approval's time stops from the question to the answer. The request's SLA takes no notice of questions; for a new request it starts at approval |
+| Privacy | Queue rows, previews and suggestions hold no results and no costs. Someone who can open the request only because they were asked sees nothing clinical, no outcome, no cost and no audit trail. Audit, journal and outbox hold no message text |
+
+### The checks CI runs, run locally
+
+| Check | Result |
+|---|---|
+| Restore; vulnerable NuGet packages; `npm audit` | None found |
+| Release build | No errors. A full rebuild gives 14 warnings, in code that was there before; an incremental build hides them |
+| Pending model changes; idempotent migration script | None pending; the script is generated |
+| Unit, API and database tests | 2,252, 784 and 304 pass, with the changes below |
+| Generated API types | Current |
+| Lint, frontend tests, frontend build | Pass; 346 tests, 3 of them for the fix below |
+
+Not run locally: the container image build (Docker isn't installed here) and `npm ci` (it would have removed the packages under the running development server). CI runs both.
+
+### One real clarification
+
+In the browser with the development database, on test request IMC-REQ-2026-001905, by two test accounts:
+
+| Step | Seen |
+|---|---|
+| The Test Medical Officer asks from the queue: "Deployment date unclear", the suggested text, an uploaded PDF, to the Test Crewing Officer | Request Clarification and Pending Response go from 0 to 1. Due in one business day. The banner says the request can't be decided |
+| The Test Crewing Officer | The notice in the bell opens the request. The banner has Reply. The question and its file are in the dialog |
+| The answer, a message | Both counts go back to 0 and Revised Requests to 1. "The request wasn't changed. The answer is in the conversation" |
+| The Test Medical Officer approves | For My Approval goes from 332 to 331, Approved from 1,600 to 1,601. The SLA starts |
+| The request's tabs | Audit Trail has the question, the answer, the approval and the closing, without their text. Process Tracking has both sub-events and the paused time. Notes & Communication has the labelled conversation |
+
+The request's requester is a former user, so nobody could be chosen as Requester, and the officer could only read the request. The crew update was left off.
+
+### Covered by automated tests only
+
+These weren't done by hand, because they change more requests than the one approved, or need another account.
+
+| Scenario | Tests |
+|---|---|
+| Bulk approval with skipped requests; bulk rejection with a reason | `ApprovalsQueueDecisionTests.BulkApprove_…`, `BulkReject_…`; `BulkDecisionTests` |
+| Two approvers at once; asking and approving at once | `TwoApproversAtOnce_MakeOneDecision`; `AskingAndApproving_AtOnce_LetsExactlyOneThrough` |
+| The HR Manager's change steps | `AChangeStep_IsInItsApproversQueue_AndNobodyElses` |
+| The requester revises and answers; the difference shown | `ARevision_IsAnAnswerWithoutWords_…`; `WhatChanged_…`; `clarifications.test.ts` |
+| Overdue; the round limit and the escalation suggestion | `TheTabsAndFigures_FollowAQuestion_…`; `AfterThreeRounds_…` |
+| The pause, and the SLA that keeps running | `AnOpenClarification_StopsTheClock`; `TheRequestsSla_TakesNoNoticeOfClarifications` |
+| The crew update | `TheCrewUpdate_NeedsItsPermission_…` |
+| Nothing clinical and no costs for someone only asked | `SomeoneOnlyAsked_…` |
+| Another company | `AnotherCompany_SeesNothing`; `TheDatabase_RefusesASecondOpenQuestion_AndAnotherCompanysRecipient` |
+
+### To repeat the manual check
+
+1. As an approver, open Team Requests, Approvals, preview a request submitted by someone else, and choose Request Clarification.
+2. Choose a reason, insert the suggested text, attach a file, choose a person who can answer, and send.
+3. Check the Clarifications page and the banner. Approve must be refused.
+4. As the person asked, open the notice, reply, and submit.
+5. As the approver, open Revised Requests and decide. Check Audit Trail, Process Tracking, SLA & Performance and Notes & Communication.
+
+### For the business to review before go-live
+
+The seven checks, the suggestion and risk rules, and the priority order (sections 19 and 22); one business day to answer; three rounds; the six reasons and their texts; the bulk limit of 25 and the vessel rule.
+
+### Still to do
+
+- Clarifications for edits, reschedules, cancellations and reopenings. They cover new requests only.
+- The clinic portal, the crew app, email and SMS. Notices are in the app only.
+- Reports & Analytics, and screens to manage approval policies.
+
+### Fixed: Notes & Communication for someone who can only read (approved 2026-12-28)
+
+Someone who can open a request but not act on it (through their team, view-all, or a question sent to them) saw New Thread, Add, Send Update to Crew and the other write buttons. The tab checked their permissions, not their access to this request. The server refused these actions, so nothing leaked. For someone who may record external messages, opening the tab also asked for the contact list, which was refused with 403 and logged as a refused access.
+
+- `GET medical-requests/{id}` sends `readOnly: true` for these viewers, and leaves it out for everyone else. The recorded answers of the detail page differ in that field only.
+- `communicationPermissions` leaves them reading only, on the request page and in the tracking flow. The contact list isn't asked for.
+- Edit and Retract on a message appear only when the server would accept them: each message says so with `editable` and `retractable`.
+- Checked in the browser on request IMC-REQ-2026-001905: the Test Crewing Officer has no write button and causes no refusal; the Test Medical Officer has everything as before.
+
+Two texts changed as well. An answered clarification shows "Clarification Answered" instead of "Revised", which was wrong when the request wasn't changed. A pause too short for a tenth of a day reads "less than 0.1 days" instead of "0.0 days".
+
+### Added: taking back an answer (approved 2026-12-28)
+
+Whoever answers a clarification can retract their own answer, even when they can only read the request. The answer may hold a medical detail, and the app tells them to retract it then.
+
+- It needs `respond-clarification`, their own message, and a clarification's conversation. Their other messages, other people's messages and editing stay refused.
+- The answer still counts: the request stays answered. The text and files are hidden from everyone, and the original is kept for audit, as with any retracted message.
+- No permission was added or granted.
+- Checked in the browser as the Test Crewing Officer: only their own answer has a menu, and it holds only Retract. The dialog was cancelled, so the answer is still there. Retracting itself is tested against a real database (`SomeoneOnlyAsked_…`).

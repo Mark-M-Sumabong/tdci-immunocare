@@ -11,11 +11,10 @@ import {
   NO_FILTERS,
   QUEUE_PRIORITIES,
   QUEUE_RANGES,
-  QUEUE_SORTS,
   queueDates,
   URGENT_OR_CRITICAL,
+  type QueueFilters,
   type QueuePriority,
-  type QueueQuery,
   type QueueRange,
 } from './queueQuery.ts'
 import { qt } from './queueText.ts'
@@ -25,18 +24,21 @@ const PRIORITY_NAMES = { critical: 'Critical', urgent: 'Urgent', standard: 'Stan
 const priorityText = (priority: QueuePriority) => (priority === URGENT_OR_CRITICAL ? qt(`filters.${priority}`) : priorityLabel(PRIORITY_NAMES[priority]))
 
 type ApprovalFiltersProps = {
-  query: QueueQuery
+  query: QueueFilters
+  /** The dates are of the decision, not of the submission. */
+  decided?: boolean
+  /** The list's orders; left out for a list with only one. */
+  sort?: { value: string; options: readonly string[]; onChange: (sort: string) => void }
   today: string
   /** Null while loading; the filters then hold only what the address says. */
   options: ApprovalsFilterOptions | null
   optionsError: boolean
   /** Every change starts again on the first page. */
-  onChange: (patch: Partial<QueueQuery>) => void
+  onChange: (patch: Partial<QueueFilters>) => void
 }
 
-/** The queue's filters and its order. The search and the dates are the hub's own controls. */
-export function ApprovalFilters({ query, today, options, optionsError, onChange }: ApprovalFiltersProps) {
-  const decided = query.tab === 'approved' || query.tab === 'rejected'
+/** The filters of the queue and of the clarifications, and the queue's order. The search and the dates are the hub's own controls. */
+export function ApprovalFilters({ query, decided = false, sort, today, options, optionsError, onChange }: ApprovalFiltersProps) {
   const what = qt(decided ? 'filters.decided' : 'filters.submitted')
   return (
     <form role="search" aria-label={qt('filters.label')} className="filter-bar hub__filters print-hidden" onSubmit={(event) => event.preventDefault()}>
@@ -63,12 +65,9 @@ export function ApprovalFilters({ query, today, options, optionsError, onChange 
         onChange={(priority: QueuePriority | '') => onChange({ priority })}
       />
       <Choice label={ht('filters.clinic')} all={ht('filters.allClinics')} items={options?.clinics} value={query.clinicId} onChange={(clinicId) => onChange({ clinicId })} />
-      <Select
-        label={qt('filters.sort')}
-        value={query.sort}
-        options={QUEUE_SORTS[query.tab].map((value) => ({ value: value as string, label: qt(`filters.sorts.${value}`) }))}
-        onChange={(sort) => onChange({ sort })}
-      />
+      {sort ? (
+        <Select label={qt('filters.sort')} value={sort.value} options={sort.options.map((value) => ({ value, label: qt(`filters.sorts.${value}`) }))} onChange={sort.onChange} />
+      ) : null}
       <button type="button" className="button" disabled={!hasQueueFilters(query)} onClick={() => onChange(NO_FILTERS)}>
         <RotateCcw size={15} aria-hidden="true" />
         {ht('filters.reset')}

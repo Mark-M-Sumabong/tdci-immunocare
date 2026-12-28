@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { hasPermission, Permission } from '../../../../auth/permissions.ts'
 import { useSession } from '../../../../auth/sessionContext.ts'
 import { InfoCallout } from '../../../../components/feedback/InfoCallout.tsx'
+import { StatusBadge } from '../../../../components/feedback/StatusBadge.tsx'
 import { SuccessBanner } from '../../../../components/feedback/SuccessBanner.tsx'
 import { PageHeader } from '../../../../components/layout/PageHeader.tsx'
 import { appPaths, navigate } from '../../../../routes/appRoute.ts'
@@ -12,6 +13,8 @@ import { ApprovalsViews } from '../../list/ApprovalsViews.tsx'
 import { localToday } from '../../tracking/hub/hubQuery.ts'
 import '../../tracking/hub/TeamRequestsHubPage.css'
 import { useKept } from '../../tracking/hub/useKept.ts'
+import { clt } from '../clarifications/clarificationText.ts'
+import { SendClarificationDialog } from '../clarifications/SendClarificationDialog.tsx'
 import { apiApprovalsServices, type ApprovalsServices } from '../services/index.ts'
 import { MAX_BULK, type ApprovalItem, type BulkAction, type BulkDecisionResult } from '../types.ts'
 import { ApprovalActionBar } from './ApprovalActionBar.tsx'
@@ -22,9 +25,9 @@ import { ApprovalsTable } from './ApprovalsTable.tsx'
 import { ApprovalTabs } from './ApprovalTabs.tsx'
 import { ApproveDialog } from './ApproveDialog.tsx'
 import { BulkResultDialog } from './BulkResultDialog.tsx'
-import { hasQueueFilters, listQueryOf, readQueueQuery, switchTab, writeQueueQuery, type QueueQuery } from './queueQuery.ts'
+import { hasQueueFilters, listQueryOf, QUEUE_SORTS, readQueueQuery, switchTab, writeQueueQuery, type QueueQuery } from './queueQuery.ts'
 import { chooseItems, NOTHING_CHOSEN, openItemId, type QueueSelection } from './queueSelection.ts'
-import { qt } from './queueText.ts'
+import { qt, statusBadge } from './queueText.ts'
 import { RejectDialog } from './RejectDialog.tsx'
 import './ApprovalsQueuePage.css'
 
@@ -40,13 +43,16 @@ export function ApprovalsQueuePage({ services = apiApprovalsServices }: { servic
   const { user } = useSession()
   const canApprove = hasPermission(user.permissions, Permission.MedicalRequestsApprove)
   const canBulk = canApprove && hasPermission(user.permissions, Permission.MedicalRequestsBulkApprove)
+  // The question goes into a conversation, which its sender must be able to read.
+  const canClarify = canApprove && hasPermission(user.permissions, Permission.MedicalRequestsViewCommunication)
   const [query, setQuery] = useState<QueueQuery>(() => readQueueQuery(window.location.search))
   const [selection, setSelection] = useState<QueueSelection>(NOTHING_CHOSEN)
   const [selectionFull, setSelectionFull] = useState(false)
   const [open, setOpen] = useState<ApprovalItem | null>(null)
   const [deciding, setDeciding] = useState<Deciding | null>(null)
+  const [clarifying, setClarifying] = useState<ApprovalItem | null>(null)
   const [results, setResults] = useState<{ action: BulkAction; items: readonly ApprovalItem[]; result: BulkDecisionResult } | null>(null)
-  const [done, setDone] = useState<{ text: string; round: number } | null>(null)
+  const [done, setDone] = useState<{ text: string; warning?: string; round: number } | null>(null)
   // Goes up after every decision: the tiles, the counts, the rows and the preview are then read again.
   const [round, setRound] = useState(0)
 
@@ -100,8 +106,13 @@ export function ApprovalsQueuePage({ services = apiApprovalsServices }: { servic
     setDone(null)
     setDeciding({ action, items, round })
   }
+  const clarify = (item: ApprovalItem) => {
+    setDone(null)
+    setClarifying(item)
+  }
   const finish = () => {
     setDeciding(null)
+    setClarifying(null)
     clearSelection()
     readAgain()
   }
@@ -127,17 +138,30 @@ export function ApprovalsQueuePage({ services = apiApprovalsServices }: { servic
     <div className="hub approvals-queue">
       <PageHeader title={qt('title')} icon={<BadgeCheck size={24} aria-hidden="true" />} />
       <p className="hub__subtitle">{qt('subtitle')}</p>
-      <ApprovalsViews active="approvals" queue />
+      <ApprovalsViews active="approvals" />
 
       <ApprovalsDashboardTiles dashboard={dashboard} pendingNow={pendingNow} query={query} today={today} onApply={(next) => showList(() => next)} />
       <ApprovalTabs active={query.tab} counts={shown?.counts ?? null} onTab={(tab) => showList((current) => switchTab(current, tab))} />
 
       <div className={`hub__layout${open ? ' hub__layout--open' : ''}`}>
         <div className="hub__main">
-          <ApprovalFilters query={query} today={today} options={options.value} optionsError={options.error !== null} onChange={filter} />
+          <ApprovalFilters
+            query={query}
+            decided={query.tab === 'approved' || query.tab === 'rejected'}
+            sort={{ value: query.sort, options: QUEUE_SORTS[query.tab], onChange: (sort) => filter({ sort }) }}
+            today={today}
+            options={options.value}
+            optionsError={options.error !== null}
+            onChange={filter}
+          />
           {done ? (
             <div key={done.round}>
               <SuccessBanner title={done.text} />
+              {done.warning ? (
+                <InfoCallout tone="warning">
+                  <p>{done.warning}</p>
+                </InfoCallout>
+              ) : null}
             </div>
           ) : null}
           {list.error ? (
@@ -183,12 +207,20 @@ export function ApprovalsQueuePage({ services = apiApprovalsServices }: { servic
                   {selectionFull ? <span className="hub__problem">{qt('selection.full', { count: MAX_BULK })}</span> : null}
                 </div>
               ) : null}
-              <ApprovalActionBar items={chosen} canBulk={canBulk} onDecide={(action) => decide(action, chosen)} />
+              <ApprovalActionBar items={chosen} canBulk={canBulk} onDecide={(action) => decide(action, chosen)} canClarify={canClarify} onClarify={() => clarify(chosen[0])} />
             </section>
           ) : null}
         </div>
         {open ? (
-          <ApprovalPreviewPanel item={latest(open)} round={round} services={services} onDecide={(action, item) => decide(action, [item])} onClose={closePreview} />
+          <ApprovalPreviewPanel
+            item={latest(open)}
+            round={round}
+            services={services}
+            onDecide={(action, item) => decide(action, [item])}
+            canClarify={canClarify}
+            onClarify={clarify}
+            onClose={closePreview}
+          />
         ) : null}
       </div>
 
@@ -207,6 +239,24 @@ export function ApprovalsQueuePage({ services = apiApprovalsServices }: { servic
           }}
           onChanged={readAgain}
           onOpenDocuments={() => navigate(appPaths.requestTab(one.requestId, 'documents', 'approvals'))}
+        />
+      ) : null}
+      {clarifying ? (
+        <SendClarificationDialog
+          request={clarifying}
+          badge={<StatusBadge {...statusBadge(latest(clarifying).status)} />}
+          services={services.clarify}
+          canAttach={hasPermission(user.permissions, Permission.MedicalRequestsPostMessage)}
+          onClose={() => setClarifying(null)}
+          onSent={(saved) => {
+            setDone({ text: clt('done.sent', { number: clarifying.requestNumber }), warning: saved.looksClinical ? clt('done.looksClinical') : undefined, round })
+            finish()
+          }}
+          onDraft={(what) => {
+            setDone({ text: clt(what === 'saved' ? 'done.draftElsewhere' : 'done.discarded', { number: clarifying.requestNumber }), round })
+            finish()
+          }}
+          onChanged={readAgain}
         />
       ) : null}
       {bulkDialog && deciding?.action === 'approve' ? <ApproveDialog {...bulkDialog} /> : null}

@@ -167,7 +167,8 @@ public sealed class TestDatabase : IAsyncLifetime
         await connection.OpenAsync();
         try
         {
-            await using var command = new NpgsqlCommand(sql, connection);
+            // The migration tests send every migration as one command, which can pass Npgsql's 30 seconds on a busy computer.
+            await using var command = new NpgsqlCommand(sql, connection) { CommandTimeout = 180 };
             await command.ExecuteNonQueryAsync();
             return null;
         }

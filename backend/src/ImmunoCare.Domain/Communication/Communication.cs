@@ -15,6 +15,15 @@ public enum ThreadAudience
     Approver,
 }
 
+/// <summary>What a thread was started for.</summary>
+public enum ThreadKind
+{
+    General,
+
+    /// <summary>One round of a clarification (medical-request-actions.md, Part 3, X-19); never reused for other messages.</summary>
+    Clarification,
+}
+
 /// <summary>A Clinical thread is visible only with view-clinical-documents (B3).</summary>
 public enum ThreadSensitivity
 {
@@ -83,6 +92,17 @@ public enum NotificationKind
     /// <summary>Results were recorded or corrected; which of the two isn't said.</summary>
     RequestResultsUpdated,
     RequestCompleted,
+
+    // Clarifications (medical-request-actions.md, Part 3, decision 8), written by their commands.
+
+    /// <summary>An approver asks this user something about a request.</summary>
+    ClarificationRequested,
+
+    /// <summary>The question this user asked was answered.</summary>
+    ClarificationAnswered,
+
+    /// <summary>A question sent to this user no longer needs an answer.</summary>
+    ClarificationWithdrawn,
 }
 
 /// <summary>A conversation about one request (table <c>CommunicationThreads</c>).</summary>
@@ -98,6 +118,9 @@ public sealed class CommunicationThread : AuditableEntity, IClientOwned
 
     /// <summary>Set when the thread is created; never changed (B3).</summary>
     public ThreadAudience Audience { get; set; }
+
+    /// <summary>Set when the thread is created; never changed.</summary>
+    public ThreadKind Kind { get; set; }
 
     /// <summary>Can only be raised, Standard to Clinical (B3): lowering it would expose history.</summary>
     public ThreadSensitivity Sensitivity { get; set; }

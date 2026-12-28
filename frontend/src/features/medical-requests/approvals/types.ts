@@ -47,5 +47,41 @@ export type ApprovalsListQuery = {
   pageSize?: number
 }
 
+// ---- Clarifications (decisions 5 to 10) ----
+
+export const CLARIFICATION_TABS = ['clarification', 'pending-response', 'revised'] as const
+
+export type ClarificationTab = (typeof CLARIFICATION_TABS)[number]
+
+/** What the user may do with a clarification now. `edit-draft`: continue one's own. */
+export type ClarificationAction = 'respond' | 'withdraw' | 'edit-draft'
+
+export type ClarificationItem = Narrow<Api['ClarificationItemView'], { allowedActions: ClarificationAction[]; request: ApprovalItem }>
+export type ClarificationsCounts = Api['ClarificationsCounts']
+export type ClarificationsList = Omit<Api['ClarificationsListView'], 'items'> & { items: ClarificationItem[] }
+export type ClarificationsDashboard = Api['ClarificationsDashboardView']
+export type ClarificationRound = Narrow<Api['ClarificationRoundView'], { allowedActions: ClarificationAction[] }>
+export type RequestClarifications = Omit<Api['RequestClarificationsView'], 'rounds'> & { rounds: ClarificationRound[] }
+export type Revision = Api['RevisionView']
+export type ClarificationOptions = Api['ClarificationOptionsView']
+export type ClarificationRecipient = Api['ClarificationRecipientView']
+export type ClarificationRecipientGroup = Api['ClarificationRecipientGroup']
+/** `looksClinical`: the text may hold a medical detail. Only a warning. */
+export type ClarificationSaved = Api['ClarificationSavedView']
+
+/** The queue's filters; the dates are of the submission. */
+export type ClarificationsListQuery = Omit<ApprovalsListQuery, 'tab' | 'sort'> & { tab: ClarificationTab }
+
+export type ClarificationInput = {
+  reasonCode: string | null
+  message: string | null
+  recipientUserIds: number[]
+  attachmentIds: number[]
+  crewUpdate: boolean
+}
+
+/** The most people one clarification is sent to. */
+export const MAX_RECIPIENTS = 20
+
 /** The most requests one bulk action takes (decision 4). */
 export const MAX_BULK = 25

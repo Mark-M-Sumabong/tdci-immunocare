@@ -259,6 +259,44 @@ public sealed class CommunicationServiceTests
         Assert.Null(view.Attachments);
     }
 
+    /// <summary>Someone who can only read the request takes back their own answer to a clarification, and nothing else.</summary>
+    [Theory]
+    [InlineData(ThreadKind.Clarification, Me, true, true)]
+    [InlineData(ThreadKind.Clarification, Me, false, false)]
+    [InlineData(ThreadKind.Clarification, Colleague, true, false)]
+    [InlineData(ThreadKind.General, Me, true, false)]
+    public async Task AReader_RetractsOnlyTheirOwnAnswer_AndEditsNothing(ThreadKind kind, int author, bool mayRespond, bool allowed)
+    {
+        var (world, threadId, messageId) = await WithThread();
+        Assert.Single(world.Session.All<CommunicationThread>()).Kind = kind;
+        Assert.Single(world.Session.All<CommunicationMessage>()).ActorUserId = author;
+        world.ReadOnly = true;
+        world.Granted = mayRespond ? [.. Everything, Permissions.MedicalRequestsRespondClarification] : Everything;
+
+        var view = (await world.Queries().MessagesAsync(threadId, null, null, null, default))!.Value!.Items.Single();
+        var edited = await world.Commands().EditMessageAsync(messageId, new EditMessageInput("Changed", 0), default);
+        var retracted = await world.Commands().RetractMessageAsync(messageId, new VersionInput(0), default);
+
+        Assert.Equal((false, allowed), (view.Editable, view.Retractable));
+        Assert.Equal(CommunicationOutcome.Refused, edited.Outcome);
+        Assert.Equal(allowed ? CommunicationOutcome.Done : CommunicationOutcome.Refused, retracted.Outcome);
+        Assert.Equal(allowed, Assert.Single(world.Session.All<CommunicationMessage>()).IsRetracted);
+        Assert.Equal(allowed, world.Journal.Drafts.Any(d => d.ActionCode == RequestEventCodes.MessageRetracted));
+    }
+
+    [Fact]
+    public async Task AWriter_MayEditAndRetractTheirOwnMessage_AndNobodyElses()
+    {
+        var (world, threadId, _) = await WithThread();
+
+        var own = (await world.Queries().MessagesAsync(threadId, null, null, null, default))!.Value!.Items.Single();
+        world.UserId = Colleague;
+        var others = (await world.Queries().MessagesAsync(threadId, null, null, null, default))!.Value!.Items.Single();
+
+        Assert.Equal((true, true), (own.Editable, own.Retractable));
+        Assert.Equal((false, false), (others.Editable, others.Retractable));
+    }
+
     // ---- Mentions ----
 
     [Fact]

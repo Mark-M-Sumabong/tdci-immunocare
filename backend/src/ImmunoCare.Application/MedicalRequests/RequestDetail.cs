@@ -61,7 +61,14 @@ public sealed record RequestDetailData(
     RequestLinkView? ReopenedFrom = null,
     RequestLinkView? ReopenedAs = null,
     bool ReopenPending = false,
-    bool ReadOnly = false);
+    bool ReadOnly = false)
+{
+    /// <summary>The viewer opens it only because a clarification was sent to them (medical-request-actions.md, X-20).</summary>
+    public bool OnlyThroughClarification { get; init; }
+
+    /// <summary>A clarification waits for the viewer's answer: the one thing a reader may still write, with its files.</summary>
+    public bool AwaitsViewersAnswer { get; init; }
+}
 
 /// <summary>The other request of a reopened pair.</summary>
 /// <param name="CanOpen">The viewer may open it; a draft is its creator's only.</param>
@@ -250,6 +257,7 @@ public sealed record MilestoneView(string Key, MilestoneState State, DateTimeOff
 /// <param name="EscalationLevel">The open escalation's level, for the "Escalated (L2)" badge; left out without one.</param>
 /// <param name="ReopenedFrom">The cancelled request it was copied from; left out for every other request.</param>
 /// <param name="ReopenedAs">For a cancelled request, its copy; left out without one.</param>
+/// <param name="ReadOnly">The viewer can read it and do nothing else (medical-request-tracking.md, T-3); left out otherwise.</param>
 public sealed record RequestDetailView(
     int Id,
     [property: JsonConverter(typeof(JsonStringEnumConverter<MedicalRequestStage>))] MedicalRequestStage Status,
@@ -272,7 +280,8 @@ public sealed record RequestDetailView(
     ChangeRequestKind? PendingChange = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? EscalationLevel = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RequestLinkView? ReopenedFrom = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RequestLinkView? ReopenedAs = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RequestLinkView? ReopenedAs = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool ReadOnly = false);
 
 /// <summary>A draft's answer: only enough for the client to open it in the wizard.</summary>
 public sealed record DraftReferenceView(
@@ -530,6 +539,7 @@ public sealed class RequestDetailService(
         return (shared, ProcessTrackingBuilder.Build(new ProcessTrackingFacts(shared, tracking.DraftCreatedAt, ProcessSnapshotJson.Read(tracking.SnapshotSteps), roles, tracking.ChangeRequests)
         {
             Activities = tracking.Activities,
+            Clarifications = tracking.Clarifications,
         }));
     }
 
@@ -567,7 +577,10 @@ public sealed class RequestDetailService(
         }
 
         return SlaTabBuilder.Build(new SlaTabFacts(
-            data, viewer, calendar, now, tracking.DraftCreatedAt, ProcessSnapshotJson.Read(tracking.SnapshotSteps), settings, medians, analytics));
+            data, viewer, calendar, now, tracking.DraftCreatedAt, ProcessSnapshotJson.Read(tracking.SnapshotSteps), settings, medians, analytics)
+        {
+            Clarifications = tracking.Clarifications,
+        });
     }
 
     public async Task<CostCoverageOutcome?> GetCostCoverageAsync(int requestId, CancellationToken cancellationToken)
@@ -662,7 +675,9 @@ public sealed class RequestDetailService(
             CanEscalate: permissions.Has(Permissions.MedicalRequestsEscalate),
             CanReopen: permissions.Has(Permissions.MedicalRequestsReopen),
             CanCancel: permissions.Has(Permissions.MedicalRequestsCancel));
-        return data.ReadOnly ? viewer.AsReadOnly() : viewer;
+        return data.OnlyThroughClarification ? viewer.AsAskedOnly()
+            : data.ReadOnly ? viewer.AsReadOnly()
+            : viewer;
     }
 
     /// <summary>The users who made a change the Overview and the timeline name.</summary>
@@ -727,7 +742,8 @@ public static class RequestDetailBuilder
             PendingChange: data.PendingChange ?? (data.ReopenPending ? ChangeRequestKind.Reopen : null),
             EscalationLevel: data.EscalationLevel,
             ReopenedFrom: data.ReopenedFrom,
-            ReopenedAs: data.ReopenedAs);
+            ReopenedAs: data.ReopenedAs,
+            ReadOnly: data.ReadOnly);
     }
 
     private static bool Reopenable(RequestDetailData data, WorkingCalendar calendar, ReopenSettings settings, DateTimeOffset now) =>

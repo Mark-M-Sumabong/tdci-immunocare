@@ -233,6 +233,20 @@ public sealed class RequestDecisionServiceTests
         Assert.Equal(DecideOutcome.StaleVersion, result.Outcome);
     }
 
+    [Fact]
+    public async Task WhileAClarificationWaits_NeitherDecisionIsPossible_WhateverTheVersion()
+    {
+        var (service, store) = Service(Pending());
+        store.ClarificationWaits = true;
+
+        var approved = await service.ApproveAsync(RequestId, new ApproveInput(40, null), KeyText, CancellationToken.None);
+        var rejected = await service.RejectAsync(RequestId, new RejectInput(41, "Not needed"), KeyText, CancellationToken.None);
+
+        Assert.Equal((DecideOutcome.ClarificationOpen, "clarification-open"), (approved.Outcome, approved.Code));
+        Assert.Equal((DecideOutcome.ClarificationOpen, "clarification-open"), (rejected.Outcome, rejected.Code));
+        Assert.Null(store.Committed);
+    }
+
     private sealed class FakeStore(DecisionState? state, IReadOnlyDictionary<Guid, MedicalRequestStage> keys) : IRequestDecisionStore, IRequestDecisionSession
     {
         public bool Began { get; private set; }
@@ -253,6 +267,10 @@ public sealed class RequestDecisionServiceTests
         public IReadOnlyList<UnverifiedRequirement> Unverified { get; set; } = [];
 
         public Task<IReadOnlyList<UnverifiedRequirement>> UnverifiedDocumentsAsync(CancellationToken cancellationToken) => Task.FromResult(Unverified);
+
+        public bool ClarificationWaits { get; set; }
+
+        public Task<bool> ClarificationOpenAsync(CancellationToken cancellationToken) => Task.FromResult(ClarificationWaits);
 
         public Task<uint> CommitAsync(DecisionDetails details, OutboxEvent outbox, CancellationToken cancellationToken)
         {

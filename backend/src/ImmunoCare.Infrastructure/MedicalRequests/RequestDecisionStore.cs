@@ -1,6 +1,8 @@
 using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Approvals;
+using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Domain.Messaging;
 using ImmunoCare.Infrastructure.Approvals;
@@ -15,7 +17,7 @@ namespace ImmunoCare.Infrastructure.MedicalRequests;
 /// the DbContext's filters and by the lock's <c>ClientId</c>. Visibility follows decision 8 for an approver: any
 /// submitted request, and their own drafts (which are then refused as not pending approval).
 /// </summary>
-internal sealed class RequestDecisionStore(ImmunoCareDbContext db, ICurrentClient currentClient) : IRequestDecisionStore
+internal sealed class RequestDecisionStore(ImmunoCareDbContext db, ICurrentClient currentClient, IRequestJournal journal) : IRequestDecisionStore
 {
     public async Task<IRequestDecisionSession?> BeginAsync(int requestId, int viewerUserId, CancellationToken cancellationToken)
     {
@@ -45,7 +47,7 @@ internal sealed class RequestDecisionStore(ImmunoCareDbContext db, ICurrentClien
 
             // Read under the lock, tracked: the session decides this very instance.
             var request = await db.MedicalRequests.SingleAsync(r => r.Id == requestId, cancellationToken);
-            return new RequestDecisionSession(db, transaction, request);
+            return new RequestDecisionSession(db, transaction, request, journal);
         }
         catch
         {
@@ -59,7 +61,8 @@ internal sealed class RequestDecisionStore(ImmunoCareDbContext db, ICurrentClien
 internal sealed class RequestDecisionSession(
     ImmunoCareDbContext db,
     IDbContextTransaction transaction,
-    MedicalRequest request) : IRequestDecisionSession
+    MedicalRequest request,
+    IRequestJournal journal) : IRequestDecisionSession
 {
     private bool committed;
 
@@ -91,6 +94,10 @@ internal sealed class RequestDecisionSession(
             : DocumentReviewRules.Unverified(requirements, await DocumentReviewReads.DocumentsAsync(db, request.Id, cancellationToken));
     }
 
+    /// <summary>Read under the request's row lock, which every clarification command also takes.</summary>
+    public Task<bool> ClarificationOpenAsync(CancellationToken cancellationToken) =>
+        db.RequestClarifications.AsNoTracking().AnyAsync(c => c.MedicalRequestId == request.Id && c.Status == ClarificationStatus.Open, cancellationToken);
+
     public async Task<uint> CommitAsync(DecisionDetails details, OutboxEvent outbox, CancellationToken cancellationToken)
     {
         // The row is locked, so the version can't have moved; the UPDATE still carries "WHERE xmin = version".
@@ -105,6 +112,7 @@ internal sealed class RequestDecisionSession(
             await OpenEscalations.CloseAsync(db, request.Id, details.DecidedBy, details.DecidedAt, cancellationToken);
         }
 
+        await RequestClarifications.CloseAsync(db, journal, request.Id, details.DecidedBy, details.DecidedAt, ClarificationEnd.Decided, cancellationToken);
         db.OutboxMessages.Add(new OutboxMessage
         {
             ClientId = request.ClientId,

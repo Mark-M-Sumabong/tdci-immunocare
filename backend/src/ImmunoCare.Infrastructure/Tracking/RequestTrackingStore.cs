@@ -1,8 +1,10 @@
 using System.Text.RegularExpressions;
+using ImmunoCare.Application.Approvals;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Application.Tracking;
 using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Medical;
+using ImmunoCare.Infrastructure.Approvals;
 using ImmunoCare.Infrastructure.MedicalRequests;
 using ImmunoCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -223,6 +225,7 @@ internal sealed partial class RequestTrackingStore(ImmunoCareDbContext db, IWork
             .ToLookup(h => h.MedicalRequestId, h => new StatusChangeView(h.FromStatus, h.ToStatus, h.ChangedAt, h.ChangedBy));
         var requirements = await DocumentReviewReads.RequirementsAsync(db, ids, cancellationToken);
         var documents = await DocumentReviewReads.DocumentStatesAsync(db, ids, cancellationToken);
+        var clarifications = await RequestClarifications.SentAsync(db, ids, cancellationToken);
         return requests.Select(r => new TrackingFacts(
             r.Id,
             r.RequestedAt,
@@ -234,7 +237,10 @@ internal sealed partial class RequestTrackingStore(ImmunoCareDbContext db, IWork
                 r.EscalationOpen,
                 ProcessSnapshotJson.Read(r.Steps),
                 [.. requirements[r.Id]],
-                [.. documents[r.Id]])));
+                [.. documents[r.Id]])
+            {
+                Paused = ClarificationRules.Paused(clarifications[r.Id]),
+            }));
     }
 
     public async Task<IReadOnlyList<TrackingExportFacts>> ExportFactsAsync(IReadOnlyCollection<int> requestIds, CancellationToken cancellationToken)

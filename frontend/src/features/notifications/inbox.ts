@@ -13,6 +13,9 @@ export type InboxKind =
   | 'EscalationUpdated'
   | 'RequestAssigned'
   | 'RequestUnassigned'
+  | 'ClarificationRequested'
+  | 'ClarificationAnswered'
+  | 'ClarificationWithdrawn'
   | RequestEventKind
 
 /** What happened to a request, from the API's outbox dispatcher. Never says why, nor a medical outcome. */
@@ -83,7 +86,7 @@ export function inboxText(item: InboxItem): string {
 }
 
 /**
- * Where a notice leads: an assignment or a request's event to the request, a message to the Notes & Communication tab, a change to its action page. An edit or a reschedule
+ * Where a notice leads: an assignment or a request's event to the request, a message or a clarification to the Notes & Communication tab, a change to its action page. An edit or a reschedule
  * that is applied, and any withdrawn change, has nothing left there, so it leads to the request.
  */
 export function inboxPath(item: InboxItem): string {
