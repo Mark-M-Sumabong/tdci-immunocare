@@ -491,7 +491,8 @@ public interface IRequestTrackingStore
 public interface ITrackingCountCache
 {
     /// <param name="key">Everything the counts depend on: company, user, permissions, scope and dates.</param>
-    Task<T> GetAsync<T>(object key, Func<Task<T>> count) where T : class;
+    /// <param name="fresh">Counts again and keeps that, e.g. after the user's own decision.</param>
+    Task<T> GetAsync<T>(object key, Func<Task<T>> count, bool fresh = false) where T : class;
 }
 
 // ---- The service ----

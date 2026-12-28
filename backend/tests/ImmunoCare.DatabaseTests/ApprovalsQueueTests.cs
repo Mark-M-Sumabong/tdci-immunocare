@@ -309,7 +309,7 @@ public sealed class ApprovalsQueueTests(TestDatabase database) : IAsyncLifetime
         async Task<ApprovalsDashboardView> Tiles(int user, params string[] permissions)
         {
             await using var scope = As(user, permissions);
-            return (await scope.ServiceProvider.GetRequiredService<IApprovalsDashboard>().GetAsync(CancellationToken.None))!;
+            return (await scope.ServiceProvider.GetRequiredService<IApprovalsDashboard>().GetAsync(fresh: false, CancellationToken.None))!;
         }
 
         var justNow = await RequestAsync("Approved", daysAgo: 1, decided: "Approved");
@@ -333,7 +333,7 @@ public sealed class ApprovalsQueueTests(TestDatabase database) : IAsyncLifetime
     public async Task ThePendingTile_IsThePendingTab_AndTheDayStartCountsWhatWaitedThen()
     {
         await using var scope = As(approver, Approve);
-        var view = (await scope.ServiceProvider.GetRequiredService<IApprovalsDashboard>().GetAsync(CancellationToken.None))!;
+        var view = (await scope.ServiceProvider.GetRequiredService<IApprovalsDashboard>().GetAsync(fresh: false, CancellationToken.None))!;
         var tab = (await scope.ServiceProvider.GetRequiredService<IApprovalWorklistQueries>().ListAsync(new ApprovalsListInput(), CancellationToken.None)).View!;
         Assert.Equal(tab.Counts.Pending, view.Pending.Count);
 
@@ -341,7 +341,14 @@ public sealed class ApprovalsQueueTests(TestDatabase database) : IAsyncLifetime
         await RequestAsync("Approved", daysAgo: 2, decided: "Approved");
         await RequestAsync("PendingApproval", daysAgo: 0);
         await using var later = As(approver, Approve, Team);
-        var after = (await later.ServiceProvider.GetRequiredService<IApprovalsDashboard>().GetAsync(CancellationToken.None))!;
+        var after = (await later.ServiceProvider.GetRequiredService<IApprovalsDashboard>().GetAsync(fresh: false, CancellationToken.None))!;
         Assert.Equal((view.Pending.Count + 1, view.Pending.Previous + 1), (after.Pending.Count, after.Pending.Previous));
+
+        // The first visit's minute isn't over; asking for fresh tiles counts again, and that answer is kept.
+        var tiles = scope.ServiceProvider.GetRequiredService<IApprovalsDashboard>();
+        Assert.Equal(view.CalculatedAt, (await tiles.GetAsync(fresh: false, CancellationToken.None))!.CalculatedAt);
+        var fresh = (await tiles.GetAsync(fresh: true, CancellationToken.None))!;
+        Assert.Equal(view.Pending.Count + 1, fresh.Pending.Count);
+        Assert.Equal(fresh.CalculatedAt, (await tiles.GetAsync(fresh: false, CancellationToken.None))!.CalculatedAt);
     }
 }

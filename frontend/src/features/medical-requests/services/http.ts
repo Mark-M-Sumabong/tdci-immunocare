@@ -43,6 +43,8 @@ export class ApiProblem extends Error {
   readonly submitted: SubmittedRequestRef | null
   /** A 409 documents-not-verified of the approval (section 14.5): each requirement still unverified; empty otherwise. */
   readonly missing: UnverifiedDocument[]
+  /** A 409 for a request already decided (X-17): whose decision came first. `by` is null when that account no longer exists. */
+  readonly decided: { by: string | null; at: string } | null
 
   constructor(
     kind: ApiProblemKind,
@@ -57,6 +59,7 @@ export class ApiProblem extends Error {
       readiness?: Readiness | null
       submitted?: SubmittedRequestRef | null
       missing?: UnverifiedDocument[]
+      decided?: { by: string | null; at: string } | null
     } = {},
   ) {
     super(message)
@@ -71,6 +74,7 @@ export class ApiProblem extends Error {
     this.readiness = options.readiness ?? null
     this.submitted = options.submitted ?? null
     this.missing = options.missing ?? []
+    this.decided = options.decided ?? null
   }
 }
 
@@ -91,6 +95,9 @@ type ProblemBody = {
   request?: SubmittedRequestRef
   /** 409 documents-not-verified (section 14.5). */
   missing?: UnverifiedDocument[]
+  /** 409 for a request already decided (X-17). */
+  decidedBy?: string | null
+  decidedAt?: string
 }
 
 async function readProblem(response: Response): Promise<ProblemBody> {
@@ -133,6 +140,7 @@ async function toProblem(response: Response): Promise<ApiProblem> {
         readiness: body.readiness ?? null,
         submitted: body.request ?? null,
         missing: body.missing ?? [],
+        decided: body.decidedAt ? { by: body.decidedBy ?? null, at: body.decidedAt } : null,
       })
     default:
       return new ApiProblem(

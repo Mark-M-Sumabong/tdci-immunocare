@@ -23,9 +23,18 @@
   background: var(--green-600);
 }
 
+.progress-cell__fill--danger {
+  background: var(--red-600);
+}
+
 .progress-cell__value {
   min-width: 36px;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   text-align: end;
+}
+
+.progress-cell__value--danger {
+  color: #991b1b;
+  font-weight: 600;
 }

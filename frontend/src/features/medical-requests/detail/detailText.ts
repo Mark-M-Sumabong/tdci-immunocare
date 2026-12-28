@@ -1,6 +1,7 @@
 import type { StatusTone } from '../../../components/feedback/StatusBadge.tsx'
 import { t } from '../../../i18n/i18n.ts'
 import type { RequestOrigin } from '../../../routes/appRoute.ts'
+import { formatMoment } from '../create/format.ts'
 import type { CoverageType, MedicalRequestKind, MedicalRequestPriority, MilestoneKey } from '../types/medicalRequest.ts'
 import type { SlaStatus, SlaSummary } from '../types/requestDetail.ts'
 
@@ -90,4 +91,9 @@ export function slaFinalText(sla: { status: SlaStatus; targetWorkingDays: number
     return dt('summary.breachedDays', { days: formatDays(over) })
   }
   return dt('summary.metDays', { days: formatDays(sla.elapsedDays) })
+}
+
+/** "Already decided by Dana Cruz on Dec 28, 2026, 9:30 AM." (medical-request-actions.md, X-17). */
+export function alreadyDecided(decided: { by: string | null; at: string }): string {
+  return dt('decision.problems.alreadyDecided', { name: decided.by ?? dt('decision.problems.someoneElse'), time: formatMoment(decided.at) })
 }

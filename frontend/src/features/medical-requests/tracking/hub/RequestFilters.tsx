@@ -132,7 +132,8 @@ export function RequestFilters({ query, today, options, optionsError, onChange, 
   )
 }
 
-function SearchBox({ value, onSearch }: { value: string; onSearch: (text: string) => void }) {
+/** Also the Approvals queue's search. */
+export function SearchBox({ value, onSearch }: { value: string; onSearch: (text: string) => void }) {
   const id = useId()
   const [input, setInput] = useState(value)
   // A search changed from outside (Reset, a tile, Back) shows in the box; adjusted while rendering, as React advises.
@@ -194,8 +195,16 @@ function SearchBox({ value, onSearch }: { value: string; onSearch: (text: string
   )
 }
 
+type CustomDatesProps = {
+  from: string
+  to: string
+  onChange: (from: string, to: string) => void
+  /** What the days are of; when the request was made, unless given. */
+  label?: (end: 'from' | 'to') => string
+}
+
 /** Two days, applied once both are real and in order: a date being typed isn't asked for. */
-function CustomDates({ from, to, onChange }: { from: string; to: string; onChange: (from: string, to: string) => void }) {
+export function CustomDates({ from, to, onChange, label = (end) => ht(`filters.${end}`) }: CustomDatesProps) {
   const id = useId()
   const [dates, setDates] = useState({ from, to })
   const valid = isValidRange(dates.from, dates.to)
@@ -211,7 +220,7 @@ function CustomDates({ from, to, onChange }: { from: string; to: string; onChang
       {(['from', 'to'] as const).map((end) => (
         <div key={end} className="field hub__date">
           <label className="field__label" htmlFor={`${id}-${end}`}>
-            {ht(`filters.${end}`)}
+            {label(end)}
           </label>
           <input
             id={`${id}-${end}`}

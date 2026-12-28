@@ -29,6 +29,9 @@ const SubmittedPage = lazy(() =>
 )
 const MyRequestsPage = lazy(() => import('./features/medical-requests/list/MyRequestsPage.tsx').then((module) => ({ default: module.MyRequestsPage })))
 const ApprovalsPage = lazy(() => import('./features/medical-requests/list/ApprovalsPage.tsx').then((module) => ({ default: module.ApprovalsPage })))
+const ApprovalsQueuePage = lazy(() =>
+  import('./features/medical-requests/approvals/queue/ApprovalsQueuePage.tsx').then((module) => ({ default: module.ApprovalsQueuePage })),
+)
 const ApprovalChangesPage = lazy(() =>
   import('./features/medical-requests/list/ApprovalChangesPage.tsx').then((module) => ({ default: module.ApprovalChangesPage })),
 )
@@ -53,6 +56,7 @@ export default function App() {
     readDraftIdFromUrl() !== null && canOpen(user.permissions, CREATE_REQUEST) ? CREATE_REQUEST : (startPage(user.permissions) ?? 'dashboard'),
   )
   const canApprove = hasPermission(user.permissions, Permission.MedicalRequestsApprove)
+  const canViewQueue = hasPermission(user.permissions, Permission.MedicalRequestsViewApprovalsQueue)
   // Goes up by one each time the sidebar's Quick Access button is used; 0 means "no request".
   const [quickAccessRequest, setQuickAccessRequest] = useState(0)
   // A few pages have their own address (section 14.15); everything else is chosen by menu key at "/".
@@ -82,7 +86,7 @@ export default function App() {
     }
     // So does Approvals (medical-request-approvals.md, A6). Without the approve permission only its Changes view is theirs.
     if (key === APPROVALS) {
-      navigateTo(canApprove ? appPaths.approvals : appPaths.approvalChanges)
+      navigateTo(canViewQueue || canApprove ? appPaths.approvals : appPaths.approvalChanges)
       return
     }
     // And Team Requests (medical-request-tracking.md).
@@ -148,10 +152,13 @@ export default function App() {
     if (route.kind === 'approvals' || route.kind === 'approval-changes') {
       // The detail page's breadcrumb and Back to List lead here when a request was opened from the queue (A6).
       return canOpen(user.permissions, APPROVALS) ? (
-        route.kind === 'approvals' && canApprove ? (
+        // Holders of the queue get it (medical-request-actions.md, X-15); everyone else keeps the earlier page.
+        route.kind === 'approvals' && canViewQueue ? (
+          <ApprovalsQueuePage />
+        ) : route.kind === 'approvals' && canApprove ? (
           <ApprovalsPage />
         ) : (
-          <ApprovalChangesPage canApprove={canApprove} />
+          <ApprovalChangesPage canApprove={canApprove} canViewQueue={canViewQueue} />
         )
       ) : (
         <NoAccessPage title={findNavLabel(APPROVALS)} hasAnyPage={startPage(user.permissions) !== null} />

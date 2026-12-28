@@ -4,7 +4,7 @@ import { TextareaWithCounter } from '../../../components/form/TextareaWithCounte
 import { ApiProblem, describeProblem } from '../services/http.ts'
 import type { RequestDetailService } from '../services/requestDetailService.ts'
 import type { DecisionResult, RequestDecision } from '../types/requestDetail.ts'
-import { dt } from './detailText.ts'
+import { alreadyDecided, dt } from './detailText.ts'
 
 /** The note's and the reason's limit, as the API checks it (section 9.3). */
 export const DECISION_TEXT_MAX = 500
@@ -61,6 +61,9 @@ function classify(error: unknown, field: 'note' | 'reason'): Outcome {
       if (error.code === 'documents-not-verified') {
         const list = error.missing.map((m) => dt('decision.problems.unverifiedItem', { name: m.documentType, state: dt(`decision.problems.unverifiedState.${m.state}`) }))
         return outcome(dt('decision.problems.documentsNotVerified', { list: list.join('; ') }), { unverified: true })
+      }
+      if (error.decided) {
+        return outcome(alreadyDecided(error.decided), { changed: true })
       }
       // not-pending-approval, stale-version, or the key already used for the other decision.
       return outcome(dt('decision.problems.changed'), { changed: true })

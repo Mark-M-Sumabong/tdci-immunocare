@@ -10,7 +10,6 @@ import type {
   DocumentRequirement,
   DocumentsTabSections,
   DocumentsTabSectionType,
-  DocumentStage,
   MissingPendingKind,
   MissingPendingRow,
   RequestAction,
@@ -21,10 +20,11 @@ import { dt } from './detailText.ts'
 import { sectionOf, uploadMode } from './documentsTabModel.ts'
 import { DocumentFileDialog, type FileDialogMode } from './DocumentFileDialog.tsx'
 import { ApplicabilityDialog, RejectDocumentDialog, VerifyDocumentDialog, type ReviewTarget } from './DocumentReviewDialogs.tsx'
-import { docText, documentBadge, noteText, remarkText, verificationBadge } from './documentReviewText.ts'
-import { DocumentRowsTable, type DocumentRowButton, type DocumentRowGroup, type ReadableDocumentRow } from './DocumentRowsTable.tsx'
+import { docText, noteText, remarkText, verificationBadge } from './documentReviewText.ts'
+import type { DocumentRowButton } from './DocumentRowsTable.tsx'
 import { RequirementChecklist } from './RequirementChecklist.tsx'
 import { Moment, NextActionCard, TimelineCard } from './sharedCards.tsx'
+import { UploadedDocumentsTable } from './UploadedDocumentsTable.tsx'
 import { useDocumentViewer } from './useDocumentViewer.tsx'
 import type { LoadState } from './useRequestDetail.ts'
 
@@ -54,8 +54,6 @@ type OpenDialog =
   | { kind: 'file'; mode: FileDialogMode }
 
 type DoneKey = 'verified' | 'rejected' | 'replaced' | 'applicability' | 'uploaded'
-
-const stageName = (stage: DocumentStage) => dt(`overview.stageDocuments.stage.${stage}`)
 
 const KIND_TONES: Record<MissingPendingKind, StatusTone> = {
   Missing: 'danger',
@@ -154,29 +152,7 @@ export function DocumentsTab(props: DocumentsTabProps) {
             {documents.length === 0 ? (
               <p className="request-overview__empty">{docText('uploads.none')}</p>
             ) : (
-              <DocumentRowsTable
-                caption={docText('uploads.tableLabel')}
-                className="documents-tab__table"
-                groups={groupByStage(documents, (document) => rowButtons(document, setOpen, target))}
-                columns={{ size: true, status: true }}
-                labels={{
-                  number: '',
-                  name: docText('uploads.name'),
-                  fileType: '',
-                  size: docText('uploads.size'),
-                  uploadedBy: docText('uploads.uploadedBy'),
-                  uploadDate: docText('uploads.uploadDate'),
-                  actions: docText('uploads.actions'),
-                  status: docText('uploads.status'),
-                  restricted: '',
-                  restrictedHint: '',
-                  empty: docText('empty'),
-                  view: (name) => docText('uploads.view', { name }),
-                  download: (name) => docText('uploads.download', { name }),
-                }}
-                onView={(document) => viewer.view(document)}
-                onDownload={(document) => void viewer.download(document)}
-              />
+              <UploadedDocumentsTable documents={documents} viewer={viewer} buttons={(document) => rowButtons(document, setOpen, target)} />
             )}
             {viewer.downloadError ? (
               <p className="request-overview__error" role="alert">
@@ -302,32 +278,6 @@ function rowButtons(
     })
   }
   return buttons
-}
-
-/** One group per stage that has documents, in the API's order (workflow order, then upload order). */
-function groupByStage(documents: UploadedDocument[], buttons: (document: UploadedDocument) => DocumentRowButton[]): DocumentRowGroup[] {
-  const groups: { stage: DocumentStage; rows: ReadableDocumentRow[] }[] = []
-  for (const document of documents) {
-    const row: ReadableDocumentRow = {
-      id: document.id,
-      fileName: document.fileName,
-      contentType: document.contentType,
-      documentType: document.documentType,
-      sizeBytes: document.sizeBytes,
-      uploadedBy: document.uploadedBy,
-      uploadedAt: document.uploadedAt,
-      final: document.final,
-      badge: documentBadge(document.badge),
-      actions: buttons(document),
-    }
-    const last = groups.at(-1)
-    if (last?.stage === document.stage) {
-      last.rows.push(row)
-    } else {
-      groups.push({ stage: document.stage, rows: [row] })
-    }
-  }
-  return groups.map(({ stage, rows }) => ({ id: stage, heading: docText('uploads.stageHeading', { stage: stageName(stage), count: rows.length }), rows }))
 }
 
 function SectionFailed() {

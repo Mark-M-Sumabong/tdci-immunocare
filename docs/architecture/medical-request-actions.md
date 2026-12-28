@@ -1054,7 +1054,7 @@ No migration, new permission or dependency.
 
 # Part 3: Approvals queue and Request Clarification (2026-12-28)
 
-**Status:** Module 0 approved on 2026-12-28 with every recommendation in section 21 (the grants are asked again before they are made). Part A is built: A1, the rules (section 22), and A2, queries, endpoints and audit (section 23). The grants of Part A were approved and added on 2026-12-28.
+**Status:** Module 0 approved on 2026-12-28 with every recommendation in section 21 (the grants are asked again before they are made). Part A is built: A1, the rules (section 22), and A2, queries, endpoints and audit (section 23). The grants of Part A were approved and added on 2026-12-28. Part B, the queue's screen, is built (section 24). Parts C and D, Request Clarification, follow.
 
 **The specification received ends inside Module B1.** Module 0, Part A and the start of B1 are complete. The rest of B1 and Parts C and D (their modules and "Done" lists) are missing. The feature spec and decisions 1 to 11 cover those parts well enough to decide the contract now.
 
@@ -1395,3 +1395,53 @@ Section 22 asked to keep the rule that a request without a vessel can't be appro
 | Question | Recommendation | Why |
 |---|---|---|
 | Keep the rule? | **Yes, until real requests are counted** | The demo data was made without vessels, so it says nothing about real use. If crewing often requests before a vessel is known, a missing vessel alone should stop blocking bulk approval |
+
+## 24. Built: Module B1, the Approvals queue screen (2026-12-28)
+
+`/medical-requests/approvals` now opens the queue for holders of `medical-requests.view-approvals-queue` (X-15). Everyone else keeps the earlier pages. This completes Part B.
+
+| What | Where, under `frontend/src/features/medical-requests/` |
+|---|---|
+| Page, tiles, tabs, filters, table, preview, summary, insight, action bar | `approvals/queue/` |
+| Approve, reject and results dialogs for several requests | `ApproveDialog`, `RejectDialog`, `BulkResultDialog` |
+| Services and mocks | `approvals/services/` |
+| Texts | `i18n/approvalsQueue.en.ts`, as `medicalRequests.approvals.queue.*` |
+
+**Changed in existing code**
+
+| Change | Why |
+|---|---|
+| `GET approvals/dashboard` takes `fresh=true` | The tiles are kept for a minute, so they would be wrong right after the user's own decision |
+| The approve and reject dialog says "Already decided by {name}" (X-17), also on the request's page | The API sends the name since A2 |
+| `ProgressBarCell` can show a text instead of the percentage, and a passed limit | "4h left", "Overdue by 2h" |
+| `StatusChecklist` has a warning state | The checklist's Warning |
+| The Documents tab's table and the hub's row selection are now shared components | The queue uses the same ones; their pages behave as before |
+
+### Decided while building
+
+- **The selected rows come before the previewed request.** The bar under the table acts on the selection; the preview has its own buttons for its request.
+- **One request uses the existing decision dialog**, which can approve despite a warning. Two or more go through the bulk endpoint, which skips a request whose checklist doesn't pass in full.
+- **A change step shows Review Change** and opens its own page, as its effect must be read first (decision 4).
+- **Dates start at Any time**, so an old request that still waits is never hidden.
+- **The order is a drop-down**, because the server's orders have one direction each.
+- **Documents are read when their tab is opened**, and their count appears then: listing clinical documents is logged.
+- **The summary and the insight load only for someone who can decide the request now**, as the endpoint requires.
+- **Team SLA Status can't be clicked**: the queue has no filter for it.
+- **The tabs' counts follow the filters**, so the Pending tile uses its tab's count only when no filter is set.
+- **With only a preview open, the bar under the table is hidden**: the preview has the buttons for its request.
+- **A change opens on Approval Info**, where its steps are. The Approval Flow is the request's own.
+
+### Checks
+
+- 2,129 unit, 758 API, 294 database and 321 frontend tests pass; 20 frontend tests are new, and one database test also covers `fresh`. Type check, lint and build pass.
+- In the browser with made-up data, on a wide screen and at phone width: tiles, tabs, the table, the preview's three tabs for a new request and a change, approving three requests with two skipped, rejecting one, the required reason for rejecting several, and "Already decided by".
+- With the development database, as Test HR Manager and Test Medical Officer, without deciding anything: the tiles agree with the tabs (332 waiting for the Medical Officer, none for the HR Manager), every tile opens its list, filters, orders, search and pages work, the summary and insight match the request, documents load on demand, and the selection stops at 25. One bug was found and fixed: the Approval Flow left out the steps that hadn't started.
+- Not checked: a real decision from this screen.
+
+### Open questions
+
+| Question | Recommendation | Why |
+|---|---|---|
+| Where does the user see their earlier decisions on changes? | **Keep the Changes view beside the queue** | The queue's tabs cover new requests and waiting change steps; only Changes lists past change decisions |
+| Should the HR Manager approve new requests? | **Decide with the business before Part C** | Today only the Medical Officer and the Administrator can, so an HR Manager's Pending tab holds change steps only. It would be a new grant |
+| Should the earlier Approvals page go? | **Keep it until real users have used the queue** | Someone with approve but not view-approvals-queue still needs it |

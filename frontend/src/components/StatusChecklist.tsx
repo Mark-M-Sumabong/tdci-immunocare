@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
-import { CircleCheck, CircleDashed, CircleX } from 'lucide-react'
+import { CircleCheck, CircleDashed, CircleX, TriangleAlert } from 'lucide-react'
 import './StatusChecklist.css'
 
-export type ChecklistStatus = 'passed' | 'failed' | 'pending'
+export type ChecklistStatus = 'passed' | 'warning' | 'failed' | 'pending'
 
 /** One line of a status checklist. Every visible text comes from the caller (translated). */
 export type StatusChecklistItem = {
@@ -19,7 +19,7 @@ export type StatusChecklistItem = {
 type StatusChecklistProps = {
   items: readonly StatusChecklistItem[]
   /** What screen readers hear after each label, e.g. { passed: 'met', failed: 'not met' }; the icons are decoration. */
-  statusText: { passed: string; failed: string; pending?: string }
+  statusText: { passed: string; failed: string; warning?: string; pending?: string }
   /** Names the list for screen readers when no visible heading does (or use labelledBy). */
   label?: string
   /** The id of a visible heading that names the list. */
@@ -27,10 +27,10 @@ type StatusChecklistProps = {
   className?: string
 }
 
-const ICONS = { passed: CircleCheck, failed: CircleX, pending: CircleDashed } as const
+const ICONS = { passed: CircleCheck, warning: TriangleAlert, failed: CircleX, pending: CircleDashed } as const
 
 /**
- * A list of checks, each passed, failed or still pending (e.g. Step 4's Submission Readiness, or Step 3's schedule
+ * A list of checks, each passed, a warning, failed or still pending (e.g. Step 4's Submission Readiness, or Step 3's schedule
  * checks). The status is shown by an icon and colour and read out as text, so it never depends on colour alone.
  */
 export function StatusChecklist({ items, statusText, label, labelledBy, className }: StatusChecklistProps) {

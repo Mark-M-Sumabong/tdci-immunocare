@@ -1,0 +1,92 @@
+/* The Approvals queue (medical-request-actions.md, Part 3, Module B1). The layout, tiles and filters are the hub's. */
+.approvals-queue .hub__tiles {
+  margin-top: 14px;
+}
+
+/* The table's actions stay in reach while the page scrolls. */
+.approvals-queue__decide {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.approvals-bar {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.approvals-bar__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.approvals-bar--compact .button {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.approvals-preview .detail-panel__actions {
+  justify-content: flex-start;
+}
+
+.approvals-preview__badges,
+.approvals-insight__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.approvals-insight {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.approvals-insight p,
+.approvals-insight ul {
+  margin: 0;
+}
+
+.approvals-insight ul {
+  padding-left: 18px;
+}
+
+.approvals-queue .progress-cell__value {
+  white-space: nowrap;
+}
+
+.approvals-items {
+  display: grid;
+  gap: 8px;
+  max-height: 260px;
+  margin: 8px 0;
+  padding: 10px 12px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  list-style: none;
+  font-size: 14px;
+}
+
+.approvals-items li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+@media (max-width: 760px) {
+  .approvals-queue__decide {
+    position: static;
+  }
+}

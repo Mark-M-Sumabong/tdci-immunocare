@@ -400,9 +400,9 @@ internal sealed class TrackingCountCache(IMemoryCache memory) : ITrackingCountCa
 {
     public static readonly TimeSpan KeptFor = TimeSpan.FromSeconds(60);
 
-    public async Task<T> GetAsync<T>(object key, Func<Task<T>> count) where T : class
+    public async Task<T> GetAsync<T>(object key, Func<Task<T>> count, bool fresh = false) where T : class
     {
-        if (memory.TryGetValue(key, out T? kept) && kept is not null)
+        if (!fresh && memory.TryGetValue(key, out T? kept) && kept is not null)
         {
             return kept;
         }

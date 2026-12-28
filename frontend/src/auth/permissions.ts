@@ -9,6 +9,9 @@ export const Permission = {
   /** Step 5: submit a draft (section 14.10). */
   MedicalRequestsSubmit: 'medical-requests.submit',
   MedicalRequestsApprove: 'medical-requests.approve',
+  /** The Approvals queue, and deciding several requests at once (medical-request-actions.md, Part 3, decision 11). */
+  MedicalRequestsViewApprovalsQueue: 'medical-requests.view-approvals-queue',
+  MedicalRequestsBulkApprove: 'medical-requests.bulk-approve',
   /** Team Requests' Team and All tabs, and its export (medical-request-tracking.md, decision 10). */
   MedicalRequestsViewTeam: 'medical-requests.view-team',
   MedicalRequestsViewAll: 'medical-requests.view-all',

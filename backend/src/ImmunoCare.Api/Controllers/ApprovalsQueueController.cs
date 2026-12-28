@@ -96,13 +96,13 @@ public sealed class ApprovalsQueueController(
     public async Task<ActionResult<ApprovalsFilterOptionsView>> Filters(CancellationToken cancellationToken) =>
         await worklist.FilterOptionsAsync(cancellationToken) is { } view ? Ok(view) : Unauthorized();
 
-    /// <summary>The tiles (decision 10), kept for a minute per user. A figure without data is null.</summary>
+    /// <summary>The tiles (decision 10), kept for a minute per user; <c>fresh</c> counts them now. A figure without data is null.</summary>
     [HttpGet("approvals/dashboard")]
     [RequirePermission(Permissions.MedicalRequestsViewApprovalsQueue)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<ApprovalsDashboardView>> Dashboard(CancellationToken cancellationToken) =>
-        await dashboard.GetAsync(cancellationToken) is { } view ? Ok(view) : Unauthorized();
+    public async Task<ActionResult<ApprovalsDashboardView>> Dashboard(CancellationToken cancellationToken, [FromQuery] bool fresh = false) =>
+        await dashboard.GetAsync(fresh, cancellationToken) is { } view ? Ok(view) : Unauthorized();
 
     /// <summary>
     /// Approves or rejects up to 25 new requests, each as its own decision. Needs the <c>Idempotency-Key</c> header; the

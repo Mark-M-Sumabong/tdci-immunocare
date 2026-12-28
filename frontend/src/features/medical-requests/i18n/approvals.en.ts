@@ -1,7 +1,9 @@
+import { approvalsQueueEn } from './approvalsQueue.en.ts'
+
 /** The approvals queue (docs/architecture/medical-request-approvals.md), under `medicalRequests.approvals.*`. */
 export const approvalsEn = {
   title: 'Approvals',
-  views: { label: 'What to approve', approvals: 'New requests', changes: 'Changes' },
+  views: { label: 'What to approve', approvals: 'New requests', queue: 'Approvals queue', changes: 'Changes' },
   changes: {
     subtitle: 'Changes and escalations waiting for you, the earliest due first. Open one to decide.',
     showLabel: 'Show',
@@ -24,6 +26,8 @@ export const approvalsEn = {
       decided: { title: 'No decisions yet', text: 'Changes you approve, reject or acknowledge are listed here.' },
     },
   },
+  /** The queue of medical-request-actions.md, Part 3. */
+  queue: approvalsQueueEn,
   subtitle: 'Requests waiting for your approval, most urgent first. Your own requests are approved by someone else.',
   caption: 'Requests waiting for approval',
   searchLabel: 'Search the approval queue',

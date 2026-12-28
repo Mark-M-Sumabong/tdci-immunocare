@@ -132,7 +132,8 @@ public interface IApprovalsDashboardStore
 public interface IApprovalsDashboard
 {
     /// <summary><c>GET approvals/dashboard</c>, kept for a minute per user; null when nobody is signed in.</summary>
-    Task<ApprovalsDashboardView?> GetAsync(CancellationToken cancellationToken);
+    /// <param name="fresh">Counts now, for the page right after a decision.</param>
+    Task<ApprovalsDashboardView?> GetAsync(bool fresh, CancellationToken cancellationToken);
 }
 
 public sealed class ApprovalsDashboardService(
@@ -147,7 +148,7 @@ public sealed class ApprovalsDashboardService(
 {
     private sealed record Key(int ClientId, int UserId, bool CanApprove, bool CanViewTeam, bool CanViewAll, DateOnly Today);
 
-    public async Task<ApprovalsDashboardView?> GetAsync(CancellationToken cancellationToken)
+    public async Task<ApprovalsDashboardView?> GetAsync(bool fresh, CancellationToken cancellationToken)
     {
         if (currentClient.ClientId is not { } clientId || currentUser.UserId is not { } userId)
         {
@@ -159,7 +160,8 @@ public sealed class ApprovalsDashboardService(
         var now = clock.GetUtcNow();
         return await cache.GetAsync(
             new Key(clientId, userId, viewer.CanApprove, viewer.CanViewTeam, viewer.CanViewAll, calendar.DateOf(now)),
-            () => CountAsync(viewer, calendar, now, cancellationToken));
+            () => CountAsync(viewer, calendar, now, cancellationToken),
+            fresh);
     }
 
     private async Task<ApprovalsDashboardView> CountAsync(
