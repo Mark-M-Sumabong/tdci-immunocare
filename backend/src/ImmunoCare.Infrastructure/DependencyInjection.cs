@@ -274,6 +274,15 @@ public static class DependencyInjection
         // outbox dispatcher tells the requester about either decision.
         services.AddScoped<IRequestDecisionStore, RequestDecisionStore>();
         services.AddScoped<IRequestDecisions, RequestDecisionService>();
+
+        // The Approvals queue (medical-request-actions.md, Part 3). Only the tiles are cached.
+        services.AddScoped<IApprovalWorklistStore, ApprovalWorklistStore>();
+        services.AddScoped<IApprovalWorklistQueries, ApprovalWorklistService>();
+        services.AddScoped<IApprovalSummaryStore, ApprovalSummaryStore>();
+        services.AddScoped<IApprovalSummaries, ApprovalSummaryService>();
+        services.AddScoped<IApprovalsDashboardStore, ApprovalsDashboardStore>();
+        services.AddScoped<IApprovalsDashboard, ApprovalsDashboardService>();
+        services.AddScoped<IBulkDecisions, BulkDecisionService>();
         services.AddScoped<IRequestActionStore, RequestActionStore>();
         services.AddScoped<IRequestActions, RequestActionService>();
 

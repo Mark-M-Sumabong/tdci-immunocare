@@ -4,6 +4,362 @@
  */
 
 export interface paths {
+    "/api/approvals/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    tab?: string;
+                    q?: string;
+                    department?: number;
+                    serviceType?: number;
+                    priority?: string;
+                    clinicId?: number;
+                    from?: string;
+                    to?: string;
+                    sort?: string;
+                    page?: number;
+                    pageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApprovalsListView"];
+                        "application/json": components["schemas"]["ApprovalsListView"];
+                        "text/json": components["schemas"]["ApprovalsListView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/approvals/queue/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApprovalsFilterOptionsView"];
+                        "application/json": components["schemas"]["ApprovalsFilterOptionsView"];
+                        "text/json": components["schemas"]["ApprovalsFilterOptionsView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/approvals/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApprovalsDashboardView"];
+                        "application/json": components["schemas"]["ApprovalsDashboardView"];
+                        "text/json": components["schemas"]["ApprovalsDashboardView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/approvals/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["BulkDecisionInput"];
+                    "text/json": null | components["schemas"]["BulkDecisionInput"];
+                    "application/*+json": null | components["schemas"]["BulkDecisionInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BulkDecisionView"];
+                        "application/json": components["schemas"]["BulkDecisionView"];
+                        "text/json": components["schemas"]["BulkDecisionView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medical-requests/{id}/approval/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApprovalSummaryView"];
+                        "application/json": components["schemas"]["ApprovalSummaryView"];
+                        "text/json": components["schemas"]["ApprovalSummaryView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medical-requests/{id}/approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApprovalInfoView"];
+                        "application/json": components["schemas"]["ApprovalInfoView"];
+                        "text/json": components["schemas"]["ApprovalInfoView"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/audit/changes": {
         parameters: {
             query?: never;
@@ -9624,6 +9980,16 @@ export interface components {
         };
         /** @enum {unknown} */
         ApprovalAsk: "Approve" | "Acknowledge" | "Resolve";
+        /** @enum {unknown} */
+        ApprovalCheckState: "Pass" | "Warning" | "Fail" | "NotApplicable";
+        ApprovalCheckView: {
+            key: string;
+            state: components["schemas"]["ApprovalCheckState"];
+            reason: string;
+            params?: null | {
+                [key: string]: string;
+            };
+        };
         ApprovalDecidedItem: {
             /** Format: int32 */
             instanceId: number;
@@ -9642,8 +10008,60 @@ export interface components {
         };
         /** @enum {unknown} */
         ApprovalDecisionKind: "Approved" | "Rejected" | "Acknowledged" | "Commented";
+        ApprovalInfoView: {
+            /** Format: int32 */
+            requestId: number;
+            /** Format: uint32 */
+            version: number;
+            status: components["schemas"]["ApprovalItemStatus"];
+            submittedByName: null | string;
+            /** Format: date-time */
+            submittedAt: null | string;
+            time: null | components["schemas"]["ApprovalTimeLeft"];
+            approverRoles: string[];
+            ownRequest: boolean;
+            decidedByName: null | string;
+            /** Format: date-time */
+            decidedAt: null | string;
+            allowedActions: string[];
+        };
         /** @enum {unknown} */
         ApprovalInstanceStatus: "Pending" | "Approved" | "Rejected" | "Withdrawn";
+        /** @enum {unknown} */
+        ApprovalItemKind: "NewRequest" | "Edit" | "Reschedule" | "Cancellation" | "Reopen";
+        /** @enum {unknown} */
+        ApprovalItemStatus: "Pending" | "ClarificationRequested" | "Revised" | "Approved" | "Rejected" | "Cancelled";
+        ApprovalItemView: {
+            itemKey: string;
+            kind: components["schemas"]["ApprovalItemKind"];
+            /** Format: int32 */
+            changeRequestId: null | number;
+            /** Format: int32 */
+            level: null | number;
+            /** Format: int32 */
+            requestId: number;
+            requestNumber: string;
+            /** Format: uint32 */
+            version: number;
+            crew: components["schemas"]["TrackingCrewView"];
+            serviceType: components["schemas"]["NamedReference"];
+            department: components["schemas"]["NamedReference"];
+            vesselName: null | string;
+            clinic: null | components["schemas"]["TrackingClinicView"];
+            /** Format: date */
+            targetDate: string;
+            priority: components["schemas"]["MedicalRequestPriority"];
+            status: components["schemas"]["ApprovalItemStatus"];
+            escalated: boolean;
+            submittedByName: null | string;
+            /** Format: date-time */
+            submittedAt: null | string;
+            decidedByName: null | string;
+            /** Format: date-time */
+            decidedAt: null | string;
+            time: null | components["schemas"]["ApprovalTimeLeft"];
+            allowedActions: string[];
+        };
         ApprovalProgressView: {
             /** Format: int32 */
             instanceId: number;
@@ -9685,6 +10103,52 @@ export interface components {
             decided: components["schemas"]["ApprovalDecidedItem"][];
         };
         /** @enum {unknown} */
+        ApprovalRisk: "Low" | "Medium" | "High";
+        ApprovalsCounts: {
+            /** Format: int32 */
+            pending: number;
+            /** Format: int32 */
+            approved: number;
+            /** Format: int32 */
+            rejected: number;
+            /** Format: int32 */
+            escalated: number;
+            /** Format: int32 */
+            all: number;
+        };
+        ApprovalsCountView: {
+            /** Format: int32 */
+            count: number;
+            /** Format: int32 */
+            previous: null | number;
+        };
+        ApprovalsDashboardView: {
+            pending: components["schemas"]["PendingCountView"];
+            approvedToday: components["schemas"]["ApprovalsCountView"];
+            escalated: components["schemas"]["ApprovalsCountView"];
+            approvalTime: components["schemas"]["ApprovalTimeView"];
+            /** Format: int32 */
+            urgent: number;
+            teamSla: null | components["schemas"]["TeamSlaView"];
+            /** Format: date-time */
+            calculatedAt: string;
+        };
+        ApprovalsFilterOptionsView: {
+            departments: components["schemas"]["NamedReference"][];
+            serviceTypes: components["schemas"]["NamedReference"][];
+            clinics: components["schemas"]["NamedReference"][];
+        };
+        ApprovalsListView: {
+            items: components["schemas"]["ApprovalItemView"][];
+            counts: components["schemas"]["ApprovalsCounts"];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
+        /** @enum {unknown} */
         ApprovalStepKind: "Approve" | "Acknowledge";
         /** @enum {unknown} */
         ApprovalStepStatus: "Waiting" | "Pending" | "Approved" | "Rejected" | "Acknowledged" | "Skipped";
@@ -9708,6 +10172,43 @@ export interface components {
             note: null | string;
             source: null | components["schemas"]["AcknowledgementSource"];
             canDecide: boolean;
+        };
+        ApprovalSuggestionView: {
+            decision: components["schemas"]["SuggestedDecision"];
+            risk: components["schemas"]["ApprovalRisk"];
+            reasons: string[];
+        };
+        ApprovalSummaryView: {
+            /** Format: int32 */
+            requestId: number;
+            /** Format: uint32 */
+            version: number;
+            checks: components["schemas"]["ApprovalCheckView"][];
+            suggestion: components["schemas"]["ApprovalSuggestionView"];
+        };
+        ApprovalTimeLeft: {
+            /** Format: date-time */
+            dueAt: null | string;
+            /** Format: int32 */
+            minutes: number;
+            /** Format: int32 */
+            targetMinutes: number;
+            /** Format: int32 */
+            minutesPerDay: number;
+            overdue: boolean;
+            paused: boolean;
+            /** Format: int32 */
+            percent: number;
+        };
+        ApprovalTimeView: {
+            /** Format: int32 */
+            minutes: null | number;
+            /** Format: int32 */
+            sample: number;
+            /** Format: int32 */
+            previousMinutes: null | number;
+            /** Format: int32 */
+            minutesPerDay: number;
         };
         ApproveInput: {
             /** Format: uint32 */
@@ -9819,6 +10320,40 @@ export interface components {
             /** Format: int32 */
             total: number;
             categories: string[];
+        };
+        BulkCounts: {
+            /** Format: int32 */
+            decided: number;
+            /** Format: int32 */
+            skipped: number;
+            /** Format: int32 */
+            failed: number;
+        };
+        BulkDecisionInput: {
+            action: null | string;
+            items: null | components["schemas"]["BulkDecisionItem"][];
+            reason: null | string;
+        };
+        BulkDecisionItem: {
+            /** Format: int32 */
+            requestId: number;
+            /** Format: uint32 */
+            version: null | number;
+        };
+        BulkDecisionView: {
+            results: components["schemas"]["BulkItemResult"][];
+            counts: components["schemas"]["BulkCounts"];
+        };
+        /** @enum {unknown} */
+        BulkItemOutcome: "Decided" | "Skipped" | "Failed";
+        BulkItemResult: {
+            /** Format: int32 */
+            requestId: number;
+            outcome: components["schemas"]["BulkItemOutcome"];
+            code?: null | string;
+            decidedBy?: null | string;
+            /** Format: date-time */
+            decidedAt?: null | string;
         };
         CancelInput: {
             /** Format: uint32 */
@@ -11217,6 +11752,16 @@ export interface components {
             explanation: null | string;
             highlights: components["schemas"]["RecommendationItem"][];
         };
+        PendingCountView: {
+            /** Format: int32 */
+            count: number;
+            /** Format: int32 */
+            newRequests: number;
+            /** Format: int32 */
+            changes: number;
+            /** Format: int32 */
+            previous: number;
+        };
         PerformanceMetricsYtdSection: {
             purpose: string;
             /** Format: int32 */
@@ -11698,6 +12243,8 @@ export interface components {
             targetCompletion: components["schemas"]["TargetCompletionView"];
             slaStatus: components["schemas"]["SlaStatus"];
         };
+        /** @enum {unknown} */
+        RequestScope: "My" | "Team" | "All" | "Accessible";
         RequestTimelineSection: {
             items: {
                 key: string;
@@ -12296,11 +12843,22 @@ export interface components {
             /** @default false */
             restricted: boolean;
         };
+        /** @enum {unknown} */
+        SuggestedDecision: "Approve" | "Review" | "Reject";
         TargetCompletionView: {
             /** Format: date */
             date: string;
             /** Format: int32 */
             workingDays: number;
+        };
+        TeamSlaView: {
+            scope: components["schemas"]["RequestScope"];
+            /** Format: int32 */
+            onTrack: number;
+            /** Format: int32 */
+            running: number;
+            /** Format: int32 */
+            percent: null | number;
         };
         ThreadSummaryView: {
             /** Format: int32 */

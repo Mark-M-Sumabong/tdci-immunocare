@@ -188,7 +188,7 @@ public sealed class ApprovalSummaryTests
     public async Task TheSummary_IsOnlyForSomeoneWhoCouldDecide()
     {
         async Task<ApprovalSummaryOutcome> Ask(ApprovalSummaryFacts? facts, params string[] granted) =>
-            (await new ApprovalSummaryService(new FakeStore(facts), new Calendars(), new Client(), new User(ApproverId), new Granted(granted), new Clock(Now))
+            (await new ApprovalSummaryService(new FakeStore(facts), null!, null!, new Calendars(), new Client(), new User(ApproverId), new Granted(granted), new Clock(Now))
                 .GetAsync(1, CancellationToken.None)).Outcome;
 
         Assert.Equal(ApprovalSummaryOutcome.Found, await Ask(Good, Permissions.MedicalRequestsApprove));
@@ -206,7 +206,7 @@ public sealed class ApprovalSummaryTests
         var store = new FakeStore(Good);
         string[] granted = canSee ? [Permissions.MedicalRequestsApprove, Permissions.MedicalRequestsViewClearance] : [Permissions.MedicalRequestsApprove];
 
-        var answer = await new ApprovalSummaryService(store, new Calendars(), new Client(), new User(ApproverId), new Granted(granted), new Clock(Now))
+        var answer = await new ApprovalSummaryService(store, null!, null!, new Calendars(), new Client(), new User(ApproverId), new Granted(granted), new Clock(Now))
             .GetAsync(1, CancellationToken.None);
 
         Assert.Equal((canSee, checks), (store.WithClearance, answer.View!.Checks.Count));

@@ -278,6 +278,10 @@ public sealed record ApprovalsCounts(int Pending, int Approved, int Rejected, in
 
 public sealed record ApprovalsListView(IReadOnlyList<ApprovalItemView> Items, ApprovalsCounts Counts, int Total, int Page, int PageSize);
 
+/// <summary>The filters' choices: the units, purposes and clinics of the requests the user can open.</summary>
+public sealed record ApprovalsFilterOptionsView(
+    IReadOnlyList<NamedReference> Departments, IReadOnlyList<NamedReference> ServiceTypes, IReadOnlyList<NamedReference> Clinics);
+
 // ---- The rules ----
 
 /// <summary>One thing the user can decide now, before its row is read.</summary>
@@ -463,6 +467,8 @@ public interface IApprovalWorklistStore
 
     /// <summary>The rows, in any order. Requests outside <see cref="RequestScope.Accessible"/> are left out.</summary>
     Task<IReadOnlyList<ApprovalRequestRow>> RowsAsync(IReadOnlyCollection<int> requestIds, RequestScopeViewer viewer, CancellationToken cancellationToken);
+
+    Task<ApprovalsFilterOptionsView> FilterOptionsAsync(RequestScopeViewer viewer, CancellationToken cancellationToken);
 }
 
 /// <param name="View">Null with field errors, or when nobody is signed in.</param>
@@ -474,6 +480,9 @@ public interface IApprovalWorklistQueries
 {
     /// <summary><c>GET approvals/queue</c>.</summary>
     Task<ApprovalsListAnswer> ListAsync(ApprovalsListInput input, CancellationToken cancellationToken);
+
+    /// <summary><c>GET approvals/queue/filters</c>; null when nobody is signed in.</summary>
+    Task<ApprovalsFilterOptionsView?> FilterOptionsAsync(CancellationToken cancellationToken);
 
     /// <summary>Everything the user can decide now, without a filter, so a tile and the Pending tab always agree; empty when nobody is signed in.</summary>
     Task<IReadOnlyList<WorklistEntry>> PendingAsync(CancellationToken cancellationToken);
@@ -533,6 +542,11 @@ public sealed class ApprovalWorklistService(
             CrewMemberIds: [.. items.Select(i => i.Crew.Id).Distinct().Order()],
             Detail: ApprovalWorklist.Detail(query, items.Count));
     }
+
+    public async Task<ApprovalsFilterOptionsView?> FilterOptionsAsync(CancellationToken cancellationToken) =>
+        currentClient.ClientId is null || currentUser.UserId is not { } userId
+            ? null
+            : await store.FilterOptionsAsync(RequestScopeViewer.From(userId, permissions), cancellationToken);
 
     public async Task<IReadOnlyList<WorklistEntry>> PendingAsync(CancellationToken cancellationToken) =>
         currentClient.ClientId is null || currentUser.UserId is not { } userId

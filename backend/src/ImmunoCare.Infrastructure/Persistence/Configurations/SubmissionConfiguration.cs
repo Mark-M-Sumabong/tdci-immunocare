@@ -21,6 +21,11 @@ internal sealed class MedicalRequestStatusChangeConfiguration : IEntityTypeConfi
             .IsUnique()
             .HasFilter("\"IdempotencyKey\" IS NOT NULL")
             .HasDatabaseName("IX_MedicalRequestStatusHistory_IdempotencyKey");
+        // The Approvals queue (medical-request-actions.md, section 23): how and when each new request was decided. Chosen by
+        // measurement; without it every count of the Approved and Rejected tabs reads the whole history.
+        builder.HasIndex(h => new { h.ClientId, h.MedicalRequestId, h.ToStatus, h.ChangedAt })
+            .HasFilter("\"FromStatus\" = 'PendingApproval'")
+            .HasDatabaseName("IX_MedicalRequestStatusHistory_Decisions");
     }
 }
 

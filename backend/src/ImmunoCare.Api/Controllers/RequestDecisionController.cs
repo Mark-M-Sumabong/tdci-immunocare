@@ -82,6 +82,13 @@ public sealed class RequestDecisionController(
             case DecideOutcome.NotPendingApproval:
                 var problem = Coded(StatusCodes.Status409Conflict, "Not pending approval", "This request is no longer pending approval. Reload it to see its status.", result);
                 ((ProblemDetails)problem.Value!).Extensions["status"] = result.Status?.ToString();
+                if (result.Earlier is { } earlier)
+                {
+                    // X-17: "Already decided by {name}".
+                    ((ProblemDetails)problem.Value!).Extensions["decidedBy"] = earlier.DecidedByName;
+                    ((ProblemDetails)problem.Value!).Extensions["decidedAt"] = earlier.At;
+                }
+
                 return problem;
             case DecideOutcome.StaleVersion:
                 return Coded(StatusCodes.Status409Conflict, "Request changed", "This request was changed since you opened it. Reload it and try again.", result);

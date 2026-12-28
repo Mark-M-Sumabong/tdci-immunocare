@@ -1,4 +1,5 @@
 using ImmunoCare.Application.Abstractions;
+using ImmunoCare.Application.Approvals;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Domain.Messaging;
@@ -70,6 +71,16 @@ internal sealed class RequestDecisionSession(
             .Where(h => h.MedicalRequestId == request.Id && h.IdempotencyKey == idempotencyKey)
             .Select(h => (MedicalRequestStage?)h.ToStatus)
             .SingleOrDefaultAsync(cancellationToken);
+
+    public async Task<RequestDecisionFact?> EarlierDecisionAsync(CancellationToken cancellationToken) =>
+        await db.MedicalRequestStatusHistory.AsNoTracking()
+            .Where(h => h.MedicalRequestId == request.Id && h.FromStatus == MedicalRequestStage.PendingApproval
+                && (h.ToStatus == MedicalRequestStage.Approved || h.ToStatus == MedicalRequestStage.Rejected))
+            .OrderBy(h => h.ChangedAt).ThenBy(h => h.Id)
+            .Select(h => new RequestDecisionFact(
+                h.ToStatus == MedicalRequestStage.Approved, h.ChangedAt, h.ChangedBy,
+                db.Users.Where(u => u.Id == h.ChangedBy).Select(u => u.DisplayName).FirstOrDefault()))
+            .FirstOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyList<UnverifiedRequirement>> UnverifiedDocumentsAsync(CancellationToken cancellationToken)
     {

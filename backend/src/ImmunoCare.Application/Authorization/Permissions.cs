@@ -154,6 +154,15 @@ public static class Permissions
     /// <summary>Link a request to another one, and remove the link. Medical and Crewing Officer.</summary>
     public const string MedicalRequestsLink = "medical-requests.link";
 
+    // Approvals queue (medical-request-actions.md, Part 3, decision 11). Both only add screens and shortcuts: what may be
+    // decided is still medical-requests.approve, or the step's role.
+
+    /// <summary>The Approvals queue: its tabs, tiles and preview. Medical Officer and the five request-action roles.</summary>
+    public const string MedicalRequestsViewApprovalsQueue = "medical-requests.view-approvals-queue";
+
+    /// <summary>Approve or reject several requests at once; also needs medical-requests.approve. Medical Officer.</summary>
+    public const string MedicalRequestsBulkApprove = "medical-requests.bulk-approve";
+
     public const string CrewRecordsView = "crew-records.view";
     public const string CrewRecordsEdit = "crew-records.edit";
 
@@ -214,6 +223,8 @@ public static class Permissions
         new(MedicalRequestsAssign, "Medical Requests", "Assign requests to a responsible person"),
         new(MedicalRequestsSendCrewReminder, "Medical Requests", "Send reminders to crew"),
         new(MedicalRequestsLink, "Medical Requests", "Link requests to each other"),
+        new(MedicalRequestsViewApprovalsQueue, "Medical Requests", "View the approvals queue"),
+        new(MedicalRequestsBulkApprove, "Medical Requests", "Approve or reject several requests at once"),
         new(CrewRecordsView, "Crew Medical Records", "View crew medical records"),
         new(CrewRecordsEdit, "Crew Medical Records", "Edit crew medical records"),
         new(ClinicsView, "Clinic Management", "View clinics and contracts"),

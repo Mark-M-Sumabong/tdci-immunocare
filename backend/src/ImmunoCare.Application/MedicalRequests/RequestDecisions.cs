@@ -1,6 +1,7 @@
-using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json;
 using ImmunoCare.Application.Abstractions;
+using ImmunoCare.Application.Approvals;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Domain.Medical;
 
@@ -84,6 +85,7 @@ public enum DecideOutcome
 /// <param name="Status">For <see cref="DecideOutcome.NotPendingApproval"/>: the request's current status.</param>
 /// <param name="Refusal">For <see cref="DecideOutcome.OwnRequest"/>: the access log's detail, ids only.</param>
 /// <param name="Missing">For <see cref="DecideOutcome.DocumentsNotVerified"/>: each needed document type and why.</param>
+/// <param name="Earlier">For <see cref="DecideOutcome.NotPendingApproval"/>: the decision that came first; null when there was none, as after a cancellation.</param>
 public sealed record DecideResult(
     DecideOutcome Outcome,
     DecisionResult? Result = null,
@@ -91,7 +93,8 @@ public sealed record DecideResult(
     string? Code = null,
     MedicalRequestStage? Status = null,
     string? Refusal = null,
-    IReadOnlyList<UnverifiedRequirement>? Missing = null);
+    IReadOnlyList<UnverifiedRequirement>? Missing = null,
+    RequestDecisionFact? Earlier = null);
 
 /// <summary>What the store reads about a request under the decision's row lock.</summary>
 /// <param name="Submitter">Who submitted it (<see cref="MedicalRequest.Submitter"/>).</param>
@@ -148,6 +151,9 @@ public interface IRequestDecisionSession : IAsyncDisposable
 
     /// <summary>The status the transition with this key moved the request to; null when the key isn't used on it.</summary>
     Task<MedicalRequestStage?> StatusDecidedByAsync(Guid idempotencyKey, CancellationToken cancellationToken);
+
+    /// <summary>The decision already made on the request, for "Already decided by {name}" (X-17); null without one.</summary>
+    Task<RequestDecisionFact?> EarlierDecisionAsync(CancellationToken cancellationToken) => Task.FromResult<RequestDecisionFact?>(null);
 
     /// <summary>
     /// D4: the needed requirements of the request's snapshot without a verified current document, read under the row
@@ -237,12 +243,16 @@ public sealed class RequestDecisionService(
 
         if (ClosedRequests.IsClosed(state.Stage))
         {
-            return new DecideResult(DecideOutcome.NotPendingApproval, Code: ClosedRequests.Code, Status: state.Stage);
+            return new DecideResult(
+                DecideOutcome.NotPendingApproval, Code: ClosedRequests.Code, Status: state.Stage,
+                Earlier: await session.EarlierDecisionAsync(cancellationToken));
         }
 
         if (state.Stage != MedicalRequestStage.PendingApproval)
         {
-            return new DecideResult(DecideOutcome.NotPendingApproval, Code: DecisionCodes.NotPendingApproval, Status: state.Stage);
+            return new DecideResult(
+                DecideOutcome.NotPendingApproval, Code: DecisionCodes.NotPendingApproval, Status: state.Stage,
+                Earlier: await session.EarlierDecisionAsync(cancellationToken));
         }
 
         if (state.Submitter == userId)

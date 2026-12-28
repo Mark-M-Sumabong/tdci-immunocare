@@ -315,17 +315,23 @@ internal sealed partial class RequestTrackingStore(ImmunoCareDbContext db, IWork
 
         if (filter.Text is { } text)
         {
-            var pattern = LikePattern.Contains(text);
-            requests = requests.Where(r =>
-                (r.SubmissionNumber != null && EF.Functions.ILike(r.SubmissionNumber, pattern, LikePattern.Escape))
-                || EF.Functions.ILike(r.CrewMember.EmployeeNumber, pattern, LikePattern.Escape)
-                || EF.Functions.ILike(r.CrewMember.FamilyName + ", " + r.CrewMember.GivenName, pattern, LikePattern.Escape)
-                || EF.Functions.ILike(r.CrewMember.GivenName + " " + r.CrewMember.FamilyName, pattern, LikePattern.Escape)
-                || (r.Clinic != null && EF.Functions.ILike(r.Clinic.Name, pattern, LikePattern.Escape))
-                || db.MedicalRequestPurposes.Any(p => p.Id == r.PurposeId && EF.Functions.ILike(p.Name, pattern, LikePattern.Escape)));
+            requests = WithText(db, requests, text);
         }
 
         return filter.Search is { } search ? Found(requests, search) : requests;
+    }
+
+    /// <summary>The search box of the hub and the Approvals queue: number, crew, clinic or purpose.</summary>
+    internal static IQueryable<MedicalRequest> WithText(ImmunoCareDbContext db, IQueryable<MedicalRequest> requests, string text)
+    {
+        var pattern = LikePattern.Contains(text);
+        return requests.Where(r =>
+            (r.SubmissionNumber != null && EF.Functions.ILike(r.SubmissionNumber, pattern, LikePattern.Escape))
+            || EF.Functions.ILike(r.CrewMember.EmployeeNumber, pattern, LikePattern.Escape)
+            || EF.Functions.ILike(r.CrewMember.FamilyName + ", " + r.CrewMember.GivenName, pattern, LikePattern.Escape)
+            || EF.Functions.ILike(r.CrewMember.GivenName + " " + r.CrewMember.FamilyName, pattern, LikePattern.Escape)
+            || (r.Clinic != null && EF.Functions.ILike(r.Clinic.Name, pattern, LikePattern.Escape))
+            || db.MedicalRequestPurposes.Any(p => p.Id == r.PurposeId && EF.Functions.ILike(p.Name, pattern, LikePattern.Escape)));
     }
 
     /// <summary>"Track Another Request" (decision 3).</summary>

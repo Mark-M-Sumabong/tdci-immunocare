@@ -241,6 +241,8 @@ public sealed class ApprovalWorklistTests
 
     private sealed class FakeStore(PendingRequestFact[] pending, ApprovalRequestRow[] rows) : IApprovalWorklistStore
     {
+        public Task<ApprovalsFilterOptionsView> FilterOptionsAsync(RequestScopeViewer viewer, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public (IReadOnlyList<int> Ids, int Total) Page { get; init; } = ([], 0);
 
         public IReadOnlyCollection<int> RowsAsked { get; private set; } = [];

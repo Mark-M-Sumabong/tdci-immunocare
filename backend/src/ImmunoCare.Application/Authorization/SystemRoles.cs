@@ -61,6 +61,7 @@ public static class SystemRoles
                 MedicalRequestsViewSlaAnalytics,
                 MedicalRequestsViewTeam, MedicalRequestsViewAll, MedicalRequestsExport, MedicalRequestsAssign, MedicalRequestsSendCrewReminder,
                 MedicalRequestsLink,
+                MedicalRequestsViewApprovalsQueue, MedicalRequestsBulkApprove,
                 CrewRecordsView, CrewRecordsEdit,
                 ClinicsView,
                 PemeView, PemeManage,
@@ -102,11 +103,11 @@ public static class SystemRoles
     ];
 
     /// <summary>
-    /// The request-action roles: the dashboard, the requests they are routed and their communication, with what else the
-    /// role needs.
+    /// The request-action roles: the dashboard, the requests they are routed, the queue where they decide them and their
+    /// communication, with what else the role needs.
     /// </summary>
     private static SystemRole Approver(string code, string name, string description, params string[] more) =>
-        new(code, name, description, [DashboardView, MedicalRequestsView, .. Discusses, .. more]);
+        new(code, name, description, [DashboardView, MedicalRequestsView, MedicalRequestsViewApprovalsQueue, .. Discusses, .. more]);
 
     public static SystemRole? Find(string code) =>
         All.FirstOrDefault(r => string.Equals(r.Code, code.Trim(), StringComparison.OrdinalIgnoreCase));

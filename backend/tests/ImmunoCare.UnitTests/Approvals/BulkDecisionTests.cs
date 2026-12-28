@@ -20,7 +20,7 @@ public sealed class BulkDecisionTests
         new BulkDecisionService(
             new RequestDecisionService(
                 world, new User(user), new Granted(canApprove ? [Permissions.MedicalRequestsApprove] : []), new Clock(Now)),
-            world.For(user, canApprove), world).DecideAsync(input, key, CancellationToken.None);
+            world.For(user, canApprove)).DecideAsync(input, key, CancellationToken.None);
 
     private static (int, BulkItemOutcome, string?)[] Shown(BulkDecisionAnswer answer) => [.. answer.View!.Results.Select(r => (r.RequestId, r.Outcome, r.Code))];
 
@@ -139,6 +139,15 @@ public sealed class BulkDecisionTests
     }
 
     [Fact]
+    public async Task AnItemThatBreaks_DoesntHideTheOthers()
+    {
+        var answer = await Decide(new World(1, 2, 3) { Broken = 2 }, Input("approve", null, 1, 2, 3));
+
+        Assert.Equal([(1, BulkItemOutcome.Decided, null), (2, BulkItemOutcome.Failed, BulkCodes.Unexpected), (3, BulkItemOutcome.Decided, null)], Shown(answer));
+        Assert.NotNull(answer.View!.Results[1].Error);
+    }
+
+    [Fact]
     public async Task WithoutTheApprovePermission_NothingIsDecided()
     {
         var world = new World(1);
@@ -187,12 +196,14 @@ public sealed class BulkDecisionTests
     }
 
     /// <summary>The requests, as the decision store and the summaries see them.</summary>
-    private sealed class World : IRequestDecisionStore, IFirstDecisions
+    private sealed class World : IRequestDecisionStore
     {
         public World(params int[] ids) =>
             States = ids.ToDictionary(id => id, id => new DecisionState(id, MedicalRequestStage.PendingApproval, 41, Requester, ClientId: 1, CrewMemberId: 400 + id));
 
         public Dictionary<int, DecisionState> States { get; }
+
+        public int? Broken { get; init; }
 
         public HashSet<int> NotPassing { get; } = [];
 
@@ -205,15 +216,22 @@ public sealed class BulkDecisionTests
         public Task<IRequestDecisionSession?> BeginAsync(int requestId, int viewerUserId, CancellationToken cancellationToken) =>
             Task.FromResult<IRequestDecisionSession?>(States.TryGetValue(requestId, out var state) ? new Session(this, state) : null);
 
-        public Task<RequestDecisionFact?> OfAsync(int requestId, CancellationToken cancellationToken) =>
-            Task.FromResult(Commits.Where(c => c.RequestId == requestId)
+        private RequestDecisionFact? Decision(int requestId) =>
+            Commits.Where(c => c.RequestId == requestId)
                 .Select(c => new RequestDecisionFact(c.Details.Decision == RequestDecision.Approve, c.Details.DecidedAt, c.Details.DecidedBy, $"User {c.Details.DecidedBy}"))
-                .FirstOrDefault());
+                .FirstOrDefault();
 
         private sealed class Summaries(World world, Application.Tracking.RequestScopeViewer viewer) : IApprovalSummaries
         {
+            public Task<ApprovalInfoAnswer?> InfoAsync(int requestId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
             public Task<ApprovalSummaryAnswer> GetAsync(int requestId, CancellationToken cancellationToken)
             {
+                if (requestId == world.Broken)
+                {
+                    throw new InvalidOperationException("Broken.");
+                }
+
                 if (!world.States.TryGetValue(requestId, out var state))
                 {
                     return Task.FromResult(new ApprovalSummaryAnswer(ApprovalSummaryOutcome.NotFound));
@@ -248,6 +266,8 @@ public sealed class BulkDecisionTests
                 world.States[state.Id] = state with { Stage = Stage(details), Version = state.Version + 1 };
                 return Task.FromResult(state.Version + 1);
             }
+
+            public Task<RequestDecisionFact?> EarlierDecisionAsync(CancellationToken cancellationToken) => Task.FromResult(world.Decision(state.Id));
 
             public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 

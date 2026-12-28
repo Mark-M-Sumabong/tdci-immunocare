@@ -10,6 +10,539 @@
     }
   ],
   "paths": {
+    "/api/approvals/queue": {
+      "get": {
+        "tags": [
+          "ApprovalsQueue"
+        ],
+        "parameters": [
+          {
+            "name": "tab",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "department",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "serviceType",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "clinicId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalsListView"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalsListView"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalsListView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/approvals/queue/filters": {
+      "get": {
+        "tags": [
+          "ApprovalsQueue"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalsFilterOptionsView"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalsFilterOptionsView"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalsFilterOptionsView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/approvals/dashboard": {
+      "get": {
+        "tags": [
+          "ApprovalsQueue"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalsDashboardView"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalsDashboardView"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalsDashboardView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/approvals/bulk": {
+      "post": {
+        "tags": [
+          "ApprovalsQueue"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/BulkDecisionInput"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/BulkDecisionInput"
+                  }
+                ]
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/BulkDecisionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkDecisionView"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkDecisionView"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkDecisionView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/medical-requests/{id}/approval/summary": {
+      "get": {
+        "tags": [
+          "ApprovalsQueue"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalSummaryView"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalSummaryView"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalSummaryView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/medical-requests/{id}/approval": {
+      "get": {
+        "tags": [
+          "ApprovalsQueue"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalInfoView"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalInfoView"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalInfoView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/audit/changes": {
       "get": {
         "tags": [
@@ -15742,6 +16275,42 @@
           "Resolve"
         ]
       },
+      "ApprovalCheckState": {
+        "enum": [
+          "Pass",
+          "Warning",
+          "Fail",
+          "NotApplicable"
+        ]
+      },
+      "ApprovalCheckView": {
+        "required": [
+          "key",
+          "state",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ApprovalCheckState"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "params": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "ApprovalDecidedItem": {
         "required": [
           "instanceId",
@@ -15798,6 +16367,86 @@
           "Commented"
         ]
       },
+      "ApprovalInfoView": {
+        "required": [
+          "requestId",
+          "version",
+          "status",
+          "submittedByName",
+          "submittedAt",
+          "time",
+          "approverRoles",
+          "ownRequest",
+          "decidedByName",
+          "decidedAt",
+          "allowedActions"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApprovalItemStatus"
+          },
+          "submittedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "submittedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "time": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ApprovalTimeLeft"
+              }
+            ]
+          },
+          "approverRoles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ownRequest": {
+            "type": "boolean"
+          },
+          "decidedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decidedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "allowedActions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "ApprovalInstanceStatus": {
         "enum": [
           "Pending",
@@ -15805,6 +16454,165 @@
           "Rejected",
           "Withdrawn"
         ]
+      },
+      "ApprovalItemKind": {
+        "enum": [
+          "NewRequest",
+          "Edit",
+          "Reschedule",
+          "Cancellation",
+          "Reopen"
+        ]
+      },
+      "ApprovalItemStatus": {
+        "enum": [
+          "Pending",
+          "ClarificationRequested",
+          "Revised",
+          "Approved",
+          "Rejected",
+          "Cancelled"
+        ]
+      },
+      "ApprovalItemView": {
+        "required": [
+          "itemKey",
+          "kind",
+          "changeRequestId",
+          "level",
+          "requestId",
+          "requestNumber",
+          "version",
+          "crew",
+          "serviceType",
+          "department",
+          "vesselName",
+          "clinic",
+          "targetDate",
+          "priority",
+          "status",
+          "escalated",
+          "submittedByName",
+          "submittedAt",
+          "decidedByName",
+          "decidedAt",
+          "time",
+          "allowedActions"
+        ],
+        "type": "object",
+        "properties": {
+          "itemKey": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ApprovalItemKind"
+          },
+          "changeRequestId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "level": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "requestId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "requestNumber": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          },
+          "crew": {
+            "$ref": "#/components/schemas/TrackingCrewView"
+          },
+          "serviceType": {
+            "$ref": "#/components/schemas/NamedReference"
+          },
+          "department": {
+            "$ref": "#/components/schemas/NamedReference"
+          },
+          "vesselName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clinic": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TrackingClinicView"
+              }
+            ]
+          },
+          "targetDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/MedicalRequestPriority"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApprovalItemStatus"
+          },
+          "escalated": {
+            "type": "boolean"
+          },
+          "submittedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "submittedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "decidedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decidedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "time": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ApprovalTimeLeft"
+              }
+            ]
+          },
+          "allowedActions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
       },
       "ApprovalProgressView": {
         "required": [
@@ -15960,6 +16768,170 @@
           }
         }
       },
+      "ApprovalRisk": {
+        "enum": [
+          "Low",
+          "Medium",
+          "High"
+        ]
+      },
+      "ApprovalsCounts": {
+        "required": [
+          "pending",
+          "approved",
+          "rejected",
+          "escalated",
+          "all"
+        ],
+        "type": "object",
+        "properties": {
+          "pending": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "approved": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rejected": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "escalated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "all": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ApprovalsCountView": {
+        "required": [
+          "count",
+          "previous"
+        ],
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "previous": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "ApprovalsDashboardView": {
+        "required": [
+          "pending",
+          "approvedToday",
+          "escalated",
+          "approvalTime",
+          "urgent",
+          "teamSla",
+          "calculatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "pending": {
+            "$ref": "#/components/schemas/PendingCountView"
+          },
+          "approvedToday": {
+            "$ref": "#/components/schemas/ApprovalsCountView"
+          },
+          "escalated": {
+            "$ref": "#/components/schemas/ApprovalsCountView"
+          },
+          "approvalTime": {
+            "$ref": "#/components/schemas/ApprovalTimeView"
+          },
+          "urgent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "teamSla": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TeamSlaView"
+              }
+            ]
+          },
+          "calculatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ApprovalsFilterOptionsView": {
+        "required": [
+          "departments",
+          "serviceTypes",
+          "clinics"
+        ],
+        "type": "object",
+        "properties": {
+          "departments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NamedReference"
+            }
+          },
+          "serviceTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NamedReference"
+            }
+          },
+          "clinics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NamedReference"
+            }
+          }
+        }
+      },
+      "ApprovalsListView": {
+        "required": [
+          "items",
+          "counts",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApprovalItemView"
+            }
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ApprovalsCounts"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "ApprovalStepKind": {
         "enum": [
           "Approve",
@@ -16072,6 +17044,132 @@
           },
           "canDecide": {
             "type": "boolean"
+          }
+        }
+      },
+      "ApprovalSuggestionView": {
+        "required": [
+          "decision",
+          "risk",
+          "reasons"
+        ],
+        "type": "object",
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/SuggestedDecision"
+          },
+          "risk": {
+            "$ref": "#/components/schemas/ApprovalRisk"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ApprovalSummaryView": {
+        "required": [
+          "requestId",
+          "version",
+          "checks",
+          "suggestion"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApprovalCheckView"
+            }
+          },
+          "suggestion": {
+            "$ref": "#/components/schemas/ApprovalSuggestionView"
+          }
+        }
+      },
+      "ApprovalTimeLeft": {
+        "required": [
+          "dueAt",
+          "minutes",
+          "targetMinutes",
+          "minutesPerDay",
+          "overdue",
+          "paused",
+          "percent"
+        ],
+        "type": "object",
+        "properties": {
+          "dueAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "targetMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "minutesPerDay": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "percent": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ApprovalTimeView": {
+        "required": [
+          "minutes",
+          "sample",
+          "previousMinutes",
+          "minutesPerDay"
+        ],
+        "type": "object",
+        "properties": {
+          "minutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "sample": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "previousMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "minutesPerDay": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -16501,6 +17599,139 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "BulkCounts": {
+        "required": [
+          "decided",
+          "skipped",
+          "failed"
+        ],
+        "type": "object",
+        "properties": {
+          "decided": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "BulkDecisionInput": {
+        "required": [
+          "action",
+          "items",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/BulkDecisionItem"
+            }
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "BulkDecisionItem": {
+        "required": [
+          "requestId",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint32"
+          }
+        }
+      },
+      "BulkDecisionView": {
+        "required": [
+          "results",
+          "counts"
+        ],
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BulkItemResult"
+            }
+          },
+          "counts": {
+            "$ref": "#/components/schemas/BulkCounts"
+          }
+        }
+      },
+      "BulkItemOutcome": {
+        "enum": [
+          "Decided",
+          "Skipped",
+          "Failed"
+        ]
+      },
+      "BulkItemResult": {
+        "required": [
+          "requestId",
+          "outcome"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/BulkItemOutcome"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decidedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decidedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -22218,6 +23449,33 @@
           }
         }
       },
+      "PendingCountView": {
+        "required": [
+          "count",
+          "newRequests",
+          "changes",
+          "previous"
+        ],
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "newRequests": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "changes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "previous": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "PerformanceMetricsYtdSection": {
         "required": [
           "purpose",
@@ -24199,6 +25457,14 @@
             "$ref": "#/components/schemas/SlaStatus"
           }
         }
+      },
+      "RequestScope": {
+        "enum": [
+          "My",
+          "Team",
+          "All",
+          "Accessible"
+        ]
       },
       "RequestTimelineSection": {
         "required": [
@@ -26697,6 +27963,13 @@
           }
         }
       },
+      "SuggestedDecision": {
+        "enum": [
+          "Approve",
+          "Review",
+          "Reject"
+        ]
+      },
       "TargetCompletionView": {
         "required": [
           "date",
@@ -26710,6 +27983,35 @@
           },
           "workingDays": {
             "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "TeamSlaView": {
+        "required": [
+          "scope",
+          "onTrack",
+          "running",
+          "percent"
+        ],
+        "type": "object",
+        "properties": {
+          "scope": {
+            "$ref": "#/components/schemas/RequestScope"
+          },
+          "onTrack": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "running": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "percent": {
+            "type": [
+              "null",
+              "integer"
+            ],
             "format": "int32"
           }
         }
@@ -28031,6 +29333,9 @@
     }
   },
   "tags": [
+    {
+      "name": "ApprovalsQueue"
+    },
     {
       "name": "Audit"
     },

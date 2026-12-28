@@ -35,17 +35,24 @@ public static class BulkCodes
     public const string NotApprover = "not-approver";
     public const string AlreadyDecided = "already-decided";
     public const string NotFound = "not-found";
+
+    /// <summary>Something went wrong with this item alone; nothing of it was saved.</summary>
+    public const string Unexpected = "unexpected";
 }
 
 /// <param name="DecidedBy">For <see cref="BulkCodes.AlreadyDecided"/>: whose decision came first.</param>
 /// <param name="Refusal">The access log's detail for a refused own request; ids only.</param>
+/// <param name="Closed">The request was closed, which the access log keeps as for a single decision.</param>
+/// <param name="Error">For <see cref="BulkCodes.Unexpected"/>, for the server's log.</param>
 public sealed record BulkItemResult(
     int RequestId,
     [property: JsonConverter(typeof(JsonStringEnumConverter<BulkItemOutcome>))] BulkItemOutcome Outcome,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Code = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DecidedBy = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? DecidedAt = null,
-    [property: JsonIgnore] string? Refusal = null);
+    [property: JsonIgnore] string? Refusal = null,
+    [property: JsonIgnore] bool Closed = false,
+    [property: JsonIgnore] Exception? Error = null);
 
 public sealed record BulkCounts(int Decided, int Skipped, int Failed);
 
@@ -55,20 +62,13 @@ public sealed record BulkDecisionView(IReadOnlyList<BulkItemResult> Results, Bul
 public sealed record BulkDecisionAnswer(
     BulkDecisionView? View, IReadOnlyDictionary<string, string[]>? Errors = null, string? Code = null, string? Detail = null);
 
-/// <summary>Who decided a request first, for "Already decided by {name}".</summary>
-public interface IFirstDecisions
-{
-    /// <summary>The decision on the new request; null when it has none.</summary>
-    Task<RequestDecisionFact?> OfAsync(int requestId, CancellationToken cancellationToken);
-}
-
 public interface IBulkDecisions
 {
     /// <summary><c>POST approvals/bulk</c>.</summary>
     Task<BulkDecisionAnswer> DecideAsync(BulkDecisionInput input, string? idempotencyKey, CancellationToken cancellationToken);
 }
 
-public sealed class BulkDecisionService(IRequestDecisions decisions, IApprovalSummaries summaries, IFirstDecisions first) : IBulkDecisions
+public sealed class BulkDecisionService(IRequestDecisions decisions, IApprovalSummaries summaries) : IBulkDecisions
 {
     public const int MaxItems = 25;
     public const string Approve = "approve";
@@ -104,14 +104,15 @@ public sealed class BulkDecisionService(IRequestDecisions decisions, IApprovalSu
             return Invalid("items", TooMany, BulkCodes.TooManyItems);
         }
 
+        // JSON can hold a null here, whatever the type says.
+        if (items.Any(i => i?.Version is null))
+        {
+            return Invalid("items", VersionMissing);
+        }
+
         if (items.Select(i => i.RequestId).Distinct().Count() != items.Count)
         {
             return Invalid("items", RepeatedItem);
-        }
-
-        if (items.Any(i => i.Version is null))
-        {
-            return Invalid("items", VersionMissing);
         }
 
         // Checked once here, so a bad reason decides nothing rather than failing every item.
@@ -124,12 +125,20 @@ public sealed class BulkDecisionService(IRequestDecisions decisions, IApprovalSu
         var results = new List<BulkItemResult>(items.Count);
         foreach (var item in items)
         {
-            results.Add(approve
-                ? await ApproveAsync(item, key, cancellationToken)
-                : await ResultAsync(
-                    item.RequestId,
-                    await decisions.RejectAsync(item.RequestId, new RejectInput(item.Version, reason), ItemKey(key, Reject, item.RequestId), cancellationToken),
-                    cancellationToken));
+            try
+            {
+                results.Add(approve
+                    ? await ApproveAsync(item, key, cancellationToken)
+                    : Result(
+                        item.RequestId,
+                        await decisions.RejectAsync(
+                            item.RequestId, new RejectInput(item.Version, reason), ItemKey(key, Reject, item.RequestId), cancellationToken)));
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                // The items before it are decided: the caller must still hear about them.
+                results.Add(new BulkItemResult(item.RequestId, BulkItemOutcome.Failed, BulkCodes.Unexpected, Error: e));
+            }
         }
 
         var counts = new BulkCounts(
@@ -170,13 +179,12 @@ public sealed class BulkDecisionService(IRequestDecisions decisions, IApprovalSu
             }
         }
 
-        return await ResultAsync(
+        return Result(
             item.RequestId,
-            await decisions.ApproveAsync(item.RequestId, new ApproveInput(item.Version, null), ItemKey(key, Approve, item.RequestId), cancellationToken),
-            cancellationToken);
+            await decisions.ApproveAsync(item.RequestId, new ApproveInput(item.Version, null), ItemKey(key, Approve, item.RequestId), cancellationToken));
     }
 
-    private async Task<BulkItemResult> ResultAsync(int requestId, DecideResult result, CancellationToken cancellationToken)
+    private static BulkItemResult Result(int requestId, DecideResult result)
     {
         switch (result.Outcome)
         {
@@ -188,9 +196,10 @@ public sealed class BulkDecisionService(IRequestDecisions decisions, IApprovalSu
                 return new BulkItemResult(requestId, BulkItemOutcome.Skipped, BulkCodes.NotApprover);
             case DecideOutcome.NotPendingApproval:
                 // Cancelled meanwhile has no decision, and keeps the decision service's own code.
-                return await first.OfAsync(requestId, cancellationToken) is { } earlier
-                    ? new BulkItemResult(requestId, BulkItemOutcome.Failed, BulkCodes.AlreadyDecided, earlier.DecidedByName, earlier.At)
-                    : new BulkItemResult(requestId, BulkItemOutcome.Failed, result.Code);
+                var closed = result.Code == ClosedRequests.Code;
+                return result.Earlier is { } earlier
+                    ? new BulkItemResult(requestId, BulkItemOutcome.Failed, BulkCodes.AlreadyDecided, earlier.DecidedByName, earlier.At, Closed: closed)
+                    : new BulkItemResult(requestId, BulkItemOutcome.Failed, result.Code, Closed: closed);
             case DecideOutcome.NotFound:
                 return new BulkItemResult(requestId, BulkItemOutcome.Failed, BulkCodes.NotFound);
             default:

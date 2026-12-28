@@ -358,16 +358,43 @@ public enum ApprovalSummaryOutcome
     NotForViewer,
 }
 
-public sealed record ApprovalSummaryAnswer(ApprovalSummaryOutcome Outcome, ApprovalSummaryView? View = null, int? CrewMemberId = null);
+/// <param name="Code">For <see cref="ApprovalSummaryOutcome.NotForViewer"/>: why, as the decision itself would answer.</param>
+public sealed record ApprovalSummaryAnswer(
+    ApprovalSummaryOutcome Outcome, ApprovalSummaryView? View = null, int? CrewMemberId = null, string? Code = null);
+
+/// <summary>The preview's Approval Info of a new request.</summary>
+/// <param name="ApproverRoles">The company's roles that can approve, without Administrator.</param>
+/// <param name="OwnRequest">The viewer submitted it, so someone else decides.</param>
+/// <param name="Time">Null once decided.</param>
+public sealed record ApprovalInfoView(
+    int RequestId,
+    uint Version,
+    [property: JsonConverter(typeof(JsonStringEnumConverter<ApprovalItemStatus>))] ApprovalItemStatus Status,
+    string? SubmittedByName,
+    DateTimeOffset? SubmittedAt,
+    ApprovalTimeLeft? Time,
+    IReadOnlyList<string> ApproverRoles,
+    bool OwnRequest,
+    string? DecidedByName,
+    DateTimeOffset? DecidedAt,
+    IReadOnlyList<string> AllowedActions);
+
+/// <param name="CrewMemberId">For the access log.</param>
+public sealed record ApprovalInfoAnswer(ApprovalInfoView View, int CrewMemberId);
 
 public interface IApprovalSummaries
 {
     /// <summary><c>GET {id}/approval/summary</c>: only for someone who could decide the request now.</summary>
     Task<ApprovalSummaryAnswer> GetAsync(int requestId, CancellationToken cancellationToken);
+
+    /// <summary><c>GET {id}/approval</c>, for anyone who can open the request; null otherwise.</summary>
+    Task<ApprovalInfoAnswer?> InfoAsync(int requestId, CancellationToken cancellationToken);
 }
 
 public sealed class ApprovalSummaryService(
     IApprovalSummaryStore store,
+    IApprovalWorklistStore worklist,
+    IRequestDetailStore details,
     IWorkingCalendars calendars,
     ICurrentClient currentClient,
     ICurrentUser currentUser,
@@ -390,12 +417,40 @@ public sealed class ApprovalSummaryService(
 
         if (!ApprovalWorklist.CanDecide(facts.Stage, facts.Submitter, viewer))
         {
-            return new ApprovalSummaryAnswer(ApprovalSummaryOutcome.NotForViewer);
+            return new ApprovalSummaryAnswer(
+                ApprovalSummaryOutcome.NotForViewer,
+                CrewMemberId: facts.CrewMemberId,
+                Code: facts.Stage != MedicalRequestStage.PendingApproval ? DecisionCodes.NotPendingApproval
+                    : facts.Submitter == userId ? DecisionCodes.OwnRequest
+                    : BulkCodes.NotApprover);
         }
 
         var calendar = await calendars.GetAsync(cancellationToken);
         var now = clock.GetUtcNow();
         return new ApprovalSummaryAnswer(
             ApprovalSummaryOutcome.Found, ApprovalSummaryRules.Evaluate(facts, canSeeOutcome, calendar.DateOf(now), now), facts.CrewMemberId);
+    }
+
+    public async Task<ApprovalInfoAnswer?> InfoAsync(int requestId, CancellationToken cancellationToken)
+    {
+        if (currentClient.ClientId is null || currentUser.UserId is not { } userId)
+        {
+            return null;
+        }
+
+        var viewer = RequestScopeViewer.From(userId, permissions);
+        if (await worklist.RowsAsync([requestId], viewer, cancellationToken) is not [var row])
+        {
+            return null;
+        }
+
+        var item = ApprovalWorklist.Request(
+            row, viewer, permissions.Has(Permissions.MedicalRequestsEscalate), await calendars.GetAsync(cancellationToken), clock.GetUtcNow());
+        var roles = (await details.ApproverRolesAsync(cancellationToken)).Where(r => r.Code != SystemRoles.Administrator).Select(r => r.Name);
+        return new ApprovalInfoAnswer(
+            new ApprovalInfoView(
+                row.RequestId, row.Version, item.Status, item.SubmittedByName, item.SubmittedAt, item.Time, [.. roles], row.Submitter == userId,
+                item.DecidedByName, item.DecidedAt, item.AllowedActions),
+            row.CrewMemberId);
     }
 }

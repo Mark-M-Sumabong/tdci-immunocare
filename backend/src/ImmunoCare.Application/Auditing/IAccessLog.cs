@@ -114,6 +114,13 @@ public static class AccessEvents
     public const string RequestsExported = "medical-requests.exported";
 
     /// <summary>
+    /// Several requests were approved or rejected in one action (medical-request-actions.md, Part 3, decision 4), after
+    /// each one's own decision was recorded. Detail has the action and its counts, e.g.
+    /// "bulk approve: 3 decided, 1 skipped, 0 failed"; never the reason.
+    /// </summary>
+    public const string ApprovalsBulkDecided = "approvals.bulk-decided";
+
+    /// <summary>
     /// A Documents tab answer listed clinical or clearance documents the viewer may read (D7); SubjectIds is the crew
     /// member. Logged on every such answer, whatever the view window. Detail names the request and the attachment ids,
     /// e.g. "request 1949: attachments 33, 34"; never a file name.

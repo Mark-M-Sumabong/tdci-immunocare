@@ -1054,7 +1054,7 @@ No migration, new permission or dependency.
 
 # Part 3: Approvals queue and Request Clarification (2026-12-28)
 
-**Status:** Module 0 approved on 2026-12-28 with every recommendation in section 21 (the grants are asked again before they are made). Module A1 (the rules) is built (section 22); nothing uses it until A2.
+**Status:** Module 0 approved on 2026-12-28 with every recommendation in section 21 (the grants are asked again before they are made). Part A is built: A1, the rules (section 22), and A2, queries, endpoints and audit (section 23). The grants of Part A were approved and added on 2026-12-28.
 
 **The specification received ends inside Module B1.** Module 0, Part A and the start of B1 are complete. The rest of B1 and Parts C and D (their modules and "Done" lists) are missing. The feature spec and decisions 1 to 11 cover those parts well enough to decide the contract now.
 
@@ -1240,7 +1240,7 @@ A figure without data shows "—", never 0. A comparison that can't be made is l
 
 ### 11. Permissions
 
-| Code | Allows | Proposed grants (**not made without approval**) |
+| Code | Allows | Grants (the first two approved 2026-12-28; the third is asked in Part C) |
 |---|---|---|
 | `medical-requests.view-approvals-queue` | The new queue | Medical Officer, HR Manager, Manning Manager, Team Lead, Operations Head, Clinic Coordinator |
 | `medical-requests.bulk-approve` | Bulk approve and reject; also needs `approve` | Medical Officer |
@@ -1329,3 +1329,69 @@ Domain and Application code only: no endpoint, table, permission or grant. Nothi
 | Question | Recommendation | Why |
 |---|---|---|
 | A request without a vessel gets a warning, so it can never be approved in bulk. Is that wanted? | **Yes, keep it** | It is what was approved, it can still be approved singly, and loosening it later is one line. A2 counts how many requests it affects |
+
+## 23. Built: Module A2, queries, endpoints and audit (2026-12-28)
+
+The queue's API, for the screen of Part B. Nothing a user sees has changed yet. This completes Part A.
+
+| What | Where |
+|---|---|
+| Queries of the tabs, counts, rows, filter choices, summary and tiles | `Infrastructure/Approvals/ApprovalWorklistStores.cs` |
+| Endpoints | `Api/Controllers/ApprovalsQueueController.cs` |
+| Permissions `medical-requests.view-approvals-queue` and `medical-requests.bulk-approve` | `Permissions.cs`; seven grants in `SystemRoles.cs` (decision 11), approved 2026-12-28 after the tests passed |
+| Audit event `approvals.bulk-decided` | `IAccessLog.cs`, with its text on the Audit page |
+| Migration `20261228023841_ApprovalsQueue`: one index | Script `docs/operations/sql/approvals-queue.sql` |
+
+| Endpoint | Needs, besides `medical-requests.view` | Access log |
+|---|---|---|
+| `GET approvals/queue` | view-approvals-queue | The crew members shown, before anything is sent; never the search text |
+| `GET approvals/queue/filters` | view-approvals-queue | Nothing: it names nobody |
+| `GET approvals/dashboard` | view-approvals-queue | Nothing |
+| `GET medical-requests/{id}/approval/summary` | approve | A view, once per 30 minutes; a refused own request as `access.denied` |
+| `GET medical-requests/{id}/approval` | none: anyone who can open the request | A view, once per 30 minutes |
+| `POST approvals/bulk` | approve and bulk-approve | Each decision by itself, each refusal, and one entry with the counts |
+
+**Changed in existing code:** a refused approve or reject on an already decided request also carries `decidedBy` and `decidedAt` (X-17). The code and status are the same. The hub's text search moved into a method the queue shares.
+
+### Decided while building
+
+- **The scope is the hub's own** (`RequestScopeReads`), so the queue can't show a request that Team Requests would refuse.
+- **`approvals/queue/filters` is added to the contract**: the choices come from the requests the user can open.
+- **`GET {id}/approval` holds the Approval Info only.** The steps of a change already come from `approvals/{instanceId}`, and clarifications follow in Part C.
+- **The dashboard takes no `from` and `to`**: each figure has its own window (decision 10).
+- **Only the tiles are cached**, for a minute per user. The list and its counts are always fresh, so Part B should take the Pending tile's number from the queue's counts.
+- **A date range leaves out requests without a recorded decision** in Approved and Rejected: they have no date to compare.
+- **An item that breaks unexpectedly fails alone** (`unexpected`), and the items before it are still reported. A bulk action runs to its end even when the browser goes away.
+- **The first decision is read under the same row lock** as the decision it refuses.
+
+### Index, chosen by measurement
+
+60,000 requests, 56,000 of them approved, everything in the user's scope; median in milliseconds:
+
+| Query | No index | By date | **By request** (added) | No index again |
+|---|---|---|---|---|
+| Pending, with counts | 312 | 119 | **108** | 219 |
+| Approved | 722 | 311 | **285** | 781 |
+| Rejected | 596 | 222 | **192** | 710 |
+| Escalated | 247 | 148 | **138** | 250 |
+| All | 244 | 144 | **135** | 337 |
+| Approved, one week | 373 | 261 | **120** | 274 |
+| All, searching a number | 1,160 | 1,058 | **959** | 1,319 |
+| Tiles, not cached | 161 | 104 | **106** | 158 |
+
+The plans also showed two slow queries, both rewritten before this measurement: the rows of a page read every decision of the company, and the Approved tab looked up its order one request at a time. Searching stays the slowest: like the hub, it looks inside names and numbers, which no plain index helps.
+
+### Checks
+
+- Release build without errors. 2,129 unit, 758 API, 294 database and 301 frontend tests pass; 39 are new. Without a database the new database tests are skipped, as in a run without PostgreSQL.
+- On a real database: every tab and filter for five kinds of viewer, with counts; another company sees nothing; a mixed bulk approval; four approvers at the same moment make one decision; the summary for a passing, a warning and a failing request.
+- The endpoint tests of approve and reject pass unchanged. Three test files of A1 follow its new constructors and interface members, and the bulk tests gained one.
+- Not checked: the screens (Part B), and the development database, which needs the migration.
+
+### Open question: requests without a vessel
+
+Section 22 asked to keep the rule that a request without a vessel can't be approved in bulk. The count: in the demo data, **all 316 requests pending approval have neither a vessel nor a clinic**, so bulk approval would skip every one. That is generated data; the development database wasn't read.
+
+| Question | Recommendation | Why |
+|---|---|---|
+| Keep the rule? | **Yes, until real requests are counted** | The demo data was made without vessels, so it says nothing about real use. If crewing often requests before a vessel is known, a missing vessel alone should stop blocking bulk approval |

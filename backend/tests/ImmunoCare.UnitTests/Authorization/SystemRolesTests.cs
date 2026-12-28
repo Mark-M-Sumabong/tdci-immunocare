@@ -124,6 +124,15 @@ public sealed partial class SystemRolesTests
         AssertHolders(Permissions.MedicalRequestsLink, SystemRoles.MedicalOfficer, SystemRoles.CrewingOfficer);
     }
 
+    [Fact]
+    public void TheApprovalsQueue_IsForEveryoneWhoDecides_AndBulkForTheMedicalOfficer()
+    {
+        // The seven grants approved 2026-12-28 (medical-request-actions.md, Part 3, decision 11).
+        AssertHolders(Permissions.MedicalRequestsViewApprovalsQueue, SystemRoles.MedicalOfficer, SystemRoles.HrManager, SystemRoles.ManningManager,
+            SystemRoles.TeamLead, SystemRoles.OperationsHead, SystemRoles.ClinicCoordinator);
+        AssertHolders(Permissions.MedicalRequestsBulkApprove, SystemRoles.MedicalOfficer);
+    }
+
     private static void AssertHolders(string permission, params string[] besidesTheAdministrator) =>
         Assert.Equal(besidesTheAdministrator.Append(SystemRoles.Administrator).Order(), Holders(permission));
 

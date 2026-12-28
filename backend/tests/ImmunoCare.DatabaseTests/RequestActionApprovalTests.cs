@@ -225,11 +225,11 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
         // The new roles see the requests they are routed and discuss them (IM-232), and an escalation's recipients may resolve it.
         Assert.Equal(
             "dashboard.view,medical-requests.assign,medical-requests.export,medical-requests.manage-note-items,medical-requests.post-message,medical-requests.resolve-escalation,"
-            + "medical-requests.view,medical-requests.view-all,medical-requests.view-audit-trail,medical-requests.view-communication,"
+            + "medical-requests.view,medical-requests.view-all,medical-requests.view-approvals-queue,medical-requests.view-audit-trail,medical-requests.view-communication,"
             + "medical-requests.view-cost,medical-requests.view-sla-analytics,medical-requests.view-team",
             await PermissionsOfAsync("HR-MANAGER"));
         Assert.Equal(
-            "dashboard.view,medical-requests.post-message,medical-requests.view,medical-requests.view-communication,medical-requests.view-team", await PermissionsOfAsync("MANNING-MANAGER"));
+            "dashboard.view,medical-requests.post-message,medical-requests.view,medical-requests.view-approvals-queue,medical-requests.view-communication,medical-requests.view-team", await PermissionsOfAsync("MANNING-MANAGER"));
 
         Task<string> PermissionsOfAsync(string role) => database.ScalarAsync<string>($"""
             SELECT string_agg(p."Permission", ',' ORDER BY p."Permission") FROM "RolePermissions" p JOIN "Roles" r ON r."Id" = p."RoleId"

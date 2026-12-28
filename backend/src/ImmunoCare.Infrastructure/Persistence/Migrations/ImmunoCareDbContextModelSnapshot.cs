@@ -4945,6 +4945,10 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("IX_MedicalRequestStatusHistory_IdempotencyKey")
                         .HasFilter("\"IdempotencyKey\" IS NOT NULL");
 
+                    b.HasIndex("ClientId", "MedicalRequestId", "ToStatus", "ChangedAt")
+                        .HasDatabaseName("IX_MedicalRequestStatusHistory_Decisions")
+                        .HasFilter("\"FromStatus\" = 'PendingApproval'");
+
                     b.ToTable("MedicalRequestStatusHistory", null, t =>
                         {
                             t.HasCheckConstraint("CK_MedicalRequestStatusHistory_Change", "\"FromStatus\" IS NULL OR \"FromStatus\" <> \"ToStatus\"");

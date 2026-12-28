@@ -126,39 +126,51 @@ public interface IApprovalsDashboardStore
 
     /// <summary>The figures' facts: approvals and escalations in <see cref="RequestScope.Accessible"/>, the SLA in <paramref name="teamScope"/>.</summary>
     Task<ApprovalsDashboardFacts> FactsAsync(
-        RequestScopeViewer viewer, RequestScope? teamScope, ApprovalsPeriods periods, CancellationToken cancellationToken);
+        RequestScopeViewer viewer, RequestScope? teamScope, ApprovalsPeriods periods, WorkingCalendar calendar, CancellationToken cancellationToken);
 }
 
 public interface IApprovalsDashboard
 {
-    /// <summary><c>GET approvals/dashboard</c>; null when nobody is signed in.</summary>
+    /// <summary><c>GET approvals/dashboard</c>, kept for a minute per user; null when nobody is signed in.</summary>
     Task<ApprovalsDashboardView?> GetAsync(CancellationToken cancellationToken);
 }
 
 public sealed class ApprovalsDashboardService(
     IApprovalsDashboardStore store,
     IApprovalWorklistQueries worklist,
+    ITrackingCountCache cache,
     IWorkingCalendars calendars,
     ICurrentClient currentClient,
     ICurrentUser currentUser,
     ICurrentPermissions permissions,
     TimeProvider clock) : IApprovalsDashboard
 {
+    private sealed record Key(int ClientId, int UserId, bool CanApprove, bool CanViewTeam, bool CanViewAll, DateOnly Today);
+
     public async Task<ApprovalsDashboardView?> GetAsync(CancellationToken cancellationToken)
     {
-        if (currentClient.ClientId is null || currentUser.UserId is not { } userId)
+        if (currentClient.ClientId is not { } clientId || currentUser.UserId is not { } userId)
         {
             return null;
         }
 
         var viewer = RequestScopeViewer.From(userId, permissions);
         var calendar = await calendars.GetAsync(cancellationToken);
-        var periods = ApprovalsPeriods.At(calendar, clock.GetUtcNow());
-        var hasUnits = viewer.CanViewTeam && await store.HasUnitsAsync(userId, cancellationToken);
+        var now = clock.GetUtcNow();
+        return await cache.GetAsync(
+            new Key(clientId, userId, viewer.CanApprove, viewer.CanViewTeam, viewer.CanViewAll, calendar.DateOf(now)),
+            () => CountAsync(viewer, calendar, now, cancellationToken));
+    }
+
+    private async Task<ApprovalsDashboardView> CountAsync(
+        RequestScopeViewer viewer, WorkingCalendar calendar, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var periods = ApprovalsPeriods.At(calendar, now);
+        var hasUnits = viewer.CanViewTeam && await store.HasUnitsAsync(viewer.UserId, cancellationToken);
         var teamScope = ApprovalsDashboardBuilder.TeamScope(viewer.CanViewTeam, viewer.CanViewAll, hasUnits);
         return ApprovalsDashboardBuilder.Build(
             await worklist.PendingAsync(cancellationToken),
-            await store.FactsAsync(viewer, teamScope, periods, cancellationToken),
+            await store.FactsAsync(viewer, teamScope, periods, calendar, cancellationToken),
             teamScope,
             periods,
             calendar);
