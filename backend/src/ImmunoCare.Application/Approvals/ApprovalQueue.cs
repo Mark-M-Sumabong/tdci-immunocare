@@ -52,7 +52,12 @@ public sealed record ApprovalQueueItem(
     string? SubmittedByName,
     DateTimeOffset? SubmittedAt,
     DateTimeOffset DueAt,
-    bool Overdue);
+    bool Overdue)
+{
+    /// <summary>The step's allowance, for the new queue's bar (Part 3); null for an escalation. Not sent by <c>approvals/mine</c>.</summary>
+    [JsonIgnore]
+    public int? DueWorkingHours { get; init; }
+}
 
 /// <summary>One of the user's own decisions, for <c>status=decided</c>.</summary>
 public sealed record ApprovalDecidedItem(
@@ -87,7 +92,12 @@ public static class ApprovalQueue
                 var step = f.Instance.Current!;
                 var due = ApprovalEngine.DueAt(f.Instance, calendar)!.Value;
                 var ask = step.Kind == ApprovalStepKind.Acknowledge ? ApprovalAsk.Acknowledge : ApprovalAsk.Approve;
-                return Item(f.ChangeRequest, f.Subject, step.Level, ask, due, now > due) with { InstanceId = f.Instance.Id, InstanceVersion = f.Instance.Version };
+                return Item(f.ChangeRequest, f.Subject, step.Level, ask, due, now > due) with
+                {
+                    InstanceId = f.Instance.Id,
+                    InstanceVersion = f.Instance.Version,
+                    DueWorkingHours = step.DueWorkingHours,
+                };
             });
         var raised = escalations
             .Where(f => f.ChangeRequest is { IsEscalation: true, IsOpen: true }

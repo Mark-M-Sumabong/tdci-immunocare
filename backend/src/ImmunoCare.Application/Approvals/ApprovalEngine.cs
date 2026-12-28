@@ -60,6 +60,31 @@ public static class WorkingHours
         }
     }
 
+    /// <summary>The office hours between two instants, counted as <see cref="Add"/> does; zero when <paramref name="to"/> isn't later.</summary>
+    public static TimeSpan Between(WorkingCalendar calendar, DateTimeOffset from, DateTimeOffset to)
+    {
+        ArgumentNullException.ThrowIfNull(calendar);
+        var total = TimeSpan.Zero;
+        for (var day = calendar.DateOf(from); from < to && day <= calendar.DateOf(to); day = day.AddDays(1))
+        {
+            if (!calendar.IsWorkingDay(day))
+            {
+                continue;
+            }
+
+            var open = At(calendar, day, DayStart);
+            var close = At(calendar, day, DayEnd);
+            var start = from > open ? from : open;
+            var end = to < close ? to : close;
+            if (end > start)
+            {
+                total += end - start;
+            }
+        }
+
+        return total;
+    }
+
     private static DateTimeOffset At(WorkingCalendar calendar, DateOnly date, TimeOnly time)
     {
         var local = date.ToDateTime(time, DateTimeKind.Unspecified);

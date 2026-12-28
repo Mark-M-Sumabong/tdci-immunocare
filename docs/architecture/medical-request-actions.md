@@ -1051,3 +1051,281 @@ No migration, new permission or dependency.
 - The recipients' names leave the requester out. The CCs are as before, since they only read.
 - No migration, new permission or frontend change. An open escalation follows the new rule at once.
 - **Seen in the browser** with the test escalation of IMC-REQ-2026-001934: its author, who also holds the HR Manager role, was offered only Withdraw and wasn't listed as a recipient. It was then withdrawn.
+
+# Part 3: Approvals queue and Request Clarification (2026-12-28)
+
+**Status:** Module 0 approved on 2026-12-28 with every recommendation in section 21 (the grants are asked again before they are made). Module A1 (the rules) is built (section 22); nothing uses it until A2.
+
+**The specification received ends inside Module B1.** Module 0, Part A and the start of B1 are complete. The rest of B1 and Parts C and D (their modules and "Done" lists) are missing. The feature spec and decisions 1 to 11 cover those parts well enough to decide the contract now.
+
+## 17. Audit of the repository (2026-12-28)
+
+### Prerequisites
+
+| Needed | State |
+|---|---|
+| Approval engine, change requests, `approvals/mine`, `ApprovalProgress` | In `main` |
+| Tracking hub: scopes, assignee, tiles, table, preview panel, dashboard rules | In `main` |
+| Document verification and required documents | In `main` |
+| Communication threads, in-app notifications, outbox | In `main` |
+| SLA calculator, process definition, `CrewMedicalClearances` | In `main` |
+| Outbox dispatcher | Merged into `main` on 2026-12-28, before Module A1 (question 7) |
+
+Nothing in the list is missing. The dispatcher was merged first because it adds a migration and a rule that every outbox event type must be listed.
+
+### Where the specification and the code differ
+
+| # | The specification assumes | The code | Consequence |
+|---|---|---|---|
+| F1 | A new request's approval is a step of the approval engine | It is not. Decision 2 kept it on `POST /api/medical-requests/{id}/approve` and `/reject`. The engine runs Edit, Reschedule, Cancellation and Reopen. A new request has no instance or step id | Decision A |
+| F2 | The approver is found by the step's role | New requests: anyone with `medical-requests.approve`, never the submitter. Changes: the step's role | Both rules stay |
+| F3 | The approval step has a due time | New requests have none stored. The process snapshot gives the Approval step a target (1 working day by default), which With Issues already uses for "approval overdue" | Decision 7 uses that target |
+| F4 | The request's overall SLA runs during a clarification | **It hasn't started.** The clock starts at approval | Decision 7 |
+| F5 | Priorities Urgent, High, Normal, Low | Standard, Urgent, Critical | Decision 2 |
+| F6 | A free page address | `/medical-requests/approvals` is a page in use (New requests), with Changes beside it | X-15 |
+| F7 | Approve only needs a decision | Approving is refused until every needed document is verified (`documents-not-verified`) | It is a checklist item, and "Suggested: Approve" can never contradict it |
+| F8 | Crew have an employment status | Only active or not. `AvailableForDeployment` means "medically ready and free", which a crew member waiting for a medical often isn't | Decision 3 doesn't use it |
+| F9 | Crew have a clearance history | Clearances exist only for requests finalized in this system | "No earlier record" is a normal answer |
+| F10 | A Deployment Officer | No such role or field | Decision 8 |
+| F11 | The requester can revise anything | While Pending Approval the creator can edit priority, unit, vessel, remarks and coverage, and documents can be uploaded or replaced by those with the permission. **Clinic, appointment, services and purpose can't be changed** | Open question 4 |
+| F12 | A rejection has a reason list | New requests take a written reason. Changes use a list | Kept as they are |
+| F13 | — | Time left has two measures: requests count working days of 24 hours, change steps count office hours (08:00 to 17:00) | Each keeps its own. The queue shows a due time and time left for both |
+
+## 18. Changes to existing behaviour (each needs approval)
+
+| Id | Change | Why |
+|---|---|---|
+| X-15 | `/medical-requests/approvals` shows the new queue to those with the new `view-approvals-queue`. **Everyone else keeps today's pages there.** `/approvals/changes` stays as it is | The new screen has this address. Without the fallback, five roles would lose their Approvals page until grants are approved |
+| X-16 | Approve and reject answer 409 `clarification-open` while a clarification waits for its answer. Requests without one behave as now | A paused approval must not be decided behind the requester's back. The approver can withdraw the question first |
+| X-17 | The 409 for a request that is already decided also carries who decided it and when | "Already decided by {name}" |
+| X-18 | The time a clarification was open doesn't count towards the approval's target. This moves "approval overdue" in With Issues | Decision 7 |
+| X-19 | Threads get a kind, `General` (all of today's) or `Clarification` | Decision 8 |
+| X-20 | Someone a clarification is sent to can open that request, **read only** | Decision 8. Otherwise a clinic coordinator could almost never be asked |
+
+## 19. Decisions to approve
+
+### A. Keep new requests off the approval engine
+
+**The queue joins two sources and copies neither:** requests waiting for approval, and active change steps. Each keeps its own endpoint, rules and audit.
+- Moving new requests onto the engine would need a policy per company, instances for every waiting request, and approvers by role instead of by permission. Decision 2 set that aside until there is a policy screen, which is out of scope here.
+- An item is identified by `itemKey`: `request-{id}` or `instance-{id}`. The browser treats it as opaque.
+- The contract therefore uses the request id where the specification has `{instanceId}/steps/{stepId}`.
+
+### 1. Who sees what
+
+- **Pending Approval / For My Approval:** what the user can decide now: new requests (`medical-requests.approve`, not their own) and change steps that `approvals/mine` gives them. Escalations waiting for them are under Escalated.
+- **Approved, Rejected, Escalated, All:** the hub's **Accessible** scope, through `RequestScopeFilter`: own, team, assigned, named, or everything with view-all or approve. A row can always be opened by whoever sees it, and nothing outside the scope is listed or counted.
+- **Approved** and **Rejected** go by the decision on the new request, whatever happened later. **Escalated** means an escalation is open. **All** is every submitted request in the scope.
+- The date range filters on submission in Pending, Escalated and All, and on the decision in Approved and Rejected.
+- **Department** is the requesting unit.
+
+### 2. Priority
+
+**Keep the one existing list: Critical, Urgent, Standard.** No migration and no mapping; the mockup's High, Normal and Low aren't added. Two names for one value would confuse, and nobody has defined what High means. The Urgent Requests tile counts Urgent and Critical.
+
+**Order:** Critical, Urgent, Standard; then the earliest due; then the id.
+
+### 3. Approval Summary and suggestion
+
+For new requests only. A change step shows its own page's impact instead.
+
+| Item | Source | Pass | Warning | Fail |
+|---|---|---|---|---|
+| Request information | The request | Purpose, unit, services and vessel are set | Any is missing | — |
+| Clinic | Clinic record | Active, accredited, offers every service | None chosen (older requests) | Inactive, not accredited, or a service isn't offered |
+| Crew | Crew record and deployment | Active, and the deployment (if any) is planned or on board | The deployment ended or was cancelled | Inactive |
+| Medical due | Latest clearance for the same purpose | It ends within 60 days or before joining, has ended, or none is recorded | It is valid for longer: the medical may not be due. For Periodic: none is recorded | — |
+| Coverage | The request | Set, e.g. "Company Covered (100%)" | Not set, or differs from the company's policy | — |
+| Appointment | Slot rules | In the future, offered, within capacity (its own booking counted) | The slot is no longer offered or is overbooked | The time has passed |
+| Documents | Verification rules | Every needed one is verified | Any waits for review | Any is missing or rejected |
+
+- **Medical due** applies to PEME, Fit-to-Work and Periodic; elsewhere it is "not applicable". It shows dates only, and **needs view-clearance**: a date until which someone is cleared is an outcome. Without the permission the item is left out and doesn't affect the suggestion.
+- Percentages of coverage are shown; amounts never are.
+
+| Result | Suggested | Risk |
+|---|---|---|
+| Everything passes | Approve | Low |
+| Any warning, no failure | Review | Medium |
+| Any failure | Review | High |
+| Crew inactive, or the clinic can't be used | Reject | High |
+
+It is labelled "Suggested", lists its reasons, and **never decides, preselects or preconfirms anything**. All thresholds are marked for business review.
+
+### 4. Bulk actions
+
+- **New requests only**, at most **25**. Change steps are decided on their own page, where their effect is shown.
+- **Approve:** the server works out the checklist again for each item and skips any that doesn't pass in full. **Reject:** one written reason, applied to each.
+- **Each item is its own decision** through the existing decision service: own transaction, version check, history, outbox message and audit entry. One failure doesn't undo the others.
+- **Results per item:** decided; skipped (`checklist-not-passed`, `not-approver`, `own-request`, `clarification-open`); or failed (`already-decided` with the name, `stale-version`, `not-found`).
+- **One more audit entry** for the action, with the counts and no reason text.
+- **Retry:** each item's key is derived from the action's `Idempotency-Key` and the request, so a repeat decides nothing twice.
+- Clarify and escalate are one at a time.
+- **First decision wins:** the existing row lock already guarantees it.
+
+### 5. Clarification
+
+- **For new requests only.** Edit, Reschedule, Cancellation and Reopen are not affected: their approvers can reject with a reason and the requester can submit again. The tables leave room to add them later.
+- **The request stays Pending Approval.** "Clarification Requested" and "Revised" are sub-statuses worked out from its latest clarification.
+
+```
+Draft ──send──▶ Open ──respond──▶ Answered ──decision or a new round──▶ Closed
+  │              ├──withdraw (approver)──▶ Withdrawn
+  └─discard      └──request cancelled──▶ Closed
+```
+
+- **One open clarification per request**, enforced by a partial unique index. One draft per approver and request.
+- **Who asks:** anyone who could approve the request now.
+- **Who answers:** the requester or any recipient, with the new permission. **The first submitted response answers it;** others can still write in the thread. Only the creator can revise the request, as today.
+- **Response deadline:** 1 working day (9 office hours), from configuration. Overdue is worked out on read; nothing happens by itself.
+- **Three rounds.** After the third the server refuses another (`clarification-limit`), and the screen suggests escalating.
+- After an answer the request returns to **every** eligible approver, not only the one who asked.
+- Cancelling and editing stay possible while a clarification is open. Cancelling closes it.
+- **What changed:** the fields edited between sending and answering, from the stored before-values, and the documents added or replaced. Clinical documents follow their usual visibility.
+
+### 6. Tabs on the clarification screen
+
+| Tab | Contents |
+|---|---|
+| For My Approval | As Pending Approval in the queue |
+| Request Clarification | Open ones and my drafts that I asked for or that were sent to me |
+| Pending Response | **Every** open one in my scope, overdue first with a badge |
+| Revised Requests | Answered, waiting for a decision |
+| Approved, Rejected | As in the queue |
+
+The specification defines Pending Response as "deadline not passed" and also puts overdue ones there. The second is used, so none disappears when it is late.
+
+### 7. SLA effect
+
+- **The approval's due time pauses** from sending to the answer or withdrawal, and moves by the working time in between.
+- **The request's overall SLA is not affected, because it starts at approval.** The dialog says so: "The request's SLA starts when it is approved. The target completion date ({date}, {n} working days) does not move."
+- SLA & Performance and Process Tracking show "Clarification requested" and "answered" as sub-events with the paused time. **Stored SLA results aren't recalculated.**
+
+### 8. The conversation
+
+- One **thread per round**: audience Approver, kind Clarification, sensitivity Standard, linked to the clarification. Messages, files, read marks and the clinical-words notice are the existing ones.
+- The first message has the 500-character limit; replies have the usual one.
+- **Send To:**
+  - **Requester:** the submitter, checked.
+  - **Deployment Officer:** a person with the **Crewing Officer** role, the closest existing one. The responsible person is preselected when they have it.
+  - **Clinic Coordinator:** a person with that role.
+  - **Others:** active users who can open the request and read its communication.
+- **X-20:** being sent a clarification lets the person open that request to read it, as being named on an approval does. It gives no actions and no clinical details, costs or outcomes. Every opening is logged.
+- **Notifications:** in the app, in the same transaction: `ClarificationRequested`, `ClarificationAnswered`, `ClarificationWithdrawn`. The outbox events carry ids only and are listed in the dispatcher as already told.
+- **Update to the crew member:** the existing flow and permission. It stays queued, since crew can't be reached yet.
+
+### 9. Templates
+
+A reason list with one template each, filled in by the server: incomplete information, coverage unclear, clinic preference, deployment date unclear, missing or invalid document, other.
+- Placeholders: coverage type, clinic name, joining date, target completion, names of missing documents, request number.
+- Nothing clinical, no amounts, no crew name. "Incomplete or unclear medical information" asks the person to update the request and **not** to write medical details in the message.
+- A template replaces an empty message; otherwise the user is asked first.
+
+### 10. Dashboard figures
+
+All days are on the company's calendar. Counts are kept for one minute per user, as in the hub.
+
+| Figure | Definition | Compared with |
+|---|---|---|
+| Pending Approval | What the user can decide now | The start of today, new requests only |
+| Approved Today | New requests approved today, in scope | The previous working day |
+| Escalated | Open escalations in scope | The start of today |
+| Avg. Approval Time | Submission to approval in working days, without paused time, for approvals of the last 7 days; with the number counted | The 7 days before |
+| Urgent Requests | Pending Approval with Urgent or Critical | None: old priorities aren't kept for this |
+| Team SLA Status | On Track ÷ open requests whose clock runs. Scope: my team; without one, everything with view-all; otherwise the tile is left out | None: it would have to be recalculated for the past |
+| Open Clarifications | Open now, in scope | — |
+| Avg. Response Time | Office hours from sending to the answer, last 30 days | — |
+| Response SLA Compliance | Answered in time ÷ those whose deadline passed or that were answered, last 30 days | — |
+
+A figure without data shows "—", never 0. A comparison that can't be made is left out, not estimated.
+
+### 11. Permissions
+
+| Code | Allows | Proposed grants (**not made without approval**) |
+|---|---|---|
+| `medical-requests.view-approvals-queue` | The new queue | Medical Officer, HR Manager, Manning Manager, Team Lead, Operations Head, Clinic Coordinator |
+| `medical-requests.bulk-approve` | Bulk approve and reject; also needs `approve` | Medical Officer |
+| `medical-requests.respond-clarification` | Answering, as the requester or a recipient | Medical Officer, Crewing Officer, HR Manager, Clinic Coordinator |
+
+The Administrator role holds every permission automatically. Deciding and asking reuse the existing rules.
+
+## 20. Contract
+
+All answers are limited to the session's company. Another company's or an out-of-scope request is `404`. Lists are written to the access log with the crew shown, never the search text. Commands take an `Idempotency-Key`.
+
+| Endpoint | Notes |
+|---|---|
+| `GET /api/approvals/queue?tab=pending\|approved\|rejected\|escalated\|all&q=&department=&serviceType=&priority=&clinicId=&from=&to=&sort=priority\|due\|submitted&page=&pageSize=` | `{ items, counts, total, page }` |
+| `GET /api/approvals/dashboard?from=&to=` | Decision 10. A figure's own window (today, 7 days) isn't changed by the range |
+| `GET /api/medical-requests/{id}/approval/summary` | Checklist, suggestion, risk, reasons. Needs to be able to approve it |
+| `GET /api/medical-requests/{id}/approval` | The preview's Approval Flow and Approval Info: due, approvers' role, past decisions, clarifications |
+| `POST /api/approvals/bulk` | `{ action: "approve"\|"reject", items: [{ requestId, version }], reason? }` → `{ results: [{ requestId, outcome, code?, decidedBy? }], counts }`; always 200 when the action itself is valid |
+| `GET /api/approvals/clarifications?tab=clarification\|pending-response\|revised&…filters` | |
+| `GET /api/approvals/clarifications/dashboard` | |
+| `GET /api/medical-requests/{id}/clarifications` | The request's rounds, with what changed for answered ones |
+| `GET /api/medical-requests/{id}/clarifications/options` | Reasons, people for Send To, deadline, target completion, rounds left, crew update allowed |
+| `GET /api/medical-requests/{id}/clarifications/template?reason=` | `{ text }` |
+| `PUT /api/medical-requests/{id}/clarifications/draft` | Saves the caller's draft; `DELETE` discards it |
+| `POST /api/medical-requests/{id}/clarifications` | `{ version, reasonCode, message, recipientUserIds, attachmentIds, crewUpdate }` → 201 |
+| `POST /api/medical-requests/{id}/clarifications/{clarificationId}/respond` | `{ version, message?, attachmentIds }`. It needs a message or a revision made since it was sent |
+| `POST /api/medical-requests/{id}/clarifications/{clarificationId}/withdraw` | `{ version }` |
+
+**A queue item:** `itemKey`, `kind` (`NewRequest`, `Edit`, `Reschedule`, `Cancellation`, `Reopen`), request id, number and version, crew name and code, purpose, clinic, appointment date, target date, priority, `approvalStatus` (`Pending`, `ClarificationRequested`, `Revised`, `Approved`, `Rejected`), `escalated`, `dueAt`, `overdue`, `timeLeft`, `progressPercent`, `allowedActions`. No outcome, cost or written text.
+
+**Codes:** `clarification-open`, `clarification-limit`, `clarification-not-open`, `already-decided`, `own-request`, `not-pending-approval`, `stale-version`, `no-recipients`, `recipient-not-allowed`, `too-many-items`.
+
+**Tables (one migration in Part C, with a reviewed idempotent script):** `RequestClarifications`, `RequestClarificationRecipients`, `CommunicationThreads.Kind`, and a `Clarification` set in the existing reason lists. Part A needs indexes only, chosen from measured query plans.
+
+**Audit events:** `clarification.requested`, `.answered`, `.withdrawn`, `.closed`, and `approvals.bulk-decided`. None holds message or reason text.
+
+## 21. Open questions (with my recommendation)
+
+| # | Question | Recommendation | Why |
+|---|---|---|---|
+| 1 | Keep new requests off the approval engine (decision A)? | **Yes** | The queue looks the same to users, and approve and reject don't change |
+| 2 | Keep Critical, Urgent, Standard? | **Yes** | One list everywhere, no migration, no undefined "High" |
+| 3 | Approve X-15 to X-20? | **Yes, all** | Each is needed by the specification, and none changes a request without a clarification |
+| 4 | "Clinic preference needed" can't be answered by revising: the clinic is locked until approval. Unlock it? | **No, not now** | The requester answers in the thread, and the clinic is moved with Reschedule after approval. Unlocking it would reopen slot booking before approval |
+| 5 | Is a Crewing Officer the "Deployment Officer"? | **Yes** | The closest existing role; a new one would need its own grants |
+| 6 | Approve the grants in decision 11? | **Yes, at the end of Part A for the first two, and in Part C for the third** | The tests come first, and today's pages stay until then |
+| 7 | Merge the outbox dispatcher into `main` before Part A? | **Yes** | The development database already has its migration |
+| 8 | Remove the Changes page once the queue lists changes? | **Not yet** | It also holds "Your decisions", which the queue doesn't. Decide after Part B |
+
+## 22. Built: Module A1, the rules (2026-12-28)
+
+Domain and Application code only: no endpoint, table, permission or grant. Nothing in the app calls it yet, so nothing a user sees has changed.
+
+| File in `Application/Approvals` | What it holds |
+|---|---|
+| `ApprovalTiming.cs` | Time left, overdue and the share used, with paused time (decision 7) |
+| `ApprovalWorklist.cs` | The tabs, filters and sorts; new requests and change steps in one list; a row's status and allowed actions; the store's interface and the service |
+| `ApprovalSummary.cs` | The seven checks, the suggested decision and the risk (decision 3) |
+| `BulkDecisions.cs` | Bulk approve and reject over `IRequestDecisions` (decision 4) |
+| `ApprovalsDashboard.cs` | The figures of decision 10, except the three about clarifications (Part C) |
+
+**Changes to existing code**, none of which changes a result: `WorkingHours.Between` is added beside `Add`; an item of `ApprovalQueue` also carries its step's allowance, which `approvals/mine` doesn't send; four parsing helpers of the tracking list can be used by the queue.
+
+### Decided while building
+
+- **"Overdue" is the same word everywhere.** A new request is overdue in the queue exactly when With Issues says "approval overdue"; a test holds the two together.
+- **Time is sent as working minutes with the length of a working day** (1,440 for a new request, 540 for a change step), so the browser can write "4h left" or "2 days left" without knowing the calendar.
+- **A clarification asked after the due time doesn't undo the delay.** The request stays overdue, by the time counted before and after the pause.
+- **A paused request sorts after the others of its priority**: it waits for someone else.
+- **The Pending tile and the Pending tab use one calculation**, so they can't disagree. The other tabs' counts come from the store.
+- **Approved and Rejected sort by the newest decision**, All by the newest submission. Older requests without a recorded decision show the status their stage tells.
+- **The summary is only for someone who could decide the request now**; anyone else gets a refusal rather than a suggestion they can't use.
+- **Rejecting is suggested only for what no change can mend**: an inactive crew member, or a clinic that is inactive, not accredited or doesn't offer the services.
+- **A bad bulk action decides nothing** (no reason, more than 25, a repeated request). After that each item stands alone.
+- **A bulk item cancelled meanwhile** answers `request-closed`, not `already-decided`: nobody decided it.
+- **The version is compared before the checklist is used**, so an approval never rests on the checklist of another version.
+
+### Checks
+
+- Release build without errors. 2,127 unit, 735 API and 280 database tests pass, 85 of the unit tests new: `ApprovalTimingTests`, `ApprovalWorklistTests`, `ApprovalSummaryTests`, `BulkDecisionTests` and `ApprovalsDashboardTests`. No existing test was changed.
+- The bulk tests run over the real decision service, so its own rules (own request, version, documents, first decision) are what they test.
+- Not covered until A2: the queries, two approvers at the same moment on a real database, and audit entries.
+
+### Open question
+
+| Question | Recommendation | Why |
+|---|---|---|
+| A request without a vessel gets a warning, so it can never be approved in bulk. Is that wanted? | **Yes, keep it** | It is what was approved, it can still be approved singly, and loosening it later is one line. A2 counts how many requests it affects |

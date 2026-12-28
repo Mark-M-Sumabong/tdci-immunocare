@@ -295,7 +295,7 @@ public sealed record TrackingListQuery(
         }
     }
 
-    private static string? Text(string? value, string field, FieldErrors errors)
+    internal static string? Text(string? value, string field, FieldErrors errors)
     {
         var text = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         if (text?.Length < RequestListQuery.MinSearchLength)
@@ -310,7 +310,7 @@ public sealed record TrackingListQuery(
         return text;
     }
 
-    private static void CheckDates(DateOnly? from, DateOnly? to, FieldErrors errors)
+    internal static void CheckDates(DateOnly? from, DateOnly? to, FieldErrors errors)
     {
         // The first and last years leave no room for the time zone and the day after.
         if (from is { Year: < 1900 or > 9000 })
@@ -329,7 +329,7 @@ public sealed record TrackingListQuery(
         }
     }
 
-    private static void CheckPage(int? page, FieldErrors errors)
+    internal static void CheckPage(int? page, FieldErrors errors)
     {
         // The upper limit keeps page × size a valid offset.
         if (page is < 1 or > 1_000_000)
@@ -339,7 +339,7 @@ public sealed record TrackingListQuery(
     }
 
     // Names only: Enum.TryParse would also accept numbers ("1").
-    private static bool TryParse<T>(string value, out T result) where T : struct, Enum
+    internal static bool TryParse<T>(string value, out T result) where T : struct, Enum
     {
         var name = Enum.GetNames<T>().FirstOrDefault(n => string.Equals(n, value.Trim(), StringComparison.OrdinalIgnoreCase));
         result = name is null ? default : Enum.Parse<T>(name);

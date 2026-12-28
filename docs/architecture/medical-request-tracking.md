@@ -1,6 +1,6 @@
 # Medical requests: Team Requests and Track Another Request
 
-**Status:** Module 0 approved 2026-12-26, all recommendations included. Module A1 (domain and application) built 2026-12-26; section 7 says what it holds. Next: A2.
+**Status:** Module 0 approved 2026-12-26, all recommendations included. All eight modules (A1 to D2) are built; section 7 says what each holds. The final verification is in progress.
 
 Two features share this document:
 
