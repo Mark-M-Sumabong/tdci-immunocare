@@ -115,7 +115,7 @@ public sealed class RequestJournalTests(TestDatabase database) : IAsyncLifetime
         {
             var provider = scope.ServiceProvider;
             var created = await provider.GetRequiredService<IMedicalRequestDrafts>().CreateAsync(
-                new MedicalRequestDraftInput("MedicalService", null, crewMemberId, pemePurposeId, null, "Urgent", unitId, ManilaToday().AddDays(1600), null),
+                new MedicalRequestDraftInput("MedicalService", null, crewMemberId, pemePurposeId, null, "Urgent", unitId, ManilaToday().AddDays(1700), null),
                 CancellationToken.None);
             var coverage = await provider.GetRequiredService<IServiceCoverageDrafts>().UpdateAsync(
                 created.Saved!.Id,
