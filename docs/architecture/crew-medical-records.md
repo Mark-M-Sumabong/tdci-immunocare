@@ -1,6 +1,6 @@
 # Crew Medical Records: records hub and Create Medical Record wizard
 
-**Status:** Module 0 approved 2026-12-29, all recommendations included. Parts A, B and C (modules A1 to C2) are built; create, update, upload and Request Renewal were checked in the browser on 2026-12-29. Part D is next. [Section 7](#7-what-is-built) says what it holds. The three grants (Q13) were approved 2026-12-29.
+**Status:** Module 0 approved 2026-12-29, all recommendations included. Parts A to C (modules A1 to C2) are built. Part D, the verification, was done 2026-12-29, except one step that waits for a decision: [section 8](#8-verification-part-d). [Section 7](#7-what-is-built) says what each module holds. The three grants (Q13) were approved 2026-12-29.
 
 Two features share this document:
 
@@ -546,3 +546,42 @@ A2 connects this code to the database and the API.
 - **Two shared parts got optional additions:** `ApiProblem.existingRecord`, and `describe` and `empty` on `ImpactChecklist`. Their other uses are unchanged.
 - **Tests in `*.test.tsx` files now run.** Vitest only collected `*.test.ts`, so the hub's component tests of module B2 had never run. Running them showed one defect, now fixed: screen readers heard a text key where a trend had not changed.
 - **A certificate the validation would refuse for its dates says "Problem found"** in the wizard's list. The browser check showed one with an expiry later than the policy allows as "Valid".
+
+## 8. Verification (Part D)
+
+Checked 2026-12-29. "Browser" means the running application, signed in as a Medical Officer with test records. "Tests" means the automated tests, which for the database use a real PostgreSQL.
+
+| Check | Result | How |
+|---|---|---|
+| Create, update and upload; number assigned; the success dialog | Works | Browser |
+| An expiry beyond the policy, or the same number twice | Refused | Browser |
+| A certificate with overlapping dates and no number | Warned, can go on | Browser |
+| An update keeps the history | All four versions are listed, each with what replaced it | Browser |
+| A certificate that expires within 30 days | Expiring; the crew member is Action Required; the tile counts them | Browser |
+| An expired certificate | Expired; Non-Compliant; the tile drops them | Browser |
+| Request Record Update, then closed from the wizard | The wizard asks Yes or No, and Yes closes it | Browser |
+| Pending Updates counts an open request | Works | Tests; the browser still showed the figure cached for 60 seconds |
+| Request Renewal | The request wizard opens filled in, and the link is saved | Browser |
+| The exam of a finalized request entered again, linked or by hand | Refused, naming the record that exists | Browser |
+| Export and compliance report | Status level only; the report has no names | Browser and tests |
+| Formulas in exports, and the access log of every read | Escaped; logged | Tests |
+| A status-only user | No clinical field in any answer; can't create | Tests. No role has only this level |
+| Another company's data | Not found | Tests |
+| Finalizing a request writes the record, once, or nothing | Works | Tests. **Not done in the browser:** no test request was ready to finalize |
+
+**The tiles can be up to 60 seconds behind** a change (decision 10). The table and the preview are always current.
+
+### Needs review before go-live
+
+| Who | What |
+|---|---|
+| Business and medical | The certificate types, the requirements matrix and the validity months (decision 3), the 30 days and the 95% target, the dashboard's definitions (decision 10) |
+| Data Protection Officer | The personal fields left out (decision 4), how long records and abandoned drafts are kept, encryption at rest, "Unfit" being visible at status level |
+
+### Left for later
+
+- `TODO(ocr)`: certificates are typed in; nothing reads the files.
+- `TODO(pdf)`: Generate Medical Summary prints from the browser.
+- `TODO(photo)`: initials until the crew data has photos.
+- The View Full Record, Medical History, Certificates & Clearances and Record Requests pages are placeholders.
+- Expiry reminders: expiry is worked out when read, and nobody is told.
