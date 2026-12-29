@@ -1,0 +1,20 @@
+.restricted-placeholder {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 24px 16px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.restricted-placeholder p {
+  margin: 0;
+}
+
+.restricted-placeholder .restricted-placeholder__title {
+  color: var(--text);
+  font-weight: 700;
+}

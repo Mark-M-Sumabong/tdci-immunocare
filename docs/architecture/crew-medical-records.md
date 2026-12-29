@@ -1,6 +1,6 @@
 # Crew Medical Records: records hub and Create Medical Record wizard
 
-**Status:** Module 0 approved 2026-12-29, all recommendations included. Part A (modules A1 and A2) and module B1 are built; [section 7](#7-what-is-built) says what it holds. The three grants (Q13) were approved 2026-12-29.
+**Status:** Module 0 approved 2026-12-29, all recommendations included. Parts A and B (modules A1 to B2) are built; [section 7](#7-what-is-built) says what it holds. The three grants (Q13) were approved 2026-12-29.
 
 Two features share this document:
 
@@ -370,7 +370,7 @@ The base address is `/api/crew-medical-records`. Every endpoint needs `crew-reco
 | A1 | Models, requirement and compliance rules, validation, record number, supersede, finalize integration, update request commands, field access. C-1 comes first, as its own commit |
 | A2 | Tables, seeds, backfill, list, basic dashboard, preview, update requests, permissions, C-2, C-4, C-5 |
 | B1 | Trends, bars, insights, preview tabs, exports, summary |
-| B2 | The hub, C-6. Update Record and Upload Certificate stay disabled until Part C |
+| B2 | The hub, C-6. Create Medical Record, Update Record, Upload Certificate and Request Renewal stay disabled until Part C |
 | C1 | Drafts, certificates, attachments, validation, create |
 | C2 | The wizard, the success dialog, C-3 |
 | D | Full checks, the browser walkthrough, this document's final state |
@@ -435,7 +435,7 @@ A2 connects this code to the database and the API.
 | `CrewRecordStore`, `CrewRecordQueryService` | The list, filters, tiles and preview |
 | `RecordUpdateStore` | Request Record Update, its outbox event and notice |
 | `CrewMedicalRecordsController` | `GET /`, `/filters`, `/dashboard`, `/{crewId}/preview`, `/update-request-options`; `POST` create, cancel and fulfil |
-| The bell | Shows a notice about a crew record with the crew ID. It leads nowhere until B2 |
+| The bell | Shows a notice about a crew record with the crew ID. It opens that crew member's preview on the hub |
 | `--seed-demo-crew-records` | Development only: fictional records for the demo client, chosen by crew id |
 
 **Details settled while building**
@@ -468,3 +468,23 @@ A2 connects this code to the database and the API.
 - **An export's access entry names the filters used, never their values.** Beside the crew ids, "status: unfit" would tell a medical status.
 - **A crew member with several certificates of one type** (Other Certificate) shows the one valid longest in the export.
 - **The report has the figures of both days, but no "change" column.** The protection against formulas would put an apostrophe before every negative number.
+
+### Module B2: the hub
+
+| Where (`frontend/src/`) | What |
+|---|---|
+| `features/crew-medical-records/hub/` | The page: tiles, donut, bars, insights, filters, table, preview panel, Quick Access, Request Record Update, the printed summary |
+| `features/crew-medical-records/services/` | One service per part of the API, and `recordsMocks.ts` for tests |
+| `components/data/HorizontalBarList.tsx` | New shared component: labelled bars, with their figures as text |
+| `components/feedback/RestrictedPlaceholder.tsx` | New shared component: stands where details the viewer may not read would be |
+| `layouts/navigation.ts`, `routes/appRoute.ts`, `App.tsx` | C-6: the four menu items. All Records opens the hub; the others and `/crew-medical-records/{crewId}` say "not built yet" |
+
+**Details settled while building**
+
+- **The address holds** the filters, sort, page, trend period and open preview, so a link or a reload shows the same screen. That includes a searched name, in the page's address and in the API call. The API doesn't log addresses with their query, but a web server, proxy or CDN in front of it may: hosting must leave query strings out of access logs.
+- **A tile replaces the filters** instead of adding to them, so the table shows the tile's own number. A click on Total Crew Records clears them.
+- **Compliance is also a filter.** The spec's four filters can't show the crew behind the donut or the "non-compliant" insight.
+- **What the viewer may read follows the server's answer**, not a permission read in the browser.
+- **Request Record Update and Generate Medical Summary** act on the open preview, or else on the only selected row. Without either, the buttons say that a crew member must be chosen.
+- **The medical summary is printed by the browser**, which can also save it as PDF.
+- **Request Renewal waits for C-3** (module C2), which opens the request wizard prefilled.

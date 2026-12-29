@@ -1,0 +1,281 @@
+/* Crew Medical Records hub (crew-medical-records.md, Module B2). The layout is the Team Requests hub's. */
+.records__range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.records .hub__tiles {
+  margin-bottom: 8px;
+}
+
+.records__as-of {
+  margin: 0 0 16px;
+}
+
+.records__intro {
+  margin: 0 0 12px;
+}
+
+.records__cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+/* These are states, so they use the status colours, not the chart series. */
+.records__compliance .donut-chart {
+  --donut-1: var(--green-600);
+  --donut-2: var(--orange-500);
+  --donut-3: var(--red-600);
+}
+
+.records__compliance .records__target {
+  margin-top: 12px;
+  font-weight: 600;
+}
+
+.records__insights {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.records__insight {
+  display: flex;
+  gap: 8px;
+}
+
+.records__insight svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--blue-600);
+}
+
+.records__insight--positive svg {
+  color: var(--green-600);
+}
+
+.records__insight--warning svg {
+  color: var(--orange-500);
+}
+
+.records__insight--critical svg {
+  color: var(--red-600);
+}
+
+.records__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--blue-600);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.records__link:hover {
+  text-decoration: underline;
+}
+
+.records__actions {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.records__actions-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  color: var(--navy-800);
+  font-size: 14px;
+}
+
+.records__actions-list,
+.records__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.records__later {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.records__preset {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--blue-100);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.records__preset button {
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.records__more {
+  flex: 1 1 100%;
+}
+
+.records__more summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.records__more-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.records .detail-panel__actions {
+  flex-wrap: wrap;
+}
+
+.records__certificates {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.records__certificates th,
+.records__certificates td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.records__certificates thead th {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.records__line {
+  display: block;
+  font-size: 12px;
+}
+
+.records__entries,
+.records__tests {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.records__entry {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.records__entry-head,
+.records__tests li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.records__tests {
+  gap: 4px;
+}
+
+.records__file {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+
+.records__file svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.records__fact {
+  display: contents;
+}
+
+.records-summary {
+  font-size: 11px;
+}
+
+.records-summary h1 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.records-summary h2 {
+  margin: 14px 0 6px;
+  font-size: 13px;
+}
+
+.records-summary__name {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.records-summary > dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px 14px;
+  margin: 0;
+}
+
+.records-summary dt {
+  color: #475569;
+}
+
+.records-summary dd {
+  margin: 0;
+}
+
+.records-summary .records__entry,
+.records-summary tr {
+  break-inside: avoid;
+}
+
+.records-summary footer {
+  margin-top: 14px;
+  color: #475569;
+}
+
+@media (max-width: 1280px) {
+  .records__cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .records__cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

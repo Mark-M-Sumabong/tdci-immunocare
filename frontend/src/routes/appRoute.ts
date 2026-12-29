@@ -58,6 +58,10 @@ export type AppRoute =
    * `part` is the tab or action as written; the step checks it.
    */
   | { kind: 'track-request'; id: number; step: TrackStep; part: string | null }
+  /** `/crew-medical-records`: the records hub (crew-medical-records.md); `?crew=` opens a preview. */
+  | { kind: 'crew-records' }
+  /** `/crew-medical-records/{crewId}`: the full record, not built yet. */
+  | { kind: 'crew-record'; crewId: number }
   /** Any other address: the menu decides the page. */
   | { kind: 'menu' }
 
@@ -81,6 +85,10 @@ export const appPaths = {
   /** A step of the tracking flow for one request, and the tab or action chosen in it. */
   trackRequest: (id: number, step: TrackStep = 'tracking', part?: string) =>
     `/medical-requests/track/${id}${step === 'tracking' ? '' : `/${step}${part ? `/${part}` : ''}`}`,
+  crewRecords: '/crew-medical-records',
+  /** The hub with a crew member's preview open. */
+  crewRecordPreview: (crewId: number) => `/crew-medical-records?crew=${crewId}`,
+  crewRecord: (crewId: number) => `/crew-medical-records/${crewId}`,
   home: '/',
 } as const
 
@@ -94,6 +102,8 @@ const CLARIFICATIONS = /^\/medical-requests\/approvals\/clarifications\/?$/
 const TEAM_REQUESTS = /^\/medical-requests\/team\/?$/
 const TRACK = /^\/medical-requests\/track\/?$/
 const TRACK_REQUEST = new RegExp(`^/medical-requests/track/${ID}(?:/(details|actions)(?:/([a-z][a-z-]{0,39}))?)?/?$`)
+const CREW_RECORDS = /^\/crew-medical-records\/?$/
+const CREW_RECORD = new RegExp(`^/crew-medical-records/${ID}/?$`)
 
 /** The route of an address (its path, and `?from=` on a request's). */
 export function readRoute(pathname: string = window.location.pathname, search: string = window.location.search): AppRoute {
@@ -132,6 +142,13 @@ export function readRoute(pathname: string = window.location.pathname, search: s
   if (tracked) {
     return { kind: 'track-request', id: Number(tracked[1]), step: (tracked[2] as 'details' | 'actions' | undefined) ?? 'tracking', part: tracked[3] ?? null }
   }
+  if (CREW_RECORDS.test(pathname)) {
+    return { kind: 'crew-records' }
+  }
+  const record = CREW_RECORD.exec(pathname)
+  if (record) {
+    return { kind: 'crew-record', crewId: Number(record[1]) }
+  }
   return { kind: 'menu' }
 }
 
@@ -151,6 +168,16 @@ export function navigate(path: string, options: { replace?: boolean } = {}): voi
     }
     window.dispatchEvent(new Event(CHANGED))
   })
+}
+
+/** Calls back after navigate(), Back or Forward, for a page that reads its own query (e.g. a link to it from the bell). */
+export function onAddressChange(changed: () => void): () => void {
+  window.addEventListener('popstate', changed)
+  window.addEventListener(CHANGED, changed)
+  return () => {
+    window.removeEventListener('popstate', changed)
+    window.removeEventListener(CHANGED, changed)
+  }
 }
 
 /** The current route, kept up to date with navigate() and the browser's Back and Forward. */

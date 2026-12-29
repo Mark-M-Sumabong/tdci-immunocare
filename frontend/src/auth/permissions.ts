@@ -18,6 +18,9 @@ export const Permission = {
   MedicalRequestsExport: 'medical-requests.export',
   CrewRecordsView: 'crew-records.view',
   CrewRecordsEdit: 'crew-records.edit',
+  /** Request Record Update, and the exports, report and summary (crew-medical-records.md, decision 5). */
+  CrewRecordsRequestUpdate: 'crew-records.request-update',
+  CrewRecordsExport: 'crew-records.export',
   ClinicsView: 'clinics.view',
   ClinicsManage: 'clinics.manage',
   PemeView: 'peme.view',

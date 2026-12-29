@@ -96,12 +96,12 @@ export function inboxText(item: InboxItem): string {
 
 /**
  * Where a notice leads: an assignment or a request's event to the request, a message or a clarification to the Notes & Communication tab, a change to its action page. An edit or a reschedule
- * that is applied, and any withdrawn change, has nothing left there, so it leads to the request. A crew record has no page
- * yet, so its notice leads nowhere (null). TODO(B2): the crew member's preview on the hub.
+ * that is applied, and any withdrawn change, has nothing left there, so it leads to the request. A crew record's
+ * notice opens the crew member's preview on the hub.
  */
 export function inboxPath(item: InboxItem): string | null {
   if (item.requestId === null) {
-    return null
+    return item.crewRecord ? appPaths.crewRecordPreview(item.crewRecord.crewId) : null
   }
   if (ABOUT_THE_REQUEST.has(item.kind)) {
     return appPaths.request(item.requestId)

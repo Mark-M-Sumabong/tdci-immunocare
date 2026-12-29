@@ -1,0 +1,42 @@
+.bar-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.bar-list__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+}
+
+.bar-list__figures {
+  display: flex;
+  gap: 8px;
+}
+
+.bar-list__value {
+  font-weight: 700;
+}
+
+.bar-list__detail {
+  color: var(--muted);
+}
+
+.bar-list__track {
+  grid-column: 1 / -1;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--blue-100);
+}
+
+.bar-list__bar {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--blue-600);
+}

@@ -4,6 +4,7 @@ import { useSession } from './auth/sessionContext.ts'
 import { ErrorBoundary } from './components/feedback/ErrorBoundary.tsx'
 import { PageLoading } from './components/feedback/PageLoading.tsx'
 import { readDraftIdFromUrl } from './features/medical-requests/create/draftUrl.ts'
+import { t } from './i18n/i18n.ts'
 import { AppShell } from './layouts/AppShell.tsx'
 import { canOpen, findNavLabel, startPage } from './layouts/navigation.ts'
 import { ComingSoonPage } from './pages/ComingSoonPage.tsx'
@@ -44,6 +45,9 @@ const TeamRequestsHubPage = lazy(() =>
 const TrackFlowPage = lazy(() =>
   import('./features/medical-requests/tracking/flow/TrackFlowPage.tsx').then((module) => ({ default: module.TrackFlowPage })),
 )
+const CrewMedicalRecordsPage = lazy(() =>
+  import('./features/crew-medical-records/hub/CrewMedicalRecordsPage.tsx').then((module) => ({ default: module.CrewMedicalRecordsPage })),
+)
 const UsersPage = lazy(() => import('./pages/UsersPage.tsx').then((module) => ({ default: module.UsersPage })))
 const AuditPage = lazy(() => import('./pages/AuditPage.tsx').then((module) => ({ default: module.AuditPage })))
 
@@ -51,6 +55,7 @@ const CREATE_REQUEST = 'medical-requests/create'
 const MY_REQUESTS = 'medical-requests/mine'
 const APPROVALS = 'medical-requests/approvals'
 const TEAM_REQUESTS = 'medical-requests/team'
+const CREW_RECORDS = 'crew-records/all'
 
 export default function App() {
   const { user } = useSession()
@@ -95,6 +100,11 @@ export default function App() {
     // And Team Requests (medical-request-tracking.md).
     if (key === TEAM_REQUESTS) {
       navigateTo(appPaths.teamRequests)
+      return
+    }
+    // And the crew medical records (crew-medical-records.md).
+    if (key === CREW_RECORDS) {
+      navigateTo(appPaths.crewRecords)
       return
     }
     if (route.kind !== 'menu') {
@@ -181,6 +191,16 @@ export default function App() {
       }
       return route.kind === 'team-requests' ? <TeamRequestsHubPage /> : <TrackFlowPage route={route} />
     }
+    if (route.kind === 'crew-records' || route.kind === 'crew-record') {
+      if (!canOpen(user.permissions, CREW_RECORDS)) {
+        return <NoAccessPage title={findNavLabel('crew-records')} hasAnyPage={startPage(user.permissions) !== null} />
+      }
+      return route.kind === 'crew-records' ? (
+        <CrewMedicalRecordsPage onOpenHistory={() => navigate('crew-records/history')} />
+      ) : (
+        <ComingSoonPage title={t('crewMedicalRecords.fullRecord')} />
+      )
+    }
     // The menu only offers allowed pages; this also covers shortcuts and a user with no access at all.
     if (!canOpen(user.permissions, activeKey)) {
       return <NoAccessPage title={findNavLabel(activeKey)} hasAnyPage={startPage(user.permissions) !== null} />
@@ -217,6 +237,9 @@ export default function App() {
       case 'track':
       case 'track-request':
         return TEAM_REQUESTS
+      case 'crew-records':
+      case 'crew-record':
+        return CREW_RECORDS
       case 'request':
       case 'request-action':
         return route.from === null ? MY_REQUESTS : route.from === 'team' ? TEAM_REQUESTS : APPROVALS

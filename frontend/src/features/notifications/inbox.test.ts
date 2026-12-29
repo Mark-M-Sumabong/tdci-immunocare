@@ -25,11 +25,12 @@ const recordUpdate = (status: 'Open' | 'Fulfilled' | 'Cancelled') =>
   item(1, { kind: 'RecordUpdateRequested', requestId: null, requestNumber: null, changeKind: null, changeStatus: null, awaitsYou: false, crewRecord: { crewId: 8, employeeNumber: 'CRW-00815', status } })
 
 describe('a crew record notice', () => {
-  it('says whether the update is still wanted, and leads nowhere while the hub has no page', () => {
+  it('says whether the update is still wanted, and leads to the crew member’s preview', () => {
     expect(inboxText(recordUpdate('Open'))).toBe('You were asked to update a medical record')
     expect(inboxText(recordUpdate('Fulfilled'))).toBe('A medical record update no longer needs you')
     expect(inboxText(recordUpdate('Cancelled'))).toBe('A medical record update no longer needs you')
-    expect(inboxPath(recordUpdate('Open'))).toBeNull()
+    expect(inboxPath(recordUpdate('Open'))).toBe('/crew-medical-records?crew=8')
+    expect(inboxPath(item(1, { requestId: null }))).toBeNull()
   })
 })
 

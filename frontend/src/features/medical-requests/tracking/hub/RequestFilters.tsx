@@ -132,8 +132,15 @@ export function RequestFilters({ query, today, options, optionsError, onChange, 
   )
 }
 
-/** Also the Approvals queue's search. */
-export function SearchBox({ value, onSearch }: { value: string; onSearch: (text: string) => void }) {
+type SearchBoxProps = {
+  value: string
+  onSearch: (text: string) => void
+  /** What is searched, when it isn't requests. */
+  placeholder?: string
+}
+
+/** Also the Approvals queue's and Crew Medical Records' search. */
+export function SearchBox({ value, onSearch, placeholder = ht('filters.searchPlaceholder') }: SearchBoxProps) {
   const id = useId()
   const [input, setInput] = useState(value)
   // A search changed from outside (Reset, a tile, Back) shows in the box; adjusted while rendering, as React advises.
@@ -167,7 +174,7 @@ export function SearchBox({ value, onSearch }: { value: string; onSearch: (text:
           className="field__control filter-bar__search-input"
           value={input}
           maxLength={HUB_MAX_SEARCH}
-          placeholder={ht('filters.searchPlaceholder')}
+          placeholder={placeholder}
           autoComplete="off"
           aria-describedby={tooShort ? `${id}-hint` : undefined}
           onChange={(event) => setInput(event.target.value)}
@@ -201,17 +208,20 @@ type CustomDatesProps = {
   onChange: (from: string, to: string) => void
   /** What the days are of; when the request was made, unless given. */
   label?: (end: 'from' | 'to') => string
+  /** Which days can be asked for, and what to say about others; the hub's two years unless given. */
+  isValid?: (from: string, to: string) => boolean
+  invalidText?: string
 }
 
 /** Two days, applied once both are real and in order: a date being typed isn't asked for. */
-export function CustomDates({ from, to, onChange, label = (end) => ht(`filters.${end}`) }: CustomDatesProps) {
+export function CustomDates({ from, to, onChange, label = (end) => ht(`filters.${end}`), isValid = isValidRange, invalidText = ht('filters.rangeInvalid') }: CustomDatesProps) {
   const id = useId()
   const [dates, setDates] = useState({ from, to })
-  const valid = isValidRange(dates.from, dates.to)
+  const valid = isValid(dates.from, dates.to)
   const change = (patch: Partial<typeof dates>) => {
     const next = { ...dates, ...patch }
     setDates(next)
-    if (isValidRange(next.from, next.to)) {
+    if (isValid(next.from, next.to)) {
       onChange(next.from, next.to)
     }
   }
@@ -235,7 +245,7 @@ export function CustomDates({ from, to, onChange, label = (end) => ht(`filters.$
       ))}
       {valid ? null : (
         <p id={`${id}-error`} className="field__error hub__date-error" role="alert">
-          {ht('filters.rangeInvalid')}
+          {invalidText}
         </p>
       )}
     </>

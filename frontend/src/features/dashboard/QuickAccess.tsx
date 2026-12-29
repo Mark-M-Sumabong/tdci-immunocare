@@ -24,7 +24,7 @@ type Shortcut = {
 
 const shortcuts: Shortcut[] = [
   { label: 'Create Medical Request', target: 'medical-requests/create', icon: FilePlus },
-  { label: 'Crew Medical Records', target: 'crew-records', icon: FolderHeart },
+  { label: 'Crew Medical Records', target: 'crew-records/all', icon: FolderHeart },
   { label: 'Clinic Directory & Contracts', target: 'clinics', icon: Hospital },
   { label: 'PEME Management', target: 'peme', icon: Stethoscope },
   { label: 'Medical Compliance', target: 'peme', icon: ShieldCheck },
