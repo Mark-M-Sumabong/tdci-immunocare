@@ -77,7 +77,14 @@ public sealed record RecordValidationInput(
     IReadOnlyList<MedicalRecordEntry> Entries,
     IReadOnlyList<CrewCertificateType> Types,
     ValidityRuleFacts ClearanceRule,
-    IReadOnlyList<ResolvedRequirement> Requirements);
+    IReadOnlyList<ResolvedRequirement> Requirements)
+{
+    /// <summary>Update Record: what the earlier versions of the record already have on file, so nothing needs uploading twice.</summary>
+    public IReadOnlyList<RecordFileFacts> CarriedFiles { get; init; } = [];
+
+    /// <summary>The same for the earlier versions' certificates that stay in use.</summary>
+    public IReadOnlyList<CrewCertificate> CarriedCertificates { get; init; } = [];
+}
 
 public static class RecordValidator
 {
@@ -263,7 +270,7 @@ public static class RecordValidator
     /// <summary>The coverage items that have something filed: the exam's details, a certificate, a file, or "None to declare".</summary>
     private static HashSet<RecordCoverage> Filed(RecordValidationInput input)
     {
-        var filed = input.Files.Select(f => f.Coverage ?? CoverageOf(f.DocumentTypeCode)).OfType<RecordCoverage>().ToHashSet();
+        var filed = input.Files.Concat(input.CarriedFiles).Select(f => f.Coverage ?? CoverageOf(f.DocumentTypeCode)).OfType<RecordCoverage>().ToHashSet();
         if (input.Entry is { ExamDate: not null, Outcome: not null })
         {
             filed.Add(RecordCoverage.MedicalHistoryExam);
@@ -274,7 +281,7 @@ public static class RecordValidator
             filed.Add(RecordCoverage.HospitalizationIncident);
         }
 
-        foreach (var certificate in input.Certificates)
+        foreach (var certificate in input.Certificates.Concat(input.CarriedCertificates))
         {
             filed.Add(RecordCoverage.Certificates);
             RecordCoverage? item = TypeOf(input, certificate).Code switch

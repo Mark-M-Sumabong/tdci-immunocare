@@ -1,6 +1,6 @@
 # Crew Medical Records: records hub and Create Medical Record wizard
 
-**Status:** Module 0 approved 2026-12-29, all recommendations included. Parts A and B (modules A1 to B2) are built; [section 7](#7-what-is-built) says what it holds. The three grants (Q13) were approved 2026-12-29.
+**Status:** Module 0 approved 2026-12-29, all recommendations included. Parts A and B (modules A1 to B2) and module C1 are built; [section 7](#7-what-is-built) says what it holds. The three grants (Q13) were approved 2026-12-29.
 
 Two features share this document:
 
@@ -334,9 +334,9 @@ The base address is `/api/crew-medical-records`. Every endpoint needs `crew-reco
 | `GET /wizard-options` | `edit`, `view-clinical` | Purposes, coverage, certificate types with their rules, clinics, document types |
 | `GET /crew-search?q=` | `edit`, `view-clinical` | The existing crew lookup needs `medical-requests.create`, which a records officer may not have |
 | `GET /linkable-requests?crewId=&q=` | `edit`, `view-clinical` | Finalized requests of the crew member that the user may open |
-| `POST /drafts` | `edit`, `view-clinical` | `{ mode: "create" \| "update" \| "certificates", crewId, entryId? }` |
+| `POST /drafts` | `edit`, `view-clinical` | `{ mode: "create" \| "update" \| "certificates", crewId, entryId? }`. Opens the author's existing draft for that crew member and mode, if there is one |
 | `GET /drafts/{draftId}` | author | |
-| `PATCH /drafts/{draftId}` | author | `{ step, version, values }`; one step's fields |
+| `PATCH /drafts/{draftId}` | author | `{ step, version, values, complete? }`; one step's fields, whole. `complete: false` is Save as Draft |
 | `DELETE /drafts/{draftId}` | author | Also removes its files |
 | `POST /drafts/{draftId}/certificates` | author | Multipart: an optional file and the certificate's fields |
 | `PATCH`, `DELETE /drafts/{draftId}/certificates/{id}` | author | |
@@ -488,3 +488,29 @@ A2 connects this code to the database and the API.
 - **Request Record Update and Generate Medical Summary** act on the open preview, or else on the only selected row. Without either, the buttons say that a crew member must be chosen.
 - **The medical summary is printed by the browser**, which can also save it as PDF.
 - **Request Renewal waits for C-3** (module C2), which opens the request wizard prefilled.
+
+### Module C1: the wizard's backend
+
+| Where | What |
+|---|---|
+| `RecordDraftRules` | What each step and the certificate form accept, the validation of the whole draft, and what creating it changes: pure code |
+| `RecordDraftService` | The commands: each one transaction, by the draft's author only |
+| `RecordDraftStore` | The database work: locks, reads, the finalized requests that can be linked |
+| `CrewRecordDraftsController` | The wizard's endpoints of section 4 |
+| Migration `CrewRecordDrafts`, `docs/operations/sql/crew-record-drafts.sql` | `CrewCertificateWithdrawals`, `MedicalRecordEntries.StartVesselId`, `CrewCertificates.ReplacesCertificateId`, and one draft per author, crew member and mode. Changes no existing row. The script can be run twice |
+
+**Details settled while building**
+
+- **One draft per author, crew member and mode.** Starting again opens it. Starting therefore needs no `Idempotency-Key`; neither does adding a certificate (the same one twice, without a file, is added once) or a file (the same content twice answers `file-duplicate`). Only `create` needs the key.
+- **Every change answers the whole draft with its new version.** That version covers the draft's certificates and files, so a record is only created as its author last saw it.
+- **Save as Draft** accepts empty required fields. The validation then fails with `completeness.step-unfinished` and names the step.
+- **A linked request fills in** the exam date, clinic, outcome, restrictions, and whether the exam decides the medical status. Whatever is sent for them is ignored.
+- **Linking is rarely needed when creating.** Finalizing already writes the record, so linking that request answers `record-exists` with its number, and Update Record is the way. It keeps the link, and the request itself never changes.
+- **Updating a request's record starts without coverage**, because a finalized request doesn't say what it covers. The author chooses it. The earlier versions' files and the certificates that are kept count as filed.
+- **A replaced certificate is chosen, not guessed.** `replacesCertificateId` also corrects an issue date backwards.
+- **An expiry date later than the policy allows** is accepted by the form and fails the validation, which names the latest date.
+- **The certificate's issuer is required; its number isn't.** Without a number, the validation warns that a duplicate can't be ruled out.
+- **A stale update can't be rescued:** once another record took the base's place, `validate` and `create` answer `stale-record`, and the author discards the draft.
+- **`validate` saves nothing.** It works out the compliance and readiness by creating the record in memory.
+- **Access log:** opening a draft and listing linkable requests are `crew-record.clinical-viewed` with the draft's id or a count. Someone else's draft answers 404 and is logged as `crew-record.refused`. Changes are in the change history, with clinical fields masked.
+- **Files of a draft can't be opened** before the record is created. Discarding a draft deletes its rows and files.

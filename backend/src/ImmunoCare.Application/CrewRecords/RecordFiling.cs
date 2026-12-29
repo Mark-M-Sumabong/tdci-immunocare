@@ -31,8 +31,8 @@ public static class RecordFiling
     /// <param name="existing">Every current certificate of the crew member.</param>
     /// <param name="exams">The crew member's entries, with or without <paramref name="entry"/>.</param>
     /// <param name="corrected">
-    /// Certificates these ones correct, whatever their dates: those the user chose to replace, or the ones of a manual
-    /// entry about the same exam.
+    /// Certificates these ones correct, whatever their dates: the ones of a manual entry about the same exam. What the user
+    /// chose to replace is on the new certificate (<see cref="CrewCertificate.ReplacesCertificateId"/>).
     /// </param>
     public static void File(
         MedicalRecordEntry entry,
@@ -54,7 +54,7 @@ public static class RecordFiling
             certificate.File();
             foreach (var earlier in current.Where(c => c.State == CertificateState.Current && c.CertificateTypeId == certificate.CertificateTypeId).ToList())
             {
-                var isCorrection = corrected?.Contains(earlier) == true;
+                var isCorrection = corrected?.Contains(earlier) == true || certificate.ReplacesCertificateId == earlier.Id;
                 if (several.Contains(certificate.CertificateTypeId) && !isCorrection)
                 {
                     continue;

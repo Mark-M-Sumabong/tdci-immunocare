@@ -1,6 +1,7 @@
 using ImmunoCare.Domain.Clinics;
 using ImmunoCare.Domain.Crew;
 using ImmunoCare.Domain.CrewRecords;
+using ImmunoCare.Domain.Deployments;
 using ImmunoCare.Domain.Medical;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -29,6 +30,19 @@ internal sealed class MedicalRecordEntryConfiguration : IEntityTypeConfiguration
             .HasForeignKey(e => new { e.ClientId, e.CrewMemberId, e.SupersedesEntryId })
             .HasPrincipalKey(e => new { e.ClientId, e.CrewMemberId, e.Id })
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<Vessel>().WithMany()
+            .HasForeignKey(e => new { e.ClientId, e.StartVesselId })
+            .HasPrincipalKey(v => new { v.ClientId, v.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // One draft per author, crew member and mode: starting again opens it, so drafts with health data don't pile up.
+        builder.HasIndex(e => new { e.ClientId, e.CreatedBy, e.CrewMemberId, e.Kind }).IsUnique()
+            .HasFilter("\"Status\" = 'Draft' AND \"SupersedesEntryId\" IS NULL")
+            .HasDatabaseName("IX_MedicalRecordEntries_OneDraft");
+        builder.HasIndex(e => new { e.ClientId, e.CreatedBy, e.CrewMemberId }).IsUnique()
+            .HasFilter("\"Status\" = 'Draft' AND \"SupersedesEntryId\" IS NOT NULL")
+            .HasDatabaseName("IX_MedicalRecordEntries_OneUpdateDraft");
 
         builder.Property(e => e.RecordNumber).HasMaxLength(RecordNumber.MaxLength);
         builder.HasIndex(e => new { e.ClientId, e.RecordNumber }).IsUnique()
@@ -100,6 +114,11 @@ internal sealed class CrewCertificateConfiguration : IEntityTypeConfiguration<Cr
             .HasPrincipalKey(a => new { a.ClientId, a.MedicalRequestId, a.Id })
             .OnDelete(DeleteBehavior.Restrict);
         builder.ReferencesUser(c => new { c.ClientId, c.WithdrawnBy });
+        builder.HasOne<CrewCertificate>().WithMany()
+            .HasForeignKey(c => new { c.ClientId, c.CrewMemberId, c.CertificateTypeId, c.ReplacesCertificateId })
+            .HasPrincipalKey(c => new { c.ClientId, c.CrewMemberId, c.CertificateTypeId, c.Id })
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_CrewCertificates_ReplacesCertificate");
 
         builder.Property(c => c.Issuer).HasMaxLength(CrewCertificate.IssuerMaxLength);
         builder.Property(c => c.Number).HasMaxLength(CrewCertificate.NumberMaxLength);
@@ -121,6 +140,23 @@ internal sealed class CrewCertificateConfiguration : IEntityTypeConfiguration<Cr
                 "(\"State\" = 'Replaced') = (\"ReplacedById\" IS NOT NULL) AND (\"State\" = 'Withdrawn') = (\"WithdrawnAt\" IS NOT NULL)"
                 + " AND (\"WithdrawnAt\" IS NULL) = (\"WithdrawnBy\" IS NULL) AND (\"WithdrawnAt\" IS NULL) = (\"WithdrawnReason\" IS NULL)");
         });
+    }
+}
+
+internal sealed class CrewCertificateWithdrawalConfiguration : IEntityTypeConfiguration<CrewCertificateWithdrawal>
+{
+    public void Configure(EntityTypeBuilder<CrewCertificateWithdrawal> builder)
+    {
+        builder.HasOne<MedicalRecordEntry>().WithMany()
+            .HasForeignKey(w => new { w.ClientId, w.CrewMemberId, w.EntryId })
+            .HasPrincipalKey(e => new { e.ClientId, e.CrewMemberId, e.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<CrewCertificate>().WithMany()
+            .HasForeignKey(w => new { w.ClientId, w.CrewMemberId, w.CertificateId })
+            .HasPrincipalKey(c => new { c.ClientId, c.CrewMemberId, c.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(w => new { w.ClientId, w.EntryId, w.CertificateId }).IsUnique();
+        builder.Property(w => w.Reason).HasMaxLength(CrewCertificate.ReasonMaxLength);
     }
 }
 

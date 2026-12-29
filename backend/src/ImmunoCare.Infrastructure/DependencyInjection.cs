@@ -279,6 +279,8 @@ public static class DependencyInjection
         services.AddScoped<IRecordUpdateStore, RecordUpdateStore>();
         services.AddScoped<IRecordUpdateCommands, RecordUpdateService>();
         services.AddScoped<ICrewRecordMaintenance, CrewRecordMaintenance>();
+        services.AddScoped<IRecordDraftStore, RecordDraftStore>();
+        services.AddScoped<IRecordDrafts, RecordDraftService>();
 
         // The approval decision (section 9.3). TODO(clinic-integration) delivers MedicalRequestApproved to the clinic; the
         // outbox dispatcher tells the requester about either decision.

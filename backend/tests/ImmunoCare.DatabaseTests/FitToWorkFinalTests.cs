@@ -679,6 +679,81 @@ public sealed class FitToWorkFinalTests(TestDatabase database) : IAsyncLifetime
     }
 
     [DatabaseFact]
+    public async Task ARequestsRecord_CantBeCreatedAgain_IsUpdatedWithItsLink_AndPrefillsWhenItHasNone()
+    {
+        await UseNewCrewMemberAsync();
+        var day = Thursday(9);
+        var id = await RecordedAsync(day, MedicalClearance.ConditionallyCleared);
+        await FinalizedAsync(id, At(day.AddDays(1), 9));
+        async Task<RecordDraftResult> Do(Func<IRecordDrafts, Task<RecordDraftResult>> act, bool requests = true)
+        {
+            await using var scope = Demo();
+            return await act(Drafts(scope.ServiceProvider, requests, At(day.AddDays(2), 9)));
+        }
+
+        // The author sees the request with its record; without access to requests, none.
+        var number = await database.ScalarAsync<string>($"""SELECT "SubmissionNumber" FROM "MedicalRequests" WHERE "Id" = {id}""");
+        await using (var scope = Demo())
+        {
+            var linkable = Assert.Single(await Drafts(scope.ServiceProvider, true, At(day, 9)).LinkableRequestsAsync(crewMemberId, number, default));
+            Assert.Equal((id, number, day, "HealthFirst Medical Center", FitnessOutcome.FitWithRestrictions), (linkable.Id, linkable.Number, linkable.ExamDate, linkable.Clinic, linkable.Outcome));
+            Assert.StartsWith("CMR-", linkable.RecordNumber, StringComparison.Ordinal);
+            Assert.Empty(await Drafts(scope.ServiceProvider, true, At(day, 9)).LinkableRequestsAsync(crewMemberId, "100%", default));
+            Assert.Empty(await Drafts(scope.ServiceProvider, false, At(day, 9)).LinkableRequestsAsync(crewMemberId, null, default));
+        }
+
+        var draft = (await Do(d => d.StartAsync(new RecordDraftStartInput("create", crewMemberId, null), default))).Draft!;
+        RecordDraftStepInput Link(uint version) => new(
+            RecordDraftSteps.Details, version,
+            new RecordDraftValues { MedicalRequestId = id, ExamDate = day.AddDays(-30), ExternalProvider = "Elsewhere", Outcome = "Unfit", PhysicianName = "Dr. Test" });
+        var exists = await Do(d => d.SaveStepAsync(draft.Id, Link(draft.Version), default));
+        Assert.Equal((RecordDraftCodes.RecordExists, true), (exists.Code, exists.Existing!.RecordNumber.StartsWith("CMR-", StringComparison.Ordinal)));
+        Assert.Equal([RecordDraftFields.MedicalRequestId], (await Do(d => d.SaveStepAsync(draft.Id, Link(draft.Version), default), requests: false)).Errors!.Keys);
+
+        // Update Record keeps the request and what came from it, whatever is sent.
+        var update = (await Do(d => d.StartAsync(new RecordDraftStartInput("update", crewMemberId, null), default))).Draft!;
+        Assert.Equal(new DraftRequestView(id, number, true), update.Request);
+        update = (await Do(d => d.SaveStepAsync(
+            update.Id, new RecordDraftStepInput(RecordDraftSteps.Details, update.Version, new RecordDraftValues { Outcome = "Unfit", PhysicianName = "Dr. Test" }), default))).Draft!;
+        Assert.Equal((FitnessOutcome.FitWithRestrictions, Restrictions, day, "Dr. Test"), (update.Outcome, update.RestrictionSummary, update.ExamDate, update.PhysicianName));
+
+        // A finalized request doesn't say what its record covers: the author does. Its certificates count.
+        Assert.Equal((RecordPurpose.Peme, 0), (update.Purpose, update.Coverage.Count));
+        update = (await Do(d => d.SaveStepAsync(
+            update.Id,
+            new RecordDraftStepInput(RecordDraftSteps.Crew, update.Version, new RecordDraftValues { Purpose = "Peme", Coverage = ["Certificates", "FitnessToWorkClearance"] }),
+            default))).Draft!;
+        var stage = await database.ScalarAsync<string>($"""SELECT xmin::text FROM "MedicalRequests" WHERE "Id" = {id}""");
+        var updated = await Do(d => d.CreateAsync(update.Id, new RecordCreateInput(update.Version, true, null, null), NewKey(), default));
+        Assert.True(updated.Outcome == RecordDraftOutcome.Done,
+            $"{updated.Code}: {string.Join(", ", updated.Validation?.Checks.Where(c => c.Level != "pass").Select(c => $"{c.Level} {c.MessageKey} {string.Join(' ', c.Params.Values)}") ?? [])}");
+        Assert.Equal(stage, await database.ScalarAsync<string>($"""SELECT xmin::text FROM "MedicalRequests" WHERE "Id" = {id}"""));
+        Assert.Equal("Active Manual,Superseded MedicalRequest", await database.ScalarAsync<string>($"""
+            SELECT string_agg("Status" || ' ' || "Source", ',' ORDER BY "Status") FROM "MedicalRecordEntries" WHERE "MedicalRequestId" = {id}
+            """));
+
+        // A finalized request without a current record fills the details in.
+        Assert.Null(await TestDatabase.TryExecuteAsync(database.OwnerConnectionString,
+            $"""UPDATE "MedicalRecordEntries" SET "Status" = 'Superseded' WHERE "MedicalRequestId" = {id}"""));
+        var linked = (await Do(d => d.SaveStepAsync(draft.Id, Link(draft.Version), default))).Draft!;
+        Assert.Equal((new DraftRequestView(id, number, false), day, "HealthFirst Medical Center", null, FitnessOutcome.FitWithRestrictions, Restrictions, "Dr. Test"),
+            (linked.Request, linked.ExamDate, linked.ClinicName, linked.ExternalProvider, linked.Outcome, linked.RestrictionSummary, linked.PhysicianName));
+
+        // Unlinked, the author's own values count again.
+        var unlinked = (await Do(d => d.SaveStepAsync(
+            draft.Id, new RecordDraftStepInput(RecordDraftSteps.Details, linked.Version, new RecordDraftValues { ClinicId = healthFirstId, ExamDate = day, Outcome = "Unfit" }), default))).Draft!;
+        Assert.Equal((null, "HealthFirst Medical Center", FitnessOutcome.Unfit, null), (unlinked.Request, unlinked.ClinicName, unlinked.Outcome, unlinked.RestrictionSummary));
+    }
+
+    private static RecordDraftService Drafts(IServiceProvider provider, bool requests, DateTimeOffset now)
+    {
+        string[] editor = [Permissions.CrewRecordsView, Permissions.CrewRecordsEdit, Permissions.CrewRecordsViewClinical];
+        return new RecordDraftService(
+            provider.GetRequiredService<IRecordDraftStore>(), provider.GetRequiredService<IFileStorage>(), new AcceptAllScanner(), provider.GetRequiredService<IWorkingCalendars>(),
+            provider.GetRequiredService<ICurrentUser>(), new Granted(requests ? [.. editor, Permissions.MedicalRequestsView] : editor), new FixedClock(now));
+    }
+
+    [DatabaseFact]
     public async Task WhenTheRecordCantBeWritten_NothingIsFinalized()
     {
         await UseNewCrewMemberAsync();

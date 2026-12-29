@@ -44,6 +44,9 @@ public sealed class CrewCertificate : AuditableEntity, IClientOwned
     /// <summary>That document's request; set together with it.</summary>
     public int? MedicalRequestId { get; set; }
 
+    /// <summary>The certificate in use that this one was chosen to replace, whatever their dates (decision 8).</summary>
+    public int? ReplacesCertificateId { get; set; }
+
     public CertificateState State { get; private set; } = CertificateState.Draft;
 
     public int? ReplacedById { get; private set; }
@@ -106,6 +109,25 @@ public sealed class CrewCertificate : AuditableEntity, IClientOwned
             throw new InvalidOperationException($"The certificate is {State}, not {state}.");
         }
     }
+}
+
+/// <summary>
+/// A draft of Update Record will withdraw this certificate (table <c>CrewCertificateWithdrawals</c>, decision 8). Only a
+/// plan: creating the record withdraws the certificate and removes the row, so the certificate itself keeps the history.
+/// </summary>
+public sealed class CrewCertificateWithdrawal : AuditableEntity, IClientOwned
+{
+    public int ClientId { get; set; }
+
+    public int CrewMemberId { get; set; }
+
+    /// <summary>The draft.</summary>
+    public int EntryId { get; set; }
+
+    public int CertificateId { get; set; }
+
+    /// <summary>One of <see cref="WithdrawalReasons.Choices"/>.</summary>
+    public required string Reason { get; set; }
 }
 
 /// <summary>A certificate type (table <c>CrewCertificateTypes</c>), a client lookup. Codes are stored and never change.</summary>

@@ -28,7 +28,7 @@ public static class AccessEvents
     /// <summary>A signed-in user was refused an endpoint (403); Detail names the endpoint and the missing permission.</summary>
     public const string AccessDenied = "access.denied";
 
-    /// <summary>The Create Medical Request crew search ran; SubjectIds are the crew members returned (the search text is not logged).</summary>
+    /// <summary>The crew search of the medical request or medical record wizard ran; SubjectIds are the crew members returned (the search text is not logged).</summary>
     public const string CrewSearched = "crew.searched";
 
     /// <summary>A medical request (draft) was opened; SubjectIds is its crew member.</summary>

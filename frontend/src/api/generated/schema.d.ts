@@ -6083,6 +6083,1039 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crew-medical-records/wizard-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RecordWizardOptionsView"];
+                        "application/json": components["schemas"]["RecordWizardOptionsView"];
+                        "text/json": components["schemas"]["RecordWizardOptionsView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/crew-search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    page?: number;
+                    pageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CrewPage"];
+                        "application/json": components["schemas"]["CrewPage"];
+                        "text/json": components["schemas"]["CrewPage"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/linkable-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    crewId?: number;
+                    q?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["LinkableRequestView"][];
+                        "application/json": components["schemas"]["LinkableRequestView"][];
+                        "text/json": components["schemas"]["LinkableRequestView"][];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["RecordDraftStartInput"];
+                    "text/json": null | components["schemas"]["RecordDraftStartInput"];
+                    "application/*+json": null | components["schemas"]["RecordDraftStartInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RecordDraftView"];
+                        "application/json": components["schemas"]["RecordDraftView"];
+                        "text/json": components["schemas"]["RecordDraftView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/drafts/{draftId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    draftId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RecordDraftView"];
+                        "application/json": components["schemas"]["RecordDraftView"];
+                        "text/json": components["schemas"]["RecordDraftView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    draftId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    draftId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["RecordDraftStepInput"];
+                    "text/json": null | components["schemas"]["RecordDraftStepInput"];
+                    "application/*+json": null | components["schemas"]["RecordDraftStepInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RecordDraftView"];
+                        "application/json": components["schemas"]["RecordDraftView"];
+                        "text/json": components["schemas"]["RecordDraftView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/crew-medical-records/drafts/{draftId}/certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    draftId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RecordDraftView"];
+                        "application/json": components["schemas"]["RecordDraftView"];
+                        "text/json": components["schemas"]["RecordDraftView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Payload Too Large */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/drafts/{draftId}/certificates/{certificateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    draftId: number;
+                    certificateId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RecordDraftView"];
+                        "application/json": components["schemas"]["RecordDraftView"];
+                        "text/json": components["schemas"]["RecordDraftView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    draftId: number;
+                    certificateId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RecordDraftView"];
+                        "application/json": components["schemas"]["RecordDraftView"];
+                        "text/json": components["schemas"]["RecordDraftView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Payload Too Large */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/crew-medical-records/drafts/{draftId}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    draftId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RecordDraftView"];
+                        "application/json": components["schemas"]["RecordDraftView"];
+                        "text/json": components["schemas"]["RecordDraftView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Payload Too Large */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/drafts/{draftId}/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    draftId: number;
+                    attachmentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RecordDraftView"];
+                        "application/json": components["schemas"]["RecordDraftView"];
+                        "text/json": components["schemas"]["RecordDraftView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/drafts/{draftId}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    draftId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RecordValidationView"];
+                        "application/json": components["schemas"]["RecordValidationView"];
+                        "text/json": components["schemas"]["RecordValidationView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/drafts/{draftId}/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    draftId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["RecordCreateInput"];
+                    "text/json": null | components["schemas"]["RecordCreateInput"];
+                    "application/*+json": null | components["schemas"]["RecordCreateInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RecordCreatedView"];
+                        "application/json": components["schemas"]["RecordCreatedView"];
+                        "text/json": components["schemas"]["RecordCreatedView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dashboard": {
         parameters: {
             query?: never;
@@ -12037,6 +13070,11 @@ export interface components {
             code: string;
             name: string;
         };
+        CertificateWithdrawalInput: {
+            /** Format: int32 */
+            certificateId: null | number;
+            reason: null | string;
+        };
         ChangeEntry: {
             /** Format: int64 */
             id: number;
@@ -12938,6 +13976,8 @@ export interface components {
             code: string;
             name: string;
         };
+        /** @enum {unknown} */
+        DocumentSensitivity: "Standard" | "Clinical" | "Clearance";
         DocumentsTabSection: {
             type: string;
             data: unknown;
@@ -12997,6 +14037,68 @@ export interface components {
                 backfilled: boolean;
             }[];
         };
+        DraftAttachmentView: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            documentTypeId: number;
+            documentType: string;
+            sensitivity: components["schemas"]["DocumentSensitivity"];
+            coverage: null | components["schemas"]["RecordCoverage"];
+            fileName: string;
+            contentType: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            /** Format: date-time */
+            uploadedAt: string;
+        };
+        DraftBaseView: {
+            /** Format: int32 */
+            entryId: number;
+            recordNumber: string;
+            isCurrent: boolean;
+        };
+        DraftCertificateView: {
+            /** Format: int32 */
+            id: number;
+            /** Format: uint32 */
+            version: number;
+            typeCode: string;
+            typeName: string;
+            issuer: null | string;
+            number: null | string;
+            /** Format: date */
+            issuedOn: string;
+            /** Format: date */
+            expiresOn: null | string;
+            outcome: null | components["schemas"]["CertificateOutcome"];
+            status: string;
+            /** Format: int32 */
+            replacesCertificateId: null | number;
+            file: null | components["schemas"]["DraftFileView"];
+        };
+        DraftCrewView: {
+            /** Format: int32 */
+            crewId: number;
+            employeeNumber: string;
+            name: string;
+            rank: string;
+            vessel: null | components["schemas"]["CrewVesselView"];
+        };
+        DraftFileView: {
+            /** Format: int32 */
+            id: number;
+            fileName: string;
+            contentType: string;
+            /** Format: int64 */
+            sizeBytes: number;
+        };
+        DraftRequestView: {
+            /** Format: int32 */
+            id: number;
+            number: string;
+            fixed: boolean;
+        };
         DraftSaved: {
             /** Format: int32 */
             id: number;
@@ -13004,6 +14106,13 @@ export interface components {
             status: components["schemas"]["MedicalRequestStage"];
             /** Format: uint32 */
             version: number;
+        };
+        DraftUpdateRequestView: {
+            /** Format: int32 */
+            id: number;
+            reasonCode: string;
+            /** Format: date */
+            dueDate: null | string;
         };
         EditCoverageSide: {
             coverageType: null | components["schemas"]["CoverageType"];
@@ -13225,6 +14334,22 @@ export interface components {
         HealthResponse: {
             status: string;
         };
+        HeldCertificateView: {
+            /** Format: int32 */
+            id: number;
+            typeCode: string;
+            typeName: string;
+            issuer: null | string;
+            number: null | string;
+            /** Format: date */
+            issuedOn: string;
+            /** Format: date */
+            expiresOn: null | string;
+            outcome: null | components["schemas"]["CertificateOutcome"];
+            status: string;
+            hasFile: boolean;
+            withdrawReason: null | string;
+        };
         HeldSlotView: {
             /** Format: int32 */
             clinicId: number;
@@ -13320,6 +14445,19 @@ export interface components {
                 status: "Completed" | "Pending" | "DueToday" | "Overdue" | "Skipped" | "Cancelled";
                 timing: null | string;
             }[];
+        };
+        LinkableRequestView: {
+            /** Format: int32 */
+            id: number;
+            number: string;
+            purpose: string;
+            /** Format: date */
+            examDate: string;
+            clinic: null | string;
+            outcome: components["schemas"]["FitnessOutcome"];
+            /** Format: int32 */
+            recordEntryId: null | number;
+            recordNumber: null | string;
         };
         LinkedRequestsSection: {
             links: {
@@ -13912,8 +15050,100 @@ export interface components {
             action: null | string;
             tab: null | string;
         };
+        RecordCheckView: {
+            rule: string;
+            level: string;
+            messageKey: string;
+            params: {
+                [key: string]: string;
+            };
+        };
         /** @enum {unknown} */
         RecordCoverage: "MedicalHistoryExam" | "Certificates" | "LaboratoryTests" | "SpecialExams" | "Diagnostics" | "TreatmentFollowUp" | "Vaccination" | "HospitalizationIncident" | "FitnessToWorkClearance" | "Other" | null;
+        RecordCreatedView: {
+            /** Format: int32 */
+            entryId: number;
+            recordNumber: string;
+            /** Format: int32 */
+            crewId: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        RecordCreateInput: {
+            /** Format: uint32 */
+            version: null | number;
+            confirmed: null | boolean;
+            notes: null | string;
+            /** Format: int32 */
+            fulfilUpdateRequestId: null | number;
+        };
+        RecordDraftStartInput: {
+            mode: null | string;
+            /** Format: int32 */
+            crewId: null | number;
+            /** Format: int32 */
+            entryId: null | number;
+        };
+        RecordDraftStepInput: {
+            step: null | string;
+            /** Format: uint32 */
+            version: null | number;
+            values: null | components["schemas"]["RecordDraftValues"];
+            /** @default true */
+            complete: boolean;
+        };
+        RecordDraftValues: {
+            purpose?: null | string;
+            purposeOtherText?: null | string;
+            coverage?: null | string[];
+            coverageOtherText?: null | string;
+            /** Format: date */
+            examDate?: null | string;
+            /** Format: int32 */
+            clinicId?: null | number;
+            externalProvider?: null | string;
+            physicianName?: null | string;
+            physicianLicense?: null | string;
+            outcome?: null | string;
+            restrictionSummary?: null | string;
+            notes?: null | string;
+            /** Format: int32 */
+            medicalRequestId?: null | number;
+            withdrawals?: null | components["schemas"]["CertificateWithdrawalInput"][];
+            noIncidentsDeclared?: null | boolean;
+        };
+        RecordDraftView: {
+            /** Format: int32 */
+            id: number;
+            /** Format: uint32 */
+            version: number;
+            mode: string;
+            crew: components["schemas"]["DraftCrewView"];
+            base: null | components["schemas"]["DraftBaseView"];
+            purpose: null | components["schemas"]["RecordPurpose"];
+            purposeOtherText: null | string;
+            coverage: string[];
+            coverageOtherText: null | string;
+            /** Format: date */
+            examDate: null | string;
+            /** Format: int32 */
+            clinicId: null | number;
+            clinicName: null | string;
+            externalProvider: null | string;
+            physicianName: null | string;
+            physicianLicense: null | string;
+            outcome: null | components["schemas"]["FitnessOutcome"];
+            restrictionSummary: null | string;
+            notes: null | string;
+            request: null | components["schemas"]["DraftRequestView"];
+            certificates: components["schemas"]["DraftCertificateView"][];
+            currentCertificates: components["schemas"]["HeldCertificateView"][];
+            attachments: components["schemas"]["DraftAttachmentView"][];
+            noIncidentsDeclared: boolean;
+            updateRequest: null | components["schemas"]["DraftUpdateRequestView"];
+            /** Format: date-time */
+            savedAt: string;
+        };
         RecordedInput: {
             contactKind: null | string;
             /** Format: int32 */
@@ -14037,6 +15267,28 @@ export interface components {
         };
         /** @enum {unknown} */
         RecordUpdateStatus: "Open" | "Fulfilled" | "Cancelled";
+        RecordValidationView: {
+            result: string;
+            checks: components["schemas"]["RecordCheckView"][];
+            /** Format: int32 */
+            completeness: number;
+            compliance: null | string;
+            readiness: null | string;
+        };
+        RecordWizardOptionsView: {
+            purposes: string[];
+            coverage: string[];
+            outcomes: string[];
+            certificateTypes: components["schemas"]["WizardCertificateTypeView"][];
+            clearanceValidity: components["schemas"]["WizardValidityView"][];
+            clinics: components["schemas"]["NamedReference"][];
+            documentTypes: components["schemas"]["WizardDocumentTypeView"][];
+            withdrawalReasons: string[];
+            /** Format: int32 */
+            maxFiles: number;
+            /** Format: int64 */
+            maxFileBytes: number;
+        };
         RejectDocumentInput: {
             /** Format: uint32 */
             version: null | number;
@@ -15265,6 +16517,32 @@ export interface components {
         WithdrawClarificationInput: {
             /** Format: uint32 */
             version: null | number;
+        };
+        WizardCertificateTypeView: {
+            code: string;
+            name: string;
+            needsExpiry: boolean;
+            needsOutcome: boolean;
+            allowsSeveral: boolean;
+            usesClearanceValidity: boolean;
+            /** Format: int32 */
+            defaultMonths: null | number;
+            /** Format: int32 */
+            maxMonths: null | number;
+        };
+        WizardDocumentTypeView: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            sensitivity: components["schemas"]["DocumentSensitivity"];
+        };
+        WizardValidityView: {
+            purpose: null | string;
+            /** Format: int32 */
+            defaultMonths: number;
+            /** Format: int32 */
+            maxMonths: number;
         };
         WorkflowProgressSection: {
             /** Format: int32 */

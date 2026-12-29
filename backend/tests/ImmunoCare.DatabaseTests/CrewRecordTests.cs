@@ -539,10 +539,13 @@ public sealed class CrewRecordTests(TestDatabase database) : IAsyncLifetime
                     ('OLDCO', 'Old Co', 'Asia/Manila', TRUE, now()), ('OWNCO', 'Own Co', 'Asia/Manila', TRUE, now());
                 """));
 
-            // The reviewed script, as an operator would run it, twice.
-            var script = await File.ReadAllTextAsync(ReviewedScript());
+            // The reviewed scripts, as an operator would run them, each twice.
+            var script = await File.ReadAllTextAsync(ReviewedScript("crew-medical-records.sql"));
             Assert.Null(await TestDatabase.TryExecuteAsync(fresh, script));
             Assert.Null(await TestDatabase.TryExecuteAsync(fresh, script));
+            var drafts = await File.ReadAllTextAsync(ReviewedScript("crew-record-drafts.sql"));
+            Assert.Null(await TestDatabase.TryExecuteAsync(fresh, drafts));
+            Assert.Null(await TestDatabase.TryExecuteAsync(fresh, drafts));
 
             Assert.Equal("12 6 10", await database.ScalarAsync<string>("""
                 SELECT (SELECT count(*) FROM "CrewCertificateTypes") || ' ' || (SELECT count(*) FROM "CertificateRequirements")
@@ -574,11 +577,11 @@ public sealed class CrewRecordTests(TestDatabase database) : IAsyncLifetime
         }
     }
 
-    private static string ReviewedScript()
+    private static string ReviewedScript(string name)
     {
         for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
         {
-            var file = Path.Combine(folder.FullName, "docs", "operations", "sql", "crew-medical-records.sql");
+            var file = Path.Combine(folder.FullName, "docs", "operations", "sql", name);
             if (File.Exists(file))
             {
                 return file;

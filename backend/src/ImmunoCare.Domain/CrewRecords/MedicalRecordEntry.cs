@@ -68,8 +68,11 @@ public sealed class MedicalRecordEntry : AuditableEntity, IClientOwned
     /// <summary>The finalized medical request it came from or is linked to.</summary>
     public int? MedicalRequestId { get; set; }
 
-    /// <summary>The entry this one took the place of.</summary>
+    /// <summary>The entry this one took the place of; on a draft of Update Record, the entry it started from.</summary>
     public int? SupersedesEntryId { get; set; }
+
+    /// <summary>The crew member's vessel when the draft was started, to tell that the assignment changed since; null without one.</summary>
+    public int? StartVesselId { get; set; }
 
     /// <summary>Who confirmed that the record is accurate and complete; for a finalized request, who finalized it.</summary>
     public int? ConfirmedBy { get; private set; }
