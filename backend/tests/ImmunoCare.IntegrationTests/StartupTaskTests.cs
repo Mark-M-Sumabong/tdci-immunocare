@@ -22,7 +22,7 @@ public sealed class StartupTaskTests(ApiFactory factory) : IClassFixture<ApiFact
 
         // Roles first: sign-in needs them. The backfills last: they only fill rows the tabs read; the journal after the cost
         // estimates, so the estimates the cost backfill adds are recorded too.
-        Assert.Equal(["standard roles", "OIDC client registration", "standard lookups", "SLA outcome backfill", "Cost estimate backfill", "Request journal backfill"], names);
+        Assert.Equal(["standard roles", "OIDC client registration", "standard lookups", "SLA outcome backfill", "Cost estimate backfill", "Request journal backfill", "crew medical records"], names);
     }
 
     [Fact]

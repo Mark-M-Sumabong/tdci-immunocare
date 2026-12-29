@@ -1,3 +1,4 @@
+using ImmunoCare.Domain.CrewRecords;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +22,10 @@ internal static class RequestNumbers
     /// <summary>The next final number. Must run inside the submission's transaction.</summary>
     public static async Task<string> NextSubmissionAsync(ImmunoCareDbContext db, int clientId, int year, CancellationToken cancellationToken) =>
         SubmissionNumber.Format(year, await NextInSeriesAsync(db, clientId, SubmissionNumber.Series, year, cancellationToken));
+
+    /// <summary>The next medical record number (<c>CMR-…</c>). Must run inside the transaction that creates the record.</summary>
+    public static async Task<string> NextRecordAsync(ImmunoCareDbContext db, int clientId, int year, CancellationToken cancellationToken) =>
+        RecordNumber.Format(year, await NextInSeriesAsync(db, clientId, RecordNumber.Series, year, cancellationToken));
 
     private static async Task<long> NextInSeriesAsync(ImmunoCareDbContext db, int clientId, string series, int year, CancellationToken cancellationToken)
     {

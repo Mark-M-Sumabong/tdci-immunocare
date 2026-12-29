@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ImmunoCare.Application.Approvals;
 using ImmunoCare.Application.Communication;
+using ImmunoCare.Application.CrewRecords;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Application.Tracking;
 using ImmunoCare.Domain.Communication;
@@ -57,6 +58,7 @@ public static class OutboxRules
         new(ClarificationRequestedEvent.Type, OutboxAudience.Nobody, null, ClarificationRequestedEvent.PayloadVersion),
         new(ClarificationAnsweredEvent.Type, OutboxAudience.Nobody, null, ClarificationAnsweredEvent.PayloadVersion),
         new(ClarificationWithdrawnEvent.Type, OutboxAudience.Nobody, null, ClarificationWithdrawnEvent.PayloadVersion),
+        new(CrewRecordUpdateRequestedEvent.Type, OutboxAudience.Nobody, null, CrewRecordUpdateRequestedEvent.PayloadVersion),
 
         new(CrewUpdateRequestedEvent.Type, OutboxAudience.CrewMember, null, CrewUpdateRequestedEvent.PayloadVersion),
         new(CrewReminderRequestedEvent.Type, OutboxAudience.CrewMember, null, CrewReminderRequestedEvent.PayloadVersion),

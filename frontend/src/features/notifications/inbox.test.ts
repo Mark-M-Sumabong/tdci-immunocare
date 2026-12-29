@@ -21,6 +21,18 @@ const REQUEST_EVENTS = [
 const inbox = (ids: number[], nextBefore: number | null, unread = ids.length): Inbox => ({ unread, items: ids.map((id) => item(id)), nextBefore })
 const ids = (value: Inbox) => value.items.map((i) => i.id)
 
+const recordUpdate = (status: 'Open' | 'Fulfilled' | 'Cancelled') =>
+  item(1, { kind: 'RecordUpdateRequested', requestId: null, requestNumber: null, changeKind: null, changeStatus: null, awaitsYou: false, crewRecord: { crewId: 8, employeeNumber: 'CRW-00815', status } })
+
+describe('a crew record notice', () => {
+  it('says whether the update is still wanted, and leads nowhere while the hub has no page', () => {
+    expect(inboxText(recordUpdate('Open'))).toBe('You were asked to update a medical record')
+    expect(inboxText(recordUpdate('Fulfilled'))).toBe('A medical record update no longer needs you')
+    expect(inboxText(recordUpdate('Cancelled'))).toBe('A medical record update no longer needs you')
+    expect(inboxPath(recordUpdate('Open'))).toBeNull()
+  })
+})
+
 describe('inboxText', () => {
   it('says whether an approval still waits for the user', () => {
     expect(inboxText(item(1))).toBe('Cancellation Request needs your decision')

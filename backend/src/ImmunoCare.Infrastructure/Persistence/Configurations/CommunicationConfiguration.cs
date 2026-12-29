@@ -1,5 +1,6 @@
 using ImmunoCare.Domain.Clinics;
 using ImmunoCare.Domain.Communication;
+using ImmunoCare.Domain.CrewRecords;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Domain.Messaging;
 using ImmunoCare.Domain.Users;
@@ -232,6 +233,12 @@ internal sealed class InAppNotificationConfiguration : IEntityTypeConfiguration<
         builder.ReferencesMessage(n => new { n.ClientId, n.MessageId });
 
         builder.ReferencesChangeRequest(n => new { n.ClientId, n.ChangeRequestId });
+        builder.HasOne<RecordUpdateRequest>().WithMany()
+            .HasForeignKey(n => new { n.ClientId, n.RecordUpdateRequestId })
+            .HasPrincipalKey(r => new { r.ClientId, r.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.ToTable(t => t.HasCheckConstraint(
+            "CK_InAppNotifications_Subject", "(\"MedicalRequestId\" IS NULL) <> (\"RecordUpdateRequestId\" IS NULL)"));
 
         // The dispatcher's notices: from a message of the same client, and one per user and message (outbox-dispatcher.md).
         builder.HasOne<OutboxMessage>().WithMany()

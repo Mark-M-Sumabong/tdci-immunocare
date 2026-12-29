@@ -16,3 +16,13 @@ public sealed class DatabaseFactAttribute : FactAttribute
         }
     }
 }
+
+/// <summary><see cref="DatabaseFactAttribute"/> for a test with several sets of data.</summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class DatabaseTheoryAttribute : TheoryAttribute
+{
+    public DatabaseTheoryAttribute()
+    {
+        Skip = new DatabaseFactAttribute().Skip;
+    }
+}

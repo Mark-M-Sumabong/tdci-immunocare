@@ -20,12 +20,19 @@ internal sealed class NotificationInboxStore(ImmunoCareDbContext db) : INotifica
 
         var rows = await (
                 from n in notices
-                join r in db.MedicalRequests.AsNoTracking() on n.MedicalRequestId equals r.Id
                 orderby n.Id descending
                 select new
                 {
                     Notification = n,
-                    Number = r.SubmissionNumber ?? r.RequestNumber,
+                    Number = db.MedicalRequests.Where(r => r.Id == n.MedicalRequestId).Select(r => r.SubmissionNumber ?? r.RequestNumber).FirstOrDefault(),
+                    CrewRecord = db.RecordUpdateRequests.Where(u => u.Id == n.RecordUpdateRequestId)
+                        .Select(u => new
+                        {
+                            u.CrewMemberId,
+                            Number = db.CrewMembers.Where(c => c.Id == u.CrewMemberId).Select(c => c.EmployeeNumber).First(),
+                            u.Status,
+                        })
+                        .FirstOrDefault(),
                     ChangeRequest = db.ChangeRequests.AsNoTracking().FirstOrDefault(c => c.Id == n.ChangeRequestId),
                     Approval = db.ApprovalInstances.AsNoTracking()
                         .FirstOrDefault(i => db.ChangeRequests.Any(c => c.Id == n.ChangeRequestId && c.ApprovalInstanceId == i.Id)),
@@ -33,7 +40,9 @@ internal sealed class NotificationInboxStore(ImmunoCareDbContext db) : INotifica
                 })
             .Take(limit)
             .ToListAsync(cancellationToken);
-        return [.. rows.Select(r => new InboxFact(r.Notification, r.Number, r.ChangeRequest, r.Approval, r.ByName))];
+        return [.. rows.Select(r => new InboxFact(
+            r.Notification, r.Number, r.ChangeRequest, r.Approval, r.ByName,
+            r.CrewRecord is { } crew ? new InboxCrewRecord(crew.CrewMemberId, crew.Number, crew.Status) : null))];
     }
 
     public async Task<int> UnreadAsync(InboxViewer viewer, CancellationToken cancellationToken) =>
@@ -61,16 +70,17 @@ internal sealed class NotificationInboxStore(ImmunoCareDbContext db) : INotifica
         ChangeRequestVisibility.RoleCodesAsync(db, userId, cancellationToken);
 
     /// <summary>
-    /// The user's own notices, without those that lead nowhere: a request they can no longer open, or messages they may
-    /// not see. Of an escalation's updates only the latest: each reads as the escalation stands now, so older ones would
+    /// The user's own notices, without those that lead nowhere: a request they can no longer open, crew records or
+    /// messages they may not see. Of an escalation's updates only the latest: each reads as the escalation stands now, so older ones would
     /// only repeat it.
     /// </summary>
     private async Task<IQueryable<InAppNotification>> VisibleAsync(InboxViewer viewer, CancellationToken cancellationToken)
     {
-        var (userId, clinical) = (viewer.UserId, viewer.CanViewClinical);
+        var (userId, clinical, crewRecords) = (viewer.UserId, viewer.CanViewClinical, viewer.CanViewCrewRecords);
         var requests = await RequestScopeReads.ReadableAsync(db, viewer.Requests, cancellationToken);
         var notices = db.InAppNotifications.AsNoTracking()
-            .Where(n => n.UserId == userId && requests.Any(r => r.Id == n.MedicalRequestId)
+            .Where(n => n.UserId == userId
+                && (requests.Any(r => r.Id == n.MedicalRequestId) || (crewRecords && n.RecordUpdateRequestId != null))
                 && (n.Kind != NotificationKind.EscalationUpdated || !db.InAppNotifications.Any(
                     later => later.UserId == userId && later.Kind == n.Kind && later.ChangeRequestId == n.ChangeRequestId && later.Id > n.Id)));
         return viewer.CanViewCommunication

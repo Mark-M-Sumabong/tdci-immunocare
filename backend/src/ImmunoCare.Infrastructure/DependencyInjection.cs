@@ -4,6 +4,7 @@ using ImmunoCare.Application.Authentication;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.Approvals;
 using ImmunoCare.Application.Communication;
+using ImmunoCare.Application.CrewRecords;
 using ImmunoCare.Application.Dashboard;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Application.Notifications;
@@ -16,6 +17,7 @@ using ImmunoCare.Infrastructure.Authentication;
 using ImmunoCare.Infrastructure.Authorization;
 using ImmunoCare.Infrastructure.Approvals;
 using ImmunoCare.Infrastructure.Communication;
+using ImmunoCare.Infrastructure.CrewRecords;
 using ImmunoCare.Infrastructure.Context;
 using ImmunoCare.Infrastructure.Dashboard;
 using ImmunoCare.Infrastructure.Notifications;
@@ -117,6 +119,7 @@ public static class DependencyInjection
         services.AddScoped<IDemoDataSeeder, DemoDataSeeder>();
         services.AddScoped<IDemoClinicSeeder, DemoClinicSeeder>();
         services.AddScoped<IDemoCostSeeder, DemoCostSeeder>();
+        services.AddScoped<IDemoCrewRecordSeeder, DemoCrewRecordSeeder>();
         services.AddScoped<ClientCalendars>();
         services.AddScoped<IDashboardQueries, DashboardQueries>();
 
@@ -269,6 +272,13 @@ public static class DependencyInjection
         services.AddScoped<ITrackingCommands, TrackingCommandService>();
         services.AddScoped<IAssignableUsers, AssignableUsers>();
         services.AddScoped<IRequestingUnitTeams, RequestingUnitTeams>();
+
+        // Crew Medical Records (crew-medical-records.md). The access log is written by the API; only the tiles are cached.
+        services.AddScoped<ICrewRecordStore, CrewRecordStore>();
+        services.AddScoped<ICrewRecordQueries, CrewRecordQueryService>();
+        services.AddScoped<IRecordUpdateStore, RecordUpdateStore>();
+        services.AddScoped<IRecordUpdateCommands, RecordUpdateService>();
+        services.AddScoped<ICrewRecordMaintenance, CrewRecordMaintenance>();
 
         // The approval decision (section 9.3). TODO(clinic-integration) delivers MedicalRequestApproved to the clinic; the
         // outbox dispatcher tells the requester about either decision.

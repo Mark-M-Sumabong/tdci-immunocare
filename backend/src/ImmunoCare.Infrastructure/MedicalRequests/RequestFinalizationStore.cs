@@ -3,6 +3,7 @@ using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Domain.Messaging;
 using ImmunoCare.Infrastructure.Approvals;
+using ImmunoCare.Infrastructure.CrewRecords;
 using ImmunoCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -180,6 +181,9 @@ internal sealed class RequestFinalizationSession(
 
         // The request, its status history, the crew clearance and the outbox are in this save, in one transaction.
         await db.SaveChangesAsync(cancellationToken);
+
+        // The crew member's medical record (crew-medical-records.md, C-2): the same rule, both or neither.
+        await FinalizedRecordWriter.WriteAsync(db, request, record.IdempotencyKey, record.FinalizedAt, cancellationToken);
 
         // The SLA outcome and step durations (SLA tab, C1): if they can't be written, nothing is committed.
         await SlaOutcomes.WriteAsync(db, request, record.FinalizedAt, cancellationToken);

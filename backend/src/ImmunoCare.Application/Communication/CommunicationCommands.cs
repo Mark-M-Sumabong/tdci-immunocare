@@ -836,13 +836,13 @@ public sealed class CommunicationService(
     {
         await using var session = await store.BeginAsync(cancellationToken);
         var userId = access.UserId;
-        if (userId is null || await session.NotificationAsync(notificationId, userId.Value, cancellationToken) is not { } notification)
+        if (userId is null || await session.NotificationAsync(notificationId, userId.Value, cancellationToken) is not { MedicalRequestId: { } requestId } notification)
         {
             return CommunicationResult<NotificationReadChange>.NotFound;
         }
 
         // The tab's rules apply to its notifications: ViewCommunication, the request, and the thread's sensitivity.
-        var (missing, context) = await access.OpenAsync(notification.MedicalRequestId, permission: null, cancellationToken);
+        var (missing, context) = await access.OpenAsync(requestId, permission: null, cancellationToken);
         if (missing is not null)
         {
             return CommunicationResult<NotificationReadChange>.RefusedFor(missing);

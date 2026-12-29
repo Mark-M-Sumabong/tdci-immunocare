@@ -16,6 +16,7 @@ export type InboxKind =
   | 'ClarificationRequested'
   | 'ClarificationAnswered'
   | 'ClarificationWithdrawn'
+  | 'RecordUpdateRequested'
   | RequestEventKind
 
 /** What happened to a request, from the API's outbox dispatcher. Never says why, nor a medical outcome. */
@@ -45,12 +46,16 @@ const ABOUT_THE_REQUEST: ReadonlySet<InboxKind> = new Set<InboxKind>([
   'RequestCompleted',
 ])
 
-/** One notice in the header bell. The API sends codes, the request's number and, for a message, who wrote it. */
+/** A notice about a crew member's medical record: the crew ID, never the name. `status` is where the update request stands now. */
+export type InboxCrewRecord = { crewId: number; employeeNumber: string; status: 'Open' | 'Fulfilled' | 'Cancelled' }
+
+/** One notice in the header bell. The API sends codes, the request's number (or the crew ID) and, for a message, who wrote it. */
 export type InboxItem = {
   id: number
   kind: InboxKind
-  requestId: number
-  requestNumber: string
+  /** Null for a notice about a crew record. */
+  requestId: number | null
+  requestNumber: string | null
   changeKind: ChangeRequestKind | null
   /** Where the change stands now, not when the notice was written. */
   changeStatus: ChangeRequestStatus | null
@@ -59,6 +64,8 @@ export type InboxItem = {
   byName: string | null
   createdAt: string
   read: boolean
+  /** For RecordUpdateRequested; left out otherwise. */
+  crewRecord?: InboxCrewRecord
 }
 
 /** `unread` counts every unread notice, not only these; `nextBefore` leads to older ones, null on the last page. */
@@ -80,6 +87,8 @@ export function inboxText(item: InboxItem): string {
       return text(
         `texts.EscalationUpdated.${item.changeStatus === 'Open' || item.changeStatus === 'InReview' || item.changeStatus === 'Resolved' ? item.changeStatus : 'other'}`,
       )
+    case 'RecordUpdateRequested':
+      return text(`texts.RecordUpdateRequested.${item.crewRecord?.status === 'Open' ? 'open' : 'closed'}`)
     default:
       return text(`texts.${item.kind}`, { name: item.byName ?? text('someone') })
   }
@@ -87,9 +96,13 @@ export function inboxText(item: InboxItem): string {
 
 /**
  * Where a notice leads: an assignment or a request's event to the request, a message or a clarification to the Notes & Communication tab, a change to its action page. An edit or a reschedule
- * that is applied, and any withdrawn change, has nothing left there, so it leads to the request.
+ * that is applied, and any withdrawn change, has nothing left there, so it leads to the request. A crew record has no page
+ * yet, so its notice leads nowhere (null). TODO(B2): the crew member's preview on the hub.
  */
-export function inboxPath(item: InboxItem): string {
+export function inboxPath(item: InboxItem): string | null {
+  if (item.requestId === null) {
+    return null
+  }
   if (ABOUT_THE_REQUEST.has(item.kind)) {
     return appPaths.request(item.requestId)
   }

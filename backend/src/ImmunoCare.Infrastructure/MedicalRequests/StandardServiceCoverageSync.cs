@@ -1,5 +1,6 @@
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Domain.Medical;
+using ImmunoCare.Infrastructure.CrewRecords;
 using ImmunoCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -48,6 +49,9 @@ internal sealed class StandardServiceCoverageSync(ImmunoCareDbContext db) : ISta
 
         // Step 4: the document types, and what the standard packages require (they need the packages first).
         await StandardDocumentTypeSync.SyncClientAsync(db, clientId, cancellationToken);
+
+        // Crew Medical Records: the certificate types, their requirements and the update reasons.
+        await StandardCrewRecordSync.SyncClientAsync(db, clientId, cancellationToken);
     }
 
     private async Task AddPackagesAsync(int clientId, List<StandardPackage> missing, CancellationToken cancellationToken)

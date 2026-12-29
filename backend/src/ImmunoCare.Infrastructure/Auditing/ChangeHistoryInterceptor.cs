@@ -8,6 +8,7 @@ using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Domain.Auditing;
 using ImmunoCare.Domain.Clients;
 using ImmunoCare.Domain.Common;
+using ImmunoCare.Domain.CrewRecords;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -34,9 +35,30 @@ internal sealed class ChangeHistoryInterceptor(
     /// Columns never shown as values (shown as "(changed)"): secrets, and Step 4's file names and storage keys, which can reveal a person's medical
     /// or identity documents (section 13.9). And the Notes &amp; Communication tab's free text (medical-request-audit-communication.md, E6):
     /// message bodies and their revisions, note item text, and thread subjects. And an escalation's notes, and the reason text of a change
-    /// request (medical-request-actions.md, Part 2), and an unsent clarification's (Part 3).
+    /// request (medical-request-actions.md, Part 2), and an unsent clarification's (Part 3). And restriction summaries, which are clinical (medical-request-detail.md, R13).
     /// </summary>
-    private static readonly HashSet<string> Masked = ["PasswordHash", "OriginalFileName", "StorageKey", "Body", "Text", "Subject", "ReasonText", "DraftMessage"];
+    private static readonly HashSet<string> Masked = ["PasswordHash", "OriginalFileName", "StorageKey", "Body", "Text", "Subject", "ReasonText", "DraftMessage", "RestrictionSummary"];
+
+    /// <summary>
+    /// Masked in the crew medical records only (crew-medical-records.md, smaller rules): other tables have columns with these
+    /// names that aren't clinical.
+    /// </summary>
+    private static readonly Dictionary<Type, HashSet<string>> MaskedIn = new()
+    {
+        [typeof(MedicalRecordEntry)] =
+        [
+            nameof(MedicalRecordEntry.Outcome), nameof(MedicalRecordEntry.DecidesStatus), nameof(MedicalRecordEntry.Notes), nameof(MedicalRecordEntry.ReviewNotes),
+            nameof(MedicalRecordEntry.PhysicianName), nameof(MedicalRecordEntry.PhysicianLicense), nameof(MedicalRecordEntry.ExternalProvider),
+            nameof(MedicalRecordEntry.PurposeOtherText), nameof(MedicalRecordEntry.CoverageOtherText),
+        ],
+        [typeof(CrewCertificate)] = [nameof(CrewCertificate.Issuer), nameof(CrewCertificate.Number), nameof(CrewCertificate.Outcome), nameof(CrewCertificate.WithdrawnReason)],
+    };
+
+    /// <summary>
+    /// Not recorded: worked out from rows that are recorded themselves, and it would repeat the medical status that is
+    /// masked there.
+    /// </summary>
+    private static readonly HashSet<Type> Derived = [typeof(CrewMedicalProfile)];
 
     /// <summary>Kept in the row itself (OccurredAt, UserId), so not repeated in Changes.</summary>
     private static readonly HashSet<string> Bookkeeping =
@@ -136,7 +158,7 @@ internal sealed class ChangeHistoryInterceptor(
         }
 
         context.ChangeTracker.DetectChanges();
-        foreach (var entry in context.ChangeTracker.Entries<AuditableEntity>())
+        foreach (var entry in context.ChangeTracker.Entries<AuditableEntity>().Where(e => !Derived.Contains(e.Metadata.ClrType)))
         {
             var change = entry.State switch
             {
@@ -161,7 +183,7 @@ internal sealed class ChangeHistoryInterceptor(
         foreach (var property in entry.Properties.Where(p => !Bookkeeping.Contains(p.Metadata.Name)))
         {
             var value = original ? property.OriginalValue : property.CurrentValue;
-            changes[property.Metadata.Name] = new JsonObject { [original ? "old" : "new"] = Value(property.Metadata.Name, value) };
+            changes[property.Metadata.Name] = new JsonObject { [original ? "old" : "new"] = Value(entry, property.Metadata.Name, value) };
         }
 
         return changes;
@@ -179,8 +201,8 @@ internal sealed class ChangeHistoryInterceptor(
 
             changes[property.Metadata.Name] = new JsonObject
             {
-                ["old"] = Value(property.Metadata.Name, property.OriginalValue),
-                ["new"] = Value(property.Metadata.Name, property.CurrentValue),
+                ["old"] = Value(entry, property.Metadata.Name, property.OriginalValue),
+                ["new"] = Value(entry, property.Metadata.Name, property.CurrentValue),
             };
         }
 
@@ -188,8 +210,8 @@ internal sealed class ChangeHistoryInterceptor(
         return changes.Count > 0 ? new PendingChange(entry, AuditActions.Update, changes) : null;
     }
 
-    private static JsonNode? Value(string column, object? value) =>
-        Masked.Contains(column)
+    private static JsonNode? Value(EntityEntry entry, string column, object? value) =>
+        Masked.Contains(column) || (MaskedIn.TryGetValue(entry.Metadata.ClrType, out var columns) && columns.Contains(column))
             ? JsonValue.Create(value is null ? null : "(changed)")
             : value is null ? null : JsonSerializer.SerializeToNode(value, value.GetType(), JsonOptions);
 

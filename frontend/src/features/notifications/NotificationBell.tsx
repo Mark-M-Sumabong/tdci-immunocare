@@ -55,7 +55,10 @@ export function NotificationBell({ service = apiInboxService }: { service?: Inbo
       void markRead({ id: item.id })
     }
     setOpen(false)
-    navigate(inboxPath(item))
+    const path = inboxPath(item)
+    if (path) {
+      navigate(path)
+    }
   }
 
   return (
@@ -121,7 +124,7 @@ export function NotificationBell({ service = apiInboxService }: { service?: Inbo
                     {item.read ? null : <span className="visually-hidden">{text('unread')}</span>}
                     <span className="notifications__text">{inboxText(item)}</span>
                     <span className="notifications__meta">
-                      <span>{item.requestNumber}</span>
+                      <span>{item.requestNumber ?? item.crewRecord?.employeeNumber}</span>
                       <time dateTime={item.createdAt}>{formatMoment(item.createdAt)}</time>
                     </span>
                   </button>

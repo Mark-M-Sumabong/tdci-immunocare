@@ -172,6 +172,19 @@ public static class Permissions
     public const string CrewRecordsView = "crew-records.view";
     public const string CrewRecordsEdit = "crew-records.edit";
 
+    /// <summary>
+    /// Medical history, examinations, restrictions, clinical files and a certificate's number, issuer and outcome
+    /// (crew-medical-records.md, decision 5). Its own permission: a request's clinical access doesn't open a person's whole
+    /// history. Medical Officer only, like the next two.
+    /// </summary>
+    public const string CrewRecordsViewClinical = "crew-records.view-clinical";
+
+    /// <summary>Ask for a crew member's record to be updated (decision 11).</summary>
+    public const string CrewRecordsRequestUpdate = "crew-records.request-update";
+
+    /// <summary>Export the list, the compliance report and a crew member's medical summary (decision 12).</summary>
+    public const string CrewRecordsExport = "crew-records.export";
+
     public const string ClinicsView = "clinics.view";
     public const string ClinicsManage = "clinics.manage";
 
@@ -234,6 +247,9 @@ public static class Permissions
         new(MedicalRequestsRespondClarification, "Medical Requests", "Answer clarifications about requests"),
         new(CrewRecordsView, "Crew Medical Records", "View crew medical records"),
         new(CrewRecordsEdit, "Crew Medical Records", "Edit crew medical records"),
+        new(CrewRecordsViewClinical, "Crew Medical Records", "View medical history, examinations and clinical files"),
+        new(CrewRecordsRequestUpdate, "Crew Medical Records", "Ask for a crew medical record to be updated"),
+        new(CrewRecordsExport, "Crew Medical Records", "Export crew medical records and reports"),
         new(ClinicsView, "Clinic Management", "View clinics and contracts"),
         new(ClinicsManage, "Clinic Management", "Add and edit clinics and contracts"),
         new(PemeView, "PEME & Certificates", "View PEME results and certificates"),

@@ -7,6 +7,7 @@ using ImmunoCare.Domain.Clinics;
 using ImmunoCare.Domain.Communication;
 using ImmunoCare.Domain.Common;
 using ImmunoCare.Domain.Crew;
+using ImmunoCare.Domain.CrewRecords;
 using ImmunoCare.Domain.Deployments;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Domain.Messaging;
@@ -244,6 +245,24 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
     public DbSet<MedicalRequestCrewReminder> MedicalRequestCrewReminders => Set<MedicalRequestCrewReminder>();
 
     public DbSet<MedicalRequestLink> MedicalRequestLinks => Set<MedicalRequestLink>();
+
+    // Crew Medical Records (crew-medical-records.md).
+    public DbSet<MedicalRecordEntry> MedicalRecordEntries => Set<MedicalRecordEntry>();
+
+    public DbSet<CrewCertificate> CrewCertificates => Set<CrewCertificate>();
+
+    public DbSet<CrewCertificateType> CrewCertificateTypes => Set<CrewCertificateType>();
+
+    public DbSet<CertificateRequirement> CertificateRequirements => Set<CertificateRequirement>();
+
+    public DbSet<CrewRecordAttachment> CrewRecordAttachments => Set<CrewRecordAttachment>();
+
+    /// <summary>What the entries and certificates come to; changed only by CrewProfiles.</summary>
+    public DbSet<CrewMedicalProfile> CrewMedicalProfiles => Set<CrewMedicalProfile>();
+
+    public DbSet<RecordUpdateRequest> RecordUpdateRequests => Set<RecordUpdateRequest>();
+
+    public DbSet<RecordUpdateReason> RecordUpdateReasons => Set<RecordUpdateReason>();
 
     /// <summary>Read by the query filters each time a query runs.</summary>
     private int? CurrentClientId => currentClient.ClientId;

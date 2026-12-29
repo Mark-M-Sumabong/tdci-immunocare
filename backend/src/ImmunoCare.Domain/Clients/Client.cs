@@ -24,6 +24,11 @@ public sealed class Client : AuditableEntity
     /// </summary>
     public string? ReceivingTeamName { get; set; }
 
+    public const int DefaultRecordComplianceTargetPercent = 95;
+
+    /// <summary>The hub's Target Compliance (crew-medical-records.md, decision 10). TODO(product-review): marked for review.</summary>
+    public int RecordComplianceTargetPercent { get; set; } = DefaultRecordComplianceTargetPercent;
+
     /// <summary>An inactive client's data is kept, but nobody can work in it.</summary>
     public bool IsActive { get; set; } = true;
 }

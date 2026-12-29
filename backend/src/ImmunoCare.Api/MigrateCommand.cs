@@ -1,4 +1,5 @@
 using ImmunoCare.Application.Abstractions;
+using ImmunoCare.Application.CrewRecords;
 using Npgsql;
 
 namespace ImmunoCare.Api;
@@ -8,6 +9,7 @@ namespace ImmunoCare.Api;
 /// <list type="number">
 /// <item>Applies pending migrations with the migration owner's account (<c>ConnectionStrings:ImmunoCareMigrations</c>).</item>
 /// <item>Gives the runtime account (<c>Database:RuntimeRole</c>) data access only, covering any new tables.</item>
+/// <item>Brings the crew medical records up to date (<see cref="ICrewRecordMaintenance"/>), so the new version starts with them.</item>
 /// </list>
 /// Safe to run again. Exits without starting the HTTP server; exit code 0 on success. Connection details are
 /// never printed.
@@ -77,11 +79,15 @@ internal static class MigrateCommand
             if (string.IsNullOrWhiteSpace(runtimeRole))
             {
                 Console.WriteLine($"{RuntimeRoleSetting} is not set: runtime rights unchanged (Development).");
-                return 0;
+            }
+            else
+            {
+                await migrator.GrantRuntimeAccessAsync(runtimeRole, timeout.Token);
+                Console.WriteLine($"Runtime role '{runtimeRole}': data access set (no schema changes, log tables append-only).");
             }
 
-            await migrator.GrantRuntimeAccessAsync(runtimeRole, timeout.Token);
-            Console.WriteLine($"Runtime role '{runtimeRole}': data access set (no schema changes, log tables append-only).");
+            // The schema is ready either way, and the API tries this again when it starts, so it never fails the deployment.
+            await RebuildCrewProfilesCommand.RunAsync(services);
             return 0;
         }
         catch (RuntimeAccessException exception)

@@ -103,6 +103,9 @@ public enum NotificationKind
 
     /// <summary>A question sent to this user no longer needs an answer.</summary>
     ClarificationWithdrawn,
+
+    /// <summary>This user was asked to update a crew member's medical record (crew-medical-records.md, decision 11).</summary>
+    RecordUpdateRequested,
 }
 
 /// <summary>A conversation about one request (table <c>CommunicationThreads</c>).</summary>
@@ -409,7 +412,11 @@ public sealed class InAppNotification : AuditableEntity, IClientOwned
 
     public NotificationKind Kind { get; set; }
 
-    public int MedicalRequestId { get; set; }
+    /// <summary>The request it is about; null only for a notice about a crew record.</summary>
+    public int? MedicalRequestId { get; set; }
+
+    /// <summary>For <see cref="NotificationKind.RecordUpdateRequested"/>, instead of a request.</summary>
+    public int? RecordUpdateRequestId { get; set; }
 
     public int? ThreadId { get; set; }
 

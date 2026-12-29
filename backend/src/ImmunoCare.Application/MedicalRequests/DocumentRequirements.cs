@@ -17,6 +17,12 @@ public static class ConditionInputs
     public const string FlagState = "flagState";
     public const string VesselType = "vesselType";
     public const string CrewAge = "crewAge";
+
+    /// <summary>Only for crew certificate requirements (crew-medical-records.md, decision 3); unknown for a request's documents.</summary>
+    public const string Rank = "rank";
+
+    /// <summary>Only for crew certificate requirements: <c>onboard</c>, <c>joining</c> or <c>none</c>.</summary>
+    public const string CrewAssignment = "crewAssignment";
 }
 
 /// <summary>The operators a clause can use: <c>in</c> and <c>notIn</c> for codes, <c>gte</c> and <c>lte</c> for <c>crewAge</c>.</summary>
@@ -69,7 +75,9 @@ public sealed record RequirementInputs(
     string? Priority,
     string? FlagState,
     string? VesselType = null,
-    int? CrewAge = null);
+    int? CrewAge = null,
+    string? Rank = null,
+    string? CrewAssignment = null);
 
 /// <summary>Evaluates a condition rule over a request's inputs: three-valued, so a missing input never decides "Missing".</summary>
 public static class ConditionEvaluator
@@ -120,6 +128,8 @@ public static class ConditionEvaluator
             ConditionInputs.Priority => inputs.Priority,
             ConditionInputs.FlagState => inputs.FlagState,
             ConditionInputs.VesselType => inputs.VesselType,
+            ConditionInputs.Rank => inputs.Rank,
+            ConditionInputs.CrewAssignment => inputs.CrewAssignment,
             _ => null,
         };
         return string.IsNullOrWhiteSpace(value) ? null : Codes(clause, [value]);

@@ -378,6 +378,16 @@ public sealed class ResultsClearanceTests(TestDatabase database) : IAsyncLifetim
             FROM "MedicalRequestResultChanges" WHERE "MedicalRequestId" = {id}
             """));
 
+        // R13: the general audit log says that the restriction summary changed, never what it said.
+        var audited = await database.ScalarAsync<string>($"""
+            SELECT string_agg("Changes"::text, ' ') FROM "AuditLogs"
+            WHERE ("EntityType" = 'MedicalRequests' AND "EntityId" = {id})
+               OR ("EntityType" = 'MedicalRequestResultChanges'
+                   AND "EntityId" IN (SELECT "Id" FROM "MedicalRequestResultChanges" WHERE "MedicalRequestId" = {id}))
+            """);
+        Assert.Contains("\"RestrictionSummary\": {\"new\": \"(changed)\"", audited, StringComparison.Ordinal);
+        Assert.DoesNotContain(Restrictions, audited, StringComparison.Ordinal);
+
         // A replay answers the same; the history refuses changes, even from the owner.
         var replay = await CorrectAsync(id,
             new ResultsCorrectionInput(recorded.Result.Version, "clinic-amended-report", null, "Unfit", "NotCleared", null, null, null, [report]),

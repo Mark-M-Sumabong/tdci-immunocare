@@ -54,6 +54,10 @@ export const notificationsEn = {
     ClarificationRequested: 'A clarification was requested from you',
     ClarificationAnswered: 'Your clarification was answered',
     ClarificationWithdrawn: 'A clarification no longer needs an answer',
+    RecordUpdateRequested: {
+      open: 'You were asked to update a medical record',
+      closed: 'A medical record update no longer needs you',
+    },
     Mention: '{{name}} mentioned you',
     ApproverNotified: '{{name}} notified the approvers',
     Broadcast: '{{name}} sent a message to the team',

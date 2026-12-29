@@ -4,6 +4,7 @@ using ImmunoCare.Application.Approvals;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Communication;
+using ImmunoCare.Domain.CrewRecords;
 
 namespace ImmunoCare.Application.Communication;
 
@@ -11,24 +12,34 @@ namespace ImmunoCare.Application.Communication;
 // Communication tab keeps its own list, for one request (B5).
 
 /// <summary>
-/// One notice in the bell: codes, the request's number and, for a message, who wrote it. Never a reason, a thread's
+/// One notice in the bell: codes, the request's number (or the crew ID, for a crew record) and, for a message, who wrote it. Never a reason, a thread's
 /// subject, a message or the crew member's name.
 /// </summary>
 /// <param name="ChangeKind">For the approval and escalation kinds: what kind of change it is about.</param>
 /// <param name="ChangeStatus">Where that change stands now, not when the notice was written.</param>
 /// <param name="AwaitsYou">For <c>ApprovalRequested</c>: the step waiting now is still the user's to decide.</param>
+/// <param name="RequestId">Null for a notice about a crew record.</param>
+/// <param name="CrewRecord">For <c>RecordUpdateRequested</c>, left out otherwise.</param>
 /// <param name="ByName">For mentions, approver notices and broadcasts.</param>
 public sealed record InboxItemView(
     int Id,
     [property: JsonConverter(typeof(JsonStringEnumConverter<NotificationKind>))] NotificationKind Kind,
-    int RequestId,
-    string RequestNumber,
+    int? RequestId,
+    string? RequestNumber,
     [property: JsonConverter(typeof(JsonStringEnumConverter<ChangeRequestKind>))] ChangeRequestKind? ChangeKind,
     [property: JsonConverter(typeof(JsonStringEnumConverter<ChangeRequestStatus>))] ChangeRequestStatus? ChangeStatus,
     bool AwaitsYou,
     string? ByName,
     DateTimeOffset CreatedAt,
-    bool Read);
+    bool Read,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] InboxCrewRecord? CrewRecord = null);
+
+/// <param name="EmployeeNumber">The crew ID; never the name.</param>
+/// <param name="Status">Where the update request stands now, not when the notice was written.</param>
+public sealed record InboxCrewRecord(
+    int CrewId,
+    string EmployeeNumber,
+    [property: JsonConverter(typeof(JsonStringEnumConverter<RecordUpdateStatus>))] RecordUpdateStatus Status);
 
 /// <param name="Unread">All of the user's unread notices, not only this page's.</param>
 /// <param name="NextBefore">Pass as <c>before</c> for older notices; null on the last page.</param>
@@ -43,7 +54,8 @@ public sealed record InboxUnreadView(int Unread);
 /// <param name="Requests">Which requests they may open; the store completes their units.</param>
 /// <param name="CanViewCommunication">Without it, notices about messages are left out (B8).</param>
 /// <param name="CanViewClinical">Without it, notices about Clinical threads are left out (B3).</param>
-public sealed record InboxViewer(Tracking.RequestScopeViewer Requests, bool CanViewCommunication, bool CanViewClinical)
+/// <param name="CanViewCrewRecords">Without it, notices about crew records are left out.</param>
+public sealed record InboxViewer(Tracking.RequestScopeViewer Requests, bool CanViewCommunication, bool CanViewClinical, bool CanViewCrewRecords)
 {
     public int UserId => Requests.UserId;
 
@@ -51,7 +63,9 @@ public sealed record InboxViewer(Tracking.RequestScopeViewer Requests, bool CanV
 }
 
 /// <param name="Approval">The change's approval, when it has one.</param>
-public sealed record InboxFact(InAppNotification Notification, string RequestNumber, ChangeRequest? ChangeRequest, ApprovalInstance? Approval, string? ByName);
+/// <param name="RequestNumber">Null for a notice about a crew record.</param>
+public sealed record InboxFact(
+    InAppNotification Notification, string? RequestNumber, ChangeRequest? ChangeRequest, ApprovalInstance? Approval, string? ByName, InboxCrewRecord? CrewRecord = null);
 
 /// <summary>The bell's reads and writes (Infrastructure), for the session's client.</summary>
 public interface INotificationInboxStore
@@ -138,7 +152,8 @@ public sealed class NotificationInboxService(
             notification.Kind == NotificationKind.ApprovalRequested && approver is not null && Awaits(fact, approver),
             notification.Kind is NotificationKind.Mention or NotificationKind.ApproverNotified or NotificationKind.Broadcast ? fact.ByName : null,
             notification.CreatedAt,
-            notification.ReadAt is not null);
+            notification.ReadAt is not null,
+            fact.CrewRecord);
     }
 
     /// <summary>The queue's rule (decision 4): the active step fits the user, who didn't ask for the change.</summary>
@@ -153,5 +168,6 @@ public sealed class NotificationInboxService(
             : new InboxViewer(
                 Tracking.RequestScopeViewer.From(userId, permissions),
                 permissions.Has(Permissions.MedicalRequestsViewCommunication),
-                permissions.Has(Permissions.MedicalRequestsViewClinicalDocuments));
+                permissions.Has(Permissions.MedicalRequestsViewClinicalDocuments),
+                permissions.Has(Permissions.CrewRecordsView));
 }

@@ -243,7 +243,7 @@ internal sealed class RequestNumberCounterConfiguration : IEntityTypeConfigurati
         builder.ToTable(t =>
         {
             t.HasCheckConstraint("CK_RequestNumberCounters_LastNumber", "\"LastNumber\" >= 1");
-            t.HasCheckConstraint("CK_RequestNumberCounters_Series", "\"Series\" IN ('MR', 'IMC-REQ')");
+            t.HasCheckConstraint("CK_RequestNumberCounters_Series", "\"Series\" IN ('MR', 'IMC-REQ', 'CMR')");
         });
     }
 }

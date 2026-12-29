@@ -35,7 +35,7 @@ public sealed class OutboxDispatcherTests
             .OrderBy(t => t.Type, StringComparer.Ordinal)
             .ToList();
 
-        Assert.Equal(19, written.Count);
+        Assert.Equal(20, written.Count);
         Assert.Equal(written, OutboxRules.All.Select(r => (r.Type, r.LatestVersion)).OrderBy(r => r.Type, StringComparer.Ordinal));
     }
 

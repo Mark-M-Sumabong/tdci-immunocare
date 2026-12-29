@@ -13,8 +13,12 @@ internal sealed class ClientConfiguration : IEntityTypeConfiguration<Client>
         builder.Property(c => c.Name).HasMaxLength(150);
         builder.Property(c => c.TimeZoneId).HasMaxLength(64);
         builder.Property(c => c.ReceivingTeamName).HasMaxLength(Client.ReceivingTeamNameMaxLength);
+        builder.Property(c => c.RecordComplianceTargetPercent)
+            .HasDefaultValue(Client.DefaultRecordComplianceTargetPercent)
+            .HasSentinel(Client.DefaultRecordComplianceTargetPercent);
         builder.ToTable(t =>
         {
+            t.HasCheckConstraint("CK_Clients_RecordComplianceTargetPercent", "\"RecordComplianceTargetPercent\" BETWEEN 1 AND 100");
             t.HasCheckConstraint("CK_Clients_Code", "\"Code\" ~ '^[A-Z0-9-]{2,20}$'");
             // IANA ids look like "Asia/Manila" or "UTC"; the application checks the id really exists.
             t.HasCheckConstraint("CK_Clients_TimeZoneId", "\"TimeZoneId\" ~ '^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$'");

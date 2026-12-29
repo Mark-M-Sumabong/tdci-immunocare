@@ -5,9 +5,11 @@ using System.Text;
 using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Authentication;
 using ImmunoCare.Application.Authorization;
+using ImmunoCare.Application.CrewRecords;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Application.Storage;
 using ImmunoCare.Application.Tracking;
+using ImmunoCare.Domain.CrewRecords;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -568,6 +570,189 @@ public sealed class FitToWorkFinalTests(TestDatabase database) : IAsyncLifetime
             NpgsqlConnection.ClearAllPools();
             await TestDatabase.TryExecuteAsync(server, $"""DROP DATABASE IF EXISTS "{name}" WITH (FORCE);""");
         }
+    }
+
+    // ---- The crew member's medical record (crew-medical-records.md, C-2) ----
+
+    /// <summary>Another crew member for the requests that follow, without any record.</summary>
+    private async Task UseNewCrewMemberAsync()
+    {
+        await using var scope = Demo();
+        var db = scope.ServiceProvider.GetRequiredService<ImmunoCareDbContext>();
+        var member = ClientSeparationTests.NewCrewMember($"R-{Guid.NewGuid():N}"[..20], database.DemoClientId);
+        db.CrewMembers.Add(member);
+        await db.SaveChangesAsync();
+        crewMemberId = member.Id;
+    }
+
+    /// <summary>The crew member's records and certificates, without ids and numbers.</summary>
+    private Task<string> RecordsAsync() => database.ScalarAsync<string>($"""
+        SELECT COALESCE(string_agg(e."MedicalRequestId" || ' ' || e."Status" || ' ' || e."Outcome" || ' ' || e."ExamDate" || ' ' || e."ConfirmedBy" || ' ' || e."ConfirmedAt"
+            || COALESCE((SELECT string_agg(' ' || t."Code" || ' ' || c."State" || ' ' || c."IssuedOn" || ' ' || COALESCE(c."ExpiresOn"::text, '-') || ' ' || COALESCE(c."MedicalRequestAttachmentId"::text, '-'), '' ORDER BY t."SortOrder")
+                FROM "CrewCertificates" c JOIN "CrewCertificateTypes" t ON t."Id" = c."CertificateTypeId" WHERE c."EntryId" = e."Id"), ''), '; ' ORDER BY e."ConfirmedAt", e."MedicalRequestId"), '')
+        FROM "MedicalRecordEntries" e WHERE e."CrewMemberId" = {crewMemberId}
+        """);
+
+    private Task<string> ProfileAsync() => database.ScalarAsync<string>($"""
+        SELECT "MedicalStatus" || ' ' || "CriticalMissing" || ' ' || COALESCE("ClearanceValidUntil"::text, '-') FROM "CrewMedicalProfiles" WHERE "CrewMemberId" = {crewMemberId}
+        """);
+
+    private async Task FinalizedAsync(int id, DateTimeOffset now, string? disposition = null) =>
+        Assert.Equal(FinalizeOutcome.Done, (await FinalizeAsync(id, new FinalizeInput((await FindAsync(id)).Version, null, disposition), NewKey(), now)).Outcome);
+
+    private async Task<CrewRecordMaintenanceResult> MaintainAsync()
+    {
+        await using var scope = services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ICrewRecordMaintenance>().RunAsync(CancellationToken.None);
+    }
+
+    [DatabaseFact]
+    public async Task Finalizing_WritesTheMedicalRecord_AndALaterNotCleared_EndsTheClearance()
+    {
+        await UseNewCrewMemberAsync();
+        var (first, second) = (Thursday(8), Thursday(9));
+        var id = await RecordedAsync(first, MedicalClearance.ConditionallyCleared);
+        await FinalizedAsync(id, At(first.AddDays(1), 9));
+
+        var until = first.AddMonths(12);
+        var records = await RecordsAsync();
+        Assert.StartsWith($"{id} Active FitWithRestrictions {first:yyyy-MM-dd} {medicalOfficerId} ", records, StringComparison.Ordinal);
+        Assert.Matches($"MEDICAL_CERTIFICATE Current {first:yyyy-MM-dd} {until:yyyy-MM-dd} [0-9]+ FIT_TO_WORK_CLEARANCE Current {first:yyyy-MM-dd} {until:yyyy-MM-dd} [0-9]+$", records);
+        Assert.Equal($"FitWithRestrictions false {until:yyyy-MM-dd}", await ProfileAsync());
+        Assert.Matches($"^CMR-{first.AddDays(1).Year}-[0-9]{{6}}$", await database.ScalarAsync<string>($"""SELECT "RecordNumber" FROM "MedicalRecordEntries" WHERE "MedicalRequestId" = {id}"""));
+
+        var later = await RecordedAsync(second, MedicalClearance.NotCleared);
+        await FinalizedAsync(later, At(second.AddDays(1), 9), "replacement-requested");
+        Assert.Equal("Unfit true -", await ProfileAsync());
+        Assert.Equal("Current,Withdrawn", await database.ScalarAsync<string>(
+            $"""SELECT string_agg("State", ',' ORDER BY "State") FROM "CrewCertificates" WHERE "CrewMemberId" = {crewMemberId}"""));
+    }
+
+    [DatabaseFact]
+    public async Task Finalizing_TakesThePlaceOfAManualRecord_OfTheSameExam()
+    {
+        await UseNewCrewMemberAsync();
+        var day = Thursday(10);
+        var id = await RecordedAsync(day, MedicalClearance.Cleared);
+        await using (var scope = Demo(medicalOfficerId))
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ImmunoCareDbContext>();
+            var types = await db.CrewCertificateTypes.ToListAsync();
+            var manual = new MedicalRecordEntry
+            {
+                ClientId = database.DemoClientId, CrewMemberId = crewMemberId, Purpose = RecordPurpose.Peme, ExamDate = day, ClinicId = healthFirstId,
+                Outcome = FitnessOutcome.FitToWork,
+            };
+            manual.Activate(RecordNumber.Format(2099, crewMemberId), medicalOfficerId, At(day, 10), Guid.NewGuid());
+            var certificate = new CrewCertificate
+            {
+                ClientId = database.DemoClientId, CrewMemberId = crewMemberId, Entry = manual, IssuedOn = day, ExpiresOn = day.AddMonths(3),
+                CertificateTypeId = types.Single(t => t.Code == StandardCrewRecords.FitToWorkClearanceCode).Id,
+            };
+            RecordFiling.File(manual, [certificate], [], [], types);
+            db.CrewCertificates.Add(certificate);
+            await db.SaveChangesAsync();
+        }
+
+        await FinalizedAsync(id, At(day.AddDays(1), 9));
+
+        Assert.Equal("Active MedicalRequest true,Superseded Manual false", await database.ScalarAsync<string>($"""
+            SELECT string_agg("Status" || ' ' || "Source" || ' ' || ("SupersedesEntryId" IS NOT NULL), ',' ORDER BY "Status") FROM "MedicalRecordEntries" WHERE "CrewMemberId" = {crewMemberId}
+            """));
+        Assert.Equal($"FitToWork false {day.AddMonths(12):yyyy-MM-dd}", await ProfileAsync());
+    }
+
+    [DatabaseFact]
+    public async Task WhenTheRecordCantBeWritten_NothingIsFinalized()
+    {
+        await UseNewCrewMemberAsync();
+        var day = Thursday(6);
+        var id = await RecordedAsync(day, MedicalClearance.Cleared);
+        var input = new FinalizeInput((await FindAsync(id)).Version, null, null);
+        var owner = database.OwnerConnectionString;
+        async Task RenameAsync(string from, string to) => Assert.Null(await TestDatabase.TryExecuteAsync(owner,
+            $"""UPDATE "CrewCertificateTypes" SET "Code" = '{to}' WHERE "Code" = '{from}' AND "ClientId" = {database.DemoClientId}"""));
+        var number = await database.ScalarAsync<long>("""SELECT COALESCE(sum("LastNumber"), 0)::bigint FROM "RequestNumberCounters" WHERE "Series" = 'CMR'""");
+
+        await RenameAsync(StandardCrewRecords.MedicalCertificateCode, "TEST_GONE");
+        try
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => FinalizeAsync(id, input, NewKey(), At(day.AddDays(1), 9)));
+        }
+        finally
+        {
+            await RenameAsync("TEST_GONE", StandardCrewRecords.MedicalCertificateCode);
+        }
+
+        Assert.Equal(MedicalRequestStage.ForReview, (await FindAsync(id)).Stage);
+        Assert.Equal(number, await database.ScalarAsync<long>("""SELECT COALESCE(sum("LastNumber"), 0)::bigint FROM "RequestNumberCounters" WHERE "Series" = 'CMR'"""));
+        Assert.Equal("0 0 0 0", await database.ScalarAsync<string>($"""
+            SELECT (SELECT count(*) FROM "CrewMedicalClearances" WHERE "MedicalRequestId" = {id}) || ' ' || (SELECT count(*) FROM "MedicalRecordEntries" WHERE "MedicalRequestId" = {id})
+                || ' ' || (SELECT count(*) FROM "MedicalRequestSlaOutcomes" WHERE "MedicalRequestId" = {id})
+                || ' ' || (SELECT count(*) FROM "OutboxMessages" WHERE "Type" = 'MedicalRequestCompleted' AND ("Payload" ->> 'requestId')::int = {id})
+            """));
+
+        // Nothing was left behind: the same request finalizes afterwards.
+        await FinalizedAsync(id, At(day.AddDays(1), 10));
+        Assert.StartsWith($"{id} Active FitToWork", await RecordsAsync(), StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task FinalizingAtTheSameTime_GivesEachRequestItsOwnNumber_AndOneCurrentCertificate()
+    {
+        await UseNewCrewMemberAsync();
+        var day = Thursday(0);
+        var ids = new List<int>();
+        for (var i = 0; i < 3; i++)
+        {
+            if (i == 2)
+            {
+                await UseNewCrewMemberAsync();
+            }
+
+            ids.Add(await RecordedAsync(day, MedicalClearance.Cleared));
+        }
+
+        await Task.WhenAll(ids.Select(id => Task.Run(() => FinalizedAsync(id, At(day.AddDays(1), 9)))));
+
+        var list = string.Join(',', ids);
+        Assert.Equal(3L, await database.ScalarAsync<long>($"""SELECT count(DISTINCT "RecordNumber") FROM "MedicalRecordEntries" WHERE "MedicalRequestId" IN ({list})"""));
+        // Two requests of one crew member, one of another: one clearance in use each.
+        Assert.Equal(2L, await database.ScalarAsync<long>($"""
+            SELECT count(*) FROM "CrewCertificates" c JOIN "CrewCertificateTypes" t ON t."Id" = c."CertificateTypeId" JOIN "MedicalRecordEntries" e ON e."Id" = c."EntryId"
+            WHERE e."MedicalRequestId" IN ({list}) AND t."Code" = 'FIT_TO_WORK_CLEARANCE' AND c."State" = 'Current'
+            """));
+    }
+
+    [DatabaseFact]
+    public async Task TheBackfill_WritesWhatFinalizingWouldHave_Once()
+    {
+        await UseNewCrewMemberAsync();
+        var (first, second) = (Thursday(1), Thursday(2));
+        await FinalizedAsync(await RecordedAsync(first, MedicalClearance.Cleared), At(first.AddDays(1), 9));
+        await FinalizedAsync(await RecordedAsync(second, MedicalClearance.ConditionallyCleared), At(second.AddDays(1), 9));
+        var (records, profile) = (await RecordsAsync(), await ProfileAsync());
+        await MaintainAsync();
+
+        // As before the module existed: finalized, with a crew clearance, but without a record.
+        Assert.Null(await TestDatabase.TryExecuteAsync(database.OwnerConnectionString, $"""
+            DELETE FROM "CrewMedicalProfiles" WHERE "CrewMemberId" = {crewMemberId};
+            UPDATE "CrewCertificates" SET "State" = 'Current', "ReplacedById" = NULL WHERE "CrewMemberId" = {crewMemberId} AND "State" = 'Replaced';
+            DELETE FROM "CrewCertificates" WHERE "CrewMemberId" = {crewMemberId};
+            DELETE FROM "MedicalRecordEntries" WHERE "CrewMemberId" = {crewMemberId};
+            """));
+
+        // Two instances starting at once.
+        var runs = await Task.WhenAll(Task.Run(MaintainAsync), Task.Run(MaintainAsync));
+        var again = await MaintainAsync();
+
+        Assert.Equal((2, 0), (runs.Sum(r => r.RecordsAdded), runs.Sum(r => r.RecordsFailed)));
+        Assert.Equal(new CrewRecordMaintenanceResult(0, 0, 0), again);
+        Assert.Equal((records, profile), (await RecordsAsync(), await ProfileAsync()));
+        Assert.Equal(0L, await database.ScalarAsync<long>("""
+            SELECT count(*) FROM "CrewMedicalClearances" c
+            WHERE (SELECT count(*) FROM "MedicalRecordEntries" e WHERE e."MedicalRequestId" = c."MedicalRequestId" AND e."Source" = 'MedicalRequest') <> 1
+            """));
     }
 
     private sealed class Granted(params string[] permissions) : ICurrentPermissions

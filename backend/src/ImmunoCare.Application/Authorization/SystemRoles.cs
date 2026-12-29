@@ -62,7 +62,7 @@ public static class SystemRoles
                 MedicalRequestsViewTeam, MedicalRequestsViewAll, MedicalRequestsExport, MedicalRequestsAssign, MedicalRequestsSendCrewReminder,
                 MedicalRequestsLink,
                 MedicalRequestsViewApprovalsQueue, MedicalRequestsBulkApprove, MedicalRequestsRespondClarification,
-                CrewRecordsView, CrewRecordsEdit,
+                CrewRecordsView, CrewRecordsEdit, CrewRecordsViewClinical, CrewRecordsRequestUpdate, CrewRecordsExport,
                 ClinicsView,
                 PemeView, PemeManage,
                 WorkforceView,

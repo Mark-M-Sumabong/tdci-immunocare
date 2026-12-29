@@ -439,7 +439,7 @@ internal sealed class WorldInbox(ChangeRequestWorld world, ICurrentClient curren
 {
     private IEnumerable<InAppNotification> Visible(InboxViewer viewer) => world.Notifications.Where(n =>
         n.ClientId == currentClient.ClientId && n.UserId == viewer.UserId
-        && world.CanOpen(n.MedicalRequestId, n.ClientId, viewer.UserId, viewer.CanApprove)
+        && world.CanOpen(n.MedicalRequestId ?? 0, n.ClientId, viewer.UserId, viewer.CanApprove)
         && (n.ThreadId is null || viewer.CanViewCommunication));
 
     public Task<IReadOnlyList<InboxFact>> ReadAsync(InboxViewer viewer, int? before, int limit, CancellationToken cancellationToken) =>

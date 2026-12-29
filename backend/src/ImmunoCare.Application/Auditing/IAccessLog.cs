@@ -121,6 +121,21 @@ public static class AccessEvents
     public const string ApprovalsBulkDecided = "approvals.bulk-decided";
 
     /// <summary>
+    /// A page of the Crew Medical Records list was shown (crew-medical-records.md, decision 5). SubjectIds are the crew
+    /// members on it; the search text is never logged.
+    /// </summary>
+    public const string CrewRecordsListed = "crew-records.listed";
+
+    /// <summary>A crew member's record was shown at status level; Detail names the tab.</summary>
+    public const string CrewRecordViewed = "crew-record.viewed";
+
+    /// <summary>The same, with clinical fields.</summary>
+    public const string CrewRecordClinicalViewed = "crew-record.clinical-viewed";
+
+    /// <summary>A crew record command was refused; Detail names the route and the missing permission.</summary>
+    public const string CrewRecordRefused = "crew-record.refused";
+
+    /// <summary>
     /// A Documents tab answer listed clinical or clearance documents the viewer may read (D7); SubjectIds is the crew
     /// member. Logged on every such answer, whatever the view window. Detail names the request and the attachment ids,
     /// e.g. "request 1949: attachments 33, 34"; never a file name.

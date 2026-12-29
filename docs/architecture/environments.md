@@ -10,7 +10,7 @@ This design covers production-readiness items P1-7 (deployment stages) and P1-8 
 |---|---|---|
 | Environment names | The code knows `Development`, `Testing` (automated tests only) and "anything else", which is treated as staging or production | `ConfigurationChecks.cs`, `Program.cs` |
 | Start-up checks | Outside Development and Testing, the API refuses to start without: an `https` issuer and redirect URIs; `AllowedHosts` (not `*`); signing and encryption certificates; a connection string | [configuration.md](../operations/configuration.md) §1 |
-| Demo data | `--seed-demo-data`, `--seed-demo-clinics` and `--seed-demo-costs` refuse to run outside Development | `Program.cs` |
+| Demo data | `--seed-demo-data`, `--seed-demo-clinics`, `--seed-demo-costs` and `--seed-demo-crew-records` refuse to run outside Development | `Program.cs` |
 | Database accounts | A migration account and a runtime account. `--migrate` uses the migration account only | [database-accounts.md](../operations/database-accounts.md) |
 | Health | `/health/live` (the process is running) and `/health/ready` (the database is reachable and migrated) | `HealthEndpoints.cs` |
 | Image | One Dockerfile. The API serves the built frontend; it listens on HTTP port 8080 behind a TLS load balancer; JSON logs; runs as non-root; configuration comes only from environment variables | `Dockerfile` |
