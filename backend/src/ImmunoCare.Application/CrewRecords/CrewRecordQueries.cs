@@ -158,7 +158,7 @@ public sealed record CrewRecordListQuery(CrewRecordFilter Filter, CrewRecordSort
             : null;
     }
 
-    private static T? Known<T>(string? value, string field, IReadOnlyDictionary<string, T> names, FieldErrors errors)
+    internal static T? Known<T>(string? value, string field, IReadOnlyDictionary<string, T> names, FieldErrors errors)
         where T : struct
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -270,7 +270,7 @@ public sealed record CrewRecordRowView(
     bool UpdateRequested)
 {
     /// <summary>Someone without a profile has no record and lacks what everyone needs.</summary>
-    private static readonly CrewRecordFacts NoFacts = new(CrewMedicalStatus.NoRecord, true, false, null, null, null, null);
+    internal static readonly CrewRecordFacts NoFacts = new(CrewMedicalStatus.NoRecord, true, false, null, null, null, null);
 
     public static CrewRecordRowView Of(CrewRecordRow row, DateOnly today)
     {

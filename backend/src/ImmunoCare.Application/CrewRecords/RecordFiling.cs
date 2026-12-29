@@ -235,16 +235,17 @@ public static class FinalizedRecords
         _ => (RecordPurpose.Other, request.PurposeName),
     };
 
-    /// <summary>The certificates a cleared request gives, by its purpose; none when not cleared. TODO(product-review).</summary>
+    /// <summary>The certificates a request gives; none when not cleared.</summary>
     private static IReadOnlyList<string> TypesOf(FinalizedRequestFacts request) =>
-        !ClearanceRules.NeedsCertificate(request.Clearance)
-            ? []
-            : request.PurposeCode switch
-            {
-                StandardLookups.PemeCode or PeriodicCode => [StandardCrewRecords.MedicalCertificateCode, StandardCrewRecords.FitToWorkClearanceCode],
-                FitToWorkCode => [StandardCrewRecords.FitToWorkClearanceCode],
-                VaccinationCode => [StandardCrewRecords.VaccinationCode],
-                DiagnosticCode => [StandardCrewRecords.SpecialExamCode],
-                _ => [StandardCrewRecords.OtherCode],
-            };
+        ClearanceRules.NeedsCertificate(request.Clearance) ? CertificateTypesFor(request.PurposeCode) : [];
+
+    /// <summary>The certificate types a cleared request of this purpose gives. TODO(product-review).</summary>
+    public static IReadOnlyList<string> CertificateTypesFor(string purposeCode) => purposeCode switch
+    {
+        StandardLookups.PemeCode or PeriodicCode => [StandardCrewRecords.MedicalCertificateCode, StandardCrewRecords.FitToWorkClearanceCode],
+        FitToWorkCode => [StandardCrewRecords.FitToWorkClearanceCode],
+        VaccinationCode => [StandardCrewRecords.VaccinationCode],
+        DiagnosticCode => [StandardCrewRecords.SpecialExamCode],
+        _ => [StandardCrewRecords.OtherCode],
+    };
 }

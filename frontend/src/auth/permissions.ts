@@ -27,6 +27,7 @@ export const Permission = {
   PemeView: 'peme.view',
   PemeManage: 'peme.manage',
   WorkforceView: 'workforce.view',
+  WorkforceExport: 'workforce.export',
   ReportsView: 'reports.view',
   UsersManage: 'users.manage',
   AuditView: 'audit.view',

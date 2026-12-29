@@ -1,0 +1,257 @@
+# Workforce Readiness: who can join, who can't, and why
+
+**Status:** the draft's recommendations (Q1 to Q10, W-1 to W-3) were approved 2026-12-30. Module 0 then checked it against the code and corrected it: [section 13](#13-module-0-what-the-code-check-changed). The corrections and W-4 were approved 2026-12-30. A1 and A2 are built: [section 14](#14-what-is-built).
+
+## 1. Goal
+
+One page answers three questions for the people who plan deployments:
+
+1. Who is medically ready today?
+2. **Will they still be ready on the day they join the vessel?**
+3. For everyone else: what is blocking them, and who needs to act?
+
+Crew Medical Records answers "is this record complete?" for medical staff. This module answers "can this person join?" for crewing staff, who may not open medical records.
+
+**Out of scope:** planning or editing deployments, vessels and contracts; training and licences; reliever matching; expiry reminders; predictions.
+
+## 2. What exists already
+
+| Need | What the repository has | Use |
+|---|---|---|
+| Readiness rule | `CrewCompliance.ReadinessOf`: Ready for Onboarding, Ready with Restrictions, Not Ready, Expired | Reuse. No second rule |
+| Certificates and requirements | `CrewCertificates`, `CertificateRequirements`, `CrewMedicalProfiles` | Read only |
+| Planned joinings | `CrewDeployments`: vessel, position, joining date, status (Planned, Onboard, Completed, Cancelled) | Read only |
+| Work in progress | Medical requests (stage, target date) and record update requests | Read only |
+| Permission | `workforce.view`: Administrator, Medical Officer and Crewing Officer hold it | Reuse |
+| Menu | "Workforce Readiness", and the dashboard's "Deployment Readiness" shortcut, both to an unbuilt page | Point at the new page |
+| Screen parts | `KpiTile`, `DonutChart`, `SelectableTable`, `StatusBadge`, `DetailPanel`, `CsvWriter` | Reuse |
+
+**Limits of the data**
+
+1. **No contract end date.** The app can check the joining day, but not the whole contract.
+2. **No screen or import maintains crew or deployments.** Today they are demo data. The page is only as good as that data, so go-live needs a source for it.
+3. **Vessel type isn't recorded, and flag state is mostly empty.** Requirements that depend on them show "To be confirmed" and don't count.
+4. **The dashboard's readiness figures are demo data** (`CrewMember.Readiness`, `MedicalCertificates`, `ReadinessSnapshots`), so they will differ from this page until they are switched over (section 8).
+5. **Most crew will show as Not Ready at first**, because few real records exist. That is correct, not a fault.
+
+## 3. Rules
+
+### 3.1 Readiness today
+
+Taken as is from `CrewCompliance.ReadinessOf`, on the client's date.
+
+### 3.2 Readiness on the joining date
+
+For a crew member with a Planned deployment, the same rule is applied with the joining date in place of today.
+
+| Result | When |
+|---|---|
+| **Ready to join** | Ready today, and still ready on the joining date |
+| **Ready, with restrictions** | The same, with the status Fit with Restrictions |
+| **Expires before joining** | Ready today, but a critical certificate ends before the joining date |
+| **Not ready** | Not ready today |
+| **Overdue** | The joining date has passed and the deployment is still Planned |
+
+- The expiry date is the last valid day, as everywhere else. A certificate that ends on the joining date is still valid that day.
+- **Validity margin:** a company setting, in days after joining, that a critical certificate must still cover. It stands in for the missing contract length. At 0 it only checks the joining day.
+- A crew member with several Planned deployments is judged on **the earliest one still to come**. Only without one does the latest that has passed count, as Overdue. Nothing completes a deployment, so an old one left Planned would otherwise hide a joining next week.
+- **Someone on board can have a next joining too.** The vessel shown is the one they are on; the joining is their next Planned one. The records hub picks only one deployment, Onboard first, so its query can't be reused for this.
+- Overdue is checked first. The row also shows today's readiness.
+- **Nothing in the app moves a deployment from Planned to Onboard** or completes one. So every Planned joining becomes Overdue in time, until crew data has a source (Q8). Overdue rows stay out of Joining in 30 days and Needs attention.
+- The certificates needed are those for the crew member's current assignment, as the profile stores them. A flag state rule of the next vessel isn't applied until they are assigned to it.
+
+### 3.3 Blockers
+
+Each crew member who isn't ready has one or more blockers, in this order. The first is the main one.
+
+| Code | Shown as | Who acts |
+|---|---|---|
+| `not-cleared` | Not medically cleared | Medical |
+| `no-record` | No medical record | Crewing: request a medical |
+| `certificate-expired` | {Certificate} expired on {date} | Crewing: request a renewal |
+| `certificate-missing` | {Certificate} missing | Medical |
+| `expires-before-joining` | {Certificate} ends {date}, before joining | Crewing: request a renewal |
+
+`not-cleared` covers Unfit and Pending alike. The answer never says which.
+
+### 3.4 In progress
+
+A crew member is **in progress** when their open medical requests would give every certificate they lack. The row then shows the request's number, stage and target date. When that comes after the joining date, the row shows **Won't finish in time**.
+
+- What a request gives depends on its purpose, by the mapping finalizing uses. A vaccination doesn't help someone without a Fit-to-Work Clearance, and a Fit-to-Work request doesn't replace a missing Medical Certificate. Counting them would hide people from Needs attention.
+- Not Cleared and No Record need a Fit-to-Work Clearance.
+- Open means submitted and not Completed, Rejected or Cancelled. A target on the joining day is in time.
+- Record update requests don't count: they fix paperwork, not fitness.
+
+A user who may not open that request sees "In progress" with no number or link.
+
+### 3.5 Needs attention
+
+Joining within 30 days, not ready, and nothing in progress or it won't finish in time. This is the list to work from each morning, so it is the page's default sort: soonest joining first.
+
+## 4. Privacy
+
+**This module is health data**, and it is meant for people without access to medical records.
+
+| Shown to anyone with `workforce.view` | Never in the answer |
+|---|---|
+| Crew ID, name, position, vessel, joining date | Diagnoses, results, findings, notes, physician |
+| Readiness and blockers, as worded in 3.3 | "Unfit" or "Pending" as a reason |
+| Certificate type, issue and expiry date | Restriction text, certificate files |
+| Request number, stage and target date, when they may open the request | Costs |
+
+- Restricted fields are **left out of API responses**, not just hidden.
+- "Ready with restrictions" says that restrictions exist, not what they are. Users with `crew-records.view` get a link to the record, where the existing rules decide what they see.
+- The list, a crew member's panel and every export are written to the access log, as in the records hub, under new `workforce.*` event names. Blockers never go into logs or notifications with crew identifiers.
+- Every query is limited to the user's company.
+
+## 5. The page: `/workforce-readiness`
+
+**Tiles.** Each opens the list filtered to the same people, so the number always equals the rows.
+
+| Tile | Counts |
+|---|---|
+| Active crew | Active crew of the company |
+| Ready now | Ready today, with and without restrictions; count and % |
+| Joining in 30 days | Crew whose next joining is from today to day 30 |
+| Ready to join | Of those, the ones ready on their joining date; count and % |
+| Needs attention | Section 3.5 |
+| Expiring in 60 days | Ready now, with a critical certificate that ends within 60 days |
+
+**Charts**
+
+- Readiness donut: the four results of 3.1 as shares of active crew, against the target.
+- Blockers: a bar per main blocker, for crew who aren't ready.
+- Joinings by week for the next 12 weeks: ready against not ready. Click a week to filter. Weeks run Monday to Sunday; the first starts today.
+
+**By vessel.** A table with one row per vessel: joining soon, ready, not ready, next joining date. Click a row to filter. The three counts are for the next 30 days.
+
+**Crew list.** Crew ID, name, position, vessel, joining date, days to joining, readiness today, readiness on joining, main blocker, in progress.
+Filters: search, vessel (on board of it, or joining it next), position, readiness, blocker, joining period, in progress. Filters are kept in the address. Paged and sorted on the server.
+
+**Side panel.** Deployment, readiness today and on joining, a checklist of required certificates with dates, all blockers, and any open request. Actions, each shown only to those who may use it:
+
+- **Request Medical** or **Request Renewal**: opens the existing request wizard with the crew member and purpose filled in (W-4). Needs `medical-requests.create`.
+- **Open Request** and **Open Medical Record**: go to the existing pages.
+
+**Export.** The filtered list as CSV, with formulas escaped and at most the row limit the other exports use.
+
+**States:** loading, empty, no match, error with retry, no access. Keyboard and screen reader support as on the other pages. Colour is never the only sign of a status. Texts go through i18next.
+
+## 6. API
+
+| Method and path | Answers | Permission |
+|---|---|---|
+| `GET /api/workforce-readiness` | The list: filters, sort, page | `workforce.view` |
+| `GET /api/workforce-readiness/summary` | Tiles, charts and vessels; cached for 60 seconds per company | `workforce.view` |
+| `GET /api/workforce-readiness/filters` | Vessels and positions | `workforce.view` |
+| `GET /api/workforce-readiness/{crewId}` | The side panel; access logged | `workforce.view` |
+| `GET /api/workforce-readiness/{crewId}/request-start` | The crew member and purpose for the wizard, and nothing about their record; access logged | `workforce.view` and `medical-requests.create` |
+| `GET /api/workforce-readiness/export.csv` | The export; access logged | `workforce.export` (new) |
+
+All are read only. Another company's crew member is 404, as elsewhere.
+
+## 7. Data and speed
+
+- **No new crew tables.** Readiness is worked out when read and never stored, so it can't go stale.
+- **Two new columns on `Clients`**, next to the hub's `RecordComplianceTargetPercent`: `ReadinessTargetPercent` (95) and `ReadinessMarginDays` (0). The 30-day window stays a constant, like the hub's. No screen edits these columns yet.
+- One new index on `CrewDeployments` (company, status, joining date). Today's index starts with the crew member, so it can't serve "who joins soon".
+- `CrewMedicalProfiles` already holds what the rule needs (`MedicalStatus`, `CriticalMissing`, `CriticalExpiry`), so readiness on any date needs no certificates. A crew member without a profile row counts as No Record. Certificates are read only for the rows on the page and for blocked crew with an open request.
+- Which requests a user may open comes from `RequestScopeFilter` (Accessible), the one place that decides it.
+- Target: under 500 ms for 5,000 crew. Measured on a local PostgreSQL: about 80 ms.
+- **One form of every rule.** The list, tiles, charts, panel and export all read the same evaluated crew in C#. There is no SQL copy to keep in step, so a tile can't differ from its rows. The planned SQL filters were dropped because whether a request helps depends on the certificates. The summary is kept for a minute, so it can lag the list by that long.
+
+## 8. Changes to existing behaviour (each needs approval)
+
+| # | Change | Why |
+|---|---|---|
+| W-1 | The menu item and the dashboard's Deployment Readiness shortcut open the new page | They lead to a placeholder now |
+| W-2 | The dashboard's readiness tiles and trend read the real records instead of demo data (`TODO(readiness-sync)`) | Two pages must not disagree about the same thing |
+| W-3 | ~~A monthly job writes `ReadinessSnapshots`~~ **Dropped.** The trend is worked out from the records' own dates, by the same `CrewRecordTimeline` as the hub's trends | The app has no scheduler, and none is needed: the history is already in the records |
+| W-4 | **New, approved 2026-12-30.** The request wizard can also be opened for a crew member without their record (`?for=`). It fills in the crew member and purpose, and saves no link to a record. Opening it normally, or with `?renew=`, doesn't change | Request Renewal needs `crew-records.view`, in its endpoint and again when the draft is saved. The Crewing Officer doesn't have it, so the button would be refused for the people this page is for |
+
+**W-2 will make the dashboard's figures drop sharply** in the demo database, because few real records exist. It is best done last, in its own part.
+
+## 9. Decisions
+
+Approved 2026-12-30, as recommended.
+
+| # | Question | Recommendation and reason |
+|---|---|---|
+| Q1 | May the Crewing Officer see that someone is "Not medically cleared"? | **Yes, in those words.** They can't plan without it, and the wording doesn't reveal Unfit or a diagnosis. The Data Protection Officer should confirm |
+| Q2 | Whose crew does a user see? | **All active crew of the company.** Crew aren't assigned to teams in the data, so a team limit can't be worked out |
+| Q3 | What validity margin after joining? | **0 days to start, as a setting.** Any other number is a business rule I would be inventing. The business should set it, probably close to the usual contract length |
+| Q4 | What readiness target? | **95%, as a setting,** the same as the records hub, marked for business review |
+| Q5 | Who may export? | **Medical Officer and Crewing Officer,** through a new `workforce.export` permission (2 grants; the Administrator gets every permission). A file leaves the app, so it deserves its own permission |
+| Q6 | Should HR Manager, Manning Manager and Operations Head see the page? | **Manning Manager and Operations Head: yes** (2 grants), since they decide on deployments. **HR Manager: not yet;** add it if they ask |
+| Q7 | Should the page send notices, such as "joining in 14 days and not ready"? | **Not in this module.** The rules need to prove themselves first, or people will learn to ignore the notices |
+| Q8 | Should deployments be editable here? | **No.** It is a module of its own. But decide where crew and deployment data will come from before go-live: a crewing system import or screens in the app |
+| Q9 | Switch the dashboard to real data (W-2)? | **Yes, as the last part,** so this page can be checked first |
+| Q10 | Build View Full Record at the same time? | **After Part B, as its own piece.** Open Medical Record can go to the hub's preview until then |
+
+## 10. Parts
+
+| Part | Delivers |
+|---|---|
+| **Module 0** | Check this draft against the code, correct it, and wait for approval |
+| **A1** | The rules: joining date, blockers, in progress, needs attention; unit tests |
+| **A2** | Queries, endpoints, settings, permissions and grants, access log; API and PostgreSQL tests |
+| **B1** | The page: tiles, charts, vessels, list, filters |
+| **B2** | The side panel, actions (W-4), export |
+| **C** | The dashboard on real data (W-2) |
+| **D** | Full verification, in the browser too, and documentation |
+
+After each part: the files changed, the decisions made and the open questions, then wait.
+
+## 11. Done when
+
+- [ ] Each tile's number equals the rows its filter shows.
+- [ ] A certificate that ends the day before joining blocks; one that ends on the joining day doesn't.
+- [ ] A Crewing Officer sees who is blocked, and no answer from the API contains Unfit, Pending, restriction text or results. Tested on the raw answers.
+- [ ] Finalizing a medical request changes the crew member's readiness here with no extra step.
+- [ ] A request that finishes after the joining date is marked Won't finish in time.
+- [ ] Another company's crew never appear.
+- [ ] Panel views and exports are in the access log.
+- [ ] Rules are tested on fixed dates and time zones, never on the real clock.
+- [ ] All existing tests still pass, and existing pages are unchanged except for the approved W items.
+
+## 12. Constraints
+
+- Strict TypeScript, no `any`. No business logic in controllers.
+- No new dependencies or external services, and no grants to existing roles, without approval.
+- Existing behaviour changes only through an approved W item.
+- Migrations and seeding of the development database only after approval.
+
+## 13. Module 0: what the code check changed
+
+| # | Finding | What changed |
+|---|---|---|
+| 1 | Request Renewal needs `crew-records.view` twice: to start and to save | W-4 and the `request-start` endpoint |
+| 2 | The app has no scheduler, and `CrewRecordTimeline` already works out past figures | The monthly job is dropped |
+| 3 | Company settings are columns on `Clients`; there is no settings table | Two columns instead of a new row |
+| 4 | The hub shows one deployment per crew member, Onboard first | This page finds the next joining on its own |
+| 5 | Nothing ever changes a deployment's status | Overdue is kept apart from the working lists |
+| 6 | No index serves "who joins soon" | One new index |
+| 7 | The dashboard shows three groups (Ready, In Process, For Action), this module four | For W-2: Ready is Ready with or without restrictions, In Process is not ready with an open request, For Action is the rest |
+
+**Checked and confirmed:** the readiness rule and its order, the certificate wording for people without clinical access (a certificate with a problem reads as missing), the 5,000-row export limit, the access log, `workforce.view` and who holds it, and the menu and shortcut targets.
+
+**Migration:** one, additive (two columns and an index), in A2. The development database is migrated only after approval.
+
+**Grants (4, approved with Q5 and Q6):** `workforce.export` to the Medical Officer and Crewing Officer; `workforce.view` to the Manning Manager and Operations Head.
+
+## 14. What is built
+
+| Part | Where | What |
+|---|---|---|
+| A1 | `Application/Workforce/JoiningReadiness.cs` | Readiness on the joining date, blockers and who acts, joining soon, expiring, needs attention |
+| A1 | `Application/Workforce/WorkforceProgress.cs` | In progress and won't finish in time |
+| A1 | `FinalizedRecords.CertificateTypesFor` | The purpose-to-certificate mapping, now readable by this module. Finalizing works as before |
+| A1 | `UnitTests/Workforce/WorkforceRulesTests.cs` | 57 tests on fixed dates. One checks 1,225 combinations, so the filters (from the profile) and the panel (from the certificates) can't disagree |
+| A2 | `Application/Workforce/WorkforceBoard.cs`, `WorkforceQueries.cs`, `WorkforceViews.cs`, `WorkforceExport.cs` | Filters, orders, tiles, charts, panel, request start and the CSV file |
+| A2 | `Infrastructure/Workforce/WorkforceStore.cs` | The reads. They only fetch |
+| A2 | `Api/Controllers/WorkforceReadinessController.cs` | The six endpoints of section 6 |
+| A2 | `workforce.export` and the 4 grants | `Permissions.cs`, `SystemRoles.cs`; roles get them at the API's next start |
+| A2 | `workforce.listed`, `.crew-viewed`, `.request-started`, `.exported` | Access log events. They hold crew ids, and never a search, a filter's value or a blocker. If the entry can't be written, nothing is sent |
+| A2 | Migration `WorkforceReadiness`, `docs/operations/sql/workforce-readiness.sql` | Two settings with checks (target 1 to 100, margin 0 to 730) and the index. It can be run twice and taken back |
+| A2 | `WorkforceBoardTests`, `WorkforceReadinessEndpointTests`, `WorkforceReadinessTests` | Unit, API and PostgreSQL tests |

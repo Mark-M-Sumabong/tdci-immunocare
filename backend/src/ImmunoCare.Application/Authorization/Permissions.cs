@@ -193,6 +193,9 @@ public static class Permissions
 
     public const string WorkforceView = "workforce.view";
 
+    /// <summary>Export the readiness list (workforce-readiness.md, Q5). Medical Officer and Crewing Officer.</summary>
+    public const string WorkforceExport = "workforce.export";
+
     public const string ReportsView = "reports.view";
 
     /// <summary>Settings &amp; Administration: users, their roles, activation and unlocking.</summary>
@@ -255,6 +258,7 @@ public static class Permissions
         new(PemeView, "PEME & Certificates", "View PEME results and certificates"),
         new(PemeManage, "PEME & Certificates", "Record PEME results and certificates"),
         new(WorkforceView, "Workforce Readiness", "View workforce readiness"),
+        new(WorkforceExport, "Workforce Readiness", "Export workforce readiness"),
         new(ReportsView, "Reports & Analytics", "View reports and analytics"),
         new(UsersManage, "Settings & Administration", "Manage users and their roles"),
         new(AuditView, "Settings & Administration", "View the audit trail and access log"),

@@ -112,6 +112,15 @@ public sealed partial class SystemRolesTests
     }
 
     [Fact]
+    public void WorkforceReadiness_IsSeenByWhoPlansDeployments_AndExportedByTwo()
+    {
+        // The 4 grants approved 2026-12-30 (workforce-readiness.md, Q5 and Q6).
+        AssertHolders(Permissions.WorkforceView, SystemRoles.MedicalOfficer, SystemRoles.CrewingOfficer, SystemRoles.ManningManager, SystemRoles.OperationsHead);
+        AssertHolders(Permissions.WorkforceExport, SystemRoles.MedicalOfficer, SystemRoles.CrewingOfficer);
+        Assert.DoesNotContain(Permissions.CrewRecordsView, SystemRoles.Find(SystemRoles.CrewingOfficer)!.Permissions);
+    }
+
+    [Fact]
     public void TeamRequests_AreReadByTheTeamsRoles_AndTheWholeCompanyByThree()
     {
         // The 21 grants approved 2026-12-26 (medical-request-tracking.md, decision 10).

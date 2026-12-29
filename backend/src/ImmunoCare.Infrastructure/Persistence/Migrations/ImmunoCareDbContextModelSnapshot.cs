@@ -1273,6 +1273,16 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)");
 
+                    b.Property<int>("ReadinessMarginDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<int>("ReadinessTargetPercent")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(95);
+
                     b.Property<string>("ReceivingTeamName")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -1295,6 +1305,10 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.ToTable("Clients", t =>
                         {
                             t.HasCheckConstraint("CK_Clients_Code", "\"Code\" ~ '^[A-Z0-9-]{2,20}$'");
+
+                            t.HasCheckConstraint("CK_Clients_ReadinessMarginDays", "\"ReadinessMarginDays\" BETWEEN 0 AND 730");
+
+                            t.HasCheckConstraint("CK_Clients_ReadinessTargetPercent", "\"ReadinessTargetPercent\" BETWEEN 1 AND 100");
 
                             t.HasCheckConstraint("CK_Clients_RecordComplianceTargetPercent", "\"RecordComplianceTargetPercent\" BETWEEN 1 AND 100");
 
@@ -3117,6 +3131,8 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.HasIndex("ClientId", "VesselId");
 
                     b.HasIndex("ClientId", "CrewMemberId", "Status");
+
+                    b.HasIndex("ClientId", "Status", "JoiningDate");
 
                     b.ToTable("CrewDeployments");
                 });

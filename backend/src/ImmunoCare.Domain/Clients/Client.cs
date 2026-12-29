@@ -29,6 +29,19 @@ public sealed class Client : AuditableEntity
     /// <summary>The hub's Target Compliance (crew-medical-records.md, decision 10). TODO(product-review): marked for review.</summary>
     public int RecordComplianceTargetPercent { get; set; } = DefaultRecordComplianceTargetPercent;
 
+    public const int DefaultReadinessTargetPercent = 95;
+
+    /// <summary>Workforce Readiness' target (workforce-readiness.md, Q4). TODO(product-review): marked for review.</summary>
+    public int ReadinessTargetPercent { get; set; } = DefaultReadinessTargetPercent;
+
+    public const int ReadinessMarginDaysMax = 730;
+
+    /// <summary>
+    /// Days after joining a critical certificate must still cover, standing in for the contract's length (Q3); 0 checks the
+    /// joining day only. TODO(product-review): the business sets it.
+    /// </summary>
+    public int ReadinessMarginDays { get; set; }
+
     /// <summary>An inactive client's data is kept, but nobody can work in it.</summary>
     public bool IsActive { get; set; } = true;
 }

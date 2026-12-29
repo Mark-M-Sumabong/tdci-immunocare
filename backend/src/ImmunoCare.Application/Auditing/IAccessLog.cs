@@ -155,6 +155,21 @@ public static class AccessEvents
     public const string CrewRecordRefused = "crew-record.refused";
 
     /// <summary>
+    /// A page of the Workforce Readiness list was shown (workforce-readiness.md, section 4). SubjectIds are the crew members
+    /// on it. Neither the search nor a filter's value is logged: beside those ids they would tell why someone isn't ready.
+    /// </summary>
+    public const string WorkforceListed = "workforce.listed";
+
+    /// <summary>A crew member's readiness, blockers and certificate dates were shown.</summary>
+    public const string WorkforceCrewViewed = "workforce.crew-viewed";
+
+    /// <summary>A medical request was started for a crew member from Workforce Readiness.</summary>
+    public const string WorkforceRequestStarted = "workforce.request-started";
+
+    /// <summary>The readiness list was exported; written before the file is sent. Detail names the filters used, never their values.</summary>
+    public const string WorkforceExported = "workforce.exported";
+
+    /// <summary>
     /// A Documents tab answer listed clinical or clearance documents the viewer may read (D7); SubjectIds is the crew
     /// member. Logged on every such answer, whatever the view window. Detail names the request and the attachment ids,
     /// e.g. "request 1949: attachments 33, 34"; never a file name.

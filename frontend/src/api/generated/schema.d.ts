@@ -12568,6 +12568,366 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workforce-readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    vessel?: number;
+                    joiningVessel?: number;
+                    position?: string;
+                    readiness?: string;
+                    onJoining?: string;
+                    blocker?: string;
+                    progress?: string;
+                    joiningFrom?: string;
+                    joiningTo?: string;
+                    preset?: string;
+                    sort?: string;
+                    page?: number;
+                    pageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["WorkforceListView"];
+                        "application/json": components["schemas"]["WorkforceListView"];
+                        "text/json": components["schemas"]["WorkforceListView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workforce-readiness/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["WorkforceSummaryView"];
+                        "application/json": components["schemas"]["WorkforceSummaryView"];
+                        "text/json": components["schemas"]["WorkforceSummaryView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workforce-readiness/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["WorkforceFilterOptionsView"];
+                        "application/json": components["schemas"]["WorkforceFilterOptionsView"];
+                        "text/json": components["schemas"]["WorkforceFilterOptionsView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workforce-readiness/{crewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    crewId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["WorkforceCrewView"];
+                        "application/json": components["schemas"]["WorkforceCrewView"];
+                        "text/json": components["schemas"]["WorkforceCrewView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workforce-readiness/{crewId}/request-start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    crewId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["WorkforceRequestStartView"];
+                        "application/json": components["schemas"]["WorkforceRequestStartView"];
+                        "text/json": components["schemas"]["WorkforceRequestStartView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workforce-readiness/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    vessel?: number;
+                    joiningVessel?: number;
+                    position?: string;
+                    readiness?: string;
+                    onJoining?: string;
+                    blocker?: string;
+                    progress?: string;
+                    joiningFrom?: string;
+                    joiningTo?: string;
+                    preset?: string;
+                    sort?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -16638,6 +16998,138 @@ export interface components {
                 expectedOn: null | string;
                 by: null | string;
             }[];
+        };
+        WorkforceBlockerView: {
+            code: string;
+            certificate: null | string;
+            /** Format: date */
+            expiresOn: null | string;
+            actor: string;
+        };
+        WorkforceCertificateView: {
+            name: string;
+            status: string;
+            /** Format: date */
+            issuedOn: null | string;
+            /** Format: date */
+            expiresOn: null | string;
+            critical: boolean;
+            toBeConfirmed: boolean;
+        };
+        WorkforceCountView: {
+            code: string;
+            /** Format: int32 */
+            count: number;
+        };
+        WorkforceCrewView: {
+            crew: components["schemas"]["WorkforceRowView"];
+            /** Format: date */
+            coverUntil: null | string;
+            blockers: components["schemas"]["WorkforceBlockerView"][];
+            certificates: components["schemas"]["WorkforceCertificateView"][];
+            requests: components["schemas"]["WorkforceRequestView"][];
+        };
+        WorkforceFilterOptionsView: {
+            vessels: components["schemas"]["NamedReference"][];
+            positions: string[];
+        };
+        WorkforceJoiningView: {
+            vessel: components["schemas"]["NamedReference"];
+            position: string;
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            daysToJoining: number;
+            readiness: string;
+        };
+        WorkforceListView: {
+            items: components["schemas"]["WorkforceRowView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
+        WorkforceRequestStartView: {
+            crew: components["schemas"]["CrewOption"];
+            /** Format: int32 */
+            purposeId: null | number;
+        };
+        WorkforceRequestView: {
+            /** Format: int32 */
+            id: number;
+            requestNumber: string;
+            stage: components["schemas"]["MedicalRequestStage"];
+            /** Format: date */
+            targetDate: string;
+        };
+        WorkforceRowView: {
+            /** Format: int32 */
+            crewId: number;
+            employeeNumber: string;
+            name: string;
+            position: string;
+            vessel: null | components["schemas"]["NamedReference"];
+            joining: null | components["schemas"]["WorkforceJoiningView"];
+            readiness: string;
+            mainBlocker: null | components["schemas"]["WorkforceBlockerView"];
+            progress: string;
+            request: null | components["schemas"]["WorkforceRequestView"];
+            needsAttention: boolean;
+        };
+        WorkforceShareView: {
+            /** Format: int32 */
+            count: number;
+            /** Format: int32 */
+            outOf: number;
+            /** Format: double */
+            percent: null | number;
+        };
+        WorkforceSummaryView: {
+            /** Format: date */
+            today: string;
+            /** Format: int32 */
+            crew: number;
+            readyNow: components["schemas"]["WorkforceShareView"];
+            /** Format: int32 */
+            joiningSoon: number;
+            readyToJoin: components["schemas"]["WorkforceShareView"];
+            /** Format: int32 */
+            needsAttention: number;
+            /** Format: int32 */
+            expiringSoon: number;
+            /** Format: int32 */
+            overdue: number;
+            /** Format: int32 */
+            targetPercent: number;
+            /** Format: int32 */
+            marginDays: number;
+            readiness: components["schemas"]["WorkforceCountView"][];
+            blockers: components["schemas"]["WorkforceCountView"][];
+            weeks: components["schemas"]["WorkforceWeekView"][];
+            vessels: components["schemas"]["WorkforceVesselView"][];
+        };
+        WorkforceVesselView: {
+            vessel: components["schemas"]["NamedReference"];
+            /** Format: int32 */
+            joiningSoon: number;
+            /** Format: int32 */
+            ready: number;
+            /** Format: int32 */
+            notReady: number;
+            /** Format: date */
+            nextJoining: string;
+        };
+        WorkforceWeekView: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: int32 */
+            ready: number;
+            /** Format: int32 */
+            notReady: number;
         };
     };
     responses: never;

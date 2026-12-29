@@ -36,5 +36,6 @@ internal sealed class CrewDeploymentConfiguration : IEntityTypeConfiguration<Cre
             .OnDelete(DeleteBehavior.Restrict);
         builder.Property(d => d.Position).HasMaxLength(CrewDeployment.PositionMaxLength);
         builder.HasIndex(d => new { d.ClientId, d.CrewMemberId, d.Status });
+        builder.HasIndex(d => new { d.ClientId, d.Status, d.JoiningDate });
     }
 }

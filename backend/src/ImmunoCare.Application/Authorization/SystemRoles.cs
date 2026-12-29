@@ -65,7 +65,7 @@ public static class SystemRoles
                 CrewRecordsView, CrewRecordsEdit, CrewRecordsViewClinical, CrewRecordsRequestUpdate, CrewRecordsExport,
                 ClinicsView,
                 PemeView, PemeManage,
-                WorkforceView,
+                WorkforceView, WorkforceExport,
                 ReportsView,
             ]),
         new(
@@ -82,7 +82,7 @@ public static class SystemRoles
                 MedicalRequestsRespondClarification,
                 ClinicsView,
                 PemeView,
-                WorkforceView,
+                WorkforceView, WorkforceExport,
                 ReportsView,
             ]),
         new(
@@ -94,12 +94,12 @@ public static class SystemRoles
             MedicalRequestsResolveEscalation, MedicalRequestsManageNoteItems, MedicalRequestsViewAuditTrail,
             MedicalRequestsViewCost, MedicalRequestsViewSlaAnalytics,
             MedicalRequestsViewTeam, MedicalRequestsViewAll, MedicalRequestsExport, MedicalRequestsAssign, MedicalRequestsRespondClarification),
-        Approver(ManningManager, "Manning Manager", "Approves cancellations after the HR Manager.", MedicalRequestsViewTeam),
+        Approver(ManningManager, "Manning Manager", "Approves cancellations after the HR Manager.", MedicalRequestsViewTeam, WorkforceView),
         Approver(TeamLead, "Team Lead", "Receives first-level escalations.",
             MedicalRequestsResolveEscalation, MedicalRequestsViewTeam, MedicalRequestsAssign),
         Approver(OperationsHead, "Operations Head", "Receives third-level escalations.",
             MedicalRequestsResolveEscalation, MedicalRequestsViewSlaAnalytics,
-            MedicalRequestsViewTeam, MedicalRequestsViewAll, MedicalRequestsExport),
+            MedicalRequestsViewTeam, MedicalRequestsViewAll, MedicalRequestsExport, WorkforceView),
         Approver(ClinicCoordinator, "Clinic Coordinator (internal)", "Records the clinic's acknowledgement of a cancellation.",
             MedicalRequestsRecordExternalMessage, MedicalRequestsRespondClarification),
     ];
