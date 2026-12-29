@@ -34,6 +34,12 @@
   background: var(--bg);
 }
 
+/* Chosen earlier, but past or full now: still marked as the choice, and readable on the pale background. */
+.radio-group--slots .radio-group__option--checked.radio-group__option--disabled {
+  color: var(--text);
+  opacity: 1;
+}
+
 .radio-group--slots[aria-invalid='true'] .radio-group__option:not(.radio-group__option--disabled) {
   border-color: var(--red-600);
 }
