@@ -1,6 +1,6 @@
 # Crew Medical Records: records hub and Create Medical Record wizard
 
-**Status:** Module 0 approved 2026-12-29, all recommendations included. Parts A to C (modules A1 to C2) are built. Part D, the verification, was done 2026-12-29, except one step that waits for a decision: [section 8](#8-verification-part-d). [Section 7](#7-what-is-built) says what each module holds. The three grants (Q13) were approved 2026-12-29.
+**Status:** Module 0 approved 2026-12-29, all recommendations included. Parts A to C (modules A1 to C2) are built. Part D, the verification, was finished 2026-12-30: [section 8](#8-verification-part-d). [Section 7](#7-what-is-built) says what each module holds. The three grants (Q13) were approved 2026-12-29.
 
 Two features share this document:
 
@@ -549,7 +549,7 @@ A2 connects this code to the database and the API.
 
 ## 8. Verification (Part D)
 
-Checked 2026-12-29. "Browser" means the running application, signed in as a Medical Officer with test records. "Tests" means the automated tests, which for the database use a real PostgreSQL.
+Checked 2026-12-29 and 2026-12-30. "Browser" means the running application, signed in as a Medical Officer with test records. "Tests" means the automated tests, which for the database use a real PostgreSQL.
 
 | Check | Result | How |
 |---|---|---|
@@ -567,7 +567,8 @@ Checked 2026-12-29. "Browser" means the running application, signed in as a Medi
 | Formulas in exports, and the access log of every read | Escaped; logged | Tests |
 | A status-only user | No clinical field in any answer; can't create | Tests. No role has only this level |
 | Another company's data | Not found | Tests |
-| Finalizing a request writes the record, once, or nothing | Works | Tests. **Not done in the browser:** no test request was ready to finalize |
+| Finalizing a request writes the record and its two certificates; the crew member becomes Compliant | Works | Browser, from check-in to finalize |
+| The record is written once, or nothing is | Works | Tests |
 
 **The tiles can be up to 60 seconds behind** a change (decision 10). The table and the preview are always current.
 
