@@ -83,7 +83,24 @@ internal static class CrewProfiles
     /// <summary>What this crew member needs, by the matrix and their data now.</summary>
     public static async Task<IReadOnlyList<ResolvedRequirement>> RequirementsAsync(
         ImmunoCareDbContext db, int clientId, int crewMemberId, CrewRecordRules rules, CancellationToken cancellationToken) =>
-        CertificateRequirements.Resolve(rules.Matrix, (await InputsAsync(db, clientId, [crewMemberId], cancellationToken))[crewMemberId]);
+        (await RequirementsAsync(db, clientId, [crewMemberId], rules, cancellationToken))[crewMemberId];
+
+    /// <summary>The same for several crew members.</summary>
+    public static async Task<IReadOnlyDictionary<int, IReadOnlyList<ResolvedRequirement>>> RequirementsAsync(
+        ImmunoCareDbContext db, int clientId, IReadOnlyCollection<int> crewMemberIds, CrewRecordRules rules, CancellationToken cancellationToken)
+    {
+        // Most crew share the same few inputs, so each combination is worked out once.
+        var resolved = new Dictionary<CrewRequirementInputs, IReadOnlyList<ResolvedRequirement>>();
+        return (await InputsAsync(db, clientId, crewMemberIds, cancellationToken)).ToDictionary(c => c.Key, c =>
+        {
+            if (!resolved.TryGetValue(c.Value, out var requirements))
+            {
+                resolved[c.Value] = requirements = CertificateRequirements.Resolve(rules.Matrix, c.Value);
+            }
+
+            return requirements;
+        });
+    }
 
     private static async Task LockAsync(ImmunoCareDbContext db, int clientId, IReadOnlyCollection<int> crewMemberIds, CancellationToken cancellationToken)
     {

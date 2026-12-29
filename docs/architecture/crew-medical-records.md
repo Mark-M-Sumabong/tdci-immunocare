@@ -1,6 +1,6 @@
 # Crew Medical Records: records hub and Create Medical Record wizard
 
-**Status:** Module 0 approved 2026-12-29, all recommendations included. Part A (modules A1 and A2) is built; [section 7](#7-what-is-built) says what it holds. The three grants (Q13) were approved 2026-12-29.
+**Status:** Module 0 approved 2026-12-29, all recommendations included. Part A (modules A1 and A2) and module B1 are built; [section 7](#7-what-is-built) says what it holds. The three grants (Q13) were approved 2026-12-29.
 
 Two features share this document:
 
@@ -320,12 +320,12 @@ The base address is `/api/crew-medical-records`. Every endpoint needs `crew-reco
 |---|---|---|
 | `GET /` | | `q`, `status`, `vessel` (id), `certificateType`, `expiryWithin` (`expired`, `30`, `60`, `90`), `compliance`, `preset` (a tile), `sort`, `page`, `pageSize`. Answers rows and the total |
 | `GET /filters` | | Vessels and certificate types for the filters |
-| `GET /dashboard?from=&to=` | | Tiles with trends, donut, bars, insights. At most 366 days. Until B1: today's tiles and donut, without a range |
+| `GET /dashboard?from=&to=` | | Tiles with trends, donut, bars, insights. At most 366 days, by default the last 30, never in the future |
 | `GET /{crewId}/preview?tab=` | | `certificates`, or with clinical access `history`, `examinations`, `attachments`; otherwise `{ "restricted": true }` |
 | `GET /{crewId}/summary` | `export` | The print view's data. Replaces `summary.pdf` |
 | `GET /{crewId}/files/{fileId}/content` | `view-clinical` | Streams the file; logged first |
 | `GET /{crewId}/certificates/{certificateId}/content` | `view-clinical` | The same, also when the file belongs to a medical request |
-| `GET /export.csv` | `export` | The list's filters |
+| `GET /export.csv` | `export` | The list's filters, or `ids` for up to 200 selected crew members. At most 5,000 rows |
 | `GET /compliance-report?from=&to=` | `export` | CSV |
 | `GET /update-request-options` | `request-update` | The reasons, and the users who can be asked |
 | `POST /{crewId}/update-requests` | `request-update` | `{ reasonCode, dueDate?, assigneeUserId }`; 409 `update-request-open` |
@@ -428,7 +428,7 @@ A2 connects this code to the database and the API.
 
 | Where | What |
 |---|---|
-| Migration `CrewMedicalRecords`, `docs/operations/sql/crew-medical-records.sql` | Eight tables with their indexes and checks, each client's certificate types, matrix and update reasons, C-4 and C-5. No grants: the role sync adds the Medical Officer's three, at `--migrate` or the next start. The script can be run twice |
+| Migration `CrewMedicalRecords`, `docs/operations/sql/crew-medical-records.sql` | Eight tables with their indexes and checks, each client's certificate types, matrix and update reasons, C-4 and C-5. No grants: the role sync adds the Medical Officer's three when the API next starts (`--migrate` alone doesn't). The script can be run twice |
 | `CrewProfiles` | Locks a crew member's profile and works it out again |
 | `FinalizedRecordWriter` | C-2: Finalize & Release and the backfill write a record with the same code |
 | `CrewRecordMaintenance` | The backfill, then every profile. Runs after `--migrate`, at every start, and as `--rebuild-crew-profiles` |
@@ -448,4 +448,23 @@ A2 connects this code to the database and the API.
 - **The profile itself isn't in the change history:** it repeats what its records already log, and it would show the medical status that is masked there.
 - **A change of vessel, rank or matrix reaches a profile at its next recalculation**: the next change to that person's records, the next start, or `--rebuild-crew-profiles`. The app has no screen that changes them yet; one that does must recalculate too.
 
-**Left for B1:** trends, the renewal gap, certificate bars, insights, the Examinations and Attachments tabs, exports and the summary.
+### Module B1: figures, tabs, exports
+
+| Where | What |
+|---|---|
+| `CrewRecordTimeline` | What the records said on a day: pure code, for the trends, bars and renewal gap |
+| `CrewRecordDashboard` | The range, tiles, donut, bars and insights |
+| `CrewRecordExport`, `ComplianceReport` | The two CSV files |
+| `CrewRecordStore` | Reads for all of these, the Examinations and Attachments tabs, and where a file is kept |
+| `CrewMedicalRecordsController` | `/dashboard` with a range, the two tabs, both `content` addresses, `/export.csv`, `/compliance-report`, `/{crewId}/summary` |
+
+**Details settled while building**
+
+- **The tiles, donut and bars are always as of today**, so they agree with the list. The range only moves the trends and the renewal gap. Total Crew has no trend of its own; "with a record" has one.
+- **What counted on a past day:** a certificate counts from its issue date until its renewal's issue date. A clearance ended by an Unfit exam counts until that exam's day, any other withdrawn one until the day it was withdrawn, and one entered in error never. Records entered late therefore change past figures.
+- **A renewal** is a later-issued certificate that replaced one with an expiry date. A correction isn't one. Expired yesterday and renewed today is a gap of 1 day.
+- **Insights are codes with numbers;** the browser has their text.
+- **Opening a file** is logged with its id, before anything is read from storage. Files of drafts and removed files answer 404.
+- **An export's access entry names the filters used, never their values.** Beside the crew ids, "status: unfit" would tell a medical status.
+- **A crew member with several certificates of one type** (Other Certificate) shows the one valid longest in the export.
+- **The report has the figures of both days, but no "change" column.** The protection against formulas would put an apostrophe before every negative number.

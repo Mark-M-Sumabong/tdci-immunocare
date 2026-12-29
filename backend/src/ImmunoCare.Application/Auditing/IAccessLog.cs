@@ -132,6 +132,25 @@ public static class AccessEvents
     /// <summary>The same, with clinical fields.</summary>
     public const string CrewRecordClinicalViewed = "crew-record.clinical-viewed";
 
+    /// <summary>A file of a crew record was opened; written before it is sent. Detail has its id, e.g. "certificate 12"; never its name.</summary>
+    public const string CrewRecordFileViewed = "crew-record.file-viewed";
+
+    /// <summary>The same, saved as a file.</summary>
+    public const string CrewRecordFileDownloaded = "crew-record.file-downloaded";
+
+    /// <summary>
+    /// The Crew Medical Records list was exported as a file (crew-medical-records.md, decision 12); written before it is
+    /// sent. SubjectIds are the crew members in it. Detail names the filters used, never their values: beside those ids
+    /// they would tell a medical status.
+    /// </summary>
+    public const string CrewRecordsExported = "crew-records.exported";
+
+    /// <summary>The compliance report was made: figures only. Detail has its period.</summary>
+    public const string CrewRecordsReportExported = "crew-records.report-exported";
+
+    /// <summary>A crew member's medical summary was made for printing. Detail tells whether it had clinical fields.</summary>
+    public const string CrewRecordSummaryGenerated = "crew-record.summary-generated";
+
     /// <summary>A crew record command was refused; Detail names the route and the missing permission.</summary>
     public const string CrewRecordRefused = "crew-record.refused";
 

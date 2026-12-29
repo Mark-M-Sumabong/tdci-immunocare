@@ -621,6 +621,22 @@ public sealed class FitToWorkFinalTests(TestDatabase database) : IAsyncLifetime
         Assert.Equal($"FitWithRestrictions false {until:yyyy-MM-dd}", await ProfileAsync());
         Assert.Matches($"^CMR-{first.AddDays(1).Year}-[0-9]{{6}}$", await database.ScalarAsync<string>($"""SELECT "RecordNumber" FROM "MedicalRecordEntries" WHERE "MedicalRequestId" = {id}"""));
 
+        // The preview: the exam with the request's own tests, and its document once although two certificates point at it.
+        await using (var scope = Demo(medicalOfficerId))
+        {
+            var store = scope.ServiceProvider.GetRequiredService<ICrewRecordStore>();
+            var exam = Assert.Single(await store.ExaminationsAsync(crewMemberId, CancellationToken.None));
+            Assert.Equal((id, FitnessOutcome.FitWithRestrictions), (exam.MedicalRequestId, exam.Outcome));
+            Assert.NotEmpty(exam.Tests);
+            Assert.All(exam.Tests.Where(t => t.Result is not null), t => Assert.NotNull(t.ResultName));
+            var files = await store.FilesAsync(crewMemberId, CancellationToken.None);
+            Assert.Equal(files.Count, files.DistinctBy(f => f.FileName).Count());
+            Assert.All(files, f => Assert.Equal((RecordFileSource.Certificate, id), (f.Source, f.MedicalRequestId)));
+            var stored = await store.StoredFileAsync(crewMemberId, RecordFileSource.Certificate, files[0].Id, CancellationToken.None);
+            Assert.Equal((files[0].FileName, files[0].ContentType), (stored!.FileName, stored.ContentType));
+            Assert.Null(await store.StoredFileAsync(crewMemberId + 1, RecordFileSource.Certificate, files[0].Id, CancellationToken.None));
+        }
+
         var later = await RecordedAsync(second, MedicalClearance.NotCleared);
         await FinalizedAsync(later, At(second.AddDays(1), 9), "replacement-requested");
         Assert.Equal("Unfit true -", await ProfileAsync());

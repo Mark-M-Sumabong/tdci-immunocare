@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Authentication;
@@ -6,9 +7,11 @@ using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.Communication;
 using ImmunoCare.Application.CrewRecords;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Application.Storage;
 using ImmunoCare.Application.Tracking;
 using ImmunoCare.Domain.CrewRecords;
 using ImmunoCare.Domain.Deployments;
+using ImmunoCare.Domain.Medical;
 using ImmunoCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -41,6 +44,7 @@ public sealed class CrewRecordTests(TestDatabase database) : IAsyncLifetime
     private int clientId;
     private int officerId;
     private int coordinatorId;
+    private int documentTypeId;
     private int vesselId;
     private readonly Dictionary<string, int> crew = [];
 
@@ -78,6 +82,10 @@ public sealed class CrewRecordTests(TestDatabase database) : IAsyncLifetime
             }
 
             vesselId = vessel.Id;
+            var documentType = new DocumentType { ClientId = clientId, Code = "TEST_REPORT", Name = "Test Report" };
+            db.DocumentTypes.Add(documentType);
+            await db.SaveChangesAsync();
+            documentTypeId = documentType.Id;
             db.CrewDeployments.Add(Deployment("India", DeploymentStatus.Onboard));
             db.CrewDeployments.Add(Deployment("Alpha", DeploymentStatus.Completed));
             await db.SaveChangesAsync();
@@ -194,14 +202,124 @@ public sealed class CrewRecordTests(TestDatabase database) : IAsyncLifetime
     public async Task TheTiles_MatchTheHandCount()
     {
         await using var scope = Request(officerId);
-        var view = await Queries(scope, Permissions.CrewRecordsView).DashboardAsync(CancellationToken.None);
+        var view = (await Queries(scope, Permissions.CrewRecordsView).DashboardAsync(null, null, CancellationToken.None)).View!;
 
-        Assert.Equal((9, 8, 95), (view.TotalCrew, view.WithRecord, view.TargetPercent));
-        Assert.Equal(new CrewShareView(6, 66.7m), view.ValidClearances);
-        Assert.Equal(new CrewShareView(2, 22.2m), view.ExpiringSoon);
-        Assert.Equal(new CrewShareView(0, 0m), view.PendingUpdates);
-        Assert.Equal(new CrewShareView(5, 55.6m), view.FitToWork);
-        Assert.Equal((3, 3, 3), (view.Compliant.Count, view.ActionRequired.Count, view.NonCompliant.Count));
+        // Today against thirty days ago, when Charlie's clearance was still valid and Bravo's was just expiring.
+        Assert.Equal((9, 95, Today.AddDays(-30)), (view.TotalCrew, view.TargetPercent, view.PreviousTo));
+        Assert.Equal(new CrewTileView(8, 88.9m, new CrewTrendView(8, 8, 0, 0m)), view.WithRecord);
+        Assert.Equal(new CrewTileView(6, 66.7m, new CrewTrendView(6, 7, -1, -11.1m)), view.ValidClearances);
+        Assert.Equal(new CrewTileView(2, 22.2m, new CrewTrendView(2, 2, 0, 0m)), view.ExpiringSoon);
+        Assert.Equal(new CrewTileView(0, 0m, new CrewTrendView(0, 0, 0, 0m)), view.PendingUpdates);
+        Assert.Equal(new CrewTileView(5, 55.6m, new CrewTrendView(5, 6, -1, -11.1m)), view.FitToWork);
+        Assert.Equal(new CrewTileView(3, 33.3m, new CrewTrendView(3, 4, -1, -11.1m)), view.Compliant);
+        Assert.Equal(new CrewTileView(3, 33.3m, new CrewTrendView(3, 3, 0, 0m)), view.ActionRequired);
+        Assert.Equal(new CrewTileView(3, 33.3m, new CrewTrendView(3, 2, 1, 11.1m)), view.NonCompliant);
+        Assert.Equal(new RenewalGapView(null, 0, null, 0, null), view.RenewalGap);
+        Assert.Equal(
+            [("MEDICAL_CERTIFICATE", 9, 7, 77.8m), ("FIT_TO_WORK_CLEARANCE", 9, 6, 66.7m), ("VACCINATION", 1, 0, 0m)],
+            view.Certificates.Where(c => c.Needed > 0).Select(c => (c.TypeCode, c.Needed, c.Valid, c.Percent!.Value)));
+        Assert.Equal(3, view.Certificates.Count(c => c is { Needed: 0, Percent: null }));
+        Assert.Equal(["overall-compliance", "non-compliant", "expiring-soon"], view.Insights.Select(i => i.Code));
+    }
+
+    [DatabaseFact]
+    public async Task ARenewal_ClosesTheGap_AndMovesTheTrend()
+    {
+        await AskAsync("Alpha");
+        await using (var scope = Request(officerId))
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ImmunoCareDbContext>();
+            var charlie = crew["Charlie"];
+            var types = await db.CrewCertificateTypes.ToListAsync();
+            var existing = await db.CrewCertificates.Include(c => c.Entry).Where(c => c.CrewMemberId == charlie).ToListAsync();
+            var entry = new MedicalRecordEntry
+            {
+                ClientId = clientId, CrewMemberId = charlie, Purpose = RecordPurpose.Renewal, ExamDate = Today, ExternalProvider = Issuer, Outcome = FitnessOutcome.FitToWork,
+            };
+            var renewed = existing.Select(c => new CrewCertificate
+            {
+                ClientId = clientId, CrewMemberId = charlie, Entry = entry, CertificateTypeId = c.CertificateTypeId, IssuedOn = Today, ExpiresOn = Today.AddYears(1),
+            }).ToList();
+            entry.Activate(RecordNumber.Format(Today.Year + 1, charlie), officerId, Now, Guid.NewGuid());
+            RecordFiling.File(entry, renewed, existing, [], types);
+            db.CrewCertificates.AddRange(renewed);
+            await db.SaveChangesAsync();
+        }
+
+        await MaintainAsync();
+        await using var read = Request(officerId);
+        var view = (await Queries(read, Permissions.CrewRecordsView).DashboardAsync(Today, Today, CancellationToken.None)).View!;
+
+        // Both certificates expired yesterday, their last valid day, and were renewed today: valid on both days.
+        Assert.Equal(new RenewalGapView(1m, 2, null, 0, null), view.RenewalGap);
+        Assert.Equal(new CrewTileView(7, 77.8m, new CrewTrendView(7, 7, 0, 0m)), view.ValidClearances);
+        Assert.Equal(new CrewTileView(1, 11.1m, new CrewTrendView(1, 0, 1, 11.1m)), view.PendingUpdates);
+        Assert.Equal((4, 3, 2), (view.Compliant.Count, view.ActionRequired.Count, view.NonCompliant.Count));
+        Assert.Equal((4, 3, 2), (view.Compliant.Trend.Current, view.ActionRequired.Trend.Current, view.NonCompliant.Trend.Current));
+    }
+
+    [DatabaseFact]
+    public async Task TheExport_HasTheFilteredRows_AtStatusLevel()
+    {
+        await using var scope = Request(officerId);
+        var queries = Queries(scope, [.. Clinical, Permissions.CrewRecordsExport]);
+        async Task<string[]> Rows(CrewRecordListInput input, string? ids = null)
+        {
+            var file = (await queries.ExportAsync(input, ids, CancellationToken.None)).File!;
+            var text = Encoding.UTF8.GetString(file.Content);
+            foreach (var secret in new[] { Issuer, Physician, Restriction, "TEST-1" })
+            {
+                Assert.DoesNotContain(secret, text, StringComparison.Ordinal);
+            }
+
+            return text.Split("\r\n", StringSplitOptions.RemoveEmptyEntries)[1..];
+        }
+
+        var all = await Rows(new CrewRecordListInput());
+        Assert.Equal(9, all.Length);
+        Assert.Equal(
+            $"\"{code}-I\",\"India, Test\",\"{(await ListAsync(new CrewRecordListInput { Q = "india" })).Items[0].Rank}\",\"MV Panama Test\",\"Fit to Work\",\"Action Required\",\"{Today.AddDays(200):yyyy-MM-dd}\"," +
+            $"\"Valid\",\"{Today.AddDays(200):yyyy-MM-dd}\",\"Valid\",\"{Today.AddDays(200):yyyy-MM-dd}\",\"Missing\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"",
+            Assert.Single(all, r => r.Contains("India", StringComparison.Ordinal)));
+        // Juliet's failed test isn't required, so nothing says that there is one.
+        Assert.EndsWith("\"To be confirmed\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"", Assert.Single(all, r => r.Contains("Juliet", StringComparison.Ordinal)), StringComparison.Ordinal);
+        Assert.Single(await Rows(new CrewRecordListInput { Status = "unfit" }));
+        Assert.Equal(2, (await Rows(new CrewRecordListInput(), $"{crew["Alpha"]},{crew["Golf"]},{crew["Hotel"]}")).Length);
+        Assert.Empty(await Rows(new CrewRecordListInput(), "999999999"));
+    }
+
+    [DatabaseFact]
+    public async Task UploadedFiles_AreListedAndOpened_OnlyForClinicalViewers_OfThisCompany()
+    {
+        int fileId;
+        await using (var scope = Request(officerId))
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ImmunoCareDbContext>();
+            var entry = await db.MedicalRecordEntries.SingleAsync(e => e.CrewMemberId == crew["Delta"]);
+            CrewRecordAttachment File(string name) => new()
+            {
+                ClientId = clientId, CrewMemberId = crew["Delta"], EntryId = entry.Id, DocumentTypeId = documentTypeId, Coverage = RecordCoverage.HospitalizationIncident,
+                OriginalFileName = name, ContentType = "application/pdf", SizeBytes = 12, Sha256 = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32)), StorageKey = $"{clientId}/2031/06/{Guid.NewGuid():N}",
+            };
+            var (kept, removed) = (File("incident.pdf"), File("removed.pdf"));
+            (removed.DeletedAt, removed.DeletedBy) = (Now, officerId);
+            db.CrewRecordAttachments.AddRange(kept, removed);
+            await db.SaveChangesAsync();
+            fileId = kept.Id;
+        }
+
+        await using var read = Request(officerId);
+        var clinical = Queries(read, Clinical);
+        var tab = (await clinical.PreviewAsync(crew["Delta"], CrewRecordTab.Attachments, CancellationToken.None))!.Attachments!;
+        var file = Assert.Single(tab.Items!);
+        Assert.Equal((RecordFileSource.Record, fileId, "incident.pdf", RecordCoverage.HospitalizationIncident), (file.Source, file.Id, file.FileName, file.Coverage!.Value));
+        Assert.Equal("incident.pdf", (await clinical.FileAsync(crew["Delta"], RecordFileSource.Record, fileId, CancellationToken.None))!.FileName);
+
+        Assert.Null(await clinical.FileAsync(crew["Alpha"], RecordFileSource.Record, fileId, CancellationToken.None));
+        Assert.Null(await Queries(read, Permissions.CrewRecordsView).FileAsync(crew["Delta"], RecordFileSource.Record, fileId, CancellationToken.None));
+        Assert.True((await Queries(read, Permissions.CrewRecordsView).PreviewAsync(crew["Delta"], CrewRecordTab.Attachments, CancellationToken.None))!.Attachments!.Restricted);
+        await using var other = TestDatabase.Request(services, database.DemoClientId, database.DemoUserId);
+        Assert.Null(await Queries(other, Clinical).FileAsync(crew["Delta"], RecordFileSource.Record, fileId, CancellationToken.None));
     }
 
     // ---- The preview ----
@@ -209,18 +327,23 @@ public sealed class CrewRecordTests(TestDatabase database) : IAsyncLifetime
     [DatabaseFact]
     public async Task AStatusOnlyViewer_GetsNoClinicalFieldInAnyAnswer()
     {
+        // The dashboard names every type of the company, with counts only.
+        string dashboard;
         var answers = new List<object>();
         await using (var scope = Request(coordinatorId))
         {
             var queries = Queries(scope, Permissions.CrewRecordsView);
             answers.Add((await queries.ListAsync(new CrewRecordListInput(), CancellationToken.None)).View!);
-            answers.Add(await queries.DashboardAsync(CancellationToken.None));
+            dashboard = JsonSerializer.Serialize((await queries.DashboardAsync(null, null, CancellationToken.None)).View!, JsonSerializerOptions.Web);
             foreach (var name in new[] { "Delta", "Echo", "Juliet" })
             {
                 answers.Add((await queries.PreviewAsync(crew[name], CrewRecordTab.Certificates, CancellationToken.None))!);
                 var history = (await queries.PreviewAsync(crew[name], CrewRecordTab.History, CancellationToken.None))!;
                 Assert.Equal("""{"restricted":true}""", JsonSerializer.Serialize(history.History, JsonSerializerOptions.Web));
                 answers.Add(history);
+                answers.Add((await queries.PreviewAsync(crew[name], CrewRecordTab.Examinations, CancellationToken.None))!);
+                answers.Add((await queries.PreviewAsync(crew[name], CrewRecordTab.Attachments, CancellationToken.None))!);
+                answers.Add((await queries.SummaryAsync(crew[name], CancellationToken.None))!);
             }
         }
 
@@ -228,7 +351,10 @@ public sealed class CrewRecordTests(TestDatabase database) : IAsyncLifetime
         foreach (var secret in new[] { Issuer, Physician, Restriction, "NotAcceptable", "DRUG_ALCOHOL_TEST", "hasProblem", "issuer", "restrictionSummary" })
         {
             Assert.DoesNotContain(secret, json, StringComparison.Ordinal);
+            Assert.DoesNotContain(secret, dashboard.Replace("DRUG_ALCOHOL_TEST", "", StringComparison.Ordinal), StringComparison.Ordinal);
         }
+
+        Assert.All(crew.Keys, name => Assert.DoesNotContain($"{name}, Test", dashboard, StringComparison.Ordinal));
     }
 
     [DatabaseFact]
@@ -529,7 +655,7 @@ public sealed class CrewRecordTests(TestDatabase database) : IAsyncLifetime
         var provider = scope.ServiceProvider;
         return new CrewRecordQueryService(
             provider.GetRequiredService<ICrewRecordStore>(), provider.GetRequiredService<ITrackingCountCache>(), provider.GetRequiredService<IWorkingCalendars>(),
-            provider.GetRequiredService<ICurrentClient>(), provider.GetRequiredService<ICurrentUser>(), new Granted(permissions), new FixedClock());
+            provider.GetRequiredService<ICurrentClient>(), provider.GetRequiredService<ICurrentUser>(), new Granted(permissions), provider.GetRequiredService<IFileStorage>(), new FixedClock());
     }
 
     private static RecordUpdateService Updates(AsyncServiceScope scope, params string[] permissions)

@@ -70,6 +70,61 @@ internal sealed class CrewRecordStore(ImmunoCareDbContext db) : ICrewRecordStore
                 .FirstOrDefaultAsync(cancellationToken) ?? Client.DefaultRecordComplianceTargetPercent);
     }
 
+    public async Task<CrewTimelineData> TimelineAsync(CancellationToken cancellationToken)
+    {
+        var active = db.CrewMembers.AsNoTracking().Where(c => c.IsActive);
+        var crew = await active.Select(c => new { c.Id, c.ClientId }).ToListAsync(cancellationToken);
+        if (crew.Count == 0)
+        {
+            return new CrewTimelineData([], [], [], [], await db.CrewCertificateTypes.AsNoTracking().ToListAsync(cancellationToken));
+        }
+
+        var rules = await CrewRecordRules.ReadAsync(db, crew[0].ClientId, cancellationToken);
+        var requirements = await CrewProfiles.RequirementsAsync(db, crew[0].ClientId, [.. crew.Select(c => c.Id)], rules, cancellationToken);
+        return new CrewTimelineData(
+            [.. crew.Select(c => new TimelineCrew(c.Id, requirements[c.Id]))],
+            await db.CrewCertificates.AsNoTracking()
+                .Where(c => c.State != CertificateState.Draft && active.Any(m => m.Id == c.CrewMemberId))
+                .Select(c => new TimelineCertificate(
+                    c.Id, c.CrewMemberId, c.CertificateTypeId, c.IssuedOn, c.ExpiresOn, c.Outcome, c.Entry.ExamDate ?? c.IssuedOn, c.State, c.ReplacedById,
+                    c.ReplacedBy == null ? null : c.ReplacedBy.IssuedOn, c.WithdrawnReason, c.WithdrawnAt))
+                .ToListAsync(cancellationToken),
+            await db.MedicalRecordEntries.AsNoTracking()
+                .Where(e => e.Kind == RecordEntryKind.MedicalRecord && e.Status == RecordEntryStatus.Active && e.DecidesStatus && active.Any(m => m.Id == e.CrewMemberId))
+                .Select(e => new TimelineExam(e.Id, e.CrewMemberId, e.ExamDate!.Value, e.ConfirmedAt!.Value, e.Outcome!.Value))
+                .ToListAsync(cancellationToken),
+            await db.RecordUpdateRequests.AsNoTracking()
+                .Where(u => active.Any(m => m.Id == u.CrewMemberId))
+                .Select(u => new TimelineUpdate(u.CrewMemberId, u.RequestedAt, u.ClosedAt))
+                .ToListAsync(cancellationToken),
+            rules.Types);
+    }
+
+    public async Task<CrewRecordExportData> ExportAsync(CrewRecordListQuery query, int limit, DateOnly today, CancellationToken cancellationToken)
+    {
+        var rows = (await Project(Ordered(Matching(query.Filter, today), query.Sort, query.Descending, today).Take(limit)).ToListAsync(cancellationToken))
+            .Select(ToRow).ToList();
+        if (rows.Count == 0)
+        {
+            return new CrewRecordExportData(
+                [], new Dictionary<int, IReadOnlyList<CrewCertificate>>(), new Dictionary<int, IReadOnlyList<ResolvedRequirement>>(),
+                await db.CrewCertificateTypes.AsNoTracking().ToListAsync(cancellationToken));
+        }
+
+        var ids = rows.Select(r => r.CrewId).ToList();
+        var clientId = await db.CrewMembers.Where(c => c.Id == ids[0]).Select(c => c.ClientId).SingleAsync(cancellationToken);
+        var rules = await CrewRecordRules.ReadAsync(db, clientId, cancellationToken);
+        return new CrewRecordExportData(
+            rows,
+            (await db.CrewCertificates.AsNoTracking()
+                .Where(c => c.State == CertificateState.Current && ids.Contains(c.CrewMemberId))
+                .ToListAsync(cancellationToken))
+                .GroupBy(c => c.CrewMemberId)
+                .ToDictionary(g => g.Key, g => (IReadOnlyList<CrewCertificate>)[.. g]),
+            await CrewProfiles.RequirementsAsync(db, clientId, ids, rules, cancellationToken),
+            rules.Types);
+    }
+
     public async Task<CrewRecordRow?> FindAsync(int crewId, CancellationToken cancellationToken) =>
         await Project(Rows().Where(r => r.Crew.Id == crewId)).SingleOrDefaultAsync(cancellationToken) is { } row ? ToRow(row) : null;
 
@@ -110,6 +165,103 @@ internal sealed class CrewRecordStore(ImmunoCareDbContext db) : ICrewRecordStore
                 e.ConfirmedAt!.Value,
                 db.Users.Where(u => u.Id == e.ConfirmedBy).Select(u => u.DisplayName).FirstOrDefault()))
             .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<RecordExaminationView>> ExaminationsAsync(int crewId, CancellationToken cancellationToken)
+    {
+        var exams = await db.MedicalRecordEntries.AsNoTracking()
+            .Where(e => e.CrewMemberId == crewId && e.Kind == RecordEntryKind.MedicalRecord && e.Status == RecordEntryStatus.Active)
+            .OrderByDescending(e => e.ExamDate).ThenByDescending(e => e.ConfirmedAt).ThenByDescending(e => e.Id)
+            .Select(e => new RecordExaminationView(
+                e.Id,
+                e.RecordNumber!,
+                e.Purpose!.Value,
+                e.PurposeOtherText,
+                e.ExamDate!.Value,
+                e.ClinicId == null ? e.ExternalProvider : db.Clinics.Where(c => c.Id == e.ClinicId).Select(c => c.Name).FirstOrDefault(),
+                e.Outcome!.Value,
+                e.MedicalRequestId,
+                Array.Empty<RecordTestView>()))
+            .ToListAsync(cancellationToken);
+        var requestIds = exams.Where(e => e.MedicalRequestId is not null).Select(e => e.MedicalRequestId!.Value).Distinct().ToList();
+        if (requestIds.Count == 0)
+        {
+            return exams;
+        }
+
+        var tests = (await db.MedicalRequestProcedures.AsNoTracking()
+                .Where(p => requestIds.Contains(p.MedicalRequestId))
+                .OrderBy(p => p.SortOrder).ThenBy(p => p.Id)
+                .Select(p => new
+                {
+                    p.MedicalRequestId,
+                    View = new RecordTestView(
+                        p.Name,
+                        p.Kind,
+                        p.Status,
+                        p.ResultCode == null
+                            ? null
+                            : db.ResultCodes.Where(r => r.Kind == p.Kind && r.Code == p.ResultCode).Select(r => r.Name).FirstOrDefault() ?? p.ResultCode,
+                        p.ResultStatus),
+                })
+                .ToListAsync(cancellationToken))
+            .ToLookup(p => p.MedicalRequestId, p => p.View);
+        return [.. exams.Select(e => e.MedicalRequestId is { } request ? e with { Tests = [.. tests[request]] } : e)];
+    }
+
+    public async Task<IReadOnlyList<RecordFileView>> FilesAsync(int crewId, CancellationToken cancellationToken)
+    {
+        var uploaded = await (
+                from f in db.CrewRecordAttachments.AsNoTracking()
+                where f.CrewMemberId == crewId && f.DeletedAt == null && f.Entry.Status != RecordEntryStatus.Draft
+                join t in db.DocumentTypes on f.DocumentTypeId equals t.Id
+                select new RecordFileView(
+                    RecordFileSource.Record, f.Id, f.Entry.RecordNumber!, t.Name, f.Coverage, f.OriginalFileName, f.ContentType, f.SizeBytes, null, f.CreatedAt))
+            .ToListAsync(cancellationToken);
+
+        // A certificate made by a finalized request points at the request's document. Two can share one: it is listed once.
+        var linked = await (
+                from c in db.CrewCertificates.AsNoTracking()
+                where c.CrewMemberId == crewId && c.State != CertificateState.Draft && c.MedicalRequestAttachmentId != null
+                join a in db.MedicalRequestAttachments on c.MedicalRequestAttachmentId equals a.Id
+                where a.DeletedAt == null
+                orderby c.Id
+                select new
+                {
+                    FileId = a.Id,
+                    View = new RecordFileView(
+                        RecordFileSource.Certificate, c.Id, c.Entry.RecordNumber!, a.DocumentType.Name, null, a.OriginalFileName, a.ContentType, a.SizeBytes, a.MedicalRequestId, a.CreatedAt),
+                })
+            .ToListAsync(cancellationToken);
+        return [.. uploaded.Concat(linked.DistinctBy(l => l.FileId).Select(l => l.View)).OrderByDescending(f => f.UploadedAt).ThenByDescending(f => f.Id)];
+    }
+
+    public async Task<StoredRecordFile?> StoredFileAsync(int crewId, RecordFileSource source, int id, CancellationToken cancellationToken)
+    {
+        var files = db.CrewRecordAttachments.AsNoTracking()
+            .Where(f => f.CrewMemberId == crewId && f.DeletedAt == null && f.Entry.Status != RecordEntryStatus.Draft);
+        if (source == RecordFileSource.Record)
+        {
+            return await files.Where(f => f.Id == id)
+                .Select(f => new StoredRecordFile(f.StorageKey, f.OriginalFileName, f.ContentType))
+                .SingleOrDefaultAsync(cancellationToken);
+        }
+
+        var certificate = await db.CrewCertificates.AsNoTracking()
+            .Where(c => c.Id == id && c.CrewMemberId == crewId && c.State != CertificateState.Draft)
+            .Select(c => new { c.CrewRecordAttachmentId, c.MedicalRequestAttachmentId })
+            .SingleOrDefaultAsync(cancellationToken);
+        return certificate switch
+        {
+            { CrewRecordAttachmentId: { } own } => await files.Where(f => f.Id == own)
+                .Select(f => new StoredRecordFile(f.StorageKey, f.OriginalFileName, f.ContentType))
+                .SingleOrDefaultAsync(cancellationToken),
+            { MedicalRequestAttachmentId: { } linked } => await db.MedicalRequestAttachments.AsNoTracking()
+                .Where(a => a.Id == linked && a.DeletedAt == null)
+                .Select(a => new StoredRecordFile(a.StorageKey, a.OriginalFileName, a.ContentType))
+                .SingleOrDefaultAsync(cancellationToken),
+            _ => null,
+        };
+    }
 
     public Task<OpenRecordUpdateView?> OpenUpdateAsync(int crewId, int viewerUserId, bool canEdit, CancellationToken cancellationToken) =>
         db.RecordUpdateRequests.AsNoTracking()
@@ -161,6 +313,11 @@ internal sealed class CrewRecordStore(ImmunoCareDbContext db) : ICrewRecordStore
                 || EF.Functions.ILike(r.Crew.GivenName + " " + r.Crew.FamilyName, pattern, LikePattern.Escape)
                 || EF.Functions.ILike(r.Crew.Position, pattern, LikePattern.Escape)
                 || (r.Deployment != null && EF.Functions.ILike(r.Deployment.Vessel.Name, pattern, LikePattern.Escape)));
+        }
+
+        if (filter.CrewIds is { } ids)
+        {
+            rows = rows.Where(r => ids.Contains(r.Crew.Id));
         }
 
         if (filter.VesselId is { } vesselId)

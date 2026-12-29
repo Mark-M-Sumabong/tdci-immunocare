@@ -45,6 +45,20 @@ public static class TrackingExport
     /// </summary>
     public static IReadOnlyList<int>? ParseIds(string? value, TrackingListInput input, FieldErrors errors)
     {
+        var ids = ParseIds(value, IdsMessage, errors);
+        if (ids is not null
+            && (input is not { ServiceType: null, ClinicId: null, CrewId: null, From: null, To: null }
+                || !string.IsNullOrWhiteSpace(input.Q) || !string.IsNullOrWhiteSpace(input.Status) || !string.IsNullOrWhiteSpace(input.Preset)))
+        {
+            errors.Add("ids", "Use selected requests or filters, not both.");
+        }
+
+        return ids;
+    }
+
+    /// <summary>Between 1 and <see cref="MaxSelected"/> different ids; null when not given, or with an error.</summary>
+    public static IReadOnlyList<int>? ParseIds(string? value, string message, FieldErrors errors)
+    {
         if (value is null)
         {
             return null;
@@ -55,7 +69,7 @@ public static class TrackingExport
         {
             if (!int.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id < 1)
             {
-                errors.Add("ids", IdsMessage);
+                errors.Add("ids", message);
                 return null;
             }
 
@@ -64,13 +78,7 @@ public static class TrackingExport
 
         if (ids.Count > MaxSelected)
         {
-            errors.Add("ids", IdsMessage);
-        }
-
-        if (input is not { ServiceType: null, ClinicId: null, CrewId: null, From: null, To: null }
-            || !string.IsNullOrWhiteSpace(input.Q) || !string.IsNullOrWhiteSpace(input.Status) || !string.IsNullOrWhiteSpace(input.Preset))
-        {
-            errors.Add("ids", "Use selected requests or filters, not both.");
+            errors.Add("ids", message);
         }
 
         return [.. ids];

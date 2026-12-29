@@ -8914,6 +8914,24 @@
         "tags": [
           "CrewMedicalRecords"
         ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -8931,6 +8949,26 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CrewRecordDashboardView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -9019,6 +9057,477 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/crew-medical-records/{crewId}/files/{fileId}/content": {
+      "get": {
+        "tags": [
+          "CrewMedicalRecords"
+        ],
+        "parameters": [
+          {
+            "name": "crewId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "disposition",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/crew-medical-records/{crewId}/certificates/{certificateId}/content": {
+      "get": {
+        "tags": [
+          "CrewMedicalRecords"
+        ],
+        "parameters": [
+          {
+            "name": "crewId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "certificateId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "disposition",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/crew-medical-records/export.csv": {
+      "get": {
+        "tags": [
+          "CrewMedicalRecords"
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vessel",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "certificateType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "expiryWithin",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "compliance",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "preset",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/crew-medical-records/compliance-report": {
+      "get": {
+        "tags": [
+          "CrewMedicalRecords"
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/crew-medical-records/{crewId}/summary": {
+      "get": {
+        "tags": [
+          "CrewMedicalRecords"
+        ],
+        "parameters": [
+          {
+            "name": "crewId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrewMedicalSummaryView"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrewMedicalSummaryView"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrewMedicalSummaryView"
                 }
               }
             }
@@ -20008,6 +20517,39 @@
           }
         }
       },
+      "CertificateBarView": {
+        "required": [
+          "typeCode",
+          "typeName",
+          "needed",
+          "valid",
+          "percent"
+        ],
+        "type": "object",
+        "properties": {
+          "typeCode": {
+            "type": "string"
+          },
+          "typeName": {
+            "type": "string"
+          },
+          "needed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "valid": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "percent": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "CertificateClinicalView": {
         "required": [
           "id",
@@ -21205,6 +21747,48 @@
         "properties": {
           "text": {
             "type": "string"
+          }
+        }
+      },
+      "ClinicalTabViewOfRecordExaminationView": {
+        "required": [
+          "restricted",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "restricted": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RecordExaminationView"
+            }
+          }
+        }
+      },
+      "ClinicalTabViewOfRecordFileView": {
+        "required": [
+          "restricted",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "restricted": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RecordFileView"
+            }
           }
         }
       },
@@ -22577,6 +23161,77 @@
           }
         }
       },
+      "CrewInsightView": {
+        "required": [
+          "code",
+          "tone"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "tone": {
+            "type": "string"
+          },
+          "count": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "percent": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "changePoints": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "CrewMedicalSummaryView": {
+        "required": [
+          "generatedAt",
+          "crew",
+          "clinical",
+          "certificates",
+          "history",
+          "examinations"
+        ],
+        "type": "object",
+        "properties": {
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "crew": {
+            "$ref": "#/components/schemas/CrewRecordRowView"
+          },
+          "clinical": {
+            "type": "boolean"
+          },
+          "certificates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CertificateLineView"
+            }
+          },
+          "history": {
+            "$ref": "#/components/schemas/ClinicalTabViewOfRecordHistoryItemView"
+          },
+          "examinations": {
+            "$ref": "#/components/schemas/ClinicalTabViewOfRecordExaminationView"
+          }
+        }
+      },
       "CrewName": {
         "required": [
           "familyName",
@@ -22654,51 +23309,93 @@
       },
       "CrewRecordDashboardView": {
         "required": [
+          "today",
+          "from",
+          "to",
+          "previousFrom",
+          "previousTo",
           "totalCrew",
           "withRecord",
           "validClearances",
           "expiringSoon",
           "pendingUpdates",
           "fitToWork",
+          "renewalGap",
           "compliant",
           "actionRequired",
           "nonCompliant",
-          "targetPercent"
+          "targetPercent",
+          "certificates",
+          "insights"
         ],
         "type": "object",
         "properties": {
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "previousFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "previousTo": {
+            "type": "string",
+            "format": "date"
+          },
           "totalCrew": {
             "type": "integer",
             "format": "int32"
           },
           "withRecord": {
-            "type": "integer",
-            "format": "int32"
+            "$ref": "#/components/schemas/CrewTileView"
           },
           "validClearances": {
-            "$ref": "#/components/schemas/CrewShareView"
+            "$ref": "#/components/schemas/CrewTileView"
           },
           "expiringSoon": {
-            "$ref": "#/components/schemas/CrewShareView"
+            "$ref": "#/components/schemas/CrewTileView"
           },
           "pendingUpdates": {
-            "$ref": "#/components/schemas/CrewShareView"
+            "$ref": "#/components/schemas/CrewTileView"
           },
           "fitToWork": {
-            "$ref": "#/components/schemas/CrewShareView"
+            "$ref": "#/components/schemas/CrewTileView"
+          },
+          "renewalGap": {
+            "$ref": "#/components/schemas/RenewalGapView"
           },
           "compliant": {
-            "$ref": "#/components/schemas/CrewShareView"
+            "$ref": "#/components/schemas/CrewTileView"
           },
           "actionRequired": {
-            "$ref": "#/components/schemas/CrewShareView"
+            "$ref": "#/components/schemas/CrewTileView"
           },
           "nonCompliant": {
-            "$ref": "#/components/schemas/CrewShareView"
+            "$ref": "#/components/schemas/CrewTileView"
           },
           "targetPercent": {
             "type": "integer",
             "format": "int32"
+          },
+          "certificates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CertificateBarView"
+            }
+          },
+          "insights": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CrewInsightView"
+            }
           }
         }
       },
@@ -22758,7 +23455,9 @@
           "clinical",
           "updateRequest",
           "certificates",
-          "history"
+          "history",
+          "examinations",
+          "attachments"
         ],
         "type": "object",
         "properties": {
@@ -22794,6 +23493,26 @@
               },
               {
                 "$ref": "#/components/schemas/ClinicalTabViewOfRecordHistoryItemView"
+              }
+            ]
+          },
+          "examinations": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ClinicalTabViewOfRecordExaminationView"
+              }
+            ]
+          },
+          "attachments": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ClinicalTabViewOfRecordFileView"
               }
             ]
           }
@@ -22923,26 +23642,6 @@
           }
         }
       },
-      "CrewShareView": {
-        "required": [
-          "count",
-          "percent"
-        ],
-        "type": "object",
-        "properties": {
-          "count": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "percent": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "format": "double"
-          }
-        }
-      },
       "CrewSummaryView": {
         "required": [
           "id",
@@ -22979,6 +23678,60 @@
           },
           "employment": {
             "type": "string"
+          }
+        }
+      },
+      "CrewTileView": {
+        "required": [
+          "count",
+          "percent",
+          "trend"
+        ],
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "percent": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "trend": {
+            "$ref": "#/components/schemas/CrewTrendView"
+          }
+        }
+      },
+      "CrewTrendView": {
+        "required": [
+          "current",
+          "previous",
+          "change",
+          "changePoints"
+        ],
+        "type": "object",
+        "properties": {
+          "current": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "previous": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "change": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "changePoints": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -27585,6 +28338,21 @@
           }
         }
       },
+      "RecordCoverage": {
+        "enum": [
+          "MedicalHistoryExam",
+          "Certificates",
+          "LaboratoryTests",
+          "SpecialExams",
+          "Diagnostics",
+          "TreatmentFollowUp",
+          "Vaccination",
+          "HospitalizationIncident",
+          "FitnessToWorkClearance",
+          "Other",
+          null
+        ]
+      },
       "RecordedInput": {
         "required": [
           "contactKind",
@@ -27715,6 +28483,131 @@
           "Active",
           "Superseded"
         ]
+      },
+      "RecordExaminationView": {
+        "required": [
+          "entryId",
+          "recordNumber",
+          "purpose",
+          "purposeOtherText",
+          "examDate",
+          "provider",
+          "outcome",
+          "medicalRequestId",
+          "tests"
+        ],
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "recordNumber": {
+            "type": "string"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/RecordPurpose"
+          },
+          "purposeOtherText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "examDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "provider": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/FitnessOutcome"
+          },
+          "medicalRequestId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordTestView"
+            }
+          }
+        }
+      },
+      "RecordFileSource": {
+        "enum": [
+          "Record",
+          "Certificate"
+        ]
+      },
+      "RecordFileView": {
+        "required": [
+          "source",
+          "id",
+          "recordNumber",
+          "documentTypeName",
+          "coverage",
+          "fileName",
+          "contentType",
+          "sizeBytes",
+          "medicalRequestId",
+          "uploadedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/RecordFileSource"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "recordNumber": {
+            "type": "string"
+          },
+          "documentTypeName": {
+            "type": "string"
+          },
+          "coverage": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecordCoverage"
+              }
+            ]
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "medicalRequestId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "uploadedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
       },
       "RecordHistoryItemView": {
         "required": [
@@ -27859,6 +28752,43 @@
           "Other",
           null
         ]
+      },
+      "RecordTestView": {
+        "required": [
+          "name",
+          "kind",
+          "status",
+          "resultName",
+          "result"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ProcedureKind"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProcedureStatus"
+          },
+          "resultName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "result": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ResultStatus"
+              }
+            ]
+          }
+        }
       },
       "RecordUpdateChange": {
         "required": [
@@ -28208,6 +29138,47 @@
                 "type": "boolean"
               }
             }
+          }
+        }
+      },
+      "RenewalGapView": {
+        "required": [
+          "averageDays",
+          "renewals",
+          "previousAverageDays",
+          "previousRenewals",
+          "changeDays"
+        ],
+        "type": "object",
+        "properties": {
+          "averageDays": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "renewals": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "previousAverageDays": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "previousRenewals": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "changeDays": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -29778,7 +30749,8 @@
       "ResultStatus": {
         "enum": [
           "Cleared",
-          "Flagged"
+          "Flagged",
+          null
         ]
       },
       "ReviewDone": {

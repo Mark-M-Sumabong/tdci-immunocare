@@ -1,10 +1,13 @@
 using System.Globalization;
 using ImmunoCare.Api.Authorization;
+using ImmunoCare.Api.Hosting;
 using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.CrewRecords;
+using ImmunoCare.Application.Tracking;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.Net.Http.Headers;
 
 namespace ImmunoCare.Api.Controllers;
 
@@ -38,6 +41,8 @@ public sealed class CrewMedicalRecordsController(
     {
         ["certificates"] = CrewRecordTab.Certificates,
         ["history"] = CrewRecordTab.History,
+        ["examinations"] = CrewRecordTab.Examinations,
+        ["attachments"] = CrewRecordTab.Attachments,
     };
 
     /// <summary>
@@ -103,16 +108,26 @@ public sealed class CrewMedicalRecordsController(
     public async Task<ActionResult<CrewRecordFilterOptionsView>> Filters(CancellationToken cancellationToken) =>
         Ok(await records.FilterOptionsAsync(cancellationToken));
 
-    /// <summary>The tiles and compliance figures as they are today, counting active crew. Kept for a minute.</summary>
+    /// <summary>
+    /// The tiles, compliance and certificate bars as they are today, counting active crew. The trends compare the last day
+    /// of <c>from</c>–<c>to</c> with the last day of the same number of days before; the renewal gap compares both periods.
+    /// Without days, the last 30; at most 366, never in the future. Kept for a minute.
+    /// </summary>
     [HttpGet("dashboard")]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<CrewRecordDashboardView>> Dashboard(CancellationToken cancellationToken) =>
-        Ok(await records.DashboardAsync(cancellationToken));
+    public async Task<ActionResult<CrewRecordDashboardView>> Dashboard(
+        [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken cancellationToken)
+    {
+        var answer = await records.DashboardAsync(from, to, cancellationToken);
+        return answer.View is { } view ? Ok(view) : Validation(answer.Errors!);
+    }
 
     /// <summary>
-    /// One crew member's preview: <c>tab=certificates</c> (the default) or <c>history</c>. Without
-    /// <c>crew-records.view-clinical</c>, certificates have no clinical part and the history is <c>{ "restricted": true }</c>.
+    /// One crew member's preview: <c>tab=certificates</c> (the default), <c>history</c>, <c>examinations</c> or
+    /// <c>attachments</c>. Without <c>crew-records.view-clinical</c>, certificates have no clinical part and the other tabs
+    /// are <c>{ "restricted": true }</c>.
     /// </summary>
     [HttpGet("{crewId:int}/preview")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -139,6 +154,107 @@ public sealed class CrewMedicalRecordsController(
                 SubjectIds: [crewId],
                 Detail: $"preview: {name.ToLowerInvariant()}"),
             cancellationToken);
+        return Ok(view);
+    }
+
+    /// <summary>
+    /// A file uploaded to the record, <c>inline</c> (the default) or as an <c>attachment</c>. Needs
+    /// <c>crew-records.view-clinical</c>. Logged before it is sent, never with its name.
+    /// </summary>
+    [HttpGet("{crewId:int}/files/{fileId:int}/content")]
+    [RequirePermission(Permissions.CrewRecordsViewClinical)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public Task<IActionResult> FileContent(int crewId, int fileId, [FromQuery] string? disposition, CancellationToken cancellationToken) =>
+        SendFileAsync(crewId, RecordFileSource.Record, fileId, disposition, cancellationToken);
+
+    /// <summary>A certificate's file, also when it belongs to a medical request. Otherwise like the record's files.</summary>
+    [HttpGet("{crewId:int}/certificates/{certificateId:int}/content")]
+    [RequirePermission(Permissions.CrewRecordsViewClinical)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public Task<IActionResult> CertificateContent(int crewId, int certificateId, [FromQuery] string? disposition, CancellationToken cancellationToken) =>
+        SendFileAsync(crewId, RecordFileSource.Certificate, certificateId, disposition, cancellationToken);
+
+    // ---- Exports and reports ----
+
+    /// <summary>
+    /// The list as a CSV file: the list's filters, or <c>ids=1,2,3</c> for up to 200 selected crew members. Needs
+    /// <c>crew-records.export</c>. Status level only, with or without clinical access. 400 <c>export-too-large</c> with the
+    /// <c>count</c> above 5,000 rows.
+    /// </summary>
+    [HttpGet("export.csv")]
+    [RequirePermission(Permissions.CrewRecordsExport)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> Export(
+        [FromQuery] string? q,
+        [FromQuery] string? status,
+        [FromQuery] int? vessel,
+        [FromQuery] string? certificateType,
+        [FromQuery] string? expiryWithin,
+        [FromQuery] string? compliance,
+        [FromQuery] string? preset,
+        [FromQuery] string? sort,
+        [FromQuery] string? ids,
+        CancellationToken cancellationToken) =>
+        await SendCsvAsync(
+            await records.ExportAsync(
+                new CrewRecordListInput
+                {
+                    Q = q,
+                    Status = status,
+                    Vessel = vessel,
+                    CertificateType = certificateType,
+                    ExpiryWithin = expiryWithin,
+                    Compliance = compliance,
+                    Preset = preset,
+                    Sort = sort,
+                },
+                // An empty "ids=" arrives as null: a selection of nothing must not export the whole list.
+                ids ?? (Request.Query.ContainsKey("ids") ? "" : null),
+                cancellationToken),
+            AccessEvents.CrewRecordsExported,
+            cancellationToken);
+
+    /// <summary>The dashboard's figures for <c>from</c>–<c>to</c> as a CSV file, without any name. Needs <c>crew-records.export</c>.</summary>
+    [HttpGet("compliance-report")]
+    [RequirePermission(Permissions.CrewRecordsExport)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> Report([FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken cancellationToken) =>
+        await SendCsvAsync(await records.ComplianceReportAsync(from, to, cancellationToken), AccessEvents.CrewRecordsReportExported, cancellationToken);
+
+    /// <summary>
+    /// One crew member's medical summary, for the print view. Needs <c>crew-records.export</c>. The history and examinations
+    /// are <c>{ "restricted": true }</c> without <c>crew-records.view-clinical</c>.
+    /// </summary>
+    [HttpGet("{crewId:int}/summary")]
+    [RequirePermission(Permissions.CrewRecordsExport)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<CrewMedicalSummaryView>> Summary(int crewId, CancellationToken cancellationToken)
+    {
+        if (await records.SummaryAsync(crewId, cancellationToken) is not { } view)
+        {
+            return CrewNotFound();
+        }
+
+        await accessLog.RecordAsync(
+            new AccessEntry(
+                AccessEvents.CrewRecordSummaryGenerated,
+                SubjectType: SubjectTypes.CrewMember,
+                SubjectIds: [crewId],
+                Detail: view.Clinical ? "medical summary, clinical" : "medical summary"),
+            cancellationToken);
+        Response.Headers[HeaderNames.CacheControl] = "no-store";
         return Ok(view);
     }
 
@@ -188,6 +304,74 @@ public sealed class CrewMedicalRecordsController(
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<RecordUpdateChange>> FulfilUpdate(int id, RecordUpdateCloseInput? input, CancellationToken cancellationToken) =>
         await AnswerAsync(await updates.FulfilAsync(id, input?.Version, cancellationToken), cancellationToken);
+
+    // ---- Files ----
+
+    private async Task<IActionResult> SendFileAsync(int crewId, RecordFileSource source, int id, string? disposition, CancellationToken cancellationToken)
+    {
+        var mode = disposition?.Trim().ToLowerInvariant() ?? ReviewAttachController.Inline;
+        if (mode is not (ReviewAttachController.Inline or ReviewAttachController.Attachment))
+        {
+            return Validation(new Dictionary<string, string[]> { ["disposition"] = ["Choose inline or attachment."] });
+        }
+
+        if (await records.FileAsync(crewId, source, id, cancellationToken) is not { } file)
+        {
+            return FileNotFound();
+        }
+
+        // Fail closed: nothing is read from storage without a record of who opened it.
+        await accessLog.RecordAsync(
+            new AccessEntry(
+                mode == ReviewAttachController.Inline ? AccessEvents.CrewRecordFileViewed : AccessEvents.CrewRecordFileDownloaded,
+                SubjectType: SubjectTypes.CrewMember,
+                SubjectIds: [crewId],
+                Detail: string.Create(CultureInfo.InvariantCulture, $"{(source == RecordFileSource.Record ? "file" : "certificate")} {id}")),
+            cancellationToken);
+        if (await file.OpenAsync(cancellationToken) is not { } stream)
+        {
+            return FileNotFound();
+        }
+
+        var headers = Response.Headers;
+        headers[HeaderNames.ContentDisposition] = ReviewAttachController.ContentDisposition(mode, file.FileName);
+        headers[HeaderNames.XContentTypeOptions] = "nosniff";
+        headers[HeaderNames.CacheControl] = "no-store";
+        headers[HeaderNames.ContentSecurityPolicy] = SecurityHeaders.AttachmentContentSecurityPolicy;
+        return File(stream, file.ContentType);
+    }
+
+    private async Task<IActionResult> SendCsvAsync(CrewRecordFileAnswer answer, string accessEvent, CancellationToken cancellationToken)
+    {
+        if (answer.TooLarge is { } count)
+        {
+            var problem = ProblemDetailsFactory.CreateProblemDetails(
+                HttpContext, StatusCodes.Status400BadRequest, "Too many crew members to export",
+                detail: string.Create(CultureInfo.InvariantCulture, $"This list has {count} crew members. An export can hold {TrackingExport.MaxRows}. Narrow the filters and try again."));
+            problem.Extensions["code"] = TrackingExport.TooLargeCode;
+            problem.Extensions["count"] = count;
+            return new ObjectResult(problem) { StatusCode = StatusCodes.Status400BadRequest, ContentTypes = { "application/problem+json" } };
+        }
+
+        if (answer.File is not { } file)
+        {
+            return Validation(answer.Errors!);
+        }
+
+        // Fail closed: no file leaves without a record of what is in it.
+        await accessLog.RecordAsync(
+            new AccessEntry(
+                accessEvent,
+                SubjectType: file.CrewIds.Count > 0 ? SubjectTypes.CrewMember : null,
+                SubjectIds: file.CrewIds.Count > 0 ? file.CrewIds : null,
+                Detail: file.Detail),
+            cancellationToken);
+        Response.Headers[HeaderNames.CacheControl] = "no-store";
+        return File(file.Content, "text/csv; charset=utf-8", file.FileName);
+    }
+
+    private ObjectResult FileNotFound() =>
+        Problem(title: "Not found", detail: "This file is not available.", statusCode: StatusCodes.Status404NotFound);
 
     // ---- Answers ----
 

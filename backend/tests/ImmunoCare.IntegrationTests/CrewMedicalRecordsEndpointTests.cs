@@ -1,13 +1,16 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Auditing;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.CrewRecords;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Application.Storage;
 using ImmunoCare.Domain.CrewRecords;
 using ImmunoCare.Domain.Deployments;
+using ImmunoCare.Domain.Medical;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,6 +34,7 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
             services.AddScoped<ICrewRecordStore>(p => new WorldRecords(world, p.GetRequiredService<ICurrentClient>()));
             services.AddScoped<IRecordUpdateStore>(p => new WorldUpdates(world, p.GetRequiredService<ICurrentClient>()));
             services.AddScoped<IWorkingCalendars>(_ => world);
+            services.AddSingleton<IFileStorage>(world);
         }));
 
     private static RecordingAccessLog Log(WebApplicationFactory<Program> host) => host.Services.GetRequiredService<RecordingAccessLog>();
@@ -61,6 +65,11 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
     [InlineData("GET", "/filters")]
     [InlineData("GET", "/dashboard")]
     [InlineData("GET", "/8/preview")]
+    [InlineData("GET", "/8/files/1/content")]
+    [InlineData("GET", "/8/certificates/1/content")]
+    [InlineData("GET", "/8/summary")]
+    [InlineData("GET", "/export.csv")]
+    [InlineData("GET", "/compliance-report")]
     [InlineData("GET", "/update-request-options")]
     [InlineData("POST", "/8/update-requests")]
     [InlineData("POST", "/update-requests/1/cancel")]
@@ -71,7 +80,7 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
         HttpRequestMessage Request() => new(new HttpMethod(method), Base + path) { Content = method == "POST" ? JsonContent.Create(new { }) : null };
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await host.CreateClient().SendAsync(Request())).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await host.CreateClient().SignedInAs(7, 1, Permissions.CrewRecordsEdit, Permissions.CrewRecordsViewClinical, Permissions.CrewRecordsRequestUpdate)
+        Assert.Equal(HttpStatusCode.Forbidden, (await host.CreateClient().SignedInAs(7, 1, Permissions.CrewRecordsEdit, Permissions.CrewRecordsViewClinical, Permissions.CrewRecordsRequestUpdate, Permissions.CrewRecordsExport)
             .SendAsync(Request())).StatusCode);
         Assert.Equal(0, world.Reads);
         Assert.Equal(AccessEvents.AccessDenied, Assert.Single(Log(host).Entries).Event);
@@ -131,12 +140,14 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
     {
         await using var host = Host();
         Log(host).FailWith = new InvalidOperationException("No database.");
-        foreach (var path in new[] { "", "/8/preview" })
+        foreach (var path in new[] { "", "/8/preview", "/8/summary", "/export.csv", "/compliance-report", "/8/files/1/content", "/8/certificates/1/content" })
         {
-            var response = await Viewer(host, Permissions.CrewRecordsViewClinical).GetAsync(Base + path);
+            var response = await Viewer(host, Permissions.CrewRecordsViewClinical, Permissions.CrewRecordsExport).GetAsync(Base + path);
             Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
             Assert.DoesNotContain("Aquino", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         }
+
+        Assert.Equal(0, world.FilesOpened);
     }
 
     [Fact]
@@ -148,8 +159,14 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
         Assert.Equal((3, 66.7m), (body.GetProperty("totalCrew").GetInt32(), body.GetProperty("validClearances").GetProperty("percent").GetDecimal()));
         Assert.Equal(1, world.Counts);
 
-        await Body(await host.CreateClient().SignedInAs(9, 2, Permissions.CrewRecordsView).GetAsync($"{Base}/dashboard"));
+        // Another range is another answer; one that can't be is refused.
+        var ranged = await Body(await Viewer(host).GetAsync($"{Base}/dashboard?from=2026-01-01&to=2026-01-31"));
+        Assert.Equal(("2025-12-01", "2025-12-31"), (ranged.GetProperty("previousFrom").GetString(), ranged.GetProperty("previousTo").GetString()));
+        Assert.True((await Body(await Viewer(host).GetAsync($"{Base}/dashboard?to=2099-01-01"), HttpStatusCode.BadRequest)).GetProperty("errors").TryGetProperty("to", out _));
         Assert.Equal(2, world.Counts);
+
+        await Body(await host.CreateClient().SignedInAs(9, 2, Permissions.CrewRecordsView).GetAsync($"{Base}/dashboard"));
+        Assert.Equal(3, world.Counts);
         Assert.Empty(Log(host).Entries);
     }
 
@@ -159,8 +176,8 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
     public async Task AStatusOnlyViewer_GetsNoClinicalField_InAnyResponse()
     {
         await using var host = Host();
-        var client = Viewer(host, Permissions.CrewRecordsEdit, Permissions.CrewRecordsRequestUpdate);
-        foreach (var path in new[] { "", "/filters", "/dashboard", "/8/preview", "/8/preview?tab=certificates", "/8/preview?tab=history", "/update-request-options" })
+        var client = Viewer(host, Permissions.CrewRecordsEdit, Permissions.CrewRecordsRequestUpdate, Permissions.CrewRecordsExport);
+        foreach (var path in new[] { "", "/filters", "/dashboard", "/8/preview", "/8/preview?tab=certificates", "/8/preview?tab=history", "/8/preview?tab=examinations", "/8/preview?tab=attachments", "/8/summary", "/export.csv", "/compliance-report", "/update-request-options" })
         {
             var response = await client.GetAsync(Base + path);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -175,13 +192,20 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
         var history = await Body(await client.GetAsync($"{Base}/8/preview?tab=history"));
         Assert.Equal("""{"restricted":true}""", history.GetProperty("history").GetRawText());
         Assert.False(history.TryGetProperty("certificates", out _));
+        foreach (var tab in new[] { "examinations", "attachments" })
+        {
+            Assert.Equal("{\"restricted\":true}", (await Body(await client.GetAsync($"{Base}/8/preview?tab={tab}"))).GetProperty(tab).GetRawText());
+        }
+
+        var summary = await Body(await client.GetAsync($"{Base}/8/summary"));
+        Assert.Equal(("{\"restricted\":true}", "{\"restricted\":true}", false), (summary.GetProperty("history").GetRawText(), summary.GetProperty("examinations").GetRawText(), summary.GetProperty("clinical").GetBoolean()));
         Assert.Equal(0, world.HistoryReads);
         Assert.DoesNotContain(Log(host).Entries, e => e.Event == AccessEvents.CrewRecordClinicalViewed);
         Assert.Contains(Log(host).Entries, e => e is { Event: AccessEvents.CrewRecordViewed, Detail: "preview: history" } && e.SubjectIds!.SequenceEqual([World.Crew]));
     }
 
     [Fact]
-    public async Task AClinicalViewer_GetsBothTabs_AndIsLogged()
+    public async Task AClinicalViewer_GetsEveryTab_AndIsLogged()
     {
         await using var host = Host();
         var client = Viewer(host, Permissions.CrewRecordsViewClinical);
@@ -190,14 +214,22 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
 
         Assert.Equal((Secret, "missing"), (certificates.GetProperty("certificates")[0].GetProperty("clinical").GetProperty("issuer").GetString(), certificates.GetProperty("certificates")[1].GetProperty("status").GetString()));
         Assert.Equal(("Unfit", Secret), (history.GetProperty("history").GetProperty("items")[0].GetProperty("outcome").GetString(), history.GetProperty("history").GetProperty("items")[0].GetProperty("notes").GetString()));
-        Assert.Equal([AccessEvents.CrewRecordClinicalViewed, AccessEvents.CrewRecordClinicalViewed], Log(host).Entries.Select(e => e.Event));
+        var examinations = await Body(await client.GetAsync($"{Base}/8/preview?tab=examinations"));
+        var attachments = await Body(await client.GetAsync($"{Base}/8/preview?tab=attachments"));
+        Assert.Equal((Secret, "Flagged"), (
+            examinations.GetProperty("examinations").GetProperty("items")[0].GetProperty("tests")[0].GetProperty("resultName").GetString(),
+            examinations.GetProperty("examinations").GetProperty("items")[0].GetProperty("tests")[0].GetProperty("result").GetString()));
+        Assert.Equal($"{Secret}.pdf", attachments.GetProperty("attachments").GetProperty("items")[0].GetProperty("fileName").GetString());
+        Assert.DoesNotContain("stored-key", attachments.GetRawText(), StringComparison.Ordinal);
+        Assert.All(Log(host).Entries, e => Assert.Equal(AccessEvents.CrewRecordClinicalViewed, e.Event));
+        Assert.Equal(["preview: certificates", "preview: history", "preview: examinations", "preview: attachments"], Log(host).Entries.Select(e => e.Detail));
     }
 
     [Fact]
     public async Task AnotherCompanysCrewMember_IsNotFound_LikeOneWhoDoesntExist()
     {
         await using var host = Host();
-        var other = host.CreateClient().SignedInAs(9, 2, Permissions.CrewRecordsView, Permissions.CrewRecordsViewClinical, Permissions.CrewRecordsEdit, Permissions.CrewRecordsRequestUpdate);
+        var other = host.CreateClient().SignedInAs(9, 2, Permissions.CrewRecordsView, Permissions.CrewRecordsViewClinical, Permissions.CrewRecordsEdit, Permissions.CrewRecordsRequestUpdate, Permissions.CrewRecordsExport);
 
         async Task<string> Refusal(HttpResponseMessage response)
         {
@@ -207,11 +239,114 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
 
         Assert.Equal(await Refusal(await other.GetAsync($"{Base}/999/preview")), await Refusal(await other.GetAsync($"{Base}/8/preview")));
         await Refusal(await other.SendAsync(Ask(World.Crew)));
+        await Refusal(await other.GetAsync($"{Base}/8/summary"));
+        await Refusal(await other.GetAsync($"{Base}/8/files/1/content"));
+        await Refusal(await other.GetAsync($"{Base}/8/certificates/1/content"));
         await Body(await Viewer(host, Permissions.CrewRecordsRequestUpdate).SendAsync(Ask(World.Crew)));
         await Refusal(await other.PostAsJsonAsync($"{Base}/update-requests/1/cancel", new { version = 0 }));
         await Refusal(await other.PostAsJsonAsync($"{Base}/update-requests/1/fulfil", new { version = 0 }));
         Assert.Empty(Log(host).Entries);
-        Assert.Equal(HttpStatusCode.BadRequest, (await other.GetAsync($"{Base}/8/preview?tab=examinations")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await other.GetAsync($"{Base}/8/preview?tab=incidents")).StatusCode);
+    }
+
+    // ---- Files ----
+
+    [Theory]
+    [InlineData("files/1/content", "inline", AccessEvents.CrewRecordFileViewed, "file 1")]
+    [InlineData("certificates/1/content?disposition=attachment", "attachment", AccessEvents.CrewRecordFileDownloaded, "certificate 1")]
+    public async Task AFile_NeedsClinicalAccess_AndIsLoggedWithoutItsName(string path, string mode, string accessEvent, string detail)
+    {
+        await using var host = Host();
+        Assert.Equal(HttpStatusCode.Forbidden, (await Viewer(host, Permissions.CrewRecordsEdit, Permissions.CrewRecordsExport).GetAsync($"{Base}/8/{path}")).StatusCode);
+        var client = Viewer(host, Permissions.CrewRecordsViewClinical);
+        var response = await client.GetAsync($"{Base}/8/{path}");
+
+        Assert.Equal((HttpStatusCode.OK, "application/pdf", Secret), (response.StatusCode, response.Content.Headers.ContentType!.MediaType, await response.Content.ReadAsStringAsync()));
+        Assert.Equal((mode, "nosniff", "no-store"), (
+            response.Content.Headers.ContentDisposition!.DispositionType, response.Headers.GetValues("X-Content-Type-Options").Single(), response.Headers.CacheControl!.ToString()));
+        Assert.True(response.Headers.Contains("Content-Security-Policy"));
+        Assert.Equal([AccessEvents.AccessDenied, accessEvent], Log(host).Entries.Select(e => e.Event));
+        Assert.Equal((detail, World.Crew), (Log(host).Entries[1].Detail, Assert.Single(Log(host).Entries[1].SubjectIds!)));
+
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Base}/8/{path.Replace("/1/", "/2/", StringComparison.Ordinal)}")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"{Base}/8/files/1/content?disposition=open")).StatusCode);
+        Assert.Equal(2, Log(host).Entries.Count);
+    }
+
+    // ---- Exports and reports ----
+
+    [Fact]
+    public async Task ExportsAndTheSummary_NeedTheirOwnPermission()
+    {
+        await using var host = Host();
+        foreach (var path in new[] { "/export.csv", "/compliance-report", "/8/summary" })
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, (await Viewer(host, Permissions.CrewRecordsViewClinical, Permissions.CrewRecordsEdit).GetAsync(Base + path)).StatusCode);
+        }
+
+        Assert.Equal(0, world.Reads);
+    }
+
+    [Fact]
+    public async Task TheExport_IsTheSameWithClinicalAccess_AndIsLoggedWithoutFilterValues()
+    {
+        await using var host = Host();
+        var plain = await Viewer(host, Permissions.CrewRecordsExport).GetAsync($"{Base}/export.csv?status=unfit&q=Aquino&sort=-nextExpiry");
+        var clinical = await Viewer(host, Permissions.CrewRecordsExport, Permissions.CrewRecordsViewClinical).GetAsync($"{Base}/export.csv?status=unfit&q=Aquino&sort=-nextExpiry");
+        var text = await plain.Content.ReadAsStringAsync();
+
+        Assert.Equal((HttpStatusCode.OK, "text/csv", "no-store"), (plain.StatusCode, plain.Content.Headers.ContentType!.MediaType, plain.Headers.CacheControl!.ToString()));
+        Assert.Matches("^crew-medical-records-[0-9]{4}-[0-9]{2}-[0-9]{2}\\.csv$", plain.Content.Headers.ContentDisposition!.FileName!);
+        Assert.Contains("\"CRW-00815\",\"Aquino, Alvin\",\"Oiler\",\"MV Coral Horizon\",\"Unfit\"", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(Secret, text, StringComparison.Ordinal);
+        Assert.Equal(text, await clinical.Content.ReadAsStringAsync());
+        Assert.Equal((CrewRecordSort.NextExpiry, true, CrewMedicalStatus.Unfit), (world.Query!.Sort, world.Query.Descending, world.Query.Filter.Status));
+        Assert.All(Log(host).Entries, e => Assert.Equal((AccessEvents.CrewRecordsExported, "export, filters status, search: 1 crew", World.Crew), (e.Event, e.Detail, Assert.Single(e.SubjectIds!))));
+    }
+
+    [Fact]
+    public async Task TheExport_TakesSelectedCrewOrFilters_AndHasALimit()
+    {
+        await using var host = Host();
+        var client = Viewer(host, Permissions.CrewRecordsExport);
+        await client.GetStringAsync($"{Base}/export.csv?ids=8,8");
+        Assert.Equal([World.Crew], world.Query!.Filter.CrewIds!);
+        Assert.Equal("export, 1 selected: 1 crew", Assert.Single(Log(host).Entries).Detail);
+        foreach (var query in new[] { "ids=", "ids=x", "ids=8&status=unfit", "ids=8&vessel=3", $"ids={string.Join(',', Enumerable.Range(1, 201))}" })
+        {
+            Assert.True((await Body(await client.GetAsync($"{Base}/export.csv?{query}"), HttpStatusCode.BadRequest)).GetProperty("errors").TryGetProperty("ids", out _), query);
+        }
+
+        world.Total = 5001;
+        var tooLarge = await Body(await client.GetAsync($"{Base}/export.csv"), HttpStatusCode.BadRequest);
+        Assert.Equal(("export-too-large", 5001), (tooLarge.GetProperty("code").GetString(), tooLarge.GetProperty("count").GetInt32()));
+        Assert.Single(Log(host).Entries);
+    }
+
+    [Fact]
+    public async Task TheComplianceReport_HasNoName_AndLogsItsPeriod()
+    {
+        await using var host = Host();
+        var client = Viewer(host, Permissions.CrewRecordsExport);
+        var response = await client.GetAsync($"{Base}/compliance-report?from=2026-01-01&to=2026-01-31");
+
+        Assert.Equal("medical-record-compliance-2026-01-01-to-2026-01-31.csv", response.Content.Headers.ContentDisposition!.FileName);
+        Assert.DoesNotContain("Aquino", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        var entry = Assert.Single(Log(host).Entries);
+        Assert.Equal((AccessEvents.CrewRecordsReportExported, "compliance report, 2026-01-01 to 2026-01-31", null), (entry.Event, entry.Detail, entry.SubjectIds));
+        await Body(await client.GetAsync($"{Base}/compliance-report?from=2026-02-01&to=2026-01-31"), HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task TheSummary_HasTheHistoryWithClinicalAccess_AndIsLogged()
+    {
+        await using var host = Host();
+        var body = await Body(await Viewer(host, Permissions.CrewRecordsExport, Permissions.CrewRecordsViewClinical).GetAsync($"{Base}/8/summary"));
+
+        Assert.Equal(("CRW-00815", Secret), (body.GetProperty("crew").GetProperty("employeeNumber").GetString(), body.GetProperty("history").GetProperty("items")[0].GetProperty("restrictionSummary").GetString()));
+        Assert.Equal("Blood Chemistry", body.GetProperty("examinations").GetProperty("items")[0].GetProperty("tests")[0].GetProperty("name").GetString());
+        var entry = Assert.Single(Log(host).Entries);
+        Assert.Equal((AccessEvents.CrewRecordSummaryGenerated, "medical summary, clinical"), (entry.Event, entry.Detail));
     }
 
     // ---- Request Record Update ----
@@ -258,7 +393,7 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
 
     // ---- One crew member of company 1 ----
 
-    private sealed class World : IWorkingCalendars
+    private sealed class World : IWorkingCalendars, IFileStorage
     {
         public const int Crew = 8;
         public const int Requester = 7;
@@ -269,6 +404,20 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
         public int Counts { get; set; }
 
         public int HistoryReads { get; set; }
+
+        public int FilesOpened { get; set; }
+
+        public int Total { get; set; } = 1;
+
+        public Task<Stream?> OpenReadAsync(string key, CancellationToken cancellationToken)
+        {
+            FilesOpened++;
+            return Task.FromResult<Stream?>(key == "stored-key" ? new MemoryStream(Encoding.UTF8.GetBytes(Secret)) : null);
+        }
+
+        public Task SaveAsync(string key, Stream content, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<bool> TryDeleteAsync(string key, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public CrewRecordListQuery? Query { get; set; }
 
@@ -290,8 +439,41 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
         {
             world.Reads++;
             world.Query = query;
-            return Task.FromResult(new CrewRecordPage([Row], 1));
+            return Task.FromResult(new CrewRecordPage([Row], world.Total));
         }
+
+        public Task<CrewTimelineData> TimelineAsync(CancellationToken cancellationToken) => Task.FromResult(new CrewTimelineData([], [], [], [], []));
+
+        public async Task<CrewRecordExportData> ExportAsync(CrewRecordListQuery query, int limit, DateOnly today, CancellationToken cancellationToken)
+        {
+            world.Query = query;
+            var facts = await CertificatesAsync(World.Crew, cancellationToken);
+            return new CrewRecordExportData(
+                [Row],
+                new Dictionary<int, IReadOnlyList<CrewCertificate>> { [World.Crew] = facts.Certificates },
+                new Dictionary<int, IReadOnlyList<ResolvedRequirement>> { [World.Crew] = facts.Requirements },
+                facts.Types);
+        }
+
+        public Task<IReadOnlyList<RecordExaminationView>> ExaminationsAsync(int crewId, CancellationToken cancellationToken)
+        {
+            world.HistoryReads++;
+            return Task.FromResult<IReadOnlyList<RecordExaminationView>>(
+            [
+                new RecordExaminationView(1, "CMR-2098-000001", RecordPurpose.Peme, null, new DateOnly(2098, 1, 15), Secret, FitnessOutcome.Unfit, 4,
+                    [new RecordTestView("Blood Chemistry", ProcedureKind.Laboratory, ProcedureStatus.Completed, Secret, ResultStatus.Flagged)]),
+            ]);
+        }
+
+        public Task<IReadOnlyList<RecordFileView>> FilesAsync(int crewId, CancellationToken cancellationToken)
+        {
+            world.HistoryReads++;
+            return Task.FromResult<IReadOnlyList<RecordFileView>>(
+                [new RecordFileView(RecordFileSource.Record, 1, "CMR-2098-000001", "Laboratory Report", RecordCoverage.LaboratoryTests, $"{Secret}.pdf", "application/pdf", 9, null, DateTimeOffset.UnixEpoch)]);
+        }
+
+        public Task<StoredRecordFile?> StoredFileAsync(int crewId, RecordFileSource source, int id, CancellationToken cancellationToken) =>
+            Task.FromResult(id == 1 ? new StoredRecordFile("stored-key", $"{Secret}.pdf", "application/pdf") : null);
 
         public Task<CrewRecordFilterOptionsView> FilterOptionsAsync(CancellationToken cancellationToken) =>
             Task.FromResult(new CrewRecordFilterOptionsView([new NamedReference(3, "MV Coral Horizon")], [new CertificateTypeOption("MEDICAL_CERTIFICATE", "Medical Certificate")]));

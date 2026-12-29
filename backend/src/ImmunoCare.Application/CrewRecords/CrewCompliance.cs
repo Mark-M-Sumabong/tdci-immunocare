@@ -67,6 +67,9 @@ public static class CertificateRequirements
 public sealed record CertificateLine(
     int CertificateTypeId, CertificateStatus Status, CrewCertificate? Certificate, bool Required, bool IsCritical, bool ToBeConfirmed, bool HasProblem);
 
+/// <summary>A usable certificate, as far as compliance needs it.</summary>
+public readonly record struct HeldCertificate(int CertificateTypeId, DateOnly? ExpiresOn);
+
 public static class CrewCompliance
 {
     /// <summary>A certificate is Expiring from today up to and including this many days ahead.</summary>
@@ -93,9 +96,14 @@ public static class CrewCompliance
         MedicalRecordEntry? currentExam,
         IReadOnlyCollection<CrewCertificate> certificates,
         IReadOnlyCollection<ResolvedRequirement> requirements,
-        int? fitToWorkTypeId)
+        int? fitToWorkTypeId) =>
+        FactsOf(currentExam?.Outcome, [.. certificates.Where(c => c.IsUsable).Select(c => new HeldCertificate(c.CertificateTypeId, c.ExpiresOn))], requirements, fitToWorkTypeId);
+
+    /// <summary>The same from what counts on a day, for the hub's trends.</summary>
+    /// <param name="outcome">Null without an examination.</param>
+    public static CrewRecordFacts FactsOf(
+        FitnessOutcome? outcome, IReadOnlyCollection<HeldCertificate> usable, IReadOnlyCollection<ResolvedRequirement> requirements, int? fitToWorkTypeId)
     {
-        var usable = certificates.Where(c => c.IsUsable).ToList();
         bool Missing(bool critical) => requirements.Any(r => r.Applies && r.IsCritical == critical && Best(usable, r.CertificateTypeId) is null);
         DateOnly? Expiry(bool critical) => requirements
             .Where(r => r.Applies && r.IsCritical == critical)
@@ -103,7 +111,7 @@ public static class CrewCompliance
             .Min();
 
         return new CrewRecordFacts(
-            RecordOutcomes.StatusOf(currentExam?.Outcome),
+            RecordOutcomes.StatusOf(outcome),
             Missing(critical: true),
             Missing(critical: false),
             Expiry(critical: true),
@@ -169,7 +177,8 @@ public static class CrewCompliance
     }
 
     /// <summary>The certificate that meets a requirement longest: one without an expiry, else the latest expiry.</summary>
-    private static CrewCertificate? Best(IEnumerable<CrewCertificate> usable, int typeId) => usable
+    private static HeldCertificate? Best(IEnumerable<HeldCertificate> usable, int typeId) => usable
         .Where(c => c.CertificateTypeId == typeId)
-        .MaxBy(c => c.ExpiresOn ?? DateOnly.MaxValue);
+        .Select(c => (HeldCertificate?)c)
+        .MaxBy(c => c!.Value.ExpiresOn ?? DateOnly.MaxValue);
 }

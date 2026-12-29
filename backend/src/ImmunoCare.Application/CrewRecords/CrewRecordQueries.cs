@@ -1,7 +1,9 @@
+using System.Globalization;
 using System.Text.Json.Serialization;
 using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Application.Storage;
 using ImmunoCare.Application.Tracking;
 using ImmunoCare.Domain.CrewRecords;
 using ImmunoCare.Domain.Deployments;
@@ -69,6 +71,7 @@ public enum CrewRecordSort
 public sealed record ExpiryRange(DateOnly? ExpiresFrom, DateOnly ExpiresTo);
 
 /// <summary>A checked question; the store limits it to the company's active crew.</summary>
+/// <param name="CrewIds">An export's selected rows.</param>
 public sealed record CrewRecordFilter(
     string? Text = null,
     CrewMedicalStatus? Status = null,
@@ -76,7 +79,8 @@ public sealed record CrewRecordFilter(
     string? CertificateType = null,
     ExpiryRange? Expiry = null,
     RecordCompliance? Compliance = null,
-    CrewRecordPreset? Preset = null);
+    CrewRecordPreset? Preset = null,
+    IReadOnlyList<int>? CrewIds = null);
 
 public sealed record CrewRecordListQuery(CrewRecordFilter Filter, CrewRecordSort Sort, bool Descending, int Page, int PageSize)
 {
@@ -131,7 +135,7 @@ public sealed record CrewRecordListQuery(CrewRecordFilter Filter, CrewRecordSort
                 expiry = new ExpiryRange(null, today.AddDays(-1));
                 break;
             case "30" or "60" or "90":
-                expiry = new ExpiryRange(today, today.AddDays(int.Parse(input.ExpiryWithin!.Trim(), System.Globalization.CultureInfo.InvariantCulture)));
+                expiry = new ExpiryRange(today, today.AddDays(int.Parse(input.ExpiryWithin!.Trim(), CultureInfo.InvariantCulture)));
                 break;
             default:
                 errors.Add("expiryWithin", "Use expired, 30, 60 or 90.");
@@ -216,6 +220,12 @@ public interface ICrewRecordStore
 
     Task<CrewRecordCounts> CountsAsync(DateOnly today, CancellationToken cancellationToken);
 
+    /// <summary>What the trends, bars and renewal gap are worked out from.</summary>
+    Task<CrewTimelineData> TimelineAsync(CancellationToken cancellationToken);
+
+    /// <summary>The query's first <paramref name="limit"/> rows, whatever its page, with their certificates in use.</summary>
+    Task<CrewRecordExportData> ExportAsync(CrewRecordListQuery query, int limit, DateOnly today, CancellationToken cancellationToken);
+
     /// <summary>Null for an unknown, inactive or other company's crew member.</summary>
     Task<CrewRecordRow?> FindAsync(int crewId, CancellationToken cancellationToken);
 
@@ -223,6 +233,15 @@ public interface ICrewRecordStore
 
     /// <summary>The active and superseded entries, newest exam first. Clinical: only called with clinical access.</summary>
     Task<IReadOnlyList<RecordHistoryItemView>> HistoryAsync(int crewId, CancellationToken cancellationToken);
+
+    /// <summary>The active examinations, newest first, with their tests. Clinical: only called with clinical access.</summary>
+    Task<IReadOnlyList<RecordExaminationView>> ExaminationsAsync(int crewId, CancellationToken cancellationToken);
+
+    /// <summary>The record's files, newest first. Clinical: only called with clinical access.</summary>
+    Task<IReadOnlyList<RecordFileView>> FilesAsync(int crewId, CancellationToken cancellationToken);
+
+    /// <summary>Where a file of the record is kept; null when there is none, or it was removed.</summary>
+    Task<StoredRecordFile?> StoredFileAsync(int crewId, RecordFileSource source, int id, CancellationToken cancellationToken);
 
     /// <param name="viewerUserId">May cancel their own request.</param>
     Task<OpenRecordUpdateView?> OpenUpdateAsync(int crewId, int viewerUserId, bool canEdit, CancellationToken cancellationToken);
@@ -276,26 +295,6 @@ public sealed record CertificateTypeOption(string Code, string Name);
 
 public sealed record CrewRecordFilterOptionsView(IReadOnlyList<NamedReference> Vessels, IReadOnlyList<CertificateTypeOption> CertificateTypes);
 
-/// <param name="Percent">Of all active crew, one decimal; null without crew.</param>
-public sealed record CrewShareView(int Count, decimal? Percent)
-{
-    public static CrewShareView Of(int count, int crew) =>
-        new(count, crew == 0 ? null : Math.Round(100m * count / crew, 1, MidpointRounding.AwayFromZero));
-}
-
-/// <summary>The tiles and the donut as they are today. TODO(B1): trends, renewal gap, certificate bars and insights.</summary>
-public sealed record CrewRecordDashboardView(
-    int TotalCrew,
-    int WithRecord,
-    CrewShareView ValidClearances,
-    CrewShareView ExpiringSoon,
-    CrewShareView PendingUpdates,
-    CrewShareView FitToWork,
-    CrewShareView Compliant,
-    CrewShareView ActionRequired,
-    CrewShareView NonCompliant,
-    int TargetPercent);
-
 /// <summary>The preview panel's data for one tab.</summary>
 /// <param name="Clinical">Whether the viewer reads clinical fields.</param>
 /// <param name="UpdateRequest">The open update request, if any.</param>
@@ -304,7 +303,68 @@ public sealed record CrewRecordPreviewView(
     bool Clinical,
     OpenRecordUpdateView? UpdateRequest,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<CertificateLineView>? Certificates,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ClinicalTabView<RecordHistoryItemView>? History);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ClinicalTabView<RecordHistoryItemView>? History,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ClinicalTabView<RecordExaminationView>? Examinations,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ClinicalTabView<RecordFileView>? Attachments);
+
+/// <summary>One active examination. Clinical in full.</summary>
+/// <param name="Tests">Only when it came from, or is linked to, a medical request.</param>
+public sealed record RecordExaminationView(
+    int EntryId,
+    string RecordNumber,
+    [property: JsonConverter(typeof(JsonStringEnumConverter<RecordPurpose>))] RecordPurpose Purpose,
+    string? PurposeOtherText,
+    DateOnly ExamDate,
+    string? Provider,
+    [property: JsonConverter(typeof(JsonStringEnumConverter<FitnessOutcome>))] FitnessOutcome Outcome,
+    int? MedicalRequestId,
+    IReadOnlyList<RecordTestView> Tests);
+
+/// <param name="ResultName">The coded result's name; null when none was recorded.</param>
+public sealed record RecordTestView(
+    string Name,
+    [property: JsonConverter(typeof(JsonStringEnumConverter<ProcedureKind>))] ProcedureKind Kind,
+    [property: JsonConverter(typeof(JsonStringEnumConverter<ProcedureStatus>))] ProcedureStatus Status,
+    string? ResultName,
+    [property: JsonConverter(typeof(JsonStringEnumConverter<ResultStatus>))] ResultStatus? Result);
+
+public enum RecordFileSource
+{
+    /// <summary>Uploaded to the record: <c>/files/{id}/content</c>.</summary>
+    Record,
+
+    /// <summary>A certificate's, also when it belongs to a medical request: <c>/certificates/{id}/content</c>.</summary>
+    Certificate,
+}
+
+/// <summary>One file of the Attachments tab. Clinical in full; the name is never logged.</summary>
+/// <param name="Id">The file's id, or the certificate's: <paramref name="Source"/> tells which address opens it.</param>
+/// <param name="Coverage">The coverage item it documents; null for a certificate.</param>
+public sealed record RecordFileView(
+    [property: JsonConverter(typeof(JsonStringEnumConverter<RecordFileSource>))] RecordFileSource Source,
+    int Id,
+    string RecordNumber,
+    string DocumentTypeName,
+    [property: JsonConverter(typeof(JsonStringEnumConverter<RecordCoverage>))] RecordCoverage? Coverage,
+    string FileName,
+    string ContentType,
+    long SizeBytes,
+    int? MedicalRequestId,
+    DateTimeOffset UploadedAt);
+
+/// <summary>Never leaves the server: the key is only used to open the file.</summary>
+public sealed record StoredRecordFile(string StorageKey, string FileName, string ContentType);
+
+public sealed record RecordFileContent(string FileName, string ContentType, Func<CancellationToken, Task<Stream?>> OpenAsync);
+
+/// <summary>Generate Medical Summary: the print view's data. The history and examinations need clinical access.</summary>
+public sealed record CrewMedicalSummaryView(
+    DateTimeOffset GeneratedAt,
+    CrewRecordRowView Crew,
+    bool Clinical,
+    IReadOnlyList<CertificateLineView> Certificates,
+    ClinicalTabView<RecordHistoryItemView> History,
+    ClinicalTabView<RecordExaminationView> Examinations);
 
 /// <param name="CanCancel">The viewer asked for it, or can edit records.</param>
 public sealed record OpenRecordUpdateView(
@@ -341,12 +401,17 @@ public sealed record RecordHistoryItemView(
 
 // ---- The service ----
 
-/// <summary>The preview's tabs. TODO(B1): Examinations and Attachments.</summary>
+/// <summary>The preview's tabs. All but Certificates are clinical.</summary>
 public enum CrewRecordTab
 {
     Certificates,
     History,
+    Examinations,
+    Attachments,
 }
+
+/// <param name="View">Null with <paramref name="Errors"/>.</param>
+public sealed record CrewRecordDashboardAnswer(CrewRecordDashboardView? View, IReadOnlyDictionary<string, string[]>? Errors = null);
 
 /// <param name="View">Null with <paramref name="Errors"/>.</param>
 public sealed record CrewRecordListAnswer(CrewRecordListView? View, IReadOnlyDictionary<string, string[]>? Errors = null);
@@ -357,13 +422,24 @@ public interface ICrewRecordQueries
 
     Task<CrewRecordFilterOptionsView> FilterOptionsAsync(CancellationToken cancellationToken);
 
-    /// <summary>Kept for a minute per company.</summary>
-    Task<CrewRecordDashboardView> DashboardAsync(CancellationToken cancellationToken);
+    /// <summary>Kept for a minute per company and range. Without days, the last 30.</summary>
+    Task<CrewRecordDashboardAnswer> DashboardAsync(DateOnly? from, DateOnly? to, CancellationToken cancellationToken);
 
     /// <summary>Null for a crew member the viewer's company doesn't have.</summary>
     Task<CrewRecordPreviewView?> PreviewAsync(int crewId, CrewRecordTab tab, CancellationToken cancellationToken);
 
     Task<RecordUpdateOptionsView> UpdateOptionsAsync(CancellationToken cancellationToken);
+
+    /// <summary>A file of the record; the caller has checked clinical access. Null for one the viewer's company doesn't have.</summary>
+    Task<RecordFileContent?> FileAsync(int crewId, RecordFileSource source, int id, CancellationToken cancellationToken);
+
+    /// <param name="ids"><c>1,2,3</c>: the selected crew members instead of the filters; null for the filters.</param>
+    Task<CrewRecordFileAnswer> ExportAsync(CrewRecordListInput input, string? ids, CancellationToken cancellationToken);
+
+    Task<CrewRecordFileAnswer> ComplianceReportAsync(DateOnly? from, DateOnly? to, CancellationToken cancellationToken);
+
+    /// <summary>Null for a crew member the viewer's company doesn't have.</summary>
+    Task<CrewMedicalSummaryView?> SummaryAsync(int crewId, CancellationToken cancellationToken);
 }
 
 public sealed class CrewRecordQueryService(
@@ -373,9 +449,10 @@ public sealed class CrewRecordQueryService(
     ICurrentClient currentClient,
     ICurrentUser currentUser,
     ICurrentPermissions permissions,
+    IFileStorage storage,
     TimeProvider clock) : ICrewRecordQueries
 {
-    private sealed record DashboardKey(int ClientId, DateOnly Today);
+    private sealed record DashboardKey(int ClientId, DateOnly Today, DateOnly From, DateOnly To);
 
     public async Task<CrewRecordListAnswer> ListAsync(CrewRecordListInput input, CancellationToken cancellationToken)
     {
@@ -392,26 +469,23 @@ public sealed class CrewRecordQueryService(
 
     public Task<CrewRecordFilterOptionsView> FilterOptionsAsync(CancellationToken cancellationToken) => store.FilterOptionsAsync(cancellationToken);
 
-    public async Task<CrewRecordDashboardView> DashboardAsync(CancellationToken cancellationToken)
+    public async Task<CrewRecordDashboardAnswer> DashboardAsync(DateOnly? from, DateOnly? to, CancellationToken cancellationToken)
     {
-        var today = await TodayAsync(cancellationToken);
-        var clientId = currentClient.ClientId ?? throw new InvalidOperationException("The crew records need a client.");
-        return await cache.GetAsync(new DashboardKey(clientId, today), async () =>
+        var calendar = await calendars.GetAsync(cancellationToken);
+        var today = calendar.DateOf(clock.GetUtcNow());
+        var errors = new FieldErrors();
+        if (CrewRecordDashboard.Range(from, to, today, errors) is not { } range)
         {
-            var counts = await store.CountsAsync(today, cancellationToken);
-            CrewShareView Share(int count) => CrewShareView.Of(count, counts.Crew);
-            return new CrewRecordDashboardView(
-                counts.Crew,
-                counts.WithRecord,
-                Share(counts.ValidClearances),
-                Share(counts.ExpiringSoon),
-                Share(counts.PendingUpdates),
-                Share(counts.FitToWork),
-                Share(counts.Compliant),
-                Share(counts.ActionRequired),
-                Share(counts.NonCompliant),
-                counts.TargetPercent);
-        });
+            return new CrewRecordDashboardAnswer(null, errors.ToDictionary());
+        }
+
+        var clientId = currentClient.ClientId ?? throw new InvalidOperationException("The crew records need a client.");
+        return new CrewRecordDashboardAnswer(await cache.GetAsync(new DashboardKey(clientId, today, range.From, range.To), async () =>
+            CrewRecordDashboard.Build(
+                await store.CountsAsync(today, cancellationToken),
+                new CrewRecordTimeline(await store.TimelineAsync(cancellationToken), calendar),
+                range,
+                today)));
     }
 
     public async Task<CrewRecordPreviewView?> PreviewAsync(int crewId, CrewRecordTab tab, CancellationToken cancellationToken)
@@ -423,24 +497,105 @@ public sealed class CrewRecordQueryService(
 
         var today = await TodayAsync(cancellationToken);
         var access = CrewRecordAccess.Of(permissions);
-        IReadOnlyList<CertificateLineView>? certificates = null;
-        ClinicalTabView<RecordHistoryItemView>? history = null;
-        if (tab == CrewRecordTab.Certificates)
-        {
-            var facts = await store.CertificatesAsync(crewId, cancellationToken);
-            certificates = CertificateLineView.For(CrewCompliance.Lines(facts.Certificates, facts.Requirements, today), facts.Types, access);
-        }
-        else
-        {
-            history = await ClinicalTabView<RecordHistoryItemView>.OfAsync(access, () => store.HistoryAsync(crewId, cancellationToken));
-        }
-
         return new CrewRecordPreviewView(
             CrewRecordRowView.Of(row, today),
             access.Clinical,
             await store.OpenUpdateAsync(crewId, userId, permissions.Has(Permissions.CrewRecordsEdit), cancellationToken),
-            certificates,
-            history);
+            tab == CrewRecordTab.Certificates ? await CertificatesAsync(crewId, access, today, cancellationToken) : null,
+            tab == CrewRecordTab.History ? await HistoryAsync(crewId, access, cancellationToken) : null,
+            tab == CrewRecordTab.Examinations ? await ExaminationsAsync(crewId, access, cancellationToken) : null,
+            tab == CrewRecordTab.Attachments
+                ? await ClinicalTabView<RecordFileView>.OfAsync(access, () => store.FilesAsync(crewId, cancellationToken))
+                : null);
+    }
+
+    private async Task<IReadOnlyList<CertificateLineView>> CertificatesAsync(int crewId, CrewRecordAccess access, DateOnly today, CancellationToken cancellationToken)
+    {
+        var facts = await store.CertificatesAsync(crewId, cancellationToken);
+        return CertificateLineView.For(CrewCompliance.Lines(facts.Certificates, facts.Requirements, today), facts.Types, access);
+    }
+
+    private Task<ClinicalTabView<RecordHistoryItemView>> HistoryAsync(int crewId, CrewRecordAccess access, CancellationToken cancellationToken) =>
+        ClinicalTabView<RecordHistoryItemView>.OfAsync(access, () => store.HistoryAsync(crewId, cancellationToken));
+
+    private Task<ClinicalTabView<RecordExaminationView>> ExaminationsAsync(int crewId, CrewRecordAccess access, CancellationToken cancellationToken) =>
+        ClinicalTabView<RecordExaminationView>.OfAsync(access, () => store.ExaminationsAsync(crewId, cancellationToken));
+
+    public async Task<RecordFileContent?> FileAsync(int crewId, RecordFileSource source, int id, CancellationToken cancellationToken)
+    {
+        if (!CrewRecordAccess.Of(permissions).Clinical
+            || await store.FindAsync(crewId, cancellationToken) is null
+            || await store.StoredFileAsync(crewId, source, id, cancellationToken) is not { } file)
+        {
+            return null;
+        }
+
+        return new RecordFileContent(file.FileName, file.ContentType, token => storage.OpenReadAsync(file.StorageKey, token));
+    }
+
+    public async Task<CrewRecordFileAnswer> ExportAsync(CrewRecordListInput input, string? ids, CancellationToken cancellationToken)
+    {
+        var today = await TodayAsync(cancellationToken);
+        var errors = new FieldErrors();
+        var selected = TrackingExport.ParseIds(ids, CrewIdsMessage, errors);
+        if (selected is not null
+            && (input.Vessel is not null
+                || new[] { input.Q, input.Status, input.CertificateType, input.ExpiryWithin, input.Compliance, input.Preset }.Any(v => !string.IsNullOrWhiteSpace(v))))
+        {
+            errors.Add("ids", "Use selected crew or filters, not both.");
+        }
+
+        if (CrewRecordListQuery.Create(input with { Page = null, PageSize = null }, today, errors) is not { } query || !errors.IsEmpty)
+        {
+            return new CrewRecordFileAnswer(null, errors.ToDictionary());
+        }
+
+        query = query with { Filter = query.Filter with { CrewIds = selected } };
+        var total = (await store.ListAsync(query with { PageSize = 1 }, today, cancellationToken)).Total;
+        if (total > TrackingExport.MaxRows)
+        {
+            return new CrewRecordFileAnswer(null, TooLarge: total);
+        }
+
+        var data = await store.ExportAsync(query, TrackingExport.MaxRows, today, cancellationToken);
+        return new CrewRecordFileAnswer(new CrewRecordFile(
+            string.Create(CultureInfo.InvariantCulture, $"crew-medical-records-{today:yyyy-MM-dd}.csv"),
+            CrewRecordExport.Write(data, today),
+            [.. data.Rows.Select(r => r.CrewId).Order()],
+            CrewRecordExport.Detail(query.Filter, data.Rows.Count)));
+    }
+
+    private const string CrewIdsMessage = "Choose between 1 and 200 crew members.";
+
+    public async Task<CrewRecordFileAnswer> ComplianceReportAsync(DateOnly? from, DateOnly? to, CancellationToken cancellationToken)
+    {
+        var answer = await DashboardAsync(from, to, cancellationToken);
+        if (answer.View is not { } view)
+        {
+            return new CrewRecordFileAnswer(null, answer.Errors);
+        }
+
+        var period = string.Create(CultureInfo.InvariantCulture, $"{view.From:yyyy-MM-dd} to {view.To:yyyy-MM-dd}");
+        return new CrewRecordFileAnswer(new CrewRecordFile(
+            $"medical-record-compliance-{period.Replace(' ', '-')}.csv", ComplianceReport.Write(view), [], $"compliance report, {period}"));
+    }
+
+    public async Task<CrewMedicalSummaryView?> SummaryAsync(int crewId, CancellationToken cancellationToken)
+    {
+        if (await store.FindAsync(crewId, cancellationToken) is not { } row)
+        {
+            return null;
+        }
+
+        var today = await TodayAsync(cancellationToken);
+        var access = CrewRecordAccess.Of(permissions);
+        return new CrewMedicalSummaryView(
+            clock.GetUtcNow(),
+            CrewRecordRowView.Of(row, today),
+            access.Clinical,
+            await CertificatesAsync(crewId, access, today, cancellationToken),
+            await HistoryAsync(crewId, access, cancellationToken),
+            await ExaminationsAsync(crewId, access, cancellationToken));
     }
 
     public Task<RecordUpdateOptionsView> UpdateOptionsAsync(CancellationToken cancellationToken) => store.UpdateOptionsAsync(cancellationToken);
