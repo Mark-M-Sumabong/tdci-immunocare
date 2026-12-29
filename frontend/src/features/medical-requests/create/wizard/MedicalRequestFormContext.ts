@@ -52,6 +52,8 @@ export type Prefilled = { services: boolean; coverage: boolean }
  * or the API's 400), the saved draft, the lists to choose from and the services to call. Provided by
  * MedicalRequestFormProvider.
  */
+export type Renewal = { crewId: number; recordId: number }
+
 export type MedicalRequestForm = {
   values: MedicalRequestValues
   setValue: <K extends keyof MedicalRequestValues>(key: K, value: MedicalRequestValues[K]) => void
@@ -74,6 +76,9 @@ export type MedicalRequestForm = {
   reviewAttach: ReviewAttachData
   /** Step 5's attestation and submission. */
   submission: SubmissionData
+  /** The medical record this request renews (Request Renewal), sent with the first save; null normally. */
+  renewal: Renewal | null
+  setRenewal: (renewal: Renewal | null) => void
   prefilled: Prefilled
   markPrefilled: (kind: keyof Prefilled) => void
   /** Today in the browser's time zone ("yyyy-MM-dd"): the earliest target date. */

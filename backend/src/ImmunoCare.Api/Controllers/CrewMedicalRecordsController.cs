@@ -34,6 +34,7 @@ public sealed record RecordUpdateCloseInput(uint? Version);
 public sealed class CrewMedicalRecordsController(
     ICrewRecordQueries records,
     IRecordUpdateCommands updates,
+    IRecordRenewals renewals,
     IAccessLog accessLog,
     ILogger<CrewMedicalRecordsController> logger) : ControllerBase
 {
@@ -154,6 +155,27 @@ public sealed class CrewMedicalRecordsController(
                 SubjectIds: [crewId],
                 Detail: $"preview: {name.ToLowerInvariant()}"),
             cancellationToken);
+        return Ok(view);
+    }
+
+    /// <summary>
+    /// What Request Renewal fills in on a new medical request: the crew member, the purpose and the record it renews. Also
+    /// needs <c>medical-requests.create</c>. It shows no clinical detail.
+    /// </summary>
+    [HttpGet("{crewId:int}/renewal")]
+    [RequirePermission(Permissions.MedicalRequestsCreate)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<RecordRenewalView>> Renewal(int crewId, CancellationToken cancellationToken)
+    {
+        if (await renewals.PrefillAsync(crewId, cancellationToken) is not { } view)
+        {
+            return CrewNotFound();
+        }
+
+        await accessLog.RecordAsync(
+            new AccessEntry(AccessEvents.CrewRecordViewed, SubjectType: SubjectTypes.CrewMember, SubjectIds: [crewId], Detail: "renewal"), cancellationToken);
         return Ok(view);
     }
 

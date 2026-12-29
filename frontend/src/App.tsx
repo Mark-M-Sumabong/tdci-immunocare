@@ -3,7 +3,9 @@ import { Permission, hasPermission } from './auth/permissions.ts'
 import { useSession } from './auth/sessionContext.ts'
 import { ErrorBoundary } from './components/feedback/ErrorBoundary.tsx'
 import { PageLoading } from './components/feedback/PageLoading.tsx'
+import { recordRights } from './features/crew-medical-records/hub/recordRights.ts'
 import { readDraftIdFromUrl } from './features/medical-requests/create/draftUrl.ts'
+import { readRenewalFromUrl } from './features/medical-requests/create/renewalUrl.ts'
 import { t } from './i18n/i18n.ts'
 import { AppShell } from './layouts/AppShell.tsx'
 import { canOpen, findNavLabel, startPage } from './layouts/navigation.ts'
@@ -48,6 +50,9 @@ const TrackFlowPage = lazy(() =>
 const CrewMedicalRecordsPage = lazy(() =>
   import('./features/crew-medical-records/hub/CrewMedicalRecordsPage.tsx').then((module) => ({ default: module.CrewMedicalRecordsPage })),
 )
+const CreateMedicalRecordWizard = lazy(() =>
+  import('./features/crew-medical-records/create/CreateMedicalRecordWizard.tsx').then((module) => ({ default: module.CreateMedicalRecordWizard })),
+)
 const UsersPage = lazy(() => import('./pages/UsersPage.tsx').then((module) => ({ default: module.UsersPage })))
 const AuditPage = lazy(() => import('./pages/AuditPage.tsx').then((module) => ({ default: module.AuditPage })))
 
@@ -59,9 +64,9 @@ const CREW_RECORDS = 'crew-records/all'
 
 export default function App() {
   const { user } = useSession()
-  // A draft link (?draft=<id>) opens Create Request; otherwise the dashboard if the user's roles allow it, else the first page they may open.
+  // A draft link (?draft=<id>) or a renewal (?renew=<crew>) opens Create Request; otherwise the dashboard if the user's roles allow it, else the first page they may open.
   const [activeKey, setActiveKey] = useState(() =>
-    readDraftIdFromUrl() !== null && canOpen(user.permissions, CREATE_REQUEST) ? CREATE_REQUEST : (startPage(user.permissions) ?? 'dashboard'),
+    (readDraftIdFromUrl() !== null || readRenewalFromUrl() !== null) && canOpen(user.permissions, CREATE_REQUEST) ? CREATE_REQUEST : (startPage(user.permissions) ?? 'dashboard'),
   )
   const canApprove = hasPermission(user.permissions, Permission.MedicalRequestsApprove)
   const canViewQueue = hasPermission(user.permissions, Permission.MedicalRequestsViewApprovalsQueue)
@@ -128,6 +133,14 @@ export default function App() {
     navigateTo(`${appPaths.home}?draft=${draftId}`, { replace: true })
   }, [])
 
+  // Request Renewal in the crew medical records: the wizard, started for that crew member (crew-medical-records.md, C-3).
+  const openRenewal = useCallback((crewId: number) => {
+    menuChosen.current = true
+    setQuickAccessRequest(0)
+    setActiveKey(CREATE_REQUEST)
+    navigateTo(`${appPaths.home}?renew=${crewId}`)
+  }, [])
+
   const canViewRequests = hasPermission(user.permissions, Permission.MedicalRequestsView)
 
   const page = () => {
@@ -191,12 +204,19 @@ export default function App() {
       }
       return route.kind === 'team-requests' ? <TeamRequestsHubPage /> : <TrackFlowPage route={route} />
     }
-    if (route.kind === 'crew-records' || route.kind === 'crew-record') {
+    if (route.kind === 'crew-records' || route.kind === 'crew-record' || route.kind === 'crew-record-new') {
       if (!canOpen(user.permissions, CREW_RECORDS)) {
         return <NoAccessPage title={findNavLabel('crew-records')} hasAnyPage={startPage(user.permissions) !== null} />
       }
+      if (route.kind === 'crew-record-new') {
+        return recordRights(user.permissions).create ? (
+          <CreateMedicalRecordWizard />
+        ) : (
+          <NoAccessPage title={t('crewMedicalRecords.create.title.create')} hasAnyPage={startPage(user.permissions) !== null} />
+        )
+      }
       return route.kind === 'crew-records' ? (
-        <CrewMedicalRecordsPage onOpenHistory={() => navigate('crew-records/history')} />
+        <CrewMedicalRecordsPage onOpenHistory={() => navigate('crew-records/history')} onRequestRenewal={openRenewal} />
       ) : (
         <ComingSoonPage title={t('crewMedicalRecords.fullRecord')} />
       )
@@ -239,6 +259,7 @@ export default function App() {
         return TEAM_REQUESTS
       case 'crew-records':
       case 'crew-record':
+      case 'crew-record-new':
         return CREW_RECORDS
       case 'request':
       case 'request-action':

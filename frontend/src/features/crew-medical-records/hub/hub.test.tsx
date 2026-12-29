@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Permission } from '../../../auth/permissions.ts'
 import { hasText, t } from '../../../i18n/i18n.ts'
 import { mockCrewRecordServices, sampleCrew, sampleDashboard, samplePreview } from '../services/recordsMocks.ts'
@@ -23,6 +23,9 @@ import { RecordsDashboardTiles } from './RecordsDashboardTiles.tsx'
 import { readRecordsQuery } from './recordsQuery.ts'
 import { countTrend, gapTrend, insightText, rateTrend, vesselText } from './recordsText.ts'
 import { readUpdateForm } from './updateForm.ts'
+
+// The API client reads the address when it loads.
+vi.hoisted(() => vi.stubGlobal('window', { location: { origin: 'http://localhost' }, sessionStorage: {} }))
 
 const nothing = () => undefined
 const [ana, , , dan] = sampleCrew
@@ -160,10 +163,13 @@ describe('Quick Access', () => {
     expect(words(bar([Permission.CrewRecordsRequestUpdate]))).toContain('Request Record Update Medical History Review')
   })
 
-  it('keeps the wizard’s buttons disabled with their reason', () => {
-    const html = bar([Permission.CrewRecordsEdit])
-    expect(html.match(/aria-disabled="true"/g)).toHaveLength(2)
-    expect(words(html)).toContain('Create Medical Record (Coming with the Create Medical Record wizard)')
+  it('opens the wizard for the chosen crew member, or lets it ask', () => {
+    const permissions = [Permission.CrewRecordsEdit, Permission.CrewRecordsViewClinical]
+    expect(bar(permissions)).toContain('href="/crew-medical-records/new?crew=1"')
+    expect(bar(permissions)).toContain('href="/crew-medical-records/new?mode=certificates&amp;crew=1"')
+    expect(bar(permissions, null)).toContain('href="/crew-medical-records/new"')
+    // The wizard shows clinical details, so the right to edit alone isn't enough.
+    expect(words(bar([Permission.CrewRecordsEdit]))).not.toContain('Create Medical Record')
   })
 
   it('asks for a crew member first, and never for a second update', () => {

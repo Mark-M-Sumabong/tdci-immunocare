@@ -1,3 +1,4 @@
+using System.Globalization;
 using ImmunoCare.Application.CrewRecords;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Domain.CrewRecords;
@@ -151,6 +152,25 @@ public sealed class RecordDraftRulesTests
         Assert.Contains(result.Checks, c => c is { Rule: RecordRules.Validity, Level: CheckLevel.Fail });
     }
 
+    [Theory]
+    [InlineData("2026-12-01", "2028-12-01", "valid")] // The latest the rule allows.
+    [InlineData("2026-12-01", "2028-12-02", "problem")]
+    [InlineData("2026-12-01", "2026-11-30", "problem")]
+    [InlineData("2026-12-01", null, "problem")]
+    [InlineData("2026-12-30", "2027-12-30", "problem")]
+    [InlineData("2025-12-01", "2026-12-01", "expired")]
+    public void ADraftCertificatesBadge_AgreesWithTheValidation(string issued, string? expires, string status)
+    {
+        var certificate = DraftCertificate(Medical);
+        certificate.IssuedOn = DateOnly.Parse(issued, CultureInfo.InvariantCulture);
+        certificate.ExpiresOn = expires is null ? null : DateOnly.Parse(expires, CultureInfo.InvariantCulture);
+        var state = State(Draft(), [certificate]);
+
+        Assert.Equal(status, Assert.Single(RecordDraftRules.ViewOf(state, Today).Certificates).Status);
+        Assert.Equal(status == "problem", RecordDraftRules.Validate(state, Today).Checks.Any(c =>
+            c is { Rule: RecordRules.Dates or RecordRules.Validity, Level: CheckLevel.Fail }));
+    }
+
     [Fact]
     public void ACertificate_ReplacesOneInUse_OfItsType_OnlyOnce()
     {
@@ -232,4 +252,14 @@ public sealed class RecordDraftRulesTests
         Assert.Null(RecordDraftRules.RecordOfRequest(State(entries: [record]), null));
         Assert.Null(RecordDraftRules.RecordOfRequest(State(entries: [record], from: record), 5));
     }
+
+    /// <summary>The request's purpose must not tell that the record was about an illness.</summary>
+    [Theory]
+    [InlineData(RecordPurpose.Peme, "PEME")]
+    [InlineData(RecordPurpose.Periodic, "PERIODIC")]
+    [InlineData(RecordPurpose.Renewal, "PERIODIC")]
+    [InlineData(RecordPurpose.PostIllness, "PERIODIC")]
+    [InlineData(RecordPurpose.Other, "PERIODIC")]
+    [InlineData(null, "PERIODIC")]
+    public void ARenewal_IsAPeme_OnlyForAPeme(RecordPurpose? purpose, string code) => Assert.Equal(code, RenewalRules.PurposeCode(purpose));
 }

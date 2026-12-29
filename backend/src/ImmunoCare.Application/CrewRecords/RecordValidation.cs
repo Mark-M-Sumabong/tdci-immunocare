@@ -133,6 +133,13 @@ public static class RecordValidator
         }
     }
 
+    /// <summary>Whether <see cref="CheckDates"/> would refuse the certificate, so its badge doesn't call it valid.</summary>
+    public static bool HasDateProblem(CrewCertificate certificate, CrewCertificateType type, ValidityRuleFacts clearanceRule, DateOnly today) =>
+        certificate.IssuedOn > today
+        || (certificate.ExpiresOn is { } expires
+            ? expires < certificate.IssuedOn || (CertificateValidity.MaxUntil(type, certificate.IssuedOn, clearanceRule) is { } latest && expires > latest)
+            : type.NeedsExpiry);
+
     private static void CheckDates(RecordValidationInput input, AddCheck add)
     {
         if (input.Entry.ExamDate > input.Today)

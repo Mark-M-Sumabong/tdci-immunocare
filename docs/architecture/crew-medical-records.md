@@ -1,6 +1,6 @@
 # Crew Medical Records: records hub and Create Medical Record wizard
 
-**Status:** Module 0 approved 2026-12-29, all recommendations included. Parts A and B (modules A1 to B2) and module C1 are built; [section 7](#7-what-is-built) says what it holds. The three grants (Q13) were approved 2026-12-29.
+**Status:** Module 0 approved 2026-12-29, all recommendations included. Parts A, B and C (modules A1 to C2) are built; create, update, upload and Request Renewal were checked in the browser on 2026-12-29. Part D is next. [Section 7](#7-what-is-built) says what it holds. The three grants (Q13) were approved 2026-12-29.
 
 Two features share this document:
 
@@ -331,6 +331,7 @@ The base address is `/api/crew-medical-records`. Every endpoint needs `crew-reco
 | `POST /{crewId}/update-requests` | `request-update` | `{ reasonCode, dueDate?, assigneeUserId }`; 409 `update-request-open` |
 | `POST /update-requests/{id}/cancel` | requester or `edit` | `{ version }` |
 | `POST /update-requests/{id}/fulfil` | `edit` | `{ version }` |
+| `GET /{crewId}/renewal` | `medical-requests.create` | What Request Renewal fills in: `{ crew, purposeId?, recordId? }` |
 | `GET /wizard-options` | `edit`, `view-clinical` | Purposes, coverage, certificate types with their rules, clinics, document types |
 | `GET /crew-search?q=` | `edit`, `view-clinical` | The existing crew lookup needs `medical-requests.create`, which a records officer may not have |
 | `GET /linkable-requests?crewId=&q=` | `edit`, `view-clinical` | Finalized requests of the crew member that the user may open |
@@ -343,6 +344,8 @@ The base address is `/api/crew-medical-records`. Every endpoint needs `crew-reco
 | `POST /drafts/{draftId}/attachments`, `DELETE …/{id}` | author | |
 | `POST /drafts/{draftId}/validate` | author | `{ result, checks: [{ rule, level, messageKey, params }], completeness, compliance, readiness }` |
 | `POST /drafts/{draftId}/create` | author | `{ version, confirmed, notes?, fulfilUpdateRequestId? }` → `{ entryId, recordNumber, crewId, createdAt }` |
+
+`POST /api/medical-requests/drafts` also accepts `renewsRecordId` (C-3). It is read on the first save only, and needs `crew-records.view`.
 
 "Author" also means still holding `edit` and `view-clinical`.
 
@@ -487,7 +490,7 @@ A2 connects this code to the database and the API.
 - **What the viewer may read follows the server's answer**, not a permission read in the browser.
 - **Request Record Update and Generate Medical Summary** act on the open preview, or else on the only selected row. Without either, the buttons say that a crew member must be chosen.
 - **The medical summary is printed by the browser**, which can also save it as PDF.
-- **Request Renewal waits for C-3** (module C2), which opens the request wizard prefilled.
+- **Request Renewal** came with C-3 in module C2.
 
 ### Module C1: the wizard's backend
 
@@ -514,3 +517,32 @@ A2 connects this code to the database and the API.
 - **`validate` saves nothing.** It works out the compliance and readiness by creating the record in memory.
 - **Access log:** opening a draft and listing linkable requests are `crew-record.clinical-viewed` with the draft's id or a count. Someone else's draft answers 404 and is logged as `crew-record.refused`. Changes are in the change history, with clinical fields masked.
 - **Files of a draft can't be opened** before the record is created. Discarding a draft deletes its rows and files.
+
+### Module C2: the wizard
+
+| Where | What |
+|---|---|
+| `features/crew-medical-records/create/` | The page: `CreateMedicalRecordWizard`, the five `steps/`, `RecordCreatedDialog`, `useRecordWizard` (the draft) and `recordForm.ts` (the forms' rules, pure code) |
+| `features/crew-medical-records/services/` | `recordDrafts`, `certificates`, `recordValidation`, `recordRenewal`, and `wizardMocks.ts` for tests |
+| `features/crew-medical-records/i18n/create.en.ts` | The wizard's texts, and one for every message of the validation |
+| `routes/appRoute.ts`, `App.tsx` | `/crew-medical-records/new`: `?draft=` reopens a draft; `?mode=`, `crew=` and `entry=` start one |
+| Hub | Create Medical Record, Upload Certificate, Update Record and Request Renewal work |
+| C-3, backend | `RecordRenewals`, `GET /{crewId}/renewal`, `renewsRecordId` on a request draft, table `MedicalRequestRenewals` (migration of that name, `docs/operations/sql/medical-request-renewals.sql`; it can be run twice) |
+| C-3, request wizard | `/?renew={crewId}` fills in the crew member and purpose and shows a notice. Without it the wizard opens and saves as before |
+
+**Details settled while building**
+
+- **Choosing a crew member starts the draft.** From then on its id is in the address, so a reload continues it. Choosing someone else keeps the draft, unless nothing was entered.
+- **Moving on saves; going back doesn't.** Moving on saves every changed step and refuses missing fields. Certificates, files and "None to declare" are saved at once.
+- **Step 5's notes, answer and confirmation are not part of the draft.** Leaving with typed notes asks first.
+- **A started certificate stops Next** until it is added or cleared, so it can't be forgotten.
+- **Required Certificates** reads the certificates tab of the crew member's preview, so opening Step 3 writes one more access entry.
+- **A file is uploaded with its document type**, which decides its sensitivity, so the type is chosen first. A file chosen for a certificate can be viewed before it is sent, without leaving the computer.
+- **The open update request must be answered** with Yes or No before the record can be created.
+- **Creating is safe to repeat.** The same key is sent until the server answers, so a lost answer can't create a second record.
+- **Go to Crew Medical Records** filters the table by the new record's Crew ID, because the row could be on any page.
+- **A renewal's purpose is PEME or Periodic.** A record made for anything else, such as Post-Illness, is renewed as Periodic, so the request doesn't reveal why the earlier record was made.
+- **Creating and updating need `view-clinical` as well as `edit`** in the browser too, as the API asks. With `edit` alone, only closing update requests is offered.
+- **Two shared parts got optional additions:** `ApiProblem.existingRecord`, and `describe` and `empty` on `ImpactChecklist`. Their other uses are unchanged.
+- **Tests in `*.test.tsx` files now run.** Vitest only collected `*.test.ts`, so the hub's component tests of module B2 had never run. Running them showed one defect, now fixed: screen readers heard a text key where a trend had not changed.
+- **A certificate the validation would refuse for its dates says "Problem found"** in the wizard's list. The browser check showed one with an expiry later than the policy allows as "Valid".

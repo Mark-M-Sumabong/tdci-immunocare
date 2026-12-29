@@ -1246,7 +1246,27 @@ public sealed record MedicalRequestDraftDetails(
     MedicalRequestPriority Priority,
     int RequestingUnitId,
     DateOnly TargetCompletionDate,
-    string? Remarks);
+    string? Remarks)
+{
+    /// <summary>The medical record that a new draft renews: kept in <see cref="MedicalRequestRenewal"/>, not on the request.</summary>
+    public int? RenewsRecordId { get; init; }
+}
+
+/// <summary>
+/// A request that renews a crew member's medical record (table <c>MedicalRequestRenewals</c>, crew-medical-records.md,
+/// decision 11). Made with the draft, and removed when the draft is changed to another crew member.
+/// </summary>
+public sealed class MedicalRequestRenewal : AuditableEntity, IClientOwned
+{
+    public int ClientId { get; set; }
+
+    public int CrewMemberId { get; set; }
+
+    public int MedicalRequestId { get; set; }
+
+    /// <summary>The crew member's <c>MedicalRecordEntry</c>.</summary>
+    public int RecordEntryId { get; set; }
+}
 
 /// <summary>
 /// Step 2's values for a draft, already validated against the client's data. <see cref="SelectedService.OtherText"/>

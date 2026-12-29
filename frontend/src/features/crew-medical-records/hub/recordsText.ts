@@ -28,7 +28,7 @@ export const CERTIFICATE_TONES: Record<CertificateStatus, StatusTone> = { valid:
 
 function trend(change: number, text: string): KpiTrend {
   const direction = change > 0 ? 'up' : change < 0 ? 'down' : 'flat'
-  return { direction, text: direction === 'flat' ? ht('trend.same') : text, spoken: ht(`trend.${direction}`) }
+  return { direction, text: direction === 'flat' ? ht('trend.same') : text, spoken: direction === 'flat' ? '' : ht(`trend.${direction}`) }
 }
 
 /** "2 vs. previous period", in crew members. */

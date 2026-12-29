@@ -253,6 +253,8 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
 
     public DbSet<CrewCertificateWithdrawal> CrewCertificateWithdrawals => Set<CrewCertificateWithdrawal>();
 
+    public DbSet<MedicalRequestRenewal> MedicalRequestRenewals => Set<MedicalRequestRenewal>();
+
     public DbSet<CrewCertificateType> CrewCertificateTypes => Set<CrewCertificateType>();
 
     public DbSet<CertificateRequirement> CertificateRequirements => Set<CertificateRequirement>();

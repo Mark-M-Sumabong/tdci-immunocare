@@ -129,8 +129,15 @@ public sealed class TestDatabase : IAsyncLifetime
             })
             .Build();
         var services = new ServiceCollection().AddLogging().AddInfrastructure(configuration);
+        // The API brings the signed-in user's permissions; without a test's own, there are none.
+        services.AddScoped<ICurrentPermissions, NoPermissions>();
         configure?.Invoke(services);
         return services.BuildServiceProvider();
+    }
+
+    private sealed class NoPermissions : ICurrentPermissions
+    {
+        public bool Has(string permission) => false;
     }
 
     /// <summary>A scope acting for a client (and user), like one API request.</summary>

@@ -1,4 +1,7 @@
 import { ClipboardPlus, Download, FileBarChart, FilePlus2, FileUp, History, Printer, Zap } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { appPaths } from '../../../routes/appRoute.ts'
+import { followLink } from '../../medical-requests/list/followLink.ts'
 import type { CrewRecordRow } from '../types.ts'
 import { LaterButton } from './LaterButton.tsx'
 import type { RecordRights } from './recordRights.ts'
@@ -6,7 +9,7 @@ import { ht } from './recordsText.ts'
 
 type QuickAccessBarProps = {
   rights: RecordRights
-  /** Who "Request Record Update" and "Generate Medical Summary" are for: the open preview, or the only selected row. */
+  /** Who the actions are for: the open preview, or the only selected row. The wizard asks when there is nobody. */
   crew: CrewRecordRow | null
   selected: number
   /** How many crew members match; null while unknown. */
@@ -20,7 +23,6 @@ type QuickAccessBarProps = {
 }
 
 export function QuickAccessBar({ rights, crew, selected, total, busy, onRequestUpdate, onSummary, onExport, onReport, onHistory }: QuickAccessBarProps) {
-  const later = ht('actions.later')
   return (
     <section className="records__actions print-hidden" aria-label={ht('actions.title')}>
       <h2 className="records__actions-title">
@@ -29,16 +31,14 @@ export function QuickAccessBar({ rights, crew, selected, total, busy, onRequestU
         {crew ? <span className="hub__muted">{ht('actions.forCrew', { name: crew.name })}</span> : null}
       </h2>
       <div className="records__actions-list">
-        {rights.edit ? (
+        {rights.create ? (
           <>
-            <LaterButton why={later}>
-              <FilePlus2 size={16} aria-hidden="true" />
+            <WizardLink path={appPaths.crewRecordNew({ crewId: crew?.crewId })} icon={<FilePlus2 size={16} aria-hidden="true" />}>
               {ht('actions.create')}
-            </LaterButton>
-            <LaterButton why={later}>
-              <FileUp size={16} aria-hidden="true" />
+            </WizardLink>
+            <WizardLink path={appPaths.crewRecordNew({ mode: 'certificates', crewId: crew?.crewId })} icon={<FileUp size={16} aria-hidden="true" />}>
               {ht('actions.upload')}
-            </LaterButton>
+            </WizardLink>
           </>
         ) : null}
         {rights.requestUpdate ? (
@@ -83,5 +83,14 @@ export function QuickAccessBar({ rights, crew, selected, total, busy, onRequestU
         </button>
       </div>
     </section>
+  )
+}
+
+function WizardLink({ path, icon, children }: { path: string; icon: ReactNode; children: ReactNode }) {
+  return (
+    <a className="button" href={path} onClick={(event) => followLink(event, path)}>
+      {icon}
+      {children}
+    </a>
   )
 }

@@ -1,0 +1,241 @@
+/* The Create Medical Record wizard. The card, steps and footer are the medical request wizard's. */
+.record-wizard__crew,
+.record-wizard__linked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.record-wizard__crew .key-value-list,
+.record-wizard__linked .key-value-list {
+  flex: 1 1 280px;
+}
+
+.record-wizard__linked .field__hint {
+  flex-basis: 100%;
+}
+
+.record-wizard__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  align-items: start;
+  gap: 14px;
+}
+
+.record-wizard__coverage .radio-group__option {
+  min-height: 48px;
+}
+
+.record-wizard__select-all {
+  align-self: flex-start;
+}
+
+.record-wizard__heading {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--navy-800);
+}
+
+.record-wizard__features {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.record-wizard__features li {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 13px;
+}
+
+.record-wizard__features li > span {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+}
+
+.record-wizard__features svg {
+  flex: none;
+  color: var(--blue-600);
+}
+
+.record-wizard__features em {
+  color: var(--muted);
+}
+
+.record-wizard__columns {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.record-wizard__categories {
+  display: grid;
+  gap: 4px;
+}
+
+.record-wizard__categories button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.record-wizard__categories button:hover {
+  background: var(--bg);
+}
+
+.record-wizard__categories button[aria-pressed='true'] {
+  border-color: var(--blue-600);
+  background: var(--blue-100);
+  font-weight: 700;
+}
+
+.record-wizard__categories button:focus-visible {
+  outline: 3px solid var(--blue-500);
+  outline-offset: 1px;
+}
+
+.record-wizard__count {
+  min-width: 24px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--bg);
+  font-size: 12px;
+  text-align: center;
+}
+
+.record-wizard__certificate,
+.record-wizard__uploaded,
+.record-wizard__validation {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.record-wizard__list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.record-wizard__held {
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  margin-top: 10px;
+}
+
+.record-wizard__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 13px;
+}
+
+.record-wizard__item--open {
+  border-color: var(--blue-600);
+}
+
+.record-wizard__item > .hub__muted,
+.record-wizard__item > .record-wizard__buttons,
+.record-wizard__item > .field {
+  flex-basis: 100%;
+}
+
+.record-wizard__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.record-wizard__certificate > .record-wizard__buttons {
+  justify-content: flex-end;
+}
+
+.record-wizard__facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.record-wizard__facts dt {
+  color: var(--muted);
+}
+
+.record-wizard__facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.record-wizard__check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.record-wizard__check input {
+  flex: none;
+  margin-top: 3px;
+}
+
+.record-wizard__cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.record-wizard__created {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.record-wizard__created svg {
+  flex: none;
+  color: var(--green-600);
+}
+
+@media (max-width: 1200px) {
+  .record-wizard__columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .record-wizard__categories {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .record-wizard__features,
+  .record-wizard__cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,3 +1,5 @@
+import { recordValidationEn, recordWizardEn } from './create.en.ts'
+
 /** English texts of Crew Medical Records, under `crewMedicalRecords.*`. */
 export const crewMedicalRecordsEn = {
   refused: 'You don’t have permission to do this in Crew Medical Records.',
@@ -31,6 +33,8 @@ export const crewMedicalRecordsEn = {
   },
   testStatus: { Pending: 'Pending', Scheduled: 'Scheduled', InProgress: 'In progress', Completed: 'Completed', Waived: 'Waived', NotRequired: 'Not required' },
   testResult: { Cleared: 'Cleared', Flagged: 'Flagged' },
+  create: recordWizardEn,
+  validation: recordValidationEn,
   hub: {
     title: 'Crew Medical Records',
     subtitle: 'View, monitor, and manage crew medical records, certificates, and readiness history.',
@@ -71,7 +75,6 @@ export const crewMedicalRecordsEn = {
     trend: {
       up: 'Up',
       down: 'Down',
-      flat: '',
       same: 'No change',
       change: '{{value}} vs. previous period',
       points: '{{value}} pts vs. previous period',
@@ -231,7 +234,7 @@ export const crewMedicalRecordsEn = {
       exportSelected_other: 'Export Selected ({{count}})',
       report: 'Compliance Report',
       history: 'Medical History Review',
-      later: 'Coming with the Create Medical Record wizard',
+      noRecord: 'There is no medical record to update yet. Create one first.',
       chooseCrew: 'Open or select one crew member first',
       alreadyRequested: 'An update is already requested for this crew member',
       forCrew: 'For {{name}}',

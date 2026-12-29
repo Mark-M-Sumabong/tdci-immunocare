@@ -45,6 +45,8 @@ export class ApiProblem extends Error {
   readonly missing: UnverifiedDocument[]
   /** A 409 for a request already decided (X-17): whose decision came first. `by` is null when that account no longer exists. */
   readonly decided: { by: string | null; at: string } | null
+  /** A 409 record-exists of the crew medical records: the record there is already. */
+  readonly existingRecord: { entryId: number; recordNumber: string } | null
 
   constructor(
     kind: ApiProblemKind,
@@ -60,6 +62,7 @@ export class ApiProblem extends Error {
       submitted?: SubmittedRequestRef | null
       missing?: UnverifiedDocument[]
       decided?: { by: string | null; at: string } | null
+      existingRecord?: { entryId: number; recordNumber: string } | null
     } = {},
   ) {
     super(message)
@@ -75,6 +78,7 @@ export class ApiProblem extends Error {
     this.submitted = options.submitted ?? null
     this.missing = options.missing ?? []
     this.decided = options.decided ?? null
+    this.existingRecord = options.existingRecord ?? null
   }
 }
 
@@ -98,6 +102,9 @@ type ProblemBody = {
   /** 409 for a request already decided (X-17). */
   decidedBy?: string | null
   decidedAt?: string
+  /** 409 record-exists (crew-medical-records.md, section 4). */
+  entryId?: number
+  recordNumber?: string
 }
 
 async function readProblem(response: Response): Promise<ProblemBody> {
@@ -141,6 +148,7 @@ async function toProblem(response: Response): Promise<ApiProblem> {
         submitted: body.request ?? null,
         missing: body.missing ?? [],
         decided: body.decidedAt ? { by: body.decidedBy ?? null, at: body.decidedAt } : null,
+        existingRecord: body.entryId && body.recordNumber ? { entryId: body.entryId, recordNumber: body.recordNumber } : null,
       })
     default:
       return new ApiProblem(

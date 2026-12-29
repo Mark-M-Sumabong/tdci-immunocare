@@ -19,6 +19,7 @@ public static class MedicalRequestDraftValidator
     public const string CrewMemberUnavailable = "This crew member is not available.";
     public const string ChoosePurpose = "Choose a purpose.";
     public const string PurposeUnavailable = "This purpose is not available.";
+    public const string RecordUnavailable = "This medical record can't be renewed.";
     public const string DeploymentMismatch = "This assignment does not belong to the selected crew member.";
     public const string ChoosePriority = "Choose a priority.";
     public const string ChooseRequestingUnit = "Choose who is requesting.";
@@ -101,6 +102,10 @@ public static class MedicalRequestDraftValidator
                 input.RequestingUnitId!.Value,
                 input.TargetCompletionDate!.Value,
                 remarks)
+            {
+                // The link is made once, with the draft; a later save doesn't send it.
+                RenewsRecordId = requireVersion ? null : input.RenewsRecordId,
+            }
             : null;
     }
 
@@ -128,6 +133,12 @@ public static class MedicalRequestDraftValidator
             errors.Add(MedicalRequestFields.DeploymentId, DeploymentMismatch);
         }
 
+        // Missing, another crew member's, or not the user's to see: all the same answer.
+        if (draft.RenewsRecordId is not null && !facts.RenewedRecordAvailable)
+        {
+            errors.Add(MedicalRequestFields.RenewsRecordId, RecordUnavailable);
+        }
+
         return errors.IsEmpty
             ? new MedicalRequestDraftDetails(
                 draft.RequestType,
@@ -140,6 +151,9 @@ public static class MedicalRequestDraftValidator
                 draft.RequestingUnitId,
                 draft.TargetCompletionDate,
                 draft.Remarks)
+            {
+                RenewsRecordId = draft.RenewsRecordId,
+            }
             : null;
     }
 
@@ -169,7 +183,11 @@ public sealed record ParsedDraft(
     MedicalRequestPriority Priority,
     int RequestingUnitId,
     DateOnly TargetCompletionDate,
-    string? Remarks);
+    string? Remarks)
+{
+    /// <summary>Only when the draft is first saved.</summary>
+    public int? RenewsRecordId { get; init; }
+}
 
 /// <summary>What the store found about a draft's references, all within the current client.</summary>
 /// <param name="CrewMemberAvailable">The crew member exists in the client and is active.</param>
@@ -182,4 +200,8 @@ public sealed record DraftReferenceFacts(
     bool CrewMemberAvailable,
     MedicalRequestType? PurposeReportingType,
     bool RequestingUnitAvailable,
-    bool DeploymentMatchesCrewMember);
+    bool DeploymentMatchesCrewMember)
+{
+    /// <summary>The record to renew is the crew member's, and the user may see crew medical records.</summary>
+    public bool RenewedRecordAvailable { get; init; } = true;
+}

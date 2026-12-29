@@ -125,6 +125,7 @@ public static class DependencyInjection
 
         // Create Medical Request: drafts and the choices Step 1 offers.
         services.AddScoped<IMedicalRequestDraftStore, MedicalRequestDraftStore>();
+        services.AddScoped<IRecordRenewals, RecordRenewals>();
         services.AddScoped<IMedicalRequestDrafts, MedicalRequestDraftService>();
         services.AddScoped<IMedicalRequestLookups, MedicalRequestLookups>();
         services.AddScoped<IMedicalRequestRecommendations, MedicalRequestRecommendationService>();

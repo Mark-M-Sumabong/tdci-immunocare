@@ -30,6 +30,7 @@ type RecordPreviewPanelProps = {
   version: number
   onClose: () => void
   onRequestUpdate: (crew: CrewRecordRow) => void
+  onRequestRenewal: (crewId: number) => void
   onCloseUpdate: (close: CloseUpdate) => void
   onSummary: (crew: CrewRecordRow) => void
 }
@@ -41,11 +42,12 @@ export function RecordPreviewPanel(props: RecordPreviewPanelProps) {
   return <Preview key={props.crewId} {...props} tab={tab} onTab={setTab} />
 }
 
-function Preview({ crewId, row, rights, service, version, onClose, onRequestUpdate, onCloseUpdate, onSummary, tab, onTab }: RecordPreviewPanelProps & { tab: RecordPreviewTab; onTab: (tab: RecordPreviewTab) => void }) {
+function Preview({ crewId, row, rights, service, version, onClose, onRequestUpdate, onRequestRenewal, onCloseUpdate, onSummary, tab, onTab }: RecordPreviewPanelProps & { tab: RecordPreviewTab; onTab: (tab: RecordPreviewTab) => void }) {
   const { value, busy, error, retry } = useKept(`${tab}-${version}`, (signal) => service.get(crewId, tab, signal))
   const files = useRecordFileViewer(crewId, service)
   const crew = value?.crew ?? row
   const update = value?.updateRequest ?? null
+  const updatePath = appPaths.crewRecordNew({ mode: 'update', crewId })
   return (
     <DetailPanel
       title={crew?.name ?? ht('preview.title')}
@@ -58,8 +60,20 @@ function Preview({ crewId, row, rights, service, version, onClose, onRequestUpda
             <ExternalLink size={16} aria-hidden="true" />
             {ht('preview.openFull')}
           </a>
-          {rights.edit ? <LaterButton why={ht('actions.later')}>{ht('preview.updateRecord')}</LaterButton> : null}
-          {rights.createRequest ? <LaterButton why={ht('actions.later')}>{ht('preview.requestRenewal')}</LaterButton> : null}
+          {rights.create && crew ? (
+            crew.medicalStatus === 'no-record' ? (
+              <LaterButton why={ht('actions.noRecord')}>{ht('preview.updateRecord')}</LaterButton>
+            ) : (
+              <a className="button" href={updatePath} onClick={(event) => followLink(event, updatePath)}>
+                {ht('preview.updateRecord')}
+              </a>
+            )
+          ) : null}
+          {rights.createRequest ? (
+            <button type="button" className="button" onClick={() => onRequestRenewal(crewId)}>
+              {ht('preview.requestRenewal')}
+            </button>
+          ) : null}
           {crew && (rights.requestUpdate || rights.export) ? (
             <details className="records__more">
               <summary className="button">{ht('preview.more')}</summary>

@@ -5,6 +5,8 @@ import { t } from '../../../i18n/i18n.ts'
 import type { MedicalRequestServices } from '../services/index.ts'
 import { readDraftIdFromUrl } from './draftUrl.ts'
 import { RequestSummaryPanel } from './panels/RequestSummaryPanel.tsx'
+import { RenewalNotice } from './RenewalNotice.tsx'
+import { readRenewalFromUrl } from './renewalUrl.ts'
 import { MedicalRequestFormProvider } from './wizard/MedicalRequestFormProvider.tsx'
 import { MedicalRequestWizard } from './wizard/MedicalRequestWizard.tsx'
 import { useMedicalRequestWizard } from './wizard/useMedicalRequestWizard.ts'
@@ -26,6 +28,7 @@ type CreateMedicalRequestPageProps = {
 export function CreateMedicalRequestPage({ onCancel, services }: CreateMedicalRequestPageProps) {
   const { user } = useSession()
   const [initialDraftId] = useState(readDraftIdFromUrl)
+  const [renewalCrewId] = useState(() => readRenewalFromUrl())
   const canSave = hasPermission(user.permissions, Permission.MedicalRequestsCreate)
   const canSubmit = hasPermission(user.permissions, Permission.MedicalRequestsSubmit)
   const wizard = useMedicalRequestWizard(wizardSteps.length)
@@ -41,6 +44,7 @@ export function CreateMedicalRequestPage({ onCancel, services }: CreateMedicalRe
             <p className="page-header__subtitle">{t('medicalRequests.create.subtitle')}</p>
           </div>
         </div>
+        {renewalCrewId !== null ? <RenewalNotice crewId={renewalCrewId} /> : null}
         <div className="create-request__layout">
           <MedicalRequestWizard wizard={wizard} onCancel={onCancel} initialDraftId={initialDraftId} canSave={canSave} canSubmit={canSubmit} />
           <aside className="create-request__rail" aria-label={t('medicalRequests.create.railLabel')}>

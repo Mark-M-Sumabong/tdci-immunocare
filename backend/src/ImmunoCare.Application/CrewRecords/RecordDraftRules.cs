@@ -457,6 +457,9 @@ public static class RecordDraftRules
         var files = state.Files.ToDictionary(f => f.Id);
         var ofCertificates = state.Certificates.Select(c => c.CrewRecordAttachmentId).OfType<int>().ToHashSet();
         string Status(CrewCertificate c) => c.Outcome == CertificateOutcome.NotAcceptable ? "problem" : CrewRecordCodes.Of(CrewCompliance.StatusOf(c.ExpiresOn, today));
+        var clearanceRule = state.ClearanceRule(draft.Purpose);
+        string DraftStatus(CrewCertificate c) =>
+            RecordValidator.HasDateProblem(c, types[c.CertificateTypeId], clearanceRule, today) ? "problem" : Status(c);
         return new RecordDraftView(
             draft.Id,
             draft.Version,
@@ -480,7 +483,7 @@ public static class RecordDraftRules
             [
                 .. state.Certificates.Select(c => new DraftCertificateView(
                     c.Id, c.Version, types[c.CertificateTypeId].Code, types[c.CertificateTypeId].Name, c.Issuer, c.Number, c.IssuedOn, c.ExpiresOn, c.Outcome,
-                    Status(c), c.ReplacesCertificateId,
+                    DraftStatus(c), c.ReplacesCertificateId,
                     c.CrewRecordAttachmentId is { } fileId ? FileOf(files[fileId]) : null)),
             ],
             [

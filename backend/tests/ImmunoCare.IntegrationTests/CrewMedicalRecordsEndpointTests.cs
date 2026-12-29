@@ -35,6 +35,7 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
             services.AddScoped<IRecordUpdateStore>(p => new WorldUpdates(world, p.GetRequiredService<ICurrentClient>()));
             services.AddScoped<IWorkingCalendars>(_ => world);
             services.AddSingleton<IFileStorage>(world);
+            services.AddSingleton<IRecordRenewals>(new Renewals());
         }));
 
     private static RecordingAccessLog Log(WebApplicationFactory<Program> host) => host.Services.GetRequiredService<RecordingAccessLog>();
@@ -65,6 +66,7 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
     [InlineData("GET", "/filters")]
     [InlineData("GET", "/dashboard")]
     [InlineData("GET", "/8/preview")]
+    [InlineData("GET", "/8/renewal")]
     [InlineData("GET", "/8/files/1/content")]
     [InlineData("GET", "/8/certificates/1/content")]
     [InlineData("GET", "/8/summary")]
@@ -96,6 +98,27 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
         Assert.Empty(world.Updates);
         Assert.Equal([AccessEvents.AccessDenied, AccessEvents.CrewRecordRefused], Log(host).Entries.Select(e => e.Event));
         Assert.Equal("POST api/crew-medical-records/{crewId:int}/update-requests: needs crew-records.request-update", Log(host).Entries[1].Detail);
+    }
+
+    [Fact]
+    public async Task ARenewalsStart_NeedsTheRightToCreateRequests_AndIsLogged()
+    {
+        await using var host = Host();
+        Assert.Equal(HttpStatusCode.Forbidden, (await Viewer(host).GetAsync($"{Base}/8/renewal")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Viewer(host, Permissions.MedicalRequestsCreate).GetAsync($"{Base}/9/renewal")).StatusCode);
+        Assert.DoesNotContain(Log(host).Entries, e => e.Event == AccessEvents.CrewRecordViewed);
+
+        var body = await Body(await Viewer(host, Permissions.MedicalRequestsCreate).GetAsync($"{Base}/8/renewal"));
+
+        Assert.Equal(("CRW-00815", 3, 41), (body.GetProperty("crew").GetProperty("employeeNumber").GetString(), body.GetProperty("purposeId").GetInt32(), body.GetProperty("recordId").GetInt32()));
+        var entry = Assert.Single(Log(host).Entries, e => e.Event == AccessEvents.CrewRecordViewed);
+        Assert.Equal(("renewal", 8), (entry.Detail, Assert.Single(entry.SubjectIds!)));
+    }
+
+    private sealed class Renewals : IRecordRenewals
+    {
+        public Task<RecordRenewalView?> PrefillAsync(int crewId, CancellationToken cancellationToken) => Task.FromResult(
+            crewId == 8 ? new RecordRenewalView(new CrewOption(8, "CRW-00815", "Aquino", "Alvin", "Oiler", "Aquino, Alvin (Crew ID: CRW-00815)"), 3, 41) : null);
     }
 
     // ---- The list and the tiles ----

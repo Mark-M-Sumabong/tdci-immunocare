@@ -14,7 +14,7 @@ import {
   type FormPart,
   type MedicalRequestValues,
 } from './formModel.ts'
-import { MedicalRequestFormContext, type FormLookups, type MedicalRequestForm, type Prefilled } from './MedicalRequestFormContext.ts'
+import { MedicalRequestFormContext, type FormLookups, type MedicalRequestForm, type Prefilled, type Renewal } from './MedicalRequestFormContext.ts'
 import { useClinicScheduleData } from './useClinicScheduleData.ts'
 import { useReviewAttachData } from './useReviewAttachData.ts'
 import { useServiceCoverageData } from './useServiceCoverageData.ts'
@@ -40,6 +40,7 @@ export function MedicalRequestFormProvider({ children, services = apiServices }:
   const [dirtyParts, setDirtyParts] = useState<Record<FormPart, boolean>>(CLEAN)
   const [draft, setDraft] = useState<DraftIdentity | null>(null)
   const [prefilled, setPrefilled] = useState<Prefilled>({ services: false, coverage: false })
+  const [renewal, setRenewal] = useState<Renewal | null>(null)
   const [lists, setLists] = useState<Lists>({ purposes: [], requestingUnits: [], serviceTypes: [], error: null })
   const [deployments, setDeployments] = useState<LoadedDeployments | null>(null)
   const [today] = useState(localToday)
@@ -151,6 +152,8 @@ export function MedicalRequestFormProvider({ children, services = apiServices }:
     clinicSchedule,
     reviewAttach,
     submission,
+    renewal,
+    setRenewal,
     prefilled,
     markPrefilled: (kind) => setPrefilled((previous) => ({ ...previous, [kind]: true })),
     today,

@@ -3,7 +3,7 @@ import { t } from '../../../../i18n/i18n.ts'
 import { appPaths, navigate } from '../../../../routes/appRoute.ts'
 import { ApiProblem } from '../../services/index.ts'
 import { describeProblem } from '../../services/http.ts'
-import { FieldKey, type DraftSaved, type DraftView, type FieldErrors, type ServiceCoverageMode } from '../../types/medicalRequest.ts'
+import { FieldKey, type DraftInput, type DraftSaved, type DraftView, type FieldErrors, type ServiceCoverageMode } from '../../types/medicalRequest.ts'
 import { writeDraftIdToUrl } from '../draftUrl.ts'
 import { focusFirstError, validateRequestDetails } from '../steps/RequestDetailsStep/requestDetailsSchema.ts'
 import { validateClinicSchedule } from '../steps/ClinicScheduleStep/clinicScheduleSchema.ts'
@@ -18,7 +18,7 @@ import {
   type FormPart,
   type MedicalRequestValues,
 } from './formModel.ts'
-import { useMedicalRequestForm } from './MedicalRequestFormContext.ts'
+import { useMedicalRequestForm, type Renewal } from './MedicalRequestFormContext.ts'
 
 /** Something the user must know about the draft, shown above the step. */
 export type DraftProblem =
@@ -84,6 +84,11 @@ export function valuesFromDraft(view: DraftView): MedicalRequestValues {
     appointmentStartTime: view.appointmentStartTime ?? '',
     scheduleWarningsAcknowledged: view.scheduleWarningsAcknowledged,
   }
+}
+
+/** The record to renew goes with the draft's first save, and only for that record's crew member. */
+export function withRenewal(input: DraftInput, renewal: Renewal | null): DraftInput {
+  return renewal !== null && renewal.crewId === input.crewMemberId ? { ...input, renewsRecordId: renewal.recordId } : input
 }
 
 function countFields(errors: FieldErrors): number {
@@ -207,7 +212,7 @@ export function useDraftSaving(initialDraftId: number | null, onLoaded?: (view: 
         current = p
         if (p === 'requestDetails') {
           const input = toDraftInput(values)
-          identity = identityOf(identity ? await services.drafts.update(identity.id, input, identity.version) : await services.drafts.create(input))
+          identity = identityOf(identity ? await services.drafts.update(identity.id, input, identity.version) : await services.drafts.create(withRenewal(input, form.renewal)))
         } else if (identity && p === 'serviceCoverage') {
           const input = toServiceCoverageInput(values, lookups.serviceTypes)
           identity = identityOf(await services.drafts.updateServiceCoverage(identity.id, input, mode, identity.version))

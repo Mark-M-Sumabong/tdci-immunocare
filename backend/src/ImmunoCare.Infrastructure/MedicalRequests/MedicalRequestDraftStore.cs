@@ -1,5 +1,7 @@
 using ImmunoCare.Application.Abstractions;
+using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Domain.CrewRecords;
 using ImmunoCare.Domain.Deployments;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Infrastructure.Persistence;
@@ -16,7 +18,8 @@ internal sealed class MedicalRequestDraftStore(
     ImmunoCareDbContext db,
     ClientCalendars calendars,
     ICurrentClient currentClient,
-    ICurrentUser currentUser) : IMedicalRequestDraftStore
+    ICurrentUser currentUser,
+    ICurrentPermissions permissions) : IMedicalRequestDraftStore
 {
     public async Task<DateOnly> GetClientTodayAsync(CancellationToken cancellationToken) =>
         (await calendars.GetAsync(cancellationToken)).Today;
@@ -36,7 +39,13 @@ internal sealed class MedicalRequestDraftStore(
                      && (d.Status == DeploymentStatus.Planned || d.Status == DeploymentStatus.Onboard),
                 cancellationToken);
 
-        return new DraftReferenceFacts(crewMemberAvailable, reportingType, unitAvailable, deploymentMatches);
+        // An updated record can still be the one being renewed: it may have been updated while the wizard was open.
+        var recordAvailable = draft.RenewsRecordId is not { } recordId
+            || (permissions.Has(Permissions.CrewRecordsView) && await db.MedicalRecordEntries.AnyAsync(
+                e => e.Id == recordId && e.CrewMemberId == draft.CrewMemberId && e.Kind == RecordEntryKind.MedicalRecord && e.Status != RecordEntryStatus.Draft,
+                cancellationToken));
+
+        return new DraftReferenceFacts(crewMemberAvailable, reportingType, unitAvailable, deploymentMatches) { RenewedRecordAvailable = recordAvailable };
     }
 
     public async Task<DraftSaved> CreateAsync(MedicalRequestDraftDetails details, DateOnly clientToday, CancellationToken cancellationToken)
@@ -52,6 +61,18 @@ internal sealed class MedicalRequestDraftStore(
         var request = MedicalRequest.CreateDraft(number, details, clientToday);
         db.MedicalRequests.Add(request);
         await db.SaveChangesAsync(cancellationToken);
+        if (details.RenewsRecordId is { } recordId)
+        {
+            db.MedicalRequestRenewals.Add(new MedicalRequestRenewal
+            {
+                ClientId = clientId,
+                CrewMemberId = details.CrewMemberId,
+                MedicalRequestId = request.Id,
+                RecordEntryId = recordId,
+            });
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
         await transaction.CommitAsync(cancellationToken);
 
         return Saved(request);
@@ -82,6 +103,12 @@ internal sealed class MedicalRequestDraftStore(
 
         // The UPDATE carries "WHERE xmin = version": a save by someone else in between makes it fail.
         db.Entry(request).Property(r => r.Version).OriginalValue = version;
+        if (request.CrewMemberId != details.CrewMemberId)
+        {
+            // Another crew member's request doesn't renew the first one's record.
+            db.MedicalRequestRenewals.RemoveRange(await db.MedicalRequestRenewals.Where(r => r.MedicalRequestId == id).ToListAsync(cancellationToken));
+        }
+
         request.UpdateDraft(details, clientToday);
         try
         {

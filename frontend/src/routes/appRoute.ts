@@ -60,6 +60,8 @@ export type AppRoute =
   | { kind: 'track-request'; id: number; step: TrackStep; part: string | null }
   /** `/crew-medical-records`: the records hub (crew-medical-records.md); `?crew=` opens a preview. */
   | { kind: 'crew-records' }
+  /** `/crew-medical-records/new`: the Create Medical Record wizard; its query says for whom, or which draft. */
+  | { kind: 'crew-record-new' }
   /** `/crew-medical-records/{crewId}`: the full record, not built yet. */
   | { kind: 'crew-record'; crewId: number }
   /** Any other address: the menu decides the page. */
@@ -88,6 +90,20 @@ export const appPaths = {
   crewRecords: '/crew-medical-records',
   /** The hub with a crew member's preview open. */
   crewRecordPreview: (crewId: number) => `/crew-medical-records?crew=${crewId}`,
+  /** The hub showing one crew member: only their row, by Crew ID, with the preview open. */
+  crewRecordInList: (crewId: number, employeeNumber: string) => `/crew-medical-records?${new URLSearchParams({ q: employeeNumber, crew: String(crewId) }).toString()}`,
+  /** The wizard: a saved draft, or a new one. Without a crew member it asks for one. */
+  crewRecordNew: (start: { draftId: number } | { mode?: 'create' | 'update' | 'certificates'; crewId?: number; entryId?: number | null } = {}) => {
+    const params = new URLSearchParams()
+    if ('draftId' in start) {
+      params.set('draft', String(start.draftId))
+    } else {
+      if (start.mode && start.mode !== 'create') params.set('mode', start.mode)
+      if (start.crewId) params.set('crew', String(start.crewId))
+      if (start.entryId) params.set('entry', String(start.entryId))
+    }
+    return `/crew-medical-records/new${params.size > 0 ? `?${params.toString()}` : ''}`
+  },
   crewRecord: (crewId: number) => `/crew-medical-records/${crewId}`,
   home: '/',
 } as const
@@ -103,6 +119,7 @@ const TEAM_REQUESTS = /^\/medical-requests\/team\/?$/
 const TRACK = /^\/medical-requests\/track\/?$/
 const TRACK_REQUEST = new RegExp(`^/medical-requests/track/${ID}(?:/(details|actions)(?:/([a-z][a-z-]{0,39}))?)?/?$`)
 const CREW_RECORDS = /^\/crew-medical-records\/?$/
+const CREW_RECORD_NEW = /^\/crew-medical-records\/new\/?$/
 const CREW_RECORD = new RegExp(`^/crew-medical-records/${ID}/?$`)
 
 /** The route of an address (its path, and `?from=` on a request's). */
@@ -144,6 +161,9 @@ export function readRoute(pathname: string = window.location.pathname, search: s
   }
   if (CREW_RECORDS.test(pathname)) {
     return { kind: 'crew-records' }
+  }
+  if (CREW_RECORD_NEW.test(pathname)) {
+    return { kind: 'crew-record-new' }
   }
   const record = CREW_RECORD.exec(pathname)
   if (record) {

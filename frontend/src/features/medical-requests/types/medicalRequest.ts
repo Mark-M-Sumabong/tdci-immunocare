@@ -98,6 +98,8 @@ export type DraftInput = {
   requestingUnitId: number | null
   targetCompletionDate: IsoDate | null
   remarks: string | null
+  /** POST only: the medical record this request renews (Request Renewal). */
+  renewsRecordId?: number | null
 }
 
 /** 201 from POST and 200 from PUT .../drafts. */

@@ -41,6 +41,8 @@ const NOTHING_SELECTED: Selection = new Map()
 type CrewMedicalRecordsPageProps = {
   /** Medical History Review: a page of its own later. */
   onOpenHistory: () => void
+  /** Starts a medical request that renews the crew member's record. */
+  onRequestRenewal: (crewId: number) => void
   services?: CrewRecordServices
 }
 
@@ -48,7 +50,7 @@ type CrewMedicalRecordsPageProps = {
  * `/crew-medical-records`: the records hub (docs/architecture/crew-medical-records.md, Module B2). The filters, sort,
  * page, trend period and open preview live in the address. What each user sees is decided by the server's answers.
  */
-export function CrewMedicalRecordsPage({ onOpenHistory, services = apiCrewRecordServices }: CrewMedicalRecordsPageProps) {
+export function CrewMedicalRecordsPage({ onOpenHistory, onRequestRenewal, services = apiCrewRecordServices }: CrewMedicalRecordsPageProps) {
   const { user } = useSession()
   const rights = useMemo(() => recordRights(user.permissions), [user.permissions])
   const today = localToday()
@@ -256,6 +258,7 @@ export function CrewMedicalRecordsPage({ onOpenHistory, services = apiCrewRecord
               version={version}
               onClose={closePreview}
               onRequestUpdate={requestUpdate}
+              onRequestRenewal={onRequestRenewal}
               onCloseUpdate={(close) => setDialog({ kind: 'close', close })}
               onSummary={summarize}
             />

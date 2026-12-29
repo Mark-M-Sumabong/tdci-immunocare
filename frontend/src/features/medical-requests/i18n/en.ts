@@ -12,6 +12,13 @@ import { trackingEn } from './tracking.en.ts'
 export const medicalRequestsEn = {
   create: {
     title: 'Create Medical Request',
+    renewal: {
+      loading: 'Loading the crew member…',
+      failed: 'The crew member and purpose couldn’t be filled in. {{message}}',
+      retry: 'Try again',
+      linked: 'This request renews the crew member’s medical record. The crew member and purpose are filled in; check them before you go on.',
+      unlink: 'Go on without the record',
+    },
     subtitle: 'Prepare a medical request for a crew member. You can save it as a draft and finish it later.',
     reopenedFrom: 'Reopened from {{number}}, which was cancelled. Add a clinic, an appointment and the documents, then submit it.',
     railLabel: 'Request summary and recommendations',

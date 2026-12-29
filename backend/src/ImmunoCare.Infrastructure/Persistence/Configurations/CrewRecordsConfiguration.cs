@@ -160,6 +160,20 @@ internal sealed class CrewCertificateWithdrawalConfiguration : IEntityTypeConfig
     }
 }
 
+internal sealed class MedicalRequestRenewalConfiguration : IEntityTypeConfiguration<MedicalRequestRenewal>
+{
+    public void Configure(EntityTypeBuilder<MedicalRequestRenewal> builder)
+    {
+        builder.ReferencesRequest(r => new { r.ClientId, r.MedicalRequestId });
+        builder.HasOne<MedicalRecordEntry>().WithMany()
+            .HasForeignKey(r => new { r.ClientId, r.CrewMemberId, r.RecordEntryId })
+            .HasPrincipalKey(e => new { e.ClientId, e.CrewMemberId, e.Id })
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_MedicalRequestRenewals_Record");
+        builder.HasIndex(r => new { r.ClientId, r.MedicalRequestId }).IsUnique();
+    }
+}
+
 internal sealed class CrewCertificateTypeConfiguration : IEntityTypeConfiguration<CrewCertificateType>
 {
     public void Configure(EntityTypeBuilder<CrewCertificateType> builder)

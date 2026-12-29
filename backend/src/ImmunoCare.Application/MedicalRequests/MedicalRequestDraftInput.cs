@@ -6,6 +6,9 @@ namespace ImmunoCare.Application.MedicalRequests;
 /// a JSON error: enums arrive as text and are checked by <see cref="MedicalRequestDraftValidator"/>.
 /// </summary>
 /// <param name="Version">PUT only: the concurrency token the draft had when it was loaded.</param>
+/// <param name="RenewsRecordId">
+/// POST only: the medical record that this request renews (crew-medical-records.md, C-3); one of the crew member's.
+/// </param>
 public sealed record MedicalRequestDraftInput(
     string? RequestType,
     string? RequestTypeOtherText,
@@ -16,7 +19,8 @@ public sealed record MedicalRequestDraftInput(
     int? RequestingUnitId,
     DateOnly? TargetCompletionDate,
     string? Remarks,
-    uint? Version = null);
+    uint? Version = null,
+    int? RenewsRecordId = null);
 
 /// <summary>
 /// Field keys of validation errors: the camelCase JSON names of <see cref="MedicalRequestDraftInput"/> and of the
@@ -34,6 +38,7 @@ public static class MedicalRequestFields
     public const string TargetCompletionDate = "targetCompletionDate";
     public const string Remarks = "remarks";
     public const string Version = "version";
+    public const string RenewsRecordId = "renewsRecordId";
 
     public const string Search = "search";
     public const string Page = "page";

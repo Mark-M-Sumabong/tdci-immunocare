@@ -5440,6 +5440,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crew-medical-records/{crewId}/renewal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    crewId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RecordRenewalView"];
+                        "application/json": components["schemas"]["RecordRenewalView"];
+                        "text/json": components["schemas"]["RecordRenewalView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crew-medical-records/{crewId}/files/{fileId}/content": {
         parameters: {
             query?: never;
@@ -14510,6 +14571,8 @@ export interface components {
             remarks: null | string;
             /** Format: uint32 */
             version?: null | number;
+            /** Format: int32 */
+            renewsRecordId?: null | number;
         };
         MedicalRequestDraftView: {
             /** Format: int32 */
@@ -15235,6 +15298,13 @@ export interface components {
         };
         /** @enum {unknown} */
         RecordPurpose: "Peme" | "Renewal" | "Periodic" | "PostIllness" | "Other" | null;
+        RecordRenewalView: {
+            crew: components["schemas"]["CrewOption"];
+            /** Format: int32 */
+            purposeId: null | number;
+            /** Format: int32 */
+            recordId: null | number;
+        };
         RecordTestView: {
             name: string;
             kind: components["schemas"]["ProcedureKind"];

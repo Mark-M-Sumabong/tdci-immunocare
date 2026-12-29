@@ -369,6 +369,71 @@ public sealed class CrewRecordDraftTests(TestDatabase database) : IAsyncLifetime
         Assert.Empty(await Drafts(scope, Editor).LinkableRequestsAsync(crewId, null, default));
     }
 
+    // ---- Request Renewal (C-3) ----
+
+    [DatabaseFact]
+    public async Task ARenewal_StartsFromTheRecord_AndIsLinkedWithTheFirstSave()
+    {
+        await using (var owner = TestDatabase.Services(database.OwnerConnectionString))
+        await using (var scope = owner.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IStandardLookupSync>().SyncAllClientsAsync(CancellationToken.None);
+        }
+
+        // Without a record: a periodic exam, and nothing to link.
+        var empty = (await PrefillAsync(crewId))!;
+        Assert.Equal((crewId, "PERIODIC", null), (empty.Crew.Id, await PurposeAsync(empty.PurposeId), empty.RecordId));
+        var record = await CreateRecordAsync();
+        var renewal = (await PrefillAsync(crewId))!;
+        Assert.Equal((StandardLookups.PemeCode, record.EntryId), (await PurposeAsync(renewal.PurposeId), renewal.RecordId!.Value));
+        Assert.Null(await PrefillAsync(int.MaxValue));
+
+        await using var viewers = TestDatabase.Services(database.RuntimeConnectionString, s => s.AddSingleton<ICurrentPermissions>(new Granted(Permissions.CrewRecordsView)));
+        var unitId = await database.ScalarAsync<int>($"""SELECT min("Id") FROM "RequestingUnits" WHERE "ClientId" = {clientId}""");
+        MedicalRequestDraftInput Input(int crew, int? renews, uint? version = null) =>
+            new("MedicalService", null, crew, renewal.PurposeId, null, "Standard", unitId, DateOnly.FromDateTime(DateTime.UtcNow).AddDays(60), null, version, renews);
+        async Task<DraftSaveResult> SaveAsync(ServiceProvider from, Func<IMedicalRequestDrafts, Task<DraftSaveResult>> act)
+        {
+            await using var scope = TestDatabase.Request(from, clientId, authorId);
+            return await act(scope.ServiceProvider.GetRequiredService<IMedicalRequestDrafts>());
+        }
+
+        // Another crew member's record, a draft, or a user who may not see records: the same answer, and nothing is saved.
+        var draft = await StartAsync();
+        foreach (var refused in new[]
+        {
+            await SaveAsync(viewers, d => d.CreateAsync(Input(otherCrewId, record.EntryId), default)),
+            await SaveAsync(viewers, d => d.CreateAsync(Input(crewId, draft.Id), default)),
+            await SaveAsync(services, d => d.CreateAsync(Input(crewId, record.EntryId), default)),
+        })
+        {
+            Assert.Equal(DraftSaveOutcome.Invalid, refused.Outcome);
+            Assert.Equal([MedicalRequestDraftValidator.RecordUnavailable], refused.Errors![MedicalRequestFields.RenewsRecordId]);
+        }
+
+        Assert.Equal(0L, await database.ScalarAsync<long>($"""SELECT count(*) FROM "MedicalRequests" WHERE "ClientId" = {clientId}"""));
+
+        var saved = (await SaveAsync(viewers, d => d.CreateAsync(Input(crewId, record.EntryId), default))).Saved!;
+        Task<string> LinksAsync() => database.ScalarAsync<string>($"""
+            SELECT COALESCE(string_agg("MedicalRequestId" || '>' || "RecordEntryId", ','), '-') FROM "MedicalRequestRenewals" WHERE "ClientId" = {clientId}
+            """);
+        Assert.Equal($"{saved.Id}>{record.EntryId}", await LinksAsync());
+
+        // A later save keeps the link; another crew member ends it.
+        saved = (await SaveAsync(services, d => d.UpdateAsync(saved.Id, Input(crewId, null, saved.Version), default))).Saved!;
+        Assert.Equal($"{saved.Id}>{record.EntryId}", await LinksAsync());
+        Assert.Equal(DraftSaveOutcome.Saved, (await SaveAsync(services, d => d.UpdateAsync(saved.Id, Input(otherCrewId, null, saved.Version), default))).Outcome);
+        Assert.Equal("-", await LinksAsync());
+    }
+
+    private async Task<RecordRenewalView?> PrefillAsync(int crew)
+    {
+        await using var scope = Request(authorId);
+        return await scope.ServiceProvider.GetRequiredService<IRecordRenewals>().PrefillAsync(crew, default);
+    }
+
+    private Task<string> PurposeAsync(int? id) => database.ScalarAsync<string>($"""SELECT "Code" FROM "MedicalRequestPurposes" WHERE "Id" = {id}""");
+
     // ---- Setup ----
 
     private AsyncServiceScope Request(int? userId = null) => TestDatabase.Request(services, clientId, userId);

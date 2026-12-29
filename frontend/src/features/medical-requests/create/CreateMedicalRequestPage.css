@@ -1,3 +1,7 @@
+.create-request > .info-callout {
+  margin-bottom: 16px;
+}
+
 .create-request__layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
