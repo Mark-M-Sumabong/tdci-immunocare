@@ -153,8 +153,10 @@ internal sealed class RequestFinalizationSession(
         var clearance = request.Finalize(record);
         await OpenEscalations.CloseAsync(db, request.Id, record.FinalizedBy, record.FinalizedAt, cancellationToken);
 
-        // One current clearance per crew member and purpose (F3): the earlier one is superseded in the same save. The
-        // unique filtered index refuses a second current row if two requests of the same crew member race.
+        // One current clearance per crew member and purpose (F3): the earlier one is superseded in the same save. Two
+        // requests of the same crew member finalized at once take turns on the crew member's lock, so the second sees the
+        // first one's clearance; without it, the unique filtered index would refuse the second.
+        await CrewProfiles.LockAsync(db, request.ClientId, request.CrewMemberId, cancellationToken);
         var earlier = await db.CrewMedicalClearances
             .Where(c => c.CrewMemberId == clearance.CrewMemberId && c.PurposeId == clearance.PurposeId && !c.Superseded)
             .ToListAsync(cancellationToken);

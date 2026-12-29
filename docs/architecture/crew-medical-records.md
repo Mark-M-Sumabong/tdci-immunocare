@@ -441,7 +441,7 @@ A2 connects this code to the database and the API.
 **Details settled while building**
 
 - **The migration makes the tables and lookups; the program writes the older requests' records.** The rules for certificates and duplicates then exist once, not again in SQL. A request whose record can't be written is logged by its id, skipped, and tried again at the next start.
-- **Everyone who changes a crew member's records locks the profile first**, so two people finalizing or asking at once can't work from the same earlier state.
+- **Everyone who changes a crew member's records locks the profile first**, so two people finalizing or asking at once can't work from the same earlier state. Finalizing takes this lock before it reads the earlier `CrewMedicalClearances` row too. Before, two requests of one crew member finalized at the same moment could end in a server error for the second.
 - **A crew member without a profile yet** reads as No Record and Non-Compliant.
 - **A filter can't reveal a problem certificate.** It never matches the Certificate or Expiry filter, for any viewer.
 - **The tiles count with the filters they open**, so a tile and its list always agree.

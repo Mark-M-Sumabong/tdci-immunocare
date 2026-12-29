@@ -703,9 +703,9 @@ public sealed class FitToWorkFinalTests(TestDatabase database) : IAsyncLifetime
         await UseNewCrewMemberAsync();
         var day = Thursday(0);
         var ids = new List<int>();
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < 4; i++)
         {
-            if (i == 2)
+            if (i == 3)
             {
                 await UseNewCrewMemberAsync();
             }
@@ -716,8 +716,9 @@ public sealed class FitToWorkFinalTests(TestDatabase database) : IAsyncLifetime
         await Task.WhenAll(ids.Select(id => Task.Run(() => FinalizedAsync(id, At(day.AddDays(1), 9)))));
 
         var list = string.Join(',', ids);
-        Assert.Equal(3L, await database.ScalarAsync<long>($"""SELECT count(DISTINCT "RecordNumber") FROM "MedicalRecordEntries" WHERE "MedicalRequestId" IN ({list})"""));
-        // Two requests of one crew member, one of another: one clearance in use each.
+        Assert.Equal(4L, await database.ScalarAsync<long>($"""SELECT count(DISTINCT "RecordNumber") FROM "MedicalRecordEntries" WHERE "MedicalRequestId" IN ({list})"""));
+        // Three requests of one crew member, one of another: one clearance in use each, here and on the requests' side.
+        Assert.Equal(2L, await database.ScalarAsync<long>($"""SELECT count(*) FROM "CrewMedicalClearances" WHERE "MedicalRequestId" IN ({list}) AND "Superseded" = FALSE"""));
         Assert.Equal(2L, await database.ScalarAsync<long>($"""
             SELECT count(*) FROM "CrewCertificates" c JOIN "CrewCertificateTypes" t ON t."Id" = c."CertificateTypeId" JOIN "MedicalRecordEntries" e ON e."Id" = c."EntryId"
             WHERE e."MedicalRequestId" IN ({list}) AND t."Code" = 'FIT_TO_WORK_CLEARANCE' AND c."State" = 'Current'
