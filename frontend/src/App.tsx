@@ -53,6 +53,9 @@ const CrewMedicalRecordsPage = lazy(() =>
 const CreateMedicalRecordWizard = lazy(() =>
   import('./features/crew-medical-records/create/CreateMedicalRecordWizard.tsx').then((module) => ({ default: module.CreateMedicalRecordWizard })),
 )
+const WorkforceReadinessPage = lazy(() =>
+  import('./features/workforce-readiness/WorkforceReadinessPage.tsx').then((module) => ({ default: module.WorkforceReadinessPage })),
+)
 const UsersPage = lazy(() => import('./pages/UsersPage.tsx').then((module) => ({ default: module.UsersPage })))
 const AuditPage = lazy(() => import('./pages/AuditPage.tsx').then((module) => ({ default: module.AuditPage })))
 
@@ -61,6 +64,7 @@ const MY_REQUESTS = 'medical-requests/mine'
 const APPROVALS = 'medical-requests/approvals'
 const TEAM_REQUESTS = 'medical-requests/team'
 const CREW_RECORDS = 'crew-records/all'
+const WORKFORCE = 'workforce'
 
 export default function App() {
   const { user } = useSession()
@@ -110,6 +114,11 @@ export default function App() {
     // And the crew medical records (crew-medical-records.md).
     if (key === CREW_RECORDS) {
       navigateTo(appPaths.crewRecords)
+      return
+    }
+    // And Workforce Readiness (workforce-readiness.md, W-1).
+    if (key === WORKFORCE) {
+      navigateTo(appPaths.workforce)
       return
     }
     if (route.kind !== 'menu') {
@@ -221,6 +230,13 @@ export default function App() {
         <ComingSoonPage title={t('crewMedicalRecords.fullRecord')} />
       )
     }
+    if (route.kind === 'workforce') {
+      return canOpen(user.permissions, WORKFORCE) ? (
+        <WorkforceReadinessPage />
+      ) : (
+        <NoAccessPage title={findNavLabel(WORKFORCE)} hasAnyPage={startPage(user.permissions) !== null} />
+      )
+    }
     // The menu only offers allowed pages; this also covers shortcuts and a user with no access at all.
     if (!canOpen(user.permissions, activeKey)) {
       return <NoAccessPage title={findNavLabel(activeKey)} hasAnyPage={startPage(user.permissions) !== null} />
@@ -261,6 +277,8 @@ export default function App() {
       case 'crew-record':
       case 'crew-record-new':
         return CREW_RECORDS
+      case 'workforce':
+        return WORKFORCE
       case 'request':
       case 'request-action':
         return route.from === null ? MY_REQUESTS : route.from === 'team' ? TEAM_REQUESTS : APPROVALS

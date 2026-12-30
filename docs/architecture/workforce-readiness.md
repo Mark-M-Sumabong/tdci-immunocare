@@ -1,6 +1,6 @@
 # Workforce Readiness: who can join, who can't, and why
 
-**Status:** the draft's recommendations (Q1 to Q10, W-1 to W-3) were approved 2026-12-30. Module 0 then checked it against the code and corrected it: [section 13](#13-module-0-what-the-code-check-changed). The corrections and W-4 were approved 2026-12-30. A1 and A2 are built: [section 14](#14-what-is-built).
+**Status:** the draft's recommendations (Q1 to Q10, W-1 to W-3) were approved 2026-12-30. Module 0 then checked it against the code and corrected it: [section 13](#13-module-0-what-the-code-check-changed). The corrections and W-4 were approved 2026-12-30. A1, A2 and B1 are built: [section 14](#14-what-is-built).
 
 ## 1. Goal
 
@@ -124,10 +124,10 @@ Joining within 30 days, not ready, and nothing in progress or it won't finish in
 - Blockers: a bar per main blocker, for crew who aren't ready.
 - Joinings by week for the next 12 weeks: ready against not ready. Click a week to filter. Weeks run Monday to Sunday; the first starts today.
 
-**By vessel.** A table with one row per vessel: joining soon, ready, not ready, next joining date. Click a row to filter. The three counts are for the next 30 days.
+**By vessel.** A table with one row per vessel: joining soon, ready, not ready, next joining date. Click a row to filter. The three counts are for the next 30 days, so the list shows those joining by then, or, when there are none, whoever joins later.
 
 **Crew list.** Crew ID, name, position, vessel, joining date, days to joining, readiness today, readiness on joining, main blocker, in progress.
-Filters: search, vessel (on board of it, or joining it next), position, readiness, blocker, joining period, in progress. Filters are kept in the address. Paged and sorted on the server.
+Filters: search, vessel (on board of it, or joining it next), position, readiness today and on joining, blocker, joining period, in progress. Filters are kept in the address. Paged and sorted on the server.
 
 **Side panel.** Deployment, readiness today and on joining, a checklist of required certificates with dates, all blockers, and any open request. Actions, each shown only to those who may use it:
 
@@ -255,3 +255,15 @@ After each part: the files changed, the decisions made and the open questions, t
 | A2 | `workforce.listed`, `.crew-viewed`, `.request-started`, `.exported` | Access log events. They hold crew ids, and never a search, a filter's value or a blocker. If the entry can't be written, nothing is sent |
 | A2 | Migration `WorkforceReadiness`, `docs/operations/sql/workforce-readiness.sql` | Two settings with checks (target 1 to 100, margin 0 to 730) and the index. It can be run twice and taken back |
 | A2 | `WorkforceBoardTests`, `WorkforceReadinessEndpointTests`, `WorkforceReadinessTests` | Unit, API and PostgreSQL tests |
+| B1 | `frontend/src/features/workforce-readiness/` | The page: tiles, charts, vessels, list and filters. It works out no rule itself |
+| B1 | `App.tsx`, `appRoute.ts` | The address `/workforce-readiness`; the menu item and the dashboard's shortcut open it (W-1) |
+| B1 | `SelectableTable` | An optional first order for the phone's Sort by list. Other tables don't use it and are unchanged |
+| B1 | `workforceQuery.test.ts`, `workforce.test.tsx` | 22 tests, one of which checks that every tile, week and vessel count equals the rows it opens |
+
+**B1 notes**
+
+- Tiles, weeks and vessels replace the other filters, so the list shows exactly the number clicked. Choosing the same week or vessel again removes it.
+- The weekly chart is blue and orange, with stripes on Not ready: green and red failed the colour-blindness check (ΔE 5.0, where 8 is needed). Every week also says both figures to screen readers.
+- Passed joining dates are mentioned above the charts, with a link to them, because they mean the crew data needs an update.
+- Rows don't open anything yet; the side panel is B2. A request's number is a link when the user may open it.
+- "Next 30 days" counts from the company's today, which the summary gives, not from the computer's.

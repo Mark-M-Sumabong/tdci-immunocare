@@ -1,0 +1,279 @@
+/* Workforce Readiness (workforce-readiness.md, B1). The layout is the Team Requests hub's. */
+.workforce .hub__tiles {
+  margin-bottom: 8px;
+}
+
+.workforce__as-of {
+  margin: 0 0 16px;
+}
+
+.workforce__overdue {
+  margin-bottom: 16px;
+}
+
+.workforce__overdue p {
+  margin: 0;
+}
+
+.workforce__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--blue-600);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.workforce__link:hover {
+  text-decoration: underline;
+}
+
+.workforce__intro {
+  margin: 0 0 12px;
+}
+
+.workforce__cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+/* These are states, so they use the status colours; purple keeps Expired apart from Not ready beside it. */
+.workforce__donut .donut-chart {
+  --donut-1: var(--green-600);
+  --donut-2: var(--orange-500);
+  --donut-3: var(--purple-600);
+  --donut-4: var(--red-600);
+}
+
+.workforce__target {
+  margin-top: 12px;
+  font-weight: 600;
+}
+
+/* A long fleet scrolls inside its card. */
+.workforce__vessels .data-table {
+  max-height: 300px;
+  overflow-y: auto;
+  box-shadow: none;
+}
+
+.workforce__vessels .data-table__table {
+  font-size: 13px;
+}
+
+.workforce__vessels .data-table__table thead th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+}
+
+.workforce__row--active {
+  background: var(--blue-100);
+}
+
+/* ---------- Joinings by week ---------- */
+.week-bars {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.week-bars__week {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.week-bars__week:hover {
+  background: #f1f5fb;
+}
+
+.week-bars__week:focus-visible {
+  outline: 3px solid var(--blue-500);
+}
+
+.week-bars__week[aria-pressed='true'] {
+  border-color: var(--blue-600);
+  background: var(--blue-100);
+}
+
+.week-bars__plot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  height: 170px;
+  border-bottom: 1px solid var(--border);
+}
+
+.week-bars__total {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.week-bars__part {
+  flex: none;
+  width: min(22px, 70%);
+  min-height: 3px;
+}
+
+.week-bars__total + .week-bars__part {
+  border-radius: 4px 4px 0 0;
+}
+
+.week-bars__part--ready {
+  background: var(--series-1);
+}
+
+/* Striped as well, so the two never differ by colour alone. */
+.week-bars__part--not-ready {
+  background: repeating-linear-gradient(45deg, var(--series-2) 0 5px, #c2410c 5px 7px);
+}
+
+.week-bars__date {
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+.week-bars__legend {
+  display: flex;
+  gap: 16px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.week-bars__legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.week-bars__swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+/* ---------- The list ---------- */
+.workforce__list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 32px;
+}
+
+.workforce__applied {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--blue-100);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.workforce__applied button {
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.workforce .selectable-table .data-table__table {
+  font-size: 13px;
+}
+
+.workforce .selectable-table .data-table__table tbody :is(th, td),
+.workforce .selectable-table .data-table__table thead th {
+  padding-inline: 10px;
+}
+
+/* On a card, a badge is as wide as its text. */
+.workforce .selectable-table .ui-status-badge {
+  justify-self: start;
+}
+
+/* Nine columns: IDs and dates keep to one line, vessels get room, and long statuses wrap instead. */
+@media (min-width: 761px) {
+  .workforce .selectable-table .data-table__cell--primary,
+  .workforce__date {
+    white-space: nowrap;
+  }
+
+  .workforce__vessel {
+    min-width: 130px;
+  }
+
+  .workforce__blocker {
+    min-width: 120px;
+  }
+
+  .workforce .selectable-table .ui-status-badge {
+    border-radius: 12px;
+    white-space: normal;
+  }
+
+  .workforce .selectable-table .ui-status-badge__dot {
+    flex: none;
+  }
+}
+
+@media (max-width: 1000px) {
+  .workforce__cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .week-bars {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .week-bars__plot {
+    height: 110px;
+  }
+
+  .workforce__vessels .data-table {
+    overflow-y: auto;
+  }
+}
+
+@media (forced-colors: active) {
+  .week-bars__part,
+  .week-bars__swatch {
+    border: 1px solid CanvasText;
+  }
+
+  .week-bars__part--ready {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .week-bars__week[aria-pressed='true'] {
+    border: 2px solid Highlight;
+  }
+}

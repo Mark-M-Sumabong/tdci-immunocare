@@ -39,6 +39,8 @@ type SelectableTableProps<Row> = {
   caption: string
   sort: string
   onSort: (sort: string) => void
+  /** An order no column stands for, e.g. the one the list opens with; the narrow screens' drop-down offers it first. */
+  defaultSort?: { sort: string; label: string }
   /** Without it there are no checkboxes. */
   selection?: TableSelection<Row>
   page: number
@@ -67,6 +69,7 @@ export function SelectableTable<Row>({
   caption,
   sort,
   onSort,
+  defaultSort,
   selection,
   page,
   pageSize,
@@ -135,6 +138,7 @@ export function SelectableTable<Row>({
         <div className="selectable-table__sort-by">
           <label htmlFor={sortId}>{texts.sortBy}</label>
           <select id={sortId} className="field__control" value={sort} onChange={(event) => onSort(event.target.value)}>
+            {defaultSort ? <option value={defaultSort.sort}>{defaultSort.label}</option> : null}
             {sortable.flatMap(({ sortKey, header }) =>
               (['ascending', 'descending'] as const).map((direction) => (
                 <option key={`${sortKey}-${direction}`} value={direction === 'ascending' ? sortKey : `-${sortKey}`}>
