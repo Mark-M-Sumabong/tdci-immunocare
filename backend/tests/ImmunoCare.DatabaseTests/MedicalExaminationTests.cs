@@ -124,7 +124,7 @@ public sealed class MedicalExaminationTests(TestDatabase database) : IAsyncLifet
             }
 
             var submitted = await provider.GetRequiredService<ISubmitMedicalRequests>().SubmitAsync(
-                created.Saved.Id, new SubmitInput(schedule.Result.Saved!.Version, true), Guid.NewGuid().ToString(), CancellationToken.None);
+                created.Saved.Id, new SubmitInput(schedule.Result.Saved!.Version, true, "Another test request"), Guid.NewGuid().ToString(), CancellationToken.None);
             Assert.Equal(SubmitOutcome.Submitted, submitted.Outcome);
             (id, version) = (created.Saved.Id, submitted.Submitted!.Version);
         }

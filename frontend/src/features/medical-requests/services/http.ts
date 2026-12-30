@@ -1,6 +1,6 @@
 import { describeApiError } from '../../../api/apiError.ts'
 import { apiFetch } from '../../../api/apiFetch.ts'
-import type { ConflictCode, FieldErrors, Readiness, ScheduleWarning, SubmittedRequestRef } from '../types/medicalRequest.ts'
+import type { ConflictCode, FieldErrors, OpenRequests, Readiness, ScheduleWarning, SubmittedRequestRef } from '../types/medicalRequest.ts'
 
 export const MEDICAL_REQUESTS_TIMEOUT_MS = 15_000
 /** An upload may carry 10 MB, so it gets longer than the other calls. */
@@ -45,6 +45,8 @@ export class ApiProblem extends Error {
   readonly missing: UnverifiedDocument[]
   /** A 409 for a request already decided (X-17): whose decision came first. `by` is null when that account no longer exists. */
   readonly decided: { by: string | null; at: string } | null
+  /** A submission's 409 duplicate-request (section 14.24): what is open already. */
+  readonly duplicates: OpenRequests | null
   /** A 409 record-exists of the crew medical records: the record there is already. */
   readonly existingRecord: { entryId: number; recordNumber: string } | null
 
@@ -62,6 +64,7 @@ export class ApiProblem extends Error {
       submitted?: SubmittedRequestRef | null
       missing?: UnverifiedDocument[]
       decided?: { by: string | null; at: string } | null
+      duplicates?: OpenRequests | null
       existingRecord?: { entryId: number; recordNumber: string } | null
     } = {},
   ) {
@@ -78,6 +81,7 @@ export class ApiProblem extends Error {
     this.submitted = options.submitted ?? null
     this.missing = options.missing ?? []
     this.decided = options.decided ?? null
+    this.duplicates = options.duplicates ?? null
     this.existingRecord = options.existingRecord ?? null
   }
 }
@@ -102,6 +106,8 @@ type ProblemBody = {
   /** 409 for a request already decided (X-17). */
   decidedBy?: string | null
   decidedAt?: string
+  /** 409 duplicate-request (section 14.24). */
+  duplicates?: OpenRequests
   /** 409 record-exists (crew-medical-records.md, section 4). */
   entryId?: number
   recordNumber?: string
@@ -114,6 +120,8 @@ async function readProblem(response: Response): Promise<ProblemBody> {
     return {}
   }
 }
+
+const CONFLICT_CODES: readonly ConflictCode[] = ['stale-version', 'not-a-draft', 'slot-taken', 'duplicate-request']
 
 /** Turns a non-2xx response into an ApiProblem. */
 async function toProblem(response: Response): Promise<ApiProblem> {
@@ -139,7 +147,7 @@ async function toProblem(response: Response): Promise<ApiProblem> {
       return new ApiProblem('not-found', 404, message, { traceId })
     case 409:
       return new ApiProblem('conflict', 409, message, {
-        conflictCode: body.code === 'stale-version' || body.code === 'not-a-draft' || body.code === 'slot-taken' ? body.code : null,
+        conflictCode: CONFLICT_CODES.find((known) => known === body.code) ?? null,
         traceId,
         code,
         // A submission's slot-taken is a validation problem too (section 14.12).
@@ -148,6 +156,7 @@ async function toProblem(response: Response): Promise<ApiProblem> {
         submitted: body.request ?? null,
         missing: body.missing ?? [],
         decided: body.decidedAt ? { by: body.decidedBy ?? null, at: body.decidedAt } : null,
+        duplicates: body.duplicates ?? null,
         existingRecord: body.entryId && body.recordNumber ? { entryId: body.entryId, recordNumber: body.recordNumber } : null,
       })
     default:

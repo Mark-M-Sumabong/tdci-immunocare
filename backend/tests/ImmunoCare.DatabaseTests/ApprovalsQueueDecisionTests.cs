@@ -49,6 +49,7 @@ public sealed partial class RequestActionApprovalTests
     [DatabaseFact]
     public async Task TheSummary_ReadsThePassingWarningAndFailingRequest()
     {
+        await UseFreeCrewMemberAsync();
         var id = await ReadyRequestAsync(21);
         async Task<(SuggestedDecision, ApprovalRisk, string)> Suggested()
         {
@@ -90,8 +91,11 @@ public sealed partial class RequestActionApprovalTests
     [DatabaseFact]
     public async Task BulkApprove_DecidesTheEligible_SkipsTheRest_AndEachHasItsOwnHistoryAndEvent()
     {
+        await UseFreeCrewMemberAsync();
         var first = await ReadyRequestAsync(22);
+        await UseFreeCrewMemberAsync();
         var second = await ReadyRequestAsync(23);
+        await UseFreeCrewMemberAsync();
         var unverified = await SubmittedRequestAsync(24);
         var items = new[] { (first, await VersionAsync(first)), (unverified, await VersionAsync(unverified)), (second, await VersionAsync(second)), (int.MaxValue, 1u) };
         var key = Guid.NewGuid().ToString();

@@ -56,7 +56,7 @@ internal sealed class DashboardQueries(ImmunoCareDbContext db, ClientCalendars c
         var turnaround = await GetTurnaroundAsync(requests, now, cancellationToken);
 
         // Appointments and crew who need attention.
-        var appointments = await GetTodaysAppointmentsAsync(calendar, cancellationToken);
+        var appointments = await GetTodaysAppointmentsAsync(requests, today, cancellationToken);
         var attention = await GetAttentionAsync(cancellationToken);
 
         // Insight inputs.
@@ -145,29 +145,31 @@ internal sealed class DashboardQueries(ImmunoCareDbContext db, ClientCalendars c
             TurnaroundWindowDays);
     }
 
-    /// <summary>Today's appointments grouped by start time, clinic and type, earliest first.</summary>
-    private async Task<AppointmentDay> GetTodaysAppointmentsAsync(ClientCalendar calendar, CancellationToken cancellationToken)
+    /// <summary>
+    /// Today's booked clinic visits, grouped by start time, clinic and type, earliest first: requests whose schedule the
+    /// clinic confirmed, also after the crew member arrived. The date and time are the clinic's own, as on the request.
+    /// </summary>
+    private static async Task<AppointmentDay> GetTodaysAppointmentsAsync(
+        IQueryable<MedicalRequest> requests, DateOnly today, CancellationToken cancellationToken)
     {
-        var today = calendar.Today;
-        var start = calendar.StartOfDayUtc(today);
-        var end = calendar.StartOfDayUtc(today.AddDays(1));
-
-        var rows = await db.Appointments.AsNoTracking()
-            .Where(a => a.CrewMember.IsActive && a.ScheduledAt >= start && a.ScheduledAt < end)
-            .Select(a => new { a.ScheduledAt, a.ClinicId, ClinicName = a.Clinic.Name, a.Type })
+        // An approved request only proposes its slot; the clinic hasn't confirmed it yet.
+        var rows = await requests
+            .Where(r => r.AppointmentDate == today && r.AppointmentStartTime != null && r.ClinicId != null
+                        && r.Stage != MedicalRequestStage.PendingApproval && r.Stage != MedicalRequestStage.Approved)
+            .Select(r => new { Time = r.AppointmentStartTime!.Value, ClinicId = r.ClinicId!.Value, ClinicName = r.Clinic!.Name, r.Type })
             .ToListAsync(cancellationToken);
 
         var slots = rows
-            .Select(a => new { Time = calendar.LocalTimeOf(a.ScheduledAt), a.ClinicId, a.ClinicName, a.Type })
-            .GroupBy(a => (a.Time, a.ClinicId, a.ClinicName, a.Type))
+            .GroupBy(r => (r.Time, r.ClinicId, r.ClinicName, r.Type))
             .OrderBy(g => g.Key.Time)
             .ThenBy(g => g.Key.ClinicName, StringComparer.Ordinal)
-            .Select(g => new AppointmentSlot(
-                $"{g.Key.Time:HHmm}-{g.Key.ClinicId}-{g.Key.Type}",
-                g.Key.Time.ToString("HH:mm"),
-                g.Count(),
-                DashboardLabels.AppointmentType(g.Key.Type),
-                g.Key.ClinicName))
+            .ThenBy(g => g.Key.Type)
+            .Select(g =>
+            {
+                var (key, label) = DashboardLabels.RequestType(g.Key.Type);
+                return new AppointmentSlot(
+                    $"{g.Key.Time:HHmm}-{g.Key.ClinicId}-{key}", g.Key.Time.ToString("HH:mm"), g.Count(), label, g.Key.ClinicName);
+            })
             .ToList();
 
         return new AppointmentDay(today, slots);

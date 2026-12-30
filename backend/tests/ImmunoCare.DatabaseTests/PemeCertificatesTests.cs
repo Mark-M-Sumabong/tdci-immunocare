@@ -362,6 +362,29 @@ public sealed class PemeCertificatesTests(TestDatabase database, ITestOutputHelp
         Assert.Equal(1, await Rows(new PemeListInput { AppointmentFrom = Today, AppointmentTo = Today }));
     }
 
+    /// <summary>The dashboard reads the requests' own bookings, once the clinic has confirmed them.</summary>
+    [DatabaseFact]
+    public async Task TheDashboard_ShowsTodaysBookings()
+    {
+        await PemesAsync();
+        async Task<(int Crew, string Slots)> DayAsync()
+        {
+            await using var provider = TestDatabase.Services(database.RuntimeConnectionString, s => s.AddSingleton<TimeProvider>(new FixedClock(0)));
+            await using var scope = TestDatabase.Request(provider, clientId, officerId);
+            var dashboard = await scope.ServiceProvider.GetRequiredService<IDashboardQueries>().GetAsync(default);
+            Assert.Equal(Today, dashboard.Appointments.Date);
+            return (dashboard.Summary.AppointmentsToday, string.Join('|', dashboard.Appointments.Appointments.Select(a => $"{a.Time} {a.CrewCount} {a.Type} {a.Clinic}")));
+        }
+
+        // Only Delta's is today.
+        Assert.Equal((1, "09:00 1 PEME (Pre-Employment) Harbor Test Clinic"), await DayAsync());
+
+        // Everyone's today: not Bravo's approved one (unconfirmed), nor Golf's (left the company).
+        await SqlAsync($"""UPDATE "MedicalRequests" SET "AppointmentDate" = DATE '{Today:yyyy-MM-dd}' WHERE "ClientId" = {clientId} AND "ClinicId" IS NOT NULL""");
+        await SqlAsync($"""UPDATE "MedicalRequests" SET "AppointmentStartTime" = TIME '07:30' WHERE "CrewMemberId" = {crew["Charlie"]} AND "Stage" = 'Scheduled'""");
+        Assert.Equal((6, "07:30 1 PEME (Pre-Employment) Harbor Test Clinic|09:00 5 PEME (Pre-Employment) Harbor Test Clinic"), await DayAsync());
+    }
+
     [DatabaseFact]
     public async Task WithoutOutcomeAccess_TheReviewStepsAreOne_AndNoOutcomeIsSent()
     {

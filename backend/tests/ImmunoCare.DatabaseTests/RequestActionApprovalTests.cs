@@ -116,6 +116,13 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
         return (date.Month, date.Day) is (12, 25) or (12, 30) or (1, 1) ? date.AddDays(7) : date;
     }
 
+    /// <summary>From now on requests are for a crew member without an open PEME, so the duplicate warning stays out of it.</summary>
+    private async Task UseFreeCrewMemberAsync() => crewMemberId = await database.ScalarAsync<int>($"""
+        SELECT min(c."Id") FROM "CrewMembers" c WHERE c."ClientId" = {database.DemoClientId} AND c."IsActive"
+          AND NOT EXISTS (SELECT 1 FROM "MedicalRequests" r WHERE r."CrewMemberId" = c."Id" AND r."PurposeId" = {pemePurposeId}
+                          AND r."Stage" NOT IN ('Draft', 'Completed', 'Rejected', 'Cancelled'))
+        """);
+
     /// <summary>A request the demo user submitted (PEME at HealthFirst, the required documents).</summary>
     private async Task<int> SubmittedRequestAsync(int weeks)
     {
@@ -132,7 +139,7 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
             CancellationToken.None);
         Assert.Equal(DraftSaveOutcome.Saved, coverage.Outcome);
         var schedule = await provider.GetRequiredService<IClinicScheduleDrafts>().UpdateAsync(
-            created.Saved.Id, new ClinicScheduleInput(coverage.Saved!.Version, "advance", healthFirstId, Tuesday(weeks), "09:00", null), CancellationToken.None);
+            created.Saved.Id, new ClinicScheduleInput(coverage.Saved!.Version, "advance", healthFirstId, Tuesday(weeks), "09:00", true), CancellationToken.None);
         Assert.Equal(DraftSaveOutcome.Saved, schedule.Result.Outcome);
 
         string[] required =
@@ -153,7 +160,7 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
         }
 
         var result = await provider.GetRequiredService<ISubmitMedicalRequests>()
-            .SubmitAsync(created.Saved.Id, new SubmitInput(schedule.Result.Saved!.Version, true), Guid.NewGuid().ToString(), CancellationToken.None);
+            .SubmitAsync(created.Saved.Id, new SubmitInput(schedule.Result.Saved!.Version, true, "Another test request"), Guid.NewGuid().ToString(), CancellationToken.None);
         Assert.Equal(SubmitOutcome.Submitted, result.Outcome);
         return created.Saved.Id;
     }

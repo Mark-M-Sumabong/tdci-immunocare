@@ -367,10 +367,10 @@ In `frontend/src/features/peme-certificates/`:
 
 **End to end, in the browser**
 
-- IMC-REQ-2026-001936 (CRW-01083) was started from a missing certificate as a Crewing Officer, and approved and scheduled as a Medical Officer. Each step showed at once on both tabs and the dashboard. Its check-in, results and Finalize wait for the appointment day, 31 December 2026.
+- IMC-REQ-2026-001936 (CRW-01083) was started from a missing certificate as a Crewing Officer, and approved and scheduled as a Medical Officer. Each step showed at once on both tabs and the dashboard. On its appointment day, 31 December 2026, it was checked in, given made-up results and finalized as Cleared: the PEME went from Ready to finalize to Completed, and both certificates from Missing to Valid until 31 December 2027.
 - IMC-REQ-2026-001937 (CRW-01048) was scheduled, then cancelled through the HR Manager, Manning Manager and Clinic Coordinator, in that order; it then left the PEME tab.
 - Each role opened exactly the pages its permissions give.
-- Both requests, with their eight system-test files, are test data to remove before go-live.
+- Both requests, with their eleven system-test files and CRW-01083's new medical record, are test data to remove before go-live.
 
 **Known**
 

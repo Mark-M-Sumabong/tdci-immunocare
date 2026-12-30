@@ -119,7 +119,7 @@ public sealed class RequestActionsTests(TestDatabase database) : IAsyncLifetime
         }
 
         var submitted = await provider.GetRequiredService<ISubmitMedicalRequests>().SubmitAsync(
-            created.Saved.Id, new SubmitInput(schedule.Result.Saved!.Version, true), NewKey(), CancellationToken.None);
+            created.Saved.Id, new SubmitInput(schedule.Result.Saved!.Version, true, "Another test request"), NewKey(), CancellationToken.None);
         Assert.Equal(SubmitOutcome.Submitted, submitted.Outcome);
         return created.Saved.Id;
     }

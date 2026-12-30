@@ -1,7 +1,10 @@
-import { useEffect, useId } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { CircleAlert, ExternalLink, RotateCcw } from 'lucide-react'
 import { t } from '../../../../../i18n/i18n.ts'
 import { appPaths, navigate } from '../../../../../routes/appRoute.ts'
+import type { OpenRequests } from '../../../types/medicalRequest.ts'
+import { statusLabel } from '../../../statusConfig.ts'
+import { formatDate, formatTime } from '../../format.ts'
 import { failedRuleText, READINESS_STEP_IDS } from '../../readinessText.ts'
 import { useMedicalRequestForm } from '../../wizard/MedicalRequestFormContext.ts'
 import type { SubmitProblem } from '../../wizard/useSubmissionData.ts'
@@ -59,7 +62,7 @@ export function PreSubmitReview({ goToStep, canSubmit }: PreSubmitReviewProps) {
         {reviewAttach.attachmentsError ? <p className="review-attach__problem">{reviewAttach.attachmentsError}</p> : null}
       </section>
 
-      {submission.problem && submission.problem.kind !== 'stale-version' ? (
+      {submission.problem && submission.problem.kind !== 'stale-version' && submission.problem.kind !== 'duplicate' ? (
         <SubmitProblemNotice
           problem={submission.problem}
           goToStep={goToStep}
@@ -75,6 +78,16 @@ export function PreSubmitReview({ goToStep, canSubmit }: PreSubmitReviewProps) {
           }}
           onRetry={() => void submission.submit().then((result) => result && navigate(appPaths.submitted(result.id), { replace: true }))}
           onOpenSubmitted={draft ? () => navigate(appPaths.submitted(draft.id), { replace: true }) : undefined}
+        />
+      ) : null}
+
+      {submission.duplicates ? (
+        <DuplicateNotice
+          open={submission.duplicates}
+          reason={submission.duplicateReason}
+          onReason={submission.setDuplicateReason}
+          reasonMissing={submission.duplicateReasonMissing}
+          disabled={busy}
         />
       ) : null}
 
@@ -107,8 +120,87 @@ export function PreSubmitReview({ goToStep, canSubmit }: PreSubmitReviewProps) {
   )
 }
 
+const REASON_MAX_LENGTH = 500
+
+type DuplicateNoticeProps = {
+  open: OpenRequests
+  reason: string
+  onReason: (reason: string) => void
+  reasonMissing: boolean
+  disabled: boolean
+}
+
+/** The duplicate warning (section 14.24): what is open already, and why this request is needed too. */
+export function DuplicateNotice({ open, reason, onReason, reasonMissing, disabled }: DuplicateNoticeProps) {
+  const text = (key: string, options?: Record<string, unknown>) => t(`medicalRequests.create.submit.duplicate.${key}`, options)
+  const reasonId = useId()
+  const hintId = useId()
+  const errorId = useId()
+  const field = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    if (reasonMissing) field.current?.focus()
+  }, [reasonMissing])
+
+  return (
+    <div className="create-request__problem submit-step__problem">
+      <CircleAlert size={18} aria-hidden="true" />
+      <div className="submit-step__problem-body">
+        <div role="alert">
+          <p>
+            <strong>{text('title')}</strong>
+          </p>
+          <p>{text('text')}</p>
+        </div>
+        <ul className="submit-step__failed">
+          {open.requests.map((request) => (
+            <li key={request.id}>
+              <a href={appPaths.request(request.id)} target="_blank" rel="noopener">
+                {request.requestNumber}
+                <span className="visually-hidden"> ({text('newTab')})</span>
+              </a>
+              {`: ${statusLabel(request.status)}`}
+              {request.clinicName && request.appointmentDate && request.appointmentStartTime
+                ? `. ${text('appointment', {
+                    clinic: request.clinicName,
+                    date: formatDate(request.appointmentDate),
+                    time: formatTime(request.appointmentStartTime.slice(0, 5)),
+                  })}`
+                : null}
+            </li>
+          ))}
+          {open.hidden > 0 ? <li>{text('hidden', { count: open.hidden })}</li> : null}
+        </ul>
+        <div className="submit-step__reason">
+          <label htmlFor={reasonId}>{text('reason')}</label>
+          <textarea
+            ref={field}
+            id={reasonId}
+            rows={3}
+            maxLength={REASON_MAX_LENGTH}
+            value={reason}
+            onChange={(event) => onReason(event.target.value)}
+            disabled={disabled}
+            required
+            aria-invalid={reasonMissing}
+            aria-describedby={reasonMissing ? `${errorId} ${hintId}` : hintId}
+          />
+          {reasonMissing ? (
+            <p id={errorId} className="review-attach__problem">
+              {text('reasonMissing')}
+            </p>
+          ) : null}
+          <p id={hintId} className="review-attach__note">
+            {text('reasonHint')}
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 type SubmitProblemNoticeProps = {
-  problem: Exclude<SubmitProblem, { kind: 'stale-version' }>
+  problem: Exclude<SubmitProblem, { kind: 'stale-version' | 'duplicate' }>
   goToStep: (stepId: string) => void
   onChooseAnotherTime: () => void
   onRetry: () => void

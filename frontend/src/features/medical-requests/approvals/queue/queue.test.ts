@@ -176,6 +176,12 @@ describe('the preview', () => {
     expect(checkDetail({ reason: 'incomplete', params: { missing: 'services,vessel' } })).toBe('Missing: services, vessel')
     expect(checkDetail({ reason: 'medical-ends-soon', params: { last: '2025-01-10', validUntil: '2027-01-10' } })).toContain('Jan 10, 2027')
     expect(checkDetail({ reason: 'coverage-set', params: { type: 'CompanyPaid', percent: '80' } })).toContain('80%')
+    expect(checkDetail({ reason: 'duplicate-request', params: { requests: 'IMC-REQ-2026-000007', hidden: '1' } })).toBe(
+      'Same crew member and purpose: IMC-REQ-2026-000007, 1 you don’t have access to',
+    )
+    expect(checkDetail({ reason: 'duplicate-request', params: { requests: 'A-1', hidden: '0', reason: 'The first will be cancelled.' } })).toBe(
+      'Same crew member and purpose: A-1. Requester’s reason: “The first will be cancelled.”',
+    )
     expect(checkDetail({ reason: 'a-newer-rule', params: {} })).toBe('Open the request to check this')
   })
 

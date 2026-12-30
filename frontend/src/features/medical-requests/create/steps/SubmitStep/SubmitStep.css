@@ -55,6 +55,27 @@
   padding-left: 18px;
 }
 
+.submit-step__reason {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+}
+
+.submit-step__reason label {
+  font-weight: 600;
+}
+
+.submit-step__reason textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
 /* The confirmation (submitted page). */
 
 .submission-confirmation {

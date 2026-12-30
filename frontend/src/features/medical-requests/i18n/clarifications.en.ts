@@ -79,6 +79,7 @@ export const clarificationsEn = {
       'request-information': 'Ask for the missing request information',
       clinic: 'Confirm the clinic assignment',
       crew: 'Check the crew member’s status and deployment',
+      duplicate: 'Ask why another request is needed',
       'medical-due': 'Confirm that this medical is due now',
       coverage: 'Confirm the medical coverage',
       appointment: 'Check the deployment date against the clinic slot',

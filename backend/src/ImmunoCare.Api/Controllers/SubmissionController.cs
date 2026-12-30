@@ -60,6 +60,7 @@ public sealed class SubmissionController(
             case SubmitOutcome.NotReady:
                 return Validation(StatusCodes.Status400BadRequest, result);
             case SubmitOutcome.SlotTaken:
+            case SubmitOutcome.Duplicate:
                 return Validation(StatusCodes.Status409Conflict, result);
             case SubmitOutcome.NotFound:
                 return Problem(title: "Draft not found", detail: "This draft is not available.", statusCode: StatusCodes.Status404NotFound);
@@ -119,7 +120,7 @@ public sealed class SubmissionController(
         }
     }
 
-    /// <summary>A validation problem with <c>errors</c>, the <c>code</c> and, when checked, the <c>readiness</c>.</summary>
+    /// <summary>A validation problem with <c>errors</c>, the <c>code</c> and, when checked, the <c>readiness</c> or <c>duplicates</c>.</summary>
     private ObjectResult Validation(int status, SubmitResult result)
     {
         var modelState = new ModelStateDictionary();
@@ -140,6 +141,11 @@ public sealed class SubmissionController(
         if (result.Readiness is { } readiness)
         {
             problem.Extensions["readiness"] = readiness;
+        }
+
+        if (result.Duplicates is { } duplicates)
+        {
+            problem.Extensions["duplicates"] = duplicates;
         }
 
         return new ObjectResult(problem) { StatusCode = status, ContentTypes = { "application/problem+json" } };

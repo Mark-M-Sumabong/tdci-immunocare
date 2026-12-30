@@ -385,7 +385,14 @@ internal sealed class ApprovalSummaryStore(ImmunoCareDbContext db, IWorkingCalen
             others,
             await DocumentReviewReads.RequirementsAsync(db, requestId, cancellationToken),
             await DocumentReviewReads.DocumentsAsync(db, requestId, cancellationToken),
-            clearance is null ? null : new EarlierClearance(calendar.DateOf(clearance.ClearedOn), clearance.ValidUntil));
+            clearance is null ? null : new EarlierClearance(calendar.DateOf(clearance.ClearedOn), clearance.ValidUntil))
+        {
+            OtherOpen = await OpenRequestQueries.OthersAsync(db, requestId, request.CrewMemberId, request.PurposeId, viewer, cancellationToken),
+            DuplicateReason = await db.MedicalRequestStatusHistory.AsNoTracking()
+                .Where(h => h.MedicalRequestId == requestId && h.FromStatus == MedicalRequestStage.Draft && h.ToStatus == MedicalRequestStage.PendingApproval)
+                .Select(h => h.Note)
+                .FirstOrDefaultAsync(cancellationToken),
+        };
     }
 }
 

@@ -54,7 +54,7 @@ public sealed class ApprovalSummaryTests
     {
         var summary = Evaluate(Good);
 
-        Assert.Equal(["request-information", "clinic", "crew", "medical-due", "coverage", "appointment", "documents"], summary.Checks.Select(c => c.Key));
+        Assert.Equal(["request-information", "clinic", "crew", "duplicate", "medical-due", "coverage", "appointment", "documents"], summary.Checks.Select(c => c.Key));
         Assert.All(summary.Checks, c => Assert.Equal(Pass, c.State));
         Assert.Equal((SuggestedDecision.Approve, ApprovalRisk.Low), (summary.Suggestion.Decision, summary.Suggestion.Risk));
         Assert.Empty(summary.Suggestion.Reasons);
@@ -67,6 +67,34 @@ public sealed class ApprovalSummaryTests
         var check = Evaluate(Good with { HasDepartment = false, Deployment = null, ServiceTypeIds = [] }).Checks[0];
 
         Assert.Equal((Warning, Incomplete, "department,services,vessel"), (check.State, check.Reason, check.Params!["missing"]));
+    }
+
+    [Fact]
+    public void AnotherOpenRequest_IsAWarning_WithItsNumberAndTheReason()
+    {
+        var summary = Evaluate(Good with
+        {
+            OtherOpen = new OpenRequests([new(7, "IMC-REQ-2026-000007", MedicalRequestStage.Approved, null, null, null)], 2),
+            DuplicateReason = "The first one will be cancelled.",
+        });
+        var check = summary.Checks.Single(c => c.Key == ApprovalCheckKeys.Duplicate);
+
+        Assert.Equal((Warning, DuplicateRequest), (check.State, check.Reason));
+        Assert.Equal(
+            ("IMC-REQ-2026-000007", "2", "The first one will be cancelled."),
+            (check.Params!["requests"], check.Params["hidden"], check.Params["reason"]));
+        Assert.Equal((SuggestedDecision.Review, ApprovalRisk.Medium), (summary.Suggestion.Decision, summary.Suggestion.Risk));
+        Assert.False(summary.PassesInFull);
+    }
+
+    [Fact]
+    public void AnotherOpenRequest_TheViewerCanNotOpen_IsOnlyCounted()
+    {
+        var check = Evaluate(Good with { OtherOpen = new OpenRequests([], 1) }).Checks.Single(c => c.Key == ApprovalCheckKeys.Duplicate);
+
+        Assert.Equal((Warning, "1"), (check.State, check.Params!["hidden"]));
+        Assert.DoesNotContain("requests", check.Params.Keys);
+        Assert.DoesNotContain("reason", check.Params.Keys);
     }
 
     [Fact]
@@ -199,8 +227,8 @@ public sealed class ApprovalSummaryTests
     }
 
     [Theory]
-    [InlineData(false, 6)]
-    [InlineData(true, 7)]
+    [InlineData(false, 7)]
+    [InlineData(true, 8)]
     public async Task TheClearance_IsReadOnlyForSomeoneWhoSeesOutcomes(bool canSee, int checks)
     {
         var store = new FakeStore(Good);

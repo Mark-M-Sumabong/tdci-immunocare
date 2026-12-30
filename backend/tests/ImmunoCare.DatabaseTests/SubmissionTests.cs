@@ -1,6 +1,8 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using ImmunoCare.Application.Approvals;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Application.Tracking;
 using ImmunoCare.Domain.Medical;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -79,8 +81,8 @@ public sealed class SubmissionTests(TestDatabase database) : IAsyncLifetime
             CancellationToken.None);
         Assert.Equal(DraftSaveOutcome.Saved, coverage.Outcome);
         var schedule = await provider.GetRequiredService<IClinicScheduleDrafts>().UpdateAsync(
-            created.Saved.Id, new ClinicScheduleInput(coverage.Saved!.Version, "advance", healthFirstId, day, time, null), CancellationToken.None);
-        Assert.Equal(DraftSaveOutcome.Saved, schedule.Result.Outcome);
+            created.Saved.Id, new ClinicScheduleInput(coverage.Saved!.Version, "advance", healthFirstId, day, time, true), CancellationToken.None);
+        Assert.True(DraftSaveOutcome.Saved == schedule.Result.Outcome, string.Join("; ", schedule.Result.Errors?.SelectMany(e => e.Value) ?? []));
 
         if (withDocuments)
         {
@@ -106,11 +108,11 @@ public sealed class SubmissionTests(TestDatabase database) : IAsyncLifetime
         return (created.Saved.Id, schedule.Result.Saved!.Version);
     }
 
-    private async Task<SubmitResult> SubmitAsync(int draftId, uint version, string key, bool attested = true, int? userId = null)
+    private async Task<SubmitResult> SubmitAsync(int draftId, uint version, string key, bool attested = true, int? userId = null, string? reason = "Another test request")
     {
         await using var scope = Demo(userId);
         return await scope.ServiceProvider.GetRequiredService<ISubmitMedicalRequests>()
-            .SubmitAsync(draftId, new SubmitInput(version, attested), key, CancellationToken.None);
+            .SubmitAsync(draftId, new SubmitInput(version, attested, reason), key, CancellationToken.None);
     }
 
     private static string NewKey() => Guid.NewGuid().ToString();
@@ -151,6 +153,59 @@ public sealed class SubmissionTests(TestDatabase database) : IAsyncLifetime
         UPDATE "MedicalRequests" SET "AppointmentDate" = NULL, "AppointmentStartTime" = NULL, "AppointmentTimeZoneId" = NULL
         WHERE "Id" IN ({ids})
         """);
+
+    /// <summary>Section 14.24: the first refusal names the open request; the reason is kept; the approver sees both.</summary>
+    [DatabaseFact]
+    public async Task AnotherOpenRequest_NeedsAReason_WhichTheApproverSees()
+    {
+        var first = await ReadyDraftAsync(Monday(9), "13:00");
+        var firstResult = await SubmitAsync(first.Id, first.Version, NewKey());
+        Assert.Equal(SubmitOutcome.Submitted, firstResult.Outcome);
+        var second = await ReadyDraftAsync(Monday(10), "14:00");
+        var number = await CounterAsync(ManilaToday().Year);
+
+        var refused = await SubmitAsync(second.Id, second.Version, NewKey(), reason: null);
+
+        Assert.Equal(SubmitOutcome.Duplicate, refused.Outcome);
+        var open = refused.Duplicates!.Requests.Single(r => r.Id == first.Id);
+        Assert.Equal(
+            (firstResult.Submitted!.RequestNumber, MedicalRequestStage.PendingApproval, "HealthFirst Medical Center", (DateOnly?)Monday(9)),
+            (open.RequestNumber, open.Status, open.ClinicName, open.AppointmentDate));
+        Assert.DoesNotContain(refused.Duplicates.Requests, r => r.Id == second.Id);
+        Assert.Equal(number, await CounterAsync(ManilaToday().Year));
+        Assert.Equal("Draft", await database.ScalarAsync<string>($"""SELECT "Stage" FROM "MedicalRequests" WHERE "Id" = {second.Id}"""));
+
+        Assert.Equal(SubmitOutcome.Submitted, (await SubmitAsync(second.Id, second.Version, NewKey(), reason: "The first will be cancelled.")).Outcome);
+        Assert.Equal(
+            "The first will be cancelled.",
+            await database.ScalarAsync<string>($"""SELECT "Note" FROM "MedicalRequestStatusHistory" WHERE "MedicalRequestId" = {second.Id} AND "ToStatus" = 'PendingApproval'"""));
+
+        await using var scope = Demo();
+        var store = scope.ServiceProvider.GetRequiredService<IApprovalSummaryStore>();
+        var owner = new RequestScopeViewer(database.DemoUserId, CanApprove: true, CanViewTeam: false, CanViewAll: false, []);
+        var facts = await store.FactsAsync(second.Id, owner, withClearance: false, CancellationToken.None);
+        Assert.Equal("The first will be cancelled.", facts!.DuplicateReason);
+        Assert.Contains(facts.OtherOpen.Requests, r => r.Id == first.Id);
+    }
+
+    /// <summary>Two drafts for the same crew member and purpose, at different times: the second to commit sees the first.</summary>
+    [DatabaseFact]
+    public async Task TwoSubmittedAtOnce_CanNotBothMissEachOther()
+    {
+        var free = await database.ScalarAsync<int>($"""
+            SELECT min(c."Id") FROM "CrewMembers" c WHERE c."ClientId" = {database.DemoClientId} AND c."IsActive"
+              AND NOT EXISTS (SELECT 1 FROM "MedicalRequests" r WHERE r."CrewMemberId" = c."Id" AND r."PurposeId" = {pemePurposeId}
+                              AND r."Stage" NOT IN ('Draft', 'Completed', 'Rejected', 'Cancelled'))
+            """);
+        crewMemberId = free;
+        var one = await ReadyDraftAsync(Monday(11), "13:00");
+        var two = await ReadyDraftAsync(Monday(11), "14:00");
+
+        var results = await Task.WhenAll(
+            SubmitAsync(one.Id, one.Version, NewKey(), reason: null), SubmitAsync(two.Id, two.Version, NewKey(), reason: null));
+
+        Assert.Equal([SubmitOutcome.Submitted, SubmitOutcome.Duplicate], results.Select(r => r.Outcome).Order());
+    }
 
     [DatabaseFact]
     public async Task AReadyDraft_IsSubmitted_WithItsNumber_History_Outbox_AndChangeHistory()

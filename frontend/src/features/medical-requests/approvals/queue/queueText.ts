@@ -174,6 +174,11 @@ export function checkDetail(check: Pick<ApprovalCheck, 'reason' | 'params'>): st
   if (params.type) {
     params.coverage = qt('summary.coverage', { type: t(`medicalRequests.create.serviceCoverage.coverage.${params.type}.label`), percent: params.percent ?? '0' })
   }
+  if (check.reason === 'duplicate-request') {
+    const hidden = Number(params.hidden ?? 0)
+    params.open = [params.requests, hidden > 0 ? qt('summary.hidden', { count: hidden }) : undefined].filter(Boolean).join(', ')
+    if (params.reason) params.context = 'reason'
+  }
   return qt(key, params)
 }
 

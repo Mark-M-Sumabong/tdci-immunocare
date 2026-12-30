@@ -4,7 +4,10 @@ using ImmunoCare.Domain.Crew;
 
 namespace ImmunoCare.Domain.Medical;
 
-/// <summary>One crew member's booked clinic visit.</summary>
+/// <summary>
+/// A booked clinic visit of the demo data, which nothing reads any more: real bookings are on the
+/// <see cref="MedicalRequest"/> itself.
+/// </summary>
 public sealed class Appointment : AuditableEntity, IClientOwned
 {
     public int ClientId { get; set; }

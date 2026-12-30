@@ -19,7 +19,7 @@ Module 4 fills the third row of the dashboard. These widgets show what needs doi
 
 ## 2. Upcoming Appointments
 
-The day's clinic appointments, earliest first. Each row shows:
+The day's clinic appointments, earliest first. **Since 31 December 2026** they are the medical requests' own bookings: every request with today's appointment whose schedule the clinic has confirmed, also after the crew member arrived. A proposed slot that isn't confirmed yet doesn't count. The type is the request's type. The demo `Appointments` table is no longer read. Each row shows:
 
 | Part | Example |
 |---|---|

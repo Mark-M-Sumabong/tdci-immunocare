@@ -335,6 +335,25 @@ public sealed class RequestResultsServiceTests
         Assert.Equal(ResultsOutcome.Done, (await Record(byClient, Fit() with { ValidUntil = new DateOnly(2028, 6, 15) })).Outcome);
     }
 
+    /// <summary>The form's time has no seconds: "11:05" is accepted for a check-in at 11:05:42, "11:04" isn't.</summary>
+    [Fact]
+    public async Task TheRelease_InTheCheckInsMinute_IsTheCheckIn()
+    {
+        var arrived = CheckedInAt.AddSeconds(42);
+        var (service, store) = Service(InExamination() with { CheckedInAt = arrived });
+        Assert.Equal(ResultsOutcome.Done, (await Record(service, Fit() with { ReleasedAt = CheckedInAt })).Outcome);
+        Assert.Equal(arrived, store.RecordedWith!.Value.Record.ResultsReleasedAt);
+
+        var (correcting, corrected) = Service(ForReview() with { CheckedInAt = arrived });
+        Assert.Equal(ResultsOutcome.Done, (await Correct(correcting, Correction() with { ReleasedAt = CheckedInAt })).Outcome);
+        Assert.Equal(arrived, corrected.CorrectedWith!.Value.Record.ResultsReleasedAt);
+
+        var (early, saved) = Service(InExamination() with { CheckedInAt = arrived });
+        var refused = await Record(early, Fit() with { ReleasedAt = CheckedInAt.AddSeconds(-1) });
+        Assert.Equal([RequestResultsService.ReleasedBeforeCheckIn], refused.Errors![ResultsFields.ReleasedAt]);
+        Assert.Null(saved.RecordedWith);
+    }
+
     [Fact]
     public async Task Record_TheReleaseDate_IsOnTheClinicsClock()
     {

@@ -1134,6 +1134,7 @@ For new requests only. A change step shows its own page's impact instead.
 | Request information | The request | Purpose, unit, services and vessel are set | Any is missing | — |
 | Clinic | Clinic record | Active, accredited, offers every service | None chosen (older requests) | Inactive, not accredited, or a service isn't offered |
 | Crew | Crew record and deployment | Active, and the deployment (if any) is planned or on board | The deployment ended or was cancelled | Inactive |
+| Other open requests | Requests for the same crew member and purpose (medical-request-draft.md, 14.24) | None is open | One is open; shows its number and the requester's reason | — |
 | Medical due | Latest clearance for the same purpose | It ends within 60 days or before joining, has ended, or none is recorded | It is valid for longer: the medical may not be due. For Periodic: none is recorded | — |
 | Coverage | The request | Set, e.g. "Company Covered (100%)" | Not set, or differs from the company's policy | — |
 | Appointment | Slot rules | In the future, offered, within capacity (its own booking counted) | The slot is no longer offered or is overbooked | The time has passed |

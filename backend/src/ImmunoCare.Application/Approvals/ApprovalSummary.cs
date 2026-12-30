@@ -18,6 +18,7 @@ public static class ApprovalCheckKeys
     public const string RequestInformation = "request-information";
     public const string Clinic = "clinic";
     public const string Crew = "crew";
+    public const string Duplicate = "duplicate";
     public const string MedicalDue = "medical-due";
     public const string Coverage = "coverage";
     public const string Appointment = "appointment";
@@ -37,6 +38,8 @@ public static class ApprovalCheckReasons
     public const string CrewActive = "crew-active";
     public const string CrewInactive = "crew-inactive";
     public const string DeploymentEnded = "deployment-ended";
+    public const string NoOtherRequest = "no-other-request";
+    public const string DuplicateRequest = "duplicate-request";
     public const string NoEarlierMedical = "no-earlier-medical";
     public const string MedicalEnded = "medical-ended";
     public const string MedicalEndsSoon = "medical-ends-soon";
@@ -109,12 +112,19 @@ public sealed record ApprovalSummaryFacts(
     int OtherBookings,
     IReadOnlyList<RequirementData> Requirements,
     IReadOnlyList<ReviewDocumentData> Documents,
-    EarlierClearance? EarlierClearance);
+    EarlierClearance? EarlierClearance)
+{
+    /// <summary>The other open requests for the crew member and purpose, as the viewer may see them.</summary>
+    public OpenRequests OtherOpen { get; init; } = OpenRequests.None;
+
+    /// <summary>What the requester answered to the duplicate warning; null when they weren't asked.</summary>
+    public string? DuplicateReason { get; init; }
+}
 
 // ---- What is answered ----
 
 /// <param name="Reason">One of <see cref="ApprovalCheckReasons"/>.</param>
-/// <param name="Params">What the text names: dates, a percentage, document types. Nothing clinical and no amounts.</param>
+/// <param name="Params">What the text names: dates, a percentage, document types, request numbers and the requester's reason. Nothing clinical and no amounts.</param>
 public sealed record ApprovalCheckView(
     string Key,
     [property: JsonConverter(typeof(JsonStringEnumConverter<ApprovalCheckState>))] ApprovalCheckState State,
@@ -161,7 +171,7 @@ public static class ApprovalSummaryRules
     public static ApprovalSummaryView Evaluate(ApprovalSummaryFacts facts, bool canSeeOutcome, DateOnly today, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(facts);
-        List<ApprovalCheckView> checks = [Information(facts), Clinic(facts), Crew(facts)];
+        List<ApprovalCheckView> checks = [Information(facts), Clinic(facts), Crew(facts), Duplicate(facts)];
         if (canSeeOutcome)
         {
             checks.Add(MedicalDue(facts, today));
@@ -235,6 +245,29 @@ public static class ApprovalSummaryRules
         { Deployment: DeploymentStatus.Completed or DeploymentStatus.Cancelled } => Warn(ApprovalCheckKeys.Crew, ApprovalCheckReasons.DeploymentEnded),
         _ => Pass(ApprovalCheckKeys.Crew, ApprovalCheckReasons.CrewActive),
     };
+
+    /// <summary>Another request may be right (a first one that will be cancelled), so it is a warning and never a failure.</summary>
+    private static ApprovalCheckView Duplicate(ApprovalSummaryFacts facts)
+    {
+        const string key = ApprovalCheckKeys.Duplicate;
+        if (!facts.OtherOpen.Any)
+        {
+            return Pass(key, ApprovalCheckReasons.NoOtherRequest);
+        }
+
+        List<(string, string)> shown = [("hidden", facts.OtherOpen.Hidden.ToString(CultureInfo.InvariantCulture))];
+        if (facts.OtherOpen.Requests.Count > 0)
+        {
+            shown.Add(("requests", string.Join(", ", facts.OtherOpen.Requests.Select(r => r.RequestNumber))));
+        }
+
+        if (facts.DuplicateReason is { } reason)
+        {
+            shown.Add(("reason", reason));
+        }
+
+        return Warn(key, ApprovalCheckReasons.DuplicateRequest, [.. shown]);
+    }
 
     private static ApprovalCheckView MedicalDue(ApprovalSummaryFacts facts, DateOnly today)
     {

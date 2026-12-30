@@ -439,7 +439,7 @@ public sealed class MedicalRequest : AuditableEntity, IClientOwned
         SubmissionAttested = true;
         SubmissionIdempotencyKey = details.IdempotencyKey;
         ReadinessSnapshot = details.ReadinessSnapshot;
-        TransitionTo(MedicalRequestStage.PendingApproval, details.SubmittedAt, details.SubmittedBy, note: null);
+        TransitionTo(MedicalRequestStage.PendingApproval, details.SubmittedAt, details.SubmittedBy, details.DuplicateReason);
     }
 
     /// <summary>Who submitted the request, for the four-eyes rule: the submitter, or the creator for older data.</summary>
@@ -1298,13 +1298,15 @@ public sealed record ClinicScheduleDetails(
 /// <summary>What a submission records (Step 5, section 14.5), already decided by the application.</summary>
 /// <param name="SubmissionNumber">The final <c>IMC-REQ-…</c> number, just taken from the counter.</param>
 /// <param name="ReadinessSnapshot">The readiness results at submission, as JSON.</param>
+/// <param name="DuplicateReason">Why it was submitted while another is open for the same crew member and purpose; kept as the history entry's note.</param>
 public sealed record SubmissionDetails(
     string SubmissionNumber,
     DateTimeOffset SubmittedAt,
     int SubmittedBy,
     bool Attested,
     Guid IdempotencyKey,
-    string ReadinessSnapshot);
+    string ReadinessSnapshot,
+    string? DuplicateReason = null);
 
 /// <summary>The clinic's confirmation (S3), already checked by the application. The date and time are on the clinic's clock.</summary>
 /// <param name="Procedures">The package's inclusions; empty without a package. Deliverables are left out when copied.</param>

@@ -53,11 +53,11 @@ public sealed class SubmissionEndpointTests(ApiFactory factory) : IClassFixture<
         host.CreateClient().SignedInAs(
             userId, clientId, Permissions.MedicalRequestsView, Permissions.MedicalRequestsCreate, Permissions.MedicalRequestsSubmit);
 
-    private static Task<HttpResponseMessage> Submit(HttpClient client, int id = DraftId, Guid? key = null, uint version = Version, bool? attested = true)
+    private static Task<HttpResponseMessage> Submit(HttpClient client, int id = DraftId, Guid? key = null, uint version = Version, bool? attested = true, string? duplicateReason = null)
     {
         var message = new HttpRequestMessage(HttpMethod.Post, $"{Base}/drafts/{id}/submit")
         {
-            Content = JsonContent.Create(new { version, attested }),
+            Content = JsonContent.Create(new { version, attested, duplicateReason }),
         };
         if (key is { } value)
         {
@@ -242,6 +242,28 @@ public sealed class SubmissionEndpointTests(ApiFactory factory) : IClassFixture<
         Assert.Equal([SubmitMedicalRequestService.AttestationRequired], Errors(problem)[SubmissionFields.Attested]);
         AssertNothingSaved();
         Assert.Equal($"draft {DraftId}: attestation-required", Assert.Single(Log(host).Entries).Detail);
+    }
+
+    [Fact]
+    public async Task AnotherOpenRequest_Is409_WithWhatIsOpen_AndTheReasonSubmits()
+    {
+        ReadyDraft();
+        world.Open = new OpenRequests([new(77, "IMC-REQ-2026-000077", MedicalRequestStage.InProgress, "HealthFirst", new DateOnly(2027, 1, 4), new TimeOnly(9, 0))], 1);
+        using var host = Host();
+        using var client = Submitter(host);
+
+        var problem = await Body(await Submit(client, key: Guid.NewGuid()), HttpStatusCode.Conflict);
+
+        Assert.Equal(SubmissionCodes.DuplicateRequest, problem.GetProperty("code").GetString());
+        Assert.Equal([SubmitMedicalRequestService.DuplicateReasonRequired], Errors(problem)[SubmissionFields.DuplicateReason]);
+        var duplicates = problem.GetProperty("duplicates");
+        Assert.Equal(1, duplicates.GetProperty("hidden").GetInt32());
+        var open = Assert.Single(duplicates.GetProperty("requests").EnumerateArray());
+        Assert.Equal((77, "IMC-REQ-2026-000077", "InProgress"), (open.GetProperty("id").GetInt32(), open.GetProperty("requestNumber").GetString(), open.GetProperty("status").GetString()));
+        AssertNothingSaved();
+        Assert.Equal($"draft {DraftId}: duplicate-request", Assert.Single(Log(host).Entries).Detail);
+
+        Assert.Equal(HttpStatusCode.OK, (await Submit(client, key: Guid.NewGuid(), duplicateReason: "The first will be cancelled.")).StatusCode);
     }
 
     [Fact]
@@ -538,6 +560,8 @@ public sealed class SubmissionEndpointTests(ApiFactory factory) : IClassFixture<
             }
         }
 
+        public OpenRequests Open { get; set; } = OpenRequests.None;
+
         public string NextNumber(int year) => SubmissionNumber.Format(year, Interlocked.Increment(ref counter));
 
         public void Commit(StoredRequest request, SubmissionDetails details, MedicalRequestSubmittedEvent submitted)
@@ -591,6 +615,8 @@ public sealed class SubmissionEndpointTests(ApiFactory factory) : IClassFixture<
                     await Task.Delay(50, cancellationToken);
                 }
             }
+
+            public Task<OpenRequests> OtherOpenRequestsAsync(CancellationToken cancellationToken) => Task.FromResult(world.Open);
 
             public Task<string> NextSubmissionNumberAsync(int year, CancellationToken cancellationToken) => Task.FromResult(world.NextNumber(year));
 

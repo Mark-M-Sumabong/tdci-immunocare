@@ -25,8 +25,8 @@ public sealed class SubmitMedicalRequestServiceTests
     private SubmitMedicalRequestService Service(int? userId = UserId) =>
         new(store, readiness, new FakeDrafts(), new FakeUser(userId), new ClinicScheduleTestData.FixedClock(Now));
 
-    private Task<SubmitResult> Submit(uint? version = 5, bool? attested = true, string? key = Key) =>
-        Service().SubmitAsync(DraftId, new SubmitInput(version, attested), key, CancellationToken.None);
+    private Task<SubmitResult> Submit(uint? version = 5, bool? attested = true, string? key = Key, string? reason = null) =>
+        Service().SubmitAsync(DraftId, new SubmitInput(version, attested, reason), key, CancellationToken.None);
 
     private static SubmissionState Draft() =>
         new(DraftId, "MR-2026-000231", MedicalRequestStage.Draft, 5, null, null, null, null, 7, Date, Time);
@@ -73,7 +73,7 @@ public sealed class SubmitMedicalRequestServiceTests
     {
         await Submit();
 
-        Assert.Equal(["lock-slot", "readiness", "number", "commit"], store.Session!.Steps);
+        Assert.Equal(["lock-slot", "readiness", "duplicates", "number", "commit"], store.Session!.Steps);
     }
 
     [Fact]
@@ -260,6 +260,52 @@ public sealed class SubmitMedicalRequestServiceTests
         Assert.Equal(SubmitOutcome.NotReady, (await Submit()).Outcome);
     }
 
+    private static readonly OpenRequests OneOpen = new(
+        [new(1900, "IMC-REQ-2026-000900", MedicalRequestStage.InProgress, "HealthFirst", Date, Time)], Hidden: 1);
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("   ")]
+    public async Task AnotherOpenRequest_WithoutAReason_IsADuplicate_AndSavesNothing(string? reason)
+    {
+        store.Open = OneOpen;
+
+        var result = await Submit(reason: reason);
+
+        Assert.Equal((SubmitOutcome.Duplicate, SubmissionCodes.DuplicateRequest), (result.Outcome, result.Code));
+        Assert.Same(OneOpen, result.Duplicates);
+        Assert.Equal([SubmitMedicalRequestService.DuplicateReasonRequired], result.Errors![SubmissionFields.DuplicateReason]);
+        Assert.Equal("draft 1924: duplicate-request", result.Refusal);
+        Assert.Null(store.Session!.Committed);
+        Assert.Equal(["lock-slot", "readiness", "duplicates"], store.Session.Steps);
+    }
+
+    [Fact]
+    public async Task AnotherOpenRequest_WithAReason_IsSubmitted_KeepingTheReason()
+    {
+        store.Open = OneOpen;
+
+        Assert.Equal(SubmitOutcome.Submitted, (await Submit(reason: "  The first one will be cancelled.  ")).Outcome);
+        Assert.Equal("The first one will be cancelled.", store.Session!.Committed!.Value.Details.DuplicateReason);
+    }
+
+    [Fact]
+    public async Task AReason_WhenNothingElseIsOpen_IsNotKept()
+    {
+        Assert.Equal(SubmitOutcome.Submitted, (await Submit(reason: "Not needed")).Outcome);
+        Assert.Null(store.Session!.Committed!.Value.Details.DuplicateReason);
+    }
+
+    [Fact]
+    public async Task AReasonOver500Characters_IsInvalid()
+    {
+        var result = await Submit(reason: new string('x', 501));
+
+        Assert.Equal(SubmitOutcome.Invalid, result.Outcome);
+        Assert.Equal([SubmitMedicalRequestService.DuplicateReasonTooLong], result.Errors![SubmissionFields.DuplicateReason]);
+        Assert.Null(store.Session);
+    }
+
     [Fact]
     public async Task TheReadinessCheck_IsTheSavedDraftsOwn()
     {
@@ -309,6 +355,8 @@ public sealed class SubmitMedicalRequestServiceTests
         /// <summary>What the row lock reads, when it differs from <see cref="State"/> (another submission won the race).</summary>
         public SubmissionState? LockedState { get; set; }
 
+        public OpenRequests Open { get; set; } = OpenRequests.None;
+
         public FakeSession? Session { get; set; }
 
         public Task<SubmissionState?> FindAsync(int requestId, CancellationToken cancellationToken) =>
@@ -321,12 +369,12 @@ public sealed class SubmitMedicalRequestServiceTests
                 return Task.FromResult<ISubmissionSession?>(null);
             }
 
-            Session = new FakeSession(state);
+            Session = new FakeSession(state, Open);
             return Task.FromResult<ISubmissionSession?>(Session);
         }
     }
 
-    private sealed class FakeSession(SubmissionState state) : ISubmissionSession
+    private sealed class FakeSession(SubmissionState state, OpenRequests open) : ISubmissionSession
     {
         public SubmissionState State { get; } = state;
 
@@ -345,6 +393,12 @@ public sealed class SubmitMedicalRequestServiceTests
             Steps.Add("lock-slot");
             LockedSlot = (clinicId, date, startTime);
             return Task.CompletedTask;
+        }
+
+        public Task<OpenRequests> OtherOpenRequestsAsync(CancellationToken cancellationToken)
+        {
+            Steps.Add("duplicates");
+            return Task.FromResult(open);
         }
 
         public Task<string> NextSubmissionNumberAsync(int year, CancellationToken cancellationToken)

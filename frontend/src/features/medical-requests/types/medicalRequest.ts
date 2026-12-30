@@ -284,7 +284,21 @@ export const AttachmentLimits = {
 } as const
 
 /** The `code` of a 409 problem (section 4.6). */
-export type ConflictCode = 'stale-version' | 'not-a-draft' | 'slot-taken'
+export type ConflictCode = 'stale-version' | 'not-a-draft' | 'slot-taken' | 'duplicate-request'
+
+/** The other open requests for the crew member and purpose, on a 409 duplicate-request (section 14.24). */
+export type OpenRequests = {
+  requests: {
+    id: number
+    requestNumber: string
+    status: MedicalRequestStatus
+    clinicName: string | null
+    appointmentDate: string | null
+    appointmentStartTime: string | null
+  }[]
+  /** How many more the user may not open. */
+  hidden: number
+}
 
 // Step 3: Clinic & Schedule (section 12.9).
 

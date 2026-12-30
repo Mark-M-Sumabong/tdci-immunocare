@@ -1,6 +1,7 @@
 using System.Globalization;
 using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Application.Tracking;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Domain.Messaging;
 using ImmunoCare.Infrastructure.Persistence;
@@ -14,7 +15,7 @@ namespace ImmunoCare.Infrastructure.MedicalRequests;
 /// the current user's own requests here. The session's transaction is the DbContext's, so the readiness check, which
 /// uses the same scoped DbContext, reads inside it.
 /// </summary>
-internal sealed class SubmissionStore(ImmunoCareDbContext db, ICurrentClient currentClient, ICurrentUser currentUser) : ISubmissionStore
+internal sealed class SubmissionStore(ImmunoCareDbContext db, ICurrentClient currentClient, ICurrentUser currentUser, ICurrentPermissions permissions) : ISubmissionStore
 {
     public Task<SubmissionState?> FindAsync(int requestId, CancellationToken cancellationToken) =>
         States(OwnRequests().AsNoTracking().Where(r => r.Id == requestId)).SingleOrDefaultAsync(cancellationToken);
@@ -47,7 +48,7 @@ internal sealed class SubmissionStore(ImmunoCareDbContext db, ICurrentClient cur
 
             // Read under the lock, tracked: the session submits this very instance.
             var request = await OwnRequests().SingleAsync(r => r.Id == requestId, cancellationToken);
-            return new SubmissionSession(db, transaction, request, clientId);
+            return new SubmissionSession(db, transaction, request, clientId, RequestScopeViewer.From(userId, permissions));
         }
         catch
         {
@@ -77,7 +78,8 @@ internal sealed class SubmissionSession(
     ImmunoCareDbContext db,
     IDbContextTransaction transaction,
     Domain.Medical.MedicalRequest request,
-    int clientId) : ISubmissionSession
+    int clientId,
+    RequestScopeViewer viewer) : ISubmissionSession
 {
     private bool committed;
 
@@ -92,6 +94,13 @@ internal sealed class SubmissionSession(
         var slot = string.Create(
             CultureInfo.InvariantCulture, $"slot:{clientId}:{clinicId}:{date:yyyy-MM-dd}:{startTime:HH\\:mm}");
         return db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({slot}, 0))", cancellationToken);
+    }
+
+    public async Task<OpenRequests> OtherOpenRequestsAsync(CancellationToken cancellationToken)
+    {
+        var pair = string.Create(CultureInfo.InvariantCulture, $"open-request:{clientId}:{request.CrewMemberId}:{request.PurposeId}");
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({pair}, 0))", cancellationToken);
+        return await OpenRequestQueries.OthersAsync(db, request.Id, request.CrewMemberId, request.PurposeId, viewer, cancellationToken);
     }
 
     public Task<string> NextSubmissionNumberAsync(int year, CancellationToken cancellationToken) =>

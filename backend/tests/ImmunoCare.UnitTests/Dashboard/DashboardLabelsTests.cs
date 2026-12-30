@@ -7,10 +7,6 @@ namespace ImmunoCare.UnitTests.Dashboard;
 public sealed class DashboardLabelsTests
 {
     [Fact]
-    public void EveryAppointmentType_HasALabel() =>
-        Assert.All(Enum.GetValues<AppointmentType>(), type => Assert.NotEmpty(DashboardLabels.AppointmentType(type)));
-
-    [Fact]
     public void RequestTypeKeys_UseFrontendKeys() =>
         Assert.Equal(
             ["peme", "fit-to-work", "periodic", "special", "others"],

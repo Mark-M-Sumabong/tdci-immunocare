@@ -461,6 +461,18 @@ export const medicalRequestsEn = {
       attestation: 'I confirm the details are correct and the crew member has been informed.',
       howToSubmit: 'Submit Request is available once every check in Submission Readiness passes and you confirm the details.',
       notAllowed: 'Your role can review this request but not submit it. Ask a user who can submit requests, or an administrator.',
+      // Another request is open for the same person and purpose (section 14.24).
+      duplicate: {
+        title: 'This crew member already has an open request for the same purpose',
+        text: 'Nothing was submitted yet. If this request isn’t needed, stop here. If it is, say why and submit again. The approver sees your reason.',
+        appointment: '{{clinic}}, {{date}}, {{time}}',
+        newTab: 'opens in a new tab',
+        hidden_one: '{{count}} open request you don’t have access to',
+        hidden_other: '{{count}} open requests you don’t have access to',
+        reason: 'Why is another request needed?',
+        reasonHint: 'Up to 500 characters. Don’t include medical details.',
+        reasonMissing: 'Enter a reason to submit this request.',
+      },
       problems: {
         notReady: 'The request can’t be submitted yet. Fix these items, then submit again:',
         slotTaken: 'The chosen time was booked by another request while you were finishing this one. Nothing was submitted. Choose another time on Clinic & Schedule.',

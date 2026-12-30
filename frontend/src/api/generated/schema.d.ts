@@ -17347,6 +17347,7 @@ export interface components {
             /** Format: uint32 */
             version: null | number;
             attested: null | boolean;
+            duplicateReason?: null | string;
         };
         SubmittedDocumentView: {
             /** Format: int32 */

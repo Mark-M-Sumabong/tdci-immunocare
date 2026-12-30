@@ -37546,6 +37546,12 @@
               "null",
               "boolean"
             ]
+          },
+          "duplicateReason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

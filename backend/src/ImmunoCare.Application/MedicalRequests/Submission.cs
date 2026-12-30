@@ -8,7 +8,11 @@ namespace ImmunoCare.Application.MedicalRequests;
 /// <summary>POST .../drafts/{id}/submit as the browser sends it (section 14.12). The idempotency key is a header.</summary>
 /// <param name="Version">The request's concurrency token, as for Steps 1–4.</param>
 /// <param name="Attested">"I confirm the details are correct and the crew member has been informed."</param>
-public sealed record SubmitInput(uint? Version, bool? Attested);
+/// <param name="DuplicateReason">
+/// Why another request is needed while one is still open for the same crew member and purpose (section 14.24). Asked for
+/// by the 409 <c>duplicate-request</c>; ignored when nothing else is open.
+/// </param>
+public sealed record SubmitInput(uint? Version, bool? Attested, string? DuplicateReason = null);
 
 /// <summary>The submission's field keys (section 14.12).</summary>
 public static class SubmissionFields
@@ -17,6 +21,7 @@ public static class SubmissionFields
     public const string Attested = "attested";
     public const string IdempotencyKey = "idempotencyKey";
     public const string Readiness = "readiness";
+    public const string DuplicateReason = "duplicateReason";
     public const string AppointmentStartTime = ClinicScheduleFields.AppointmentStartTime;
 }
 
@@ -27,6 +32,7 @@ public static class SubmissionCodes
     public const string IdempotencyKey = "idempotency-key";
     public const string NotReady = "not-ready";
     public const string SlotTaken = "slot-taken";
+    public const string DuplicateRequest = "duplicate-request";
 }
 
 /// <summary>The readiness results kept with a submitted request (section 14.9): rule keys and outcomes, no messages.</summary>
@@ -97,6 +103,9 @@ public enum SubmitOutcome
     /// <summary>Only the slot failed, because it filled up; nothing was saved.</summary>
     SlotTaken,
 
+    /// <summary>Other requests are open for the same crew member and purpose, and no reason was given; nothing was saved.</summary>
+    Duplicate,
+
     NotFound,
     StaleVersion,
     NotADraft,
@@ -107,13 +116,15 @@ public enum SubmitOutcome
 /// For a refused attempt worth auditing (attestation, not ready, slot taken): the access log's detail, e.g.
 /// "draft 1924: not-ready (required-documents)". Ids and rule keys only.
 /// </param>
+/// <param name="Duplicates">For <see cref="SubmitOutcome.Duplicate"/>: what is open already.</param>
 public sealed record SubmitResult(
     SubmitOutcome Outcome,
     SubmissionResult? Submitted = null,
     IReadOnlyDictionary<string, string[]>? Errors = null,
     ReadinessResult? Readiness = null,
     string? Code = null,
-    string? Refusal = null);
+    string? Refusal = null,
+    OpenRequests? Duplicates = null);
 
 /// <summary>What the store knows about a request, for the submission's checks.</summary>
 /// <param name="DraftNumber">The request's <c>MR-…</c> number.</param>
@@ -176,6 +187,13 @@ public interface ISubmissionSession : IAsyncDisposable
     /// </summary>
     Task LockSlotAsync(int clinicId, DateOnly date, TimeOnly startTime, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The other open requests for the crew member and purpose, as the caller may see them. Serialises submissions for
+    /// the two first, so of two submitted at once the second sees the first. Call it after <see cref="LockSlotAsync"/>:
+    /// one order for every submission, so they can't deadlock.
+    /// </summary>
+    Task<OpenRequests> OtherOpenRequestsAsync(CancellationToken cancellationToken);
+
     /// <summary>Takes the next <c>IMC-REQ</c> number of the client for <paramref name="year"/>, inside the transaction.</summary>
     Task<string> NextSubmissionNumberAsync(int year, CancellationToken cancellationToken);
 
@@ -224,7 +242,7 @@ public interface ISubmitMedicalRequests
 
 /// <summary>
 /// Submits a draft (section 14.5) in one transaction: replay check, row lock and version, slot lock, the Step 4
-/// readiness rules (whose slot count is then the authoritative capacity recount), the final number, the domain
+/// readiness rules (whose slot count is then the authoritative capacity recount), the duplicate warning, the final number, the domain
 /// transition with its history, the outbox message and the change history. Anything refused saves nothing.
 /// </summary>
 public sealed class SubmitMedicalRequestService(
@@ -237,6 +255,8 @@ public sealed class SubmitMedicalRequestService(
     public const string IdempotencyKeyRequired = "Send an Idempotency-Key header (a UUID) with the submission.";
     public const string AttestationRequired = "Confirm the details before submitting.";
     public const string SlotTakenMessage = "This time is no longer available.";
+    public const string DuplicateReasonRequired = "Another request is open for this crew member and purpose. Say why this one is needed too.";
+    public const string DuplicateReasonTooLong = "Use 500 characters or fewer.";
 
     public async Task<SubmitResult> SubmitAsync(int requestId, SubmitInput input, string? idempotencyKey, CancellationToken cancellationToken)
     {
@@ -280,6 +300,14 @@ public sealed class SubmitMedicalRequestService(
                 Refusal: $"draft {requestId}: {SubmissionCodes.AttestationRequired}");
         }
 
+        var duplicateReason = MedicalRequestText.Normalize(input.DuplicateReason);
+        if (duplicateReason?.Length > MedicalRequestStatusChange.NoteMaxLength)
+        {
+            var errors = new FieldErrors();
+            errors.Add(SubmissionFields.DuplicateReason, DuplicateReasonTooLong);
+            return new SubmitResult(SubmitOutcome.Invalid, Errors: errors.ToDictionary());
+        }
+
         await using var session = await store.BeginAsync(requestId, cancellationToken);
         if (session is null)
         {
@@ -314,6 +342,16 @@ public sealed class SubmitMedicalRequestService(
             return Refused(requestId, check);
         }
 
+        var duplicates = await session.OtherOpenRequestsAsync(cancellationToken);
+        if (duplicates.Any && duplicateReason is null)
+        {
+            var errors = new FieldErrors();
+            errors.Add(SubmissionFields.DuplicateReason, DuplicateReasonRequired);
+            return new SubmitResult(
+                SubmitOutcome.Duplicate, Errors: errors.ToDictionary(), Code: SubmissionCodes.DuplicateRequest,
+                Refusal: $"draft {requestId}: {SubmissionCodes.DuplicateRequest}", Duplicates: duplicates);
+        }
+
         var now = clock.GetUtcNow();
         var year = (await drafts.GetClientTodayAsync(cancellationToken)).Year;
         var number = await session.NextSubmissionNumberAsync(year, cancellationToken);
@@ -323,7 +361,7 @@ public sealed class SubmitMedicalRequestService(
             requestId, clientId, locked.ClinicId, crewMemberId, userId, now, await session.IncludedAttachmentIdsAsync(cancellationToken));
 
         var version = await session.CommitAsync(
-            new SubmissionDetails(number, now, userId, Attested: true, key, snapshot.ToJson()), submitted, cancellationToken);
+            new SubmissionDetails(number, now, userId, Attested: true, key, snapshot.ToJson(), duplicates.Any ? duplicateReason : null), submitted, cancellationToken);
 
         return new SubmitResult(
             SubmitOutcome.Submitted,

@@ -1775,7 +1775,7 @@ Status: pending, waiting for the test data to be set up.
 - **Record Results & Clearance** (`detail/RecordResultsDialog.tsx`). It opens from the header or the Awaiting Clinician Evaluation card, on the Overview, as Check In does.
   - **Test results:** each Completed test that takes a result gets a result select and a Cleared/Flagged select. Choosing a code fills in its suggested status, which the recorder can change. The evaluation and Waived or Not Required tests take none.
   - **Medical result and clearance:** the clearance list follows the R4 matrix from the result options, and is filled in when only one is allowed. The restriction summary (with the counter and limit from the options) appears only for Fit with Restrictions.
-  - **Results released at:** on the clinic's clock, defaulting to now, not in the future nor before the check-in.
+  - **Results released at:** on the clinic's clock, defaulting to now, not in the future nor before the check-in. The field has no seconds, so a release in the check-in's own minute counts as the check-in itself (31 December 2026).
   - **Valid Until:** only for Cleared and Conditionally Cleared. It defaults to the release date plus the rule's default months, computed as .NET's `AddMonths` does, and follows the release date until the user changes it. It is limited to the rule's maximum.
   - **Final documents:** checkboxes for every document the viewer can open; restricted ones are counted, not listed.
     - With `upload-document`, a document can be uploaded inside the dialog and is chosen at once. The dialog then also checks for a Medical Examination Report, plus the certificate when cleared, by the type names `document-types` gives.

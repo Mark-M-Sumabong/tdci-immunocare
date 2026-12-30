@@ -126,7 +126,7 @@ public sealed class RequestDetailTests(TestDatabase database) : IAsyncLifetime
         var draft = await ReadyDraftAsync(day, time);
         await using var scope = Demo();
         var result = await scope.ServiceProvider.GetRequiredService<ISubmitMedicalRequests>()
-            .SubmitAsync(draft.Id, new SubmitInput(draft.Version, true), Guid.NewGuid().ToString(), CancellationToken.None);
+            .SubmitAsync(draft.Id, new SubmitInput(draft.Version, true, "Another test request"), Guid.NewGuid().ToString(), CancellationToken.None);
         Assert.Equal(SubmitOutcome.Submitted, result.Outcome);
         return draft.Id;
     }

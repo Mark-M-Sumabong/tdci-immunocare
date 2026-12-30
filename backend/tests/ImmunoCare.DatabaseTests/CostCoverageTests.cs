@@ -117,7 +117,7 @@ public sealed class CostCoverageTests(TestDatabase database) : IAsyncLifetime
         }
 
         var submitted = await provider.GetRequiredService<ISubmitMedicalRequests>().SubmitAsync(
-            created.Saved.Id, new SubmitInput(schedule.Result.Saved!.Version, true), Guid.NewGuid().ToString(), CancellationToken.None);
+            created.Saved.Id, new SubmitInput(schedule.Result.Saved!.Version, true, "Another test request"), Guid.NewGuid().ToString(), CancellationToken.None);
         Assert.Equal(SubmitOutcome.Submitted, submitted.Outcome);
         return created.Saved.Id;
     }

@@ -704,7 +704,7 @@ The Step 1 conventions apply unchanged (section 1): one database with `ClientId`
 |---|---|---|
 | Clinics | `Clinics`: `ClientId`, `Name` (unique per client), `City`. **Client-owned**; documented as "a clinic the client has accredited". The demo seeder adds 8 fictional clinics | Extend this table; don't add a second one |
 | The request's clinic | `MedicalRequests.ClinicId` (nullable, same-client foreign key). Demo requests past Requested already have one | Reuse it as Step 3's clinic |
-| Bookings | `Appointments` (`ClinicId`, `CrewMemberId`, `Type`, `ScheduledAt` in UTC). **Not linked to requests**; the dashboard's "appointments today" reads it. Demo data only | Not used for capacity (12.3) |
+| Bookings | `Appointments` (`ClinicId`, `CrewMemberId`, `Type`, `ScheduledAt` in UTC). **Not linked to requests**. Demo data only; since 31 December 2026 nothing reads it, and the dashboard's "appointments today" reads the requests' confirmed bookings | Not used for capacity (12.3) |
 | Time | `Clients.TimeZoneId` (IANA, e.g. `Asia/Manila`) and `ClientCalendar` decide the client's "today". Dates without time are `DateOnly` (`TargetCompletionDate`, `JoiningDate`) | Follow this (12.5) |
 | Operating hours, slots, closures, services offered, accreditations, contact details | None | New (12.2) |
 | Ratings, review counts, completion rate, photos and logos | None. No reviews and no file storage exist | Hidden (12.6) |
@@ -1503,15 +1503,16 @@ The order of the submission transaction (Module 1). It runs at the database's de
 3. **Lock the slot:** `pg_advisory_xact_lock(hashtextextended('slot:{clientId}:{clinicId}:{date}:{HH:mm}', 0))`.
    - It only serialises submissions **for the same slot**, and is released at commit or rollback.
    - A hash collision only makes two unrelated slots wait for each other briefly; it never lets capacity be exceeded.
-   - **Lock order** is always request row, then slot, so nothing can deadlock (uploads take only the row lock).
+   - **Lock order** is always request row, then slot, then crew member and purpose (14.24), so nothing can deadlock (uploads take only the row lock).
 4. **Run the Step 4 readiness rules** (`ISubmissionReadiness`, unchanged) **after** the slot lock. `slot-available` counts the bookings (requests past Draft for that slot, 12.3) in a statement that starts after the lock was granted. It therefore sees any submission for the same slot that committed first, and is the authoritative capacity recount.
    - Only `slot-available` failing because the slot is **full** → **409 `slot-taken`**.
    - Any other failure (including a slot now in the past or no longer offered) → **400 `not-ready`**, with every rule result.
+   - Passing readiness is followed by the **duplicate warning** (14.24): another open request and no reason → **409 `duplicate-request`**.
 5. Take the `IMC-REQ` number (14.4).
 6. `Submit` in the Domain: stage `Requested`, `RequestedAt` (= submittedAt), `SubmittedBy`, `SubmissionAttested`, `SubmissionNumber`, `SubmissionIdempotencyKey` and `ReadinessSnapshot`.
 7. Status history row, outbox row (14.7) and `SaveChanges`. The change-history interceptor writes the success audit (14.14) in the same transaction. Commit.
 
-Any failure rolls everything back. **This keeps Step 3's model** (12.3, 12.4): drafts hold nothing, the slot counts as taken once a request leaves Draft, and no new capacity table is needed. **No `Appointments` row is created:** the dashboard's "appointments today" reads that table, and the booking belongs to clinic confirmation (`Scheduled`), later.
+Any failure rolls everything back. **This keeps Step 3's model** (12.3, 12.4): drafts hold nothing, the slot counts as taken once a request leaves Draft, and no new capacity table is needed. **No `Appointments` row is created:** that table holds demo data only, and the booking belongs to clinic confirmation (`Scheduled`), later.
 
 ### 14.6 Decision 5: idempotency
 
@@ -1637,6 +1638,7 @@ The same base path, conventions and errors as section 4.
   | 400 `idempotency-key` | Missing or not a UUID | `errors.idempotencyKey` |
   | 400 `not-ready` | A readiness rule fails (other than a full slot alone) | `errors.readiness` and the `readiness` extension (rules as in 13.10, with messages) |
   | 409 `slot-taken` | Only `slot-available` failed, because the slot filled | `errors.appointmentStartTime`: "This time is no longer available." and the `readiness` extension |
+  | 409 `duplicate-request` | Another request is open and no reason was sent (14.24) | `errors.duplicateReason` and the `duplicates` extension |
   | 409 `stale-version` | The draft changed since it was loaded | As in 4.6 |
   | 409 `not-a-draft` | Already submitted with another key, or past Draft | As in 4.6 |
   | 403, 404 | | As in section 4 |
@@ -1725,6 +1727,7 @@ Reading the attachments of a submitted request needs the separate permission fro
 - **Errors:**
   - `not-ready`: the failed rules, each with an Edit link to its step.
   - `slot-taken`: an explanation, plus a link that opens Step 3 with the time cleared.
+  - `duplicate-request`: the open requests, linked, and a field for the reason (14.24).
   - A network error or timeout: Retry, with the same key.
   - `stale-version`: the same "Reload draft" banner as earlier steps.
 - **Texts:** under `medicalRequests.create.submit.*`. The status labels, milestones and What's Next texts are config keyed by the API's values.
@@ -2032,3 +2035,21 @@ None of these import from `features/`, and every visible text comes from the cal
 - Neither case opens the wizard or submits again.
 - **Choosing Create Request in the menu while the wizard is open** keeps the open draft (it doesn't start a new one). Create Another Request on the submitted page starts a fresh wizard.
 - **The browser logs a 409 when an old wizard link** (`?draft=` of a submitted request) is opened before it redirects. This is expected, and not an app error.
+
+### 14.24 The duplicate warning (2026-12-31)
+
+**Why:** a full test of the system could submit three requests for the same crew member, purpose, clinic and time. Nothing told the requester or the approver.
+
+**Rule:** a request is a possible duplicate when another one for the **same crew member and purpose** is still open: past Draft, and not Completed, Rejected or Cancelled. The clinic and time don't matter, because a second booking elsewhere costs just as much. It is a **warning, never a block**: a second request can be right.
+
+**The requester:**
+- The first Submit answers 409 `duplicate-request` and saves nothing. `duplicates` lists each open request (id, number, status, clinic, date, time).
+- Requests the requester may not open are only counted (`hidden`): no number, status or clinic.
+- Submitting again with `duplicateReason` (up to 500 characters) goes through. The reason is kept as the note of the Draft → Pending Approval history entry, so no new column was needed. A reason sent when nothing else is open is not kept.
+- The refusal is written to the access log as `draft {id}: duplicate-request`.
+
+**The approver:** the Approval Summary has a new item, "Other open requests" (`duplicate`), with the numbers the approver may open and the requester's reason. A duplicate is a warning, so the suggestion becomes Review and **bulk approval skips the request**: it is opened and decided by itself. Both requests of a pair show the warning.
+
+**At the same moment:** submissions for one crew member and purpose are serialised with `pg_advisory_xact_lock`, always after the slot lock, so of two submitted at once the second sees the first.
+
+**Not covered:** changing the crew member or purpose of a submitted request, and requests submitted before this change, have no reason to show. The approver still sees the warning for them.

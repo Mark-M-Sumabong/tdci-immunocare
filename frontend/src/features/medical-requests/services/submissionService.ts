@@ -1,12 +1,12 @@
 import type { SubmissionConfirmation, SubmissionResult } from '../types/medicalRequest.ts'
 import { requestJson } from './http.ts'
 
-export type SubmitInput = { version: number; attested: boolean }
+export type SubmitInput = { version: number; attested: boolean; duplicateReason?: string }
 
 /**
  * Step 5 (section 14.12). Failures reject with ApiProblem: 'validation' (code 'attestation-required',
  * 'idempotency-key' or 'not-ready', with `readiness`), 'conflict' (conflictCode 'slot-taken' with `readiness`,
- * 'stale-version' or 'not-a-draft'), 'forbidden' and 'not-found'.
+ * 'duplicate-request' with `duplicates`, 'stale-version' or 'not-a-draft'), 'forbidden' and 'not-found'.
  */
 export interface SubmissionService {
   /**

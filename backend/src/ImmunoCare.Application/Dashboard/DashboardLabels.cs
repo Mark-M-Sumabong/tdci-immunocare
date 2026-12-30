@@ -8,16 +8,6 @@ namespace ImmunoCare.Application.Dashboard;
 /// </summary>
 public static class DashboardLabels
 {
-    public static string AppointmentType(AppointmentType type) => type switch
-    {
-        Domain.Medical.AppointmentType.Peme => "PEME (Pre-Employment)",
-        Domain.Medical.AppointmentType.FitToWork => "Medical Fit-to-Work",
-        Domain.Medical.AppointmentType.LaboratoryDiagnostics => "Laboratory / Diagnostics",
-        Domain.Medical.AppointmentType.Periodic => "Periodic Medical",
-        Domain.Medical.AppointmentType.Vaccination => "Vaccination / Immunization",
-        _ => throw new ArgumentOutOfRangeException(nameof(type), type, null),
-    };
-
     public static (string Key, string Label) RequestType(MedicalRequestType type) => type switch
     {
         MedicalRequestType.Peme => ("peme", "PEME (Pre-Employment)"),

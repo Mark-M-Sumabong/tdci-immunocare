@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { ApiProblem, type MedicalRequestServices } from '../../services/index.ts'
 import { describeProblem } from '../../services/http.ts'
-import type { Readiness, ReadinessRule, SubmissionResult } from '../../types/medicalRequest.ts'
+import type { OpenRequests, Readiness, ReadinessRule, SubmissionResult } from '../../types/medicalRequest.ts'
 import type { DraftIdentity } from './formModel.ts'
 
 /** Why the last submission didn't go through (section 14.15). */
@@ -10,6 +10,8 @@ export type SubmitProblem =
   | { kind: 'not-ready'; rules: ReadinessRule[] }
   /** Only the slot failed: it filled up since Step 3. */
   | { kind: 'slot-taken' }
+  /** Another request is open for the same person and purpose: it goes through once a reason is given. */
+  | { kind: 'duplicate'; open: OpenRequests }
   /** The draft changed since it was loaded: reload it (the wizard's banner). */
   | { kind: 'stale-version' }
   /** Already submitted, e.g. in another tab. */
@@ -26,6 +28,12 @@ export type SubmissionData = {
   submitting: boolean
   problem: SubmitProblem | null
   dismissProblem: () => void
+  /** What is open already, from the duplicate warning until the draft changes; null without one. */
+  duplicates: OpenRequests | null
+  duplicateReason: string
+  setDuplicateReason: (reason: string) => void
+  /** Submitting was tried again without the reason. */
+  duplicateReasonMissing: boolean
   /** Submits the saved draft; resolves with the result, or null when it didn't go through (see `problem`). */
   submit: () => Promise<SubmissionResult | null>
 }
@@ -35,7 +43,7 @@ function answered(problem: SubmitProblem): { problem: SubmitProblem; keepKey: bo
   return { problem, keepKey: false }
 }
 
-function classify(error: unknown): { problem: SubmitProblem; keepKey: boolean; readiness: Readiness | null } {
+export function classify(error: unknown): { problem: SubmitProblem; keepKey: boolean; readiness: Readiness | null } {
   if (!(error instanceof ApiProblem)) {
     // No answer at all (offline, timeout): the server may have submitted it, so keep the key for the retry.
     return { problem: { kind: 'network', message: describeProblem(error) }, keepKey: true, readiness: null }
@@ -49,6 +57,9 @@ function classify(error: unknown): { problem: SubmitProblem; keepKey: boolean; r
     case 'conflict':
       if (error.conflictCode === 'slot-taken') {
         return { ...answered({ kind: 'slot-taken' }), readiness }
+      }
+      if (error.duplicates) {
+        return { ...answered({ kind: 'duplicate', open: error.duplicates }), readiness: null }
       }
       return { ...answered(error.conflictCode === 'stale-version' ? { kind: 'stale-version' } : { kind: 'not-a-draft' }), readiness: null }
     case 'forbidden':
@@ -74,11 +85,22 @@ export function useSubmissionData(
   const [attested, setAttested] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [problem, setProblem] = useState<SubmitProblem | null>(null)
+  // Kept apart from the problem, so the reason field stays on screen while the second attempt runs.
+  const [warned, setWarned] = useState<{ draftId: number; version: number; open: OpenRequests } | null>(null)
+  const [duplicateReason, setDuplicateReason] = useState('')
+  const [duplicateReasonMissing, setDuplicateReasonMissing] = useState(false)
   const running = useRef(false)
   const pendingKey = useRef<string | null>(null)
 
+  const duplicates = draft !== null && warned?.draftId === draft.id && warned.version === draft.version ? warned.open : null
+
   const submit = async (): Promise<SubmissionResult | null> => {
     if (draft === null || running.current) {
+      return null
+    }
+    const reason = duplicates ? duplicateReason.trim() : ''
+    setDuplicateReasonMissing(duplicates !== null && reason === '')
+    if (duplicates && reason === '') {
       return null
     }
     running.current = true
@@ -87,7 +109,7 @@ export function useSubmissionData(
     setSubmitting(true)
     setProblem(null)
     try {
-      const result = await services.submission.submit(draft.id, { version: draft.version, attested }, key)
+      const result = await services.submission.submit(draft.id, { version: draft.version, attested, ...(reason ? { duplicateReason: reason } : {}) }, key)
       pendingKey.current = null
       return result
     } catch (error: unknown) {
@@ -98,7 +120,11 @@ export function useSubmissionData(
       if (outcome.readiness) {
         onReadiness(outcome.readiness)
       }
-      setProblem(outcome.problem)
+      if (outcome.problem.kind === 'duplicate') {
+        setWarned({ draftId: draft.id, version: draft.version, open: outcome.problem.open })
+      } else {
+        setProblem(outcome.problem)
+      }
       return null
     } finally {
       running.current = false
@@ -106,5 +132,19 @@ export function useSubmissionData(
     }
   }
 
-  return { attested, setAttested, submitting, problem, dismissProblem: () => setProblem(null), submit }
+  return {
+    attested,
+    setAttested,
+    submitting,
+    problem,
+    dismissProblem: () => setProblem(null),
+    duplicates,
+    duplicateReason,
+    setDuplicateReason: (reason) => {
+      setDuplicateReason(reason)
+      setDuplicateReasonMissing(false)
+    },
+    duplicateReasonMissing,
+    submit,
+  }
 }
