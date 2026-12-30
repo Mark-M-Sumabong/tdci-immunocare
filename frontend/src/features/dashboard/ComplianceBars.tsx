@@ -6,11 +6,13 @@ import './ComplianceBars.css'
 
 type ComplianceBarsProps = {
   rates: ComplianceRate[]
+  /** Opens the certificates; without it (no access to that page) there is no View Details. */
+  onViewDetails?: () => void
   className?: string
 }
 
 /** "PEME & Certificate Compliance": one progress bar per certificate type that someone needs. */
-export function ComplianceBars({ rates, className }: ComplianceBarsProps) {
+export function ComplianceBars({ rates, onViewDetails, className }: ComplianceBarsProps) {
   return (
     <Panel
       title="PEME & Certificate Compliance"
@@ -34,12 +36,14 @@ export function ComplianceBars({ rates, className }: ComplianceBarsProps) {
       </ul>
 
       {/* In the footer, not the header: the card is narrow and the title is long. */}
-      <div className="panel-footer">
-        <button type="button" className="panel-link" title="Opens the compliance report once it is built">
-          View Details
-          <ChevronRight size={14} aria-hidden="true" />
-        </button>
-      </div>
+      {onViewDetails && (
+        <div className="panel-footer">
+          <button type="button" className="panel-link" onClick={onViewDetails}>
+            View Details
+            <ChevronRight size={14} aria-hidden="true" />
+          </button>
+        </div>
+      )}
     </Panel>
   )
 }

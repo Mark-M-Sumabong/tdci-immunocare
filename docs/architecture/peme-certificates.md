@@ -1,6 +1,6 @@
 # PEME & Certificates: what to renew next, and where each PEME is waiting
 
-**Status:** the draft's recommendations (Q1 to Q10, P-1 to P-4) were approved 2026-12-30. Module 0 then checked it against the code and corrected it ([section 12](#12-module-0-what-the-code-check-changed)), also approved 2026-12-30. Part A1, the rules, is built ([section 13](#13-part-a1-as-built)), and so is Part A2, the API ([section 14](#14-part-a2-as-built)), and Part B1, the Certificates page ([section 15](#15-part-b1-as-built)). The PEME and Rules tabs and the menu come in B2.
+**Status:** the draft's recommendations (Q1 to Q10, P-1 to P-4) were approved 2026-12-30. Module 0 then checked it against the code and corrected it ([section 12](#12-module-0-what-the-code-check-changed)), also approved 2026-12-30. Part A1, the rules, is built ([section 13](#13-part-a1-as-built)), and so is Part A2, the API ([section 14](#14-part-a2-as-built)), and Part B1, the Certificates page ([section 15](#15-part-b1-as-built)), and Part B2, the PEME and Rules tabs and the menu ([section 16](#16-part-b2-as-built)). Part C, the full verification, is left.
 
 ## 1. Goal
 
@@ -62,7 +62,7 @@ Rows the viewer may not see (section 4) are removed **before** searching, filter
 | Renewal | When |
 |---|---|
 | **In progress** | An open request gives this certificate type, and its target date is not past and not after the expiry date. For an expired or missing certificate, any target date from today on will do |
-| **Won't finish in time** | There is such a request, but its target date has passed or is after the expiry date |
+| **Renewal late** | There is such a request, but its target date has passed or is after the expiry date |
 | **Not started** | No open request gives this type |
 
 - "Open" means submitted and not Completed, Rejected or Cancelled, as in Workforce Readiness.
@@ -313,8 +313,6 @@ In `frontend/src/features/peme-certificates/`:
 | `CertificateFilterBar.tsx`, `CertificateTable.tsx`, `CertificatePanel.tsx` | The filters, the list and the side panel with its actions |
 | `certificateRights.ts` | What each user is offered. The API checks again |
 
-Until B2 the menu item still opens "Coming soon"; the page is reached by its address.
-
 **Changed in existing code**
 
 - The request wizard accepts `/?for=8&certificate=VACCINATION` (P-3) and says it was started from PEME & Certificates. Without `certificate` nothing changes.
@@ -327,3 +325,28 @@ Until B2 the menu item still opens "Coming soon"; the page is reached by its add
 - The request buttons are beside each certificate in the side panel, because the certificate decides the purpose.
 - Upload Certificate is offered only to those who can use the records wizard.
 - Without access to medical records, the page says that only required certificates are shown.
+- A renewal that isn't in time reads **Renewal late**, not "Won't finish in time": the certificate can still be valid for months when only the request's target date has passed. The rule didn't change.
+
+## 16. Part B2 as built
+
+| File | Holds |
+|---|---|
+| `PemeRequestsPage.tsx`, `pemeQuery.ts` | The PEME tab at `/peme-certificates/peme`, and its state in the address |
+| `PemeTiles.tsx`, `PemeFilterBar.tsx`, `PemeTable.tsx` | Its six tiles, filters and list |
+| `PemeRulesPage.tsx`, `rulesText.ts` | The Rules tab at `/peme-certificates/rules`, read only |
+| `PemeHeader.tsx` | The title and the tabs, for those who may open them (`pemeTabs`) |
+
+**Changed in existing code**
+
+- P-1: the menu item, **PEME Management**, **Medical Compliance** and the compliance bars' **View Details** open the page. View Details and PEME Management are hidden from someone who can't open what they lead to.
+- P-2: **Certificates & Clearances** opens the Certificates tab for those with `peme.view`. For others it stays as it was.
+- P-4: the two permissions' texts. The API updates the standard roles when it starts; no migration.
+- The certificate file says "Renewal late", like the page.
+
+**Decided while building**
+
+- Two tiles count several steps. Waiting for has each group as one choice, so the filter always shows what the tile applied.
+- Completed PEMEs replace the open ones, and take the step and late filters off: a completed one waits for nothing. Their columns are the completion date and, with outcome access, the outcome and Valid Until.
+- "Who acts" stands under each step, and crew ID and position under the name, so the list fits without scrolling sideways.
+- A step this user can't tell apart is dropped from an old link instead of being refused.
+- The Rules tab names a rule that can't be read as one that never counts.

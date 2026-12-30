@@ -27,8 +27,8 @@
 | | `crew-records.edit` | Edit crew medical records |
 | Clinic Management | `clinics.view` | View clinics and contracts |
 | | `clinics.manage` | Add and edit clinics and contracts |
-| PEME & Certificates | `peme.view` | View PEME results and certificates |
-| | `peme.manage` | Record PEME results and certificates |
+| PEME & Certificates | `peme.view` | View PEME progress and certificates |
+| | `peme.manage` | View the certificate rules |
 | Workforce Readiness | `workforce.view` | View workforce readiness |
 | Reports & Analytics | `reports.view` | View reports and analytics |
 | Settings & Administration | `users.manage` | Manage users and their roles |

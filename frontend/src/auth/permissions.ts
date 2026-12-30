@@ -37,6 +37,7 @@ export const Permission = {
   /** "Verify now" on the Audit Trail tab's integrity card (section 18.1). */
   AuditVerifyIntegrity: 'audit.verify-integrity',
   /** Clinical documents, and Clinical threads of the Notes & Communication tab (B3). */
+  MedicalRequestsViewClearance: 'medical-requests.view-clearance',
   MedicalRequestsViewClinicalDocuments: 'medical-requests.view-clinical-documents',
   /** The Notes & Communication tab (medical-request-detail.md, section 19; B8). */
   MedicalRequestsViewCommunication: 'medical-requests.view-communication',

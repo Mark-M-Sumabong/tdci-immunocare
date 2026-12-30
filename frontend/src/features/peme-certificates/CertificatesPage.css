@@ -19,3 +19,55 @@
     display: none;
   }
 }
+
+.peme__tabs {
+  margin-bottom: 14px;
+}
+
+.peme__tabs .filter-tabs__tab {
+  text-decoration: none;
+}
+
+.peme__target {
+  min-width: 120px;
+}
+
+/* ---------- Rules ---------- */
+.peme__rules {
+  display: grid;
+  gap: 14px;
+}
+
+.peme__rules .data-table {
+  box-shadow: none;
+}
+
+.peme__requirements {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.peme__requirements li {
+  display: grid;
+}
+
+.peme__limits {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.peme__limits div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.peme__limits dd {
+  margin: 0;
+  font-weight: 600;
+  white-space: nowrap;
+}

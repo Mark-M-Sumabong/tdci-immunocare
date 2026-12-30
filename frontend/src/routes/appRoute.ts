@@ -24,6 +24,9 @@ export const REQUEST_ACTION_PAGES = ['edit', 'reschedule', 'escalate', 'cancel']
 
 export type RequestActionPageId = (typeof REQUEST_ACTION_PAGES)[number]
 
+/** The tabs of PEME & Certificates: which certificates to renew, where each PEME waits, the rules. */
+export type PemeTab = 'certificates' | 'requests' | 'rules'
+
 /** The tracking flow's steps for one request (medical-request-tracking.md, section 4.5). */
 export type TrackStep = 'tracking' | 'details' | 'actions'
 
@@ -66,8 +69,8 @@ export type AppRoute =
   | { kind: 'crew-record'; crewId: number }
   /** `/workforce-readiness`: who can join, who can't, and why (workforce-readiness.md). */
   | { kind: 'workforce' }
-  /** `/peme-certificates`: which certificates to renew next (peme-certificates.md). */
-  | { kind: 'peme' }
+  /** `/peme-certificates`, `/peme-certificates/peme` and `/peme-certificates/rules` (peme-certificates.md, section 5). */
+  | { kind: 'peme'; tab: PemeTab }
   /** Any other address: the menu decides the page. */
   | { kind: 'menu' }
 
@@ -111,6 +114,8 @@ export const appPaths = {
   crewRecord: (crewId: number) => `/crew-medical-records/${crewId}`,
   workforce: '/workforce-readiness',
   peme: '/peme-certificates',
+  pemeRequests: '/peme-certificates/peme',
+  pemeRules: '/peme-certificates/rules',
   home: '/',
 } as const
 
@@ -128,7 +133,7 @@ const CREW_RECORDS = /^\/crew-medical-records\/?$/
 const CREW_RECORD_NEW = /^\/crew-medical-records\/new\/?$/
 const CREW_RECORD = new RegExp(`^/crew-medical-records/${ID}/?$`)
 const WORKFORCE = /^\/workforce-readiness\/?$/
-const PEME = /^\/peme-certificates\/?$/
+const PEME = /^\/peme-certificates(?:\/(peme|rules))?\/?$/
 
 /** The route of an address (its path, and `?from=` on a request's). */
 export function readRoute(pathname: string = window.location.pathname, search: string = window.location.search): AppRoute {
@@ -180,8 +185,9 @@ export function readRoute(pathname: string = window.location.pathname, search: s
   if (WORKFORCE.test(pathname)) {
     return { kind: 'workforce' }
   }
-  if (PEME.test(pathname)) {
-    return { kind: 'peme' }
+  const peme = PEME.exec(pathname)
+  if (peme) {
+    return { kind: 'peme', tab: peme[1] === 'peme' ? 'requests' : peme[1] === 'rules' ? 'rules' : 'certificates' }
   }
   return { kind: 'menu' }
 }

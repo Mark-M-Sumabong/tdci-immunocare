@@ -86,7 +86,7 @@ public static class PemeCertificateExport
         "expired" => "Expired",
         "missing" => "Missing",
         "not-started" => "Not started",
-        "late" => "Won't finish in time",
+        "late" => "Renewal late",
         "in-progress" => "In progress",
         "answer" => "Waiting for an answer",
         "approval" => "Waiting for approval",

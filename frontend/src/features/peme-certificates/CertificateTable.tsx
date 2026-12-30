@@ -105,7 +105,8 @@ function columns(openKey: string | null, onOpen: (row: KeyedRow) => void): Selec
   ]
 }
 
-function Dated({ date, days }: { date: string; days: number | null }) {
+/** A day, and how far off it is. */
+export function Dated({ date, days }: { date: string; days: number | null }) {
   return (
     <span className="hub__stack">
       <span>{formatDate(date)}</span>

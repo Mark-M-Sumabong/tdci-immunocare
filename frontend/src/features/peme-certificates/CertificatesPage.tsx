@@ -1,11 +1,7 @@
-import { BadgeCheck, Download } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSession } from '../../auth/sessionContext.ts'
 import { InfoCallout } from '../../components/feedback/InfoCallout.tsx'
-import { PageHeader } from '../../components/layout/PageHeader.tsx'
 import { appPaths, onAddressChange } from '../../routes/appRoute.ts'
-import { saveBlob } from '../../utils/saveBlob.ts'
-import { describeProblem } from '../medical-requests/services/http.ts'
 import { localToday } from '../medical-requests/tracking/hub/hubQuery.ts'
 import { useKept } from '../medical-requests/tracking/hub/useKept.ts'
 import { CertificateTypesCard, ExpiryMonthsCard } from './CertificateCharts.tsx'
@@ -30,7 +26,10 @@ import { keyedRows, openRowId } from './certificateRows.ts'
 import { CertificateTable } from './CertificateTable.tsx'
 import { pt } from './certificateText.ts'
 import { CertificateTiles } from './CertificateTiles.tsx'
+import { ListHead } from './ListHead.tsx'
+import { PemeHeader } from './PemeHeader.tsx'
 import { apiCertificateServices, type CertificateServices } from './services/index.ts'
+import { useExport } from './useExport.ts'
 import '../medical-requests/tracking/hub/TeamRequestsHubPage.css'
 import '../workforce-readiness/WorkforceReadinessPage.css'
 import './CertificatesPage.css'
@@ -48,8 +47,8 @@ type CertificatesPageProps = {
 export function CertificatesPage({ onRequest, services = apiCertificateServices }: CertificatesPageProps) {
   const { user } = useSession()
   const rights = useMemo(() => certificateRights(user.permissions), [user.permissions])
-  /** What the last export did. */
-  const [message, setMessage] = useState<{ kind: 'working' | 'done' | 'failed'; text: string } | null>(null)
+  const exporting = useExport()
+  const clearExport = exporting.clear
   const [query, setQuery] = useState<CertificateQuery>(() => readCertificateQuery(window.location.search))
   /** The row clicked: a crew member can have several. */
   const [clickedKey, setClickedKey] = useState<string | null>(null)
@@ -64,7 +63,7 @@ export function CertificatesPage({ onRequest, services = apiCertificateServices 
   useEffect(
     () =>
       onAddressChange(() => {
-        if (window.location.pathname.startsWith(appPaths.peme)) {
+        if (window.location.pathname === appPaths.peme) {
           setQuery(readCertificateQuery(window.location.search))
         }
       }),
@@ -74,8 +73,8 @@ export function CertificatesPage({ onRequest, services = apiCertificateServices 
   // Another list: whoever was open may not be on it.
   const showList = useCallback((change: (current: CertificateQuery) => CertificateQuery) => {
     setQuery((current) => ({ ...change(current), page: 1, crewId: null }))
-    setMessage(null)
-  }, [])
+    clearExport()
+  }, [clearExport])
   const filter = useCallback((patch: Partial<CertificateQuery>) => showList((current) => applyChoice(current, patch)), [showList])
 
   const summary = useKept('summary', (signal) => services.summary(signal))
@@ -101,22 +100,10 @@ export function CertificatesPage({ onRequest, services = apiCertificateServices 
     // The panel returns the focus to the row that first opened it; the last one opened is where the user is.
     window.setTimeout(() => (openRow ? document.getElementById(openRowId(openRow.key))?.focus() : undefined))
   }
-  const exportList = async () => {
-    setMessage({ kind: 'working', text: pt('export.working') })
-    try {
-      const { blob, fileName } = await services.exportList(filters, query.sort)
-      saveBlob(blob, fileName)
-      setMessage({ kind: 'done', text: pt('export.done', { name: fileName }) })
-    } catch (error) {
-      setMessage({ kind: 'failed', text: pt('export.failed', { message: describeProblem(error) }) })
-    }
-  }
 
   return (
     <div className="hub workforce peme">
-      <PageHeader title={pt('title')} icon={<BadgeCheck size={24} aria-hidden="true" />} />
-      <p className="hub__subtitle">{pt('subtitle')}</p>
-
+      <PemeHeader active="certificates" permissions={user.permissions} />
       <CertificateTiles summary={summary} query={query} onApply={(preset) => showList((current) => applyPreset(current, preset))} />
       {summary.value ? (
         <div className="workforce__cards">
@@ -132,17 +119,13 @@ export function CertificatesPage({ onRequest, services = apiCertificateServices 
 
       <div className={`hub__layout${query.crewId ? ' hub__layout--open' : ''}`}>
         <section className="hub__main" aria-label={pt('table.caption')}>
-          <div className="workforce__list-head">
-            <h2 className="hub__group-title">{pt('table.title')}</h2>
-            {rights.export ? (
-              <button type="button" className="button button--small" disabled={!shown || shown.total === 0 || message?.kind === 'working'} onClick={() => void exportList()}>
-                <Download size={15} aria-hidden="true" />
-                {pt('export.button')}
-              </button>
-            ) : null}
-          </div>
-          {rights.viewRecord ? null : <p className="hub__muted peme__only-required">{pt('table.onlyRequired')}</p>}
-          <div role="status">{message ? <p className={message.kind === 'failed' ? 'hub__problem' : 'hub__note'}>{message.text}</p> : null}</div>
+          <ListHead
+            title={pt('table.title')}
+            note={rights.viewRecord ? null : pt('table.onlyRequired')}
+            onExport={rights.export ? () => void exporting.start(() => services.exportList(filters, query.sort)) : undefined}
+            empty={!shown || shown.total === 0}
+            message={exporting.message}
+          />
           <CertificateFilterBar
             query={query}
             today={today}

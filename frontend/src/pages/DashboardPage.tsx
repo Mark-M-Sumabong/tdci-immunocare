@@ -20,12 +20,16 @@ type DashboardPageProps = {
   onNavigate: (key: string) => void
   /** Opens Workforce Readiness at Needs Attention; missing without access to it. */
   onViewAttention?: () => void
+  /** Opens PEME & Certificates; missing without access to it. */
+  onViewCertificates?: () => void
   /** See QuickAccess: asks the Quick Access bar to scroll into view. */
   quickAccessRequest: number
 }
 
+type DashboardWidgetsProps = { data: DashboardData } & Pick<DashboardPageProps, 'onViewAttention' | 'onViewCertificates'>
+
 /** The widgets, all fed from one API response. */
-function DashboardWidgets({ data, onViewAttention }: { data: DashboardData; onViewAttention?: () => void }) {
+function DashboardWidgets({ data, onViewAttention, onViewCertificates }: DashboardWidgetsProps) {
   return (
     <>
       <KpiCards summary={data.summary} className="area-kpis" />
@@ -36,7 +40,7 @@ function DashboardWidgets({ data, onViewAttention }: { data: DashboardData; onVi
 
       <UpcomingAppointments day={data.appointments} className="area-appointments" />
       <CrewAttention attention={data.attention} onViewAll={onViewAttention} className="area-attention" />
-      <ComplianceBars rates={data.compliance} className="area-compliance" />
+      <ComplianceBars rates={data.compliance} onViewDetails={onViewCertificates} className="area-compliance" />
 
       <ReadinessTrend points={data.readinessTrend} className="area-trend" />
       <TurnaroundTime tat={data.turnaround} className="area-tat" />
@@ -45,7 +49,7 @@ function DashboardWidgets({ data, onViewAttention }: { data: DashboardData; onVi
   )
 }
 
-export function DashboardPage({ onNavigate, onViewAttention, quickAccessRequest }: DashboardPageProps) {
+export function DashboardPage({ onNavigate, onViewAttention, onViewCertificates, quickAccessRequest }: DashboardPageProps) {
   const { state, refresh } = useDashboard()
   const data = state.kind === 'ready' ? state.data : null
   const busy = state.kind === 'loading' || (state.kind === 'ready' && state.refreshing)
@@ -118,7 +122,7 @@ export function DashboardPage({ onNavigate, onViewAttention, quickAccessRequest 
           </div>
         )}
 
-        {data && <DashboardWidgets data={data} onViewAttention={onViewAttention} />}
+        {data && <DashboardWidgets data={data} onViewAttention={onViewAttention} onViewCertificates={onViewCertificates} />}
 
         <QuickAccess onNavigate={onNavigate} focusRequest={quickAccessRequest} className="area-quick" />
       </div>

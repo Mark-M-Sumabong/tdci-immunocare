@@ -6,9 +6,10 @@ import { PageLoading } from './components/feedback/PageLoading.tsx'
 import { recordRights } from './features/crew-medical-records/hub/recordRights.ts'
 import { readDraftIdFromUrl } from './features/medical-requests/create/draftUrl.ts'
 import { readWizardStart, wizardStartQuery, type WizardStart } from './features/medical-requests/create/renewalUrl.ts'
+import { pemeTabs } from './features/peme-certificates/certificateRights.ts'
 import { t } from './i18n/i18n.ts'
 import { AppShell } from './layouts/AppShell.tsx'
-import { canOpen, findNavLabel, startPage } from './layouts/navigation.ts'
+import { canOpen, findNavLabel, PEME_REQUESTS, startPage } from './layouts/navigation.ts'
 import { ComingSoonPage } from './pages/ComingSoonPage.tsx'
 import { DashboardPage } from './pages/DashboardPage.tsx'
 import { NoAccessPage } from './pages/NoAccessPage.tsx'
@@ -59,6 +60,10 @@ const WorkforceReadinessPage = lazy(() =>
 const CertificatesPage = lazy(() =>
   import('./features/peme-certificates/CertificatesPage.tsx').then((module) => ({ default: module.CertificatesPage })),
 )
+const PemeRequestsPage = lazy(() =>
+  import('./features/peme-certificates/PemeRequestsPage.tsx').then((module) => ({ default: module.PemeRequestsPage })),
+)
+const PemeRulesPage = lazy(() => import('./features/peme-certificates/PemeRulesPage.tsx').then((module) => ({ default: module.PemeRulesPage })))
 const UsersPage = lazy(() => import('./pages/UsersPage.tsx').then((module) => ({ default: module.UsersPage })))
 const AuditPage = lazy(() => import('./pages/AuditPage.tsx').then((module) => ({ default: module.AuditPage })))
 
@@ -69,6 +74,7 @@ const TEAM_REQUESTS = 'medical-requests/team'
 const CREW_RECORDS = 'crew-records/all'
 const WORKFORCE = 'workforce'
 const PEME = 'peme'
+const CREW_CERTIFICATES = 'crew-records/certificates'
 
 export default function App() {
   const { user } = useSession()
@@ -123,6 +129,15 @@ export default function App() {
     // And Workforce Readiness (workforce-readiness.md, W-1).
     if (key === WORKFORCE) {
       navigateTo(appPaths.workforce)
+      return
+    }
+    // And PEME & Certificates (peme-certificates.md, P-1). Certificates & Clearances is the same list, for those who may see it (P-2).
+    if (key === PEME || (key === CREW_CERTIFICATES && canOpen(user.permissions, PEME))) {
+      navigateTo(appPaths.peme)
+      return
+    }
+    if (key === PEME_REQUESTS) {
+      navigateTo(appPaths.pemeRequests)
       return
     }
     if (route.kind !== 'menu') {
@@ -243,10 +258,15 @@ export default function App() {
       )
     }
     if (route.kind === 'peme') {
-      return canOpen(user.permissions, PEME) ? (
-        <CertificatesPage onRequest={(crewId, certificate) => startRequest({ kind: 'for', crewId, certificate })} />
+      if (!canOpen(user.permissions, PEME) || !pemeTabs(user.permissions).includes(route.tab)) {
+        return <NoAccessPage title={findNavLabel(PEME)} hasAnyPage={startPage(user.permissions) !== null} />
+      }
+      return route.tab === 'requests' ? (
+        <PemeRequestsPage />
+      ) : route.tab === 'rules' ? (
+        <PemeRulesPage />
       ) : (
-        <NoAccessPage title={findNavLabel(PEME)} hasAnyPage={startPage(user.permissions) !== null} />
+        <CertificatesPage onRequest={(crewId, certificate) => startRequest({ kind: 'for', crewId, certificate })} />
       )
     }
     // The menu only offers allowed pages; this also covers shortcuts and a user with no access at all.
@@ -259,6 +279,7 @@ export default function App() {
           <DashboardPage
             onNavigate={navigate}
             onViewAttention={canOpen(user.permissions, WORKFORCE) ? () => navigateTo(`${appPaths.workforce}?preset=needs-attention`) : undefined}
+            onViewCertificates={canOpen(user.permissions, PEME) ? () => navigate(PEME) : undefined}
             quickAccessRequest={quickAccessRequest}
           />
         )

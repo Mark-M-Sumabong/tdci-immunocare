@@ -30,6 +30,9 @@ export type NavItem = {
   children?: NavChild[]
 }
 
+/** The PEME tab of PEME & Certificates: not a menu item, but the dashboard has a shortcut to it. */
+export const PEME_REQUESTS = 'peme/requests'
+
 /** Sidebar structure: Menu (level 1) items with optional sub-pages, each with the permission it needs. */
 export const navigation: NavItem[] = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, permission: Permission.DashboardView },
