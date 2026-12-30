@@ -167,7 +167,7 @@ All are read only. Another company's crew member is 404, as elsewhere.
 | # | Change | Why |
 |---|---|---|
 | W-1 | The menu item and the dashboard's Deployment Readiness shortcut open the new page | They lead to a placeholder now |
-| W-2 | The dashboard's readiness tiles and trend read the real records instead of demo data (`TODO(readiness-sync)`) | Two pages must not disagree about the same thing |
+| W-2 | The dashboard's readiness tiles and trend read the real records instead of demo data (`TODO(readiness-sync)`). **Extended on 30 December 2026, approved:** the Medical Compliance tile and the certificate bars too | Two pages must not disagree about the same thing |
 | W-3 | ~~A monthly job writes `ReadinessSnapshots`~~ **Dropped.** The trend is worked out from the records' own dates, by the same `CrewRecordTimeline` as the hub's trends | The app has no scheduler, and none is needed: the history is already in the records |
 | W-4 | **New, approved 2026-12-30.** The request wizard can also be opened for a crew member without their record (`?for=`). It fills in the crew member and purpose, and saves no link to a record. Opening it normally, or with `?renew=`, doesn't change | Request Renewal needs `crew-records.view`, in its endpoint and again when the draft is saved. The Crewing Officer doesn't have it, so the button would be refused for the people this page is for |
 
@@ -265,6 +265,10 @@ After each part: the files changed, the decisions made and the open questions, t
 | B2 | Export CSV on the page | The filtered list in its current order, for `workforce.export` |
 | B2 | `--seed-demo-joinings` (`DemoJoiningSeeder.cs`, `SeedDemoJoiningsCommand.cs`) | Development only: fictional joinings for the demo client, chosen by crew id |
 | B2 | `workforce.test.tsx`, `renewal.test.ts`, `WorkforceReadinessTests` | The panel's texts and actions, the wizard's two starts, and the seed on PostgreSQL |
+| C | `Application/Dashboard/DashboardReadiness.cs` | The dashboard's readiness, compliance and trend, worked out with this module's and the records hub's own rules (W-2) |
+| C | `CrewRecordTimeline.On(day).Ready` | How many crew were ready on a past day, for the trend |
+| C | `DashboardQueries`, `features/dashboard/` | The dashboard reads those figures; requests, appointments, cases and turnaround are as before |
+| C | `DashboardReadinessTests`, `WorkforceReadinessTests` | The three groups and the trend on fixed dates; on PostgreSQL, the dashboard equals this page and the records hub |
 
 **B1 notes**
 
@@ -283,3 +287,14 @@ After each part: the files changed, the decisions made and the open questions, t
 - A start with `?for=` fills in the crew member and purpose and saves no link to a medical record. If an address has both, `?renew=` counts.
 - Between 1,101 and 1,750 pixels wide, the list hides Position and Vessel while the panel is open. The panel shows both.
 - `--seed-demo-joinings` gives about one crew member in five a planned joining within 81 days, one in forty an overdue one, and puts one in twenty on board. Anyone with a planned or current assignment is left alone, so a second run adds nothing. If the demo client has no vessel at all, it gets the demo data's six first.
+
+**C notes**
+
+- **Ready** is Ready with or without restrictions. **In Process** is not ready with any open medical request, whatever its purpose. **For Action** is the rest. The three always add up to the total.
+- **The trend** is worked out from the records' own dates, for up to six months, and its last bar equals the donut. Months before the company's first record are left out: 0% would read as if everyone had been unfit. Past months use today's crew and requirements, like the records hub's trends.
+- **Ready for Deployment** is ready crew who are also marked available. That mark (`AvailableForDeployment`) is still demo data.
+- **Medical Compliance** is the records hub's share of compliant crew. The bars show each certificate type that someone needs, so PEME and training no longer have one.
+- **Total Crew** no longer shows a change against last month: past crew numbers aren't kept.
+- The target is the company's readiness target setting.
+- **Active Medical Cases** and the "immediate action" insight still read the demo `MedicalCases`, so they don't match For Action.
+- Nothing reads `CrewMember.Readiness`, `MedicalCertificates` or `ReadinessSnapshots` any more. They stay in the database, and the demo seed still fills them.

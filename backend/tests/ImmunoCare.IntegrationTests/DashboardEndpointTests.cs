@@ -18,7 +18,7 @@ public sealed class DashboardEndpointTests(ApiFactory factory) : IClassFixture<A
         public static readonly DashboardResponse Response = new(
             new DashboardPeriod(new DateOnly(2026, 1, 1), new DateOnly(2026, 6, 25)),
             new DateTimeOffset(2026, 6, 25, 1, 0, 0, TimeSpan.Zero),
-            new DashboardSummary(1248, 3.2, 982, 201, 65, 37, 92, 96.6, null, 95),
+            new DashboardSummary(1248, 982, 201, 65, 37, 92, 96.6, null, 95),
             new RequestPipelineCounts(316, 298, 201, 112, 982),
             [new DashboardInsight("readiness", "positive", "Readiness at 78.7% (+0.4 pp)", null)],
             new AppointmentDay(
@@ -27,7 +27,7 @@ public sealed class DashboardEndpointTests(ApiFactory factory) : IClassFixture<A
             new CasesForAction(
                 65,
                 [new ActiveCaseItem("c1", new CrewName("Dela Cruz", "Mark"), "PEME – Incomplete Tests", "pending-results", new DateOnly(2026, 6, 28))]),
-            [new ComplianceRate("peme", "PEME Completion", 96.2)],
+            [new ComplianceRate("medical-certificate", "Medical Certificate", 96.2)],
             [new ReadinessTrendPoint("2026-06", 78.7, 95)],
             new TurnaroundSummary(4.2, null, 30),
             [new RequestTypeCount("peme", "PEME (Pre-Employment)", 423)]);

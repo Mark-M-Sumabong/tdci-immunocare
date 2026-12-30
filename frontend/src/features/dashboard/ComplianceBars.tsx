@@ -9,7 +9,7 @@ type ComplianceBarsProps = {
   className?: string
 }
 
-/** "PEME & Certificate Compliance": one progress bar per compliance area. */
+/** "PEME & Certificate Compliance": one progress bar per certificate type that someone needs. */
 export function ComplianceBars({ rates, className }: ComplianceBarsProps) {
   return (
     <Panel
@@ -17,6 +17,7 @@ export function ComplianceBars({ rates, className }: ComplianceBarsProps) {
       icon={<BadgeCheck size={18} aria-hidden="true" />}
       className={`panel--center-body${className ? ` ${className}` : ''}`}
     >
+      {rates.length === 0 ? <p className="compliance__empty">No certificates are required yet.</p> : null}
       <ul className="compliance">
         {rates.map((rate) => {
           const percent = Math.min(Math.max(rate.percent, 0), 100)

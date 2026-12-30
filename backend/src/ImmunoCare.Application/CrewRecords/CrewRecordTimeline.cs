@@ -1,6 +1,7 @@
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Application.Tracking;
 using ImmunoCare.Domain.CrewRecords;
+using ImmunoCare.Domain.Medical;
 
 namespace ImmunoCare.Application.CrewRecords;
 
@@ -41,8 +42,9 @@ public sealed record CrewTimelineData(
     IReadOnlyList<CrewCertificateType> Types);
 
 /// <summary>How many crew members, on one day. Each counts like its tile and filter.</summary>
+/// <param name="Ready">With or without restrictions, as in Workforce Readiness; for the dashboard's trend.</param>
 public sealed record CrewFigures(
-    int WithRecord, int ValidClearances, int ExpiringSoon, int PendingUpdates, int FitToWork, int Compliant, int ActionRequired, int NonCompliant);
+    int WithRecord, int ValidClearances, int ExpiringSoon, int PendingUpdates, int FitToWork, int Compliant, int ActionRequired, int NonCompliant, int Ready);
 
 /// <param name="Needed">Crew who need the type.</param>
 /// <param name="Valid">Of them, crew with one that is valid, expiring ones included.</param>
@@ -60,7 +62,7 @@ public sealed class CrewRecordTimeline(CrewTimelineData data, WorkingCalendar ca
     /// <summary>The figures as the records tell them for <paramref name="day"/>. For today they equal the tiles.</summary>
     public CrewFigures On(DateOnly day)
     {
-        var (withRecord, valid, expiring, fit) = (0, 0, 0, 0);
+        var (withRecord, valid, expiring, fit, ready) = (0, 0, 0, 0, 0);
         var compliance = new Dictionary<RecordCompliance, int>();
         foreach (var crew in data.Crew)
         {
@@ -76,6 +78,7 @@ public sealed class CrewRecordTimeline(CrewTimelineData data, WorkingCalendar ca
             fit += cleared && (facts.MedicalStatus is CrewMedicalStatus.FitToWork or CrewMedicalStatus.FitWithRestrictions) ? 1 : 0;
             expiring += held.Any(c => CrewCompliance.StatusOf(c.ExpiresOn, day) == CertificateStatus.Expiring
                 && crew.Requirements.Any(r => r.Applies && r.CertificateTypeId == c.CertificateTypeId)) ? 1 : 0;
+            ready += CrewCompliance.ReadinessOf(facts, day) is ClearanceReadiness.ReadyForOnboarding or ClearanceReadiness.ReadyWithRestrictions ? 1 : 0;
             var result = CrewCompliance.ComplianceOf(facts, day);
             compliance[result] = compliance.GetValueOrDefault(result) + 1;
         }
@@ -91,7 +94,8 @@ public sealed class CrewRecordTimeline(CrewTimelineData data, WorkingCalendar ca
             fit,
             compliance.GetValueOrDefault(RecordCompliance.Compliant),
             compliance.GetValueOrDefault(RecordCompliance.ActionRequired),
-            compliance.GetValueOrDefault(RecordCompliance.NonCompliant));
+            compliance.GetValueOrDefault(RecordCompliance.NonCompliant),
+            ready);
     }
 
     /// <summary>Per active type, in the types' order: who needs it, and who has a valid one.</summary>

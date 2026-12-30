@@ -14317,8 +14317,6 @@ export interface components {
         DashboardSummary: {
             /** Format: int32 */
             totalCrew: number;
-            /** Format: double */
-            totalCrewChangePercent: null | number;
             /** Format: int32 */
             medicallyReady: number;
             /** Format: int32 */

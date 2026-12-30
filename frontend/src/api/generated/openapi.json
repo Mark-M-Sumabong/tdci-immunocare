@@ -26388,7 +26388,6 @@
       "DashboardSummary": {
         "required": [
           "totalCrew",
-          "totalCrewChangePercent",
           "medicallyReady",
           "inProcess",
           "forAction",
@@ -26403,13 +26402,6 @@
           "totalCrew": {
             "type": "integer",
             "format": "int32"
-          },
-          "totalCrewChangePercent": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "format": "double"
           },
           "medicallyReady": {
             "type": "integer",

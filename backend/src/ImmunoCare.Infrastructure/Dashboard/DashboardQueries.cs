@@ -1,6 +1,5 @@
 using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Dashboard;
-using ImmunoCare.Domain.Crew;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -12,7 +11,7 @@ namespace ImmunoCare.Infrastructure.Dashboard;
 /// query filters limit every query to it). Only active crew (and their records) count.
 /// "Today" and the period use the client's own time zone; timestamps are stored in UTC.
 /// </summary>
-internal sealed class DashboardQueries(ImmunoCareDbContext db, ClientCalendars calendars)
+internal sealed class DashboardQueries(ImmunoCareDbContext db, ClientCalendars calendars, IDashboardReadiness readiness)
     : IDashboardQueries
 {
     public const int TrendMonths = 6;
@@ -21,7 +20,6 @@ internal sealed class DashboardQueries(ImmunoCareDbContext db, ClientCalendars c
     public const int StaleRequestDays = 14;
     public const int TurnaroundWindowDays = 30;
     public const double ComplianceRiskThreshold = 95;
-    public const double DefaultReadinessTarget = 95;
 
     public async Task<DashboardResponse> GetAsync(CancellationToken cancellationToken)
     {
@@ -30,42 +28,11 @@ internal sealed class DashboardQueries(ImmunoCareDbContext db, ClientCalendars c
         var today = calendar.Today;
         var period = new DashboardPeriod(new DateOnly(today.Year, 1, 1), today);
         var periodStart = calendar.StartOfDayUtc(period.From);
-        var thisMonth = new DateOnly(today.Year, today.Month, 1);
 
-        // Crew and readiness.
-        var crew = db.CrewMembers.AsNoTracking().Where(c => c.IsActive);
-        var byReadiness = await crew
-            .GroupBy(c => c.Readiness)
-            .Select(g => new { Readiness = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.Readiness, x => x.Count, cancellationToken);
-        var totalCrew = byReadiness.Values.Sum();
-        var ready = byReadiness.GetValueOrDefault(MedicalReadiness.Ready);
-        var readyForDeployment = await crew.CountAsync(
-            c => c.Readiness == MedicalReadiness.Ready && c.AvailableForDeployment, cancellationToken);
-
-        // Month-end history: the latest snapshots before this month, oldest first.
-        var snapshots = await db.ReadinessSnapshots.AsNoTracking()
-            .Where(s => s.Month < thisMonth)
-            .OrderByDescending(s => s.Month)
-            .Take(TrendMonths - 1)
-            .ToListAsync(cancellationToken);
-        snapshots.Reverse();
-        var lastMonth = snapshots.LastOrDefault();
-        var target = lastMonth is null ? DefaultReadinessTarget : (double)lastMonth.TargetPercent;
-
-        // Compliance: share of active crew holding a valid certificate of each type today.
-        var validCrewByType = await db.MedicalCertificates.AsNoTracking()
-            .Where(c => c.CrewMember.IsActive && c.IssuedOn <= today && c.ExpiresOn >= today)
-            .GroupBy(c => c.Type)
-            .Select(g => new { Type = g.Key, Crew = g.Select(c => c.CrewMemberId).Distinct().Count() })
-            .ToDictionaryAsync(x => x.Type, x => x.Crew, cancellationToken);
-        var compliance = Enum.GetValues<CertificateType>().Select(type =>
-        {
-            var (key, label) = DashboardLabels.Compliance(type);
-            return new ComplianceRate(key, label, DashboardMath.Percent(validCrewByType.GetValueOrDefault(type), totalCrew));
-        }).ToList();
-        var overallCompliance = DashboardMath.Percent(
-            validCrewByType.Values.Sum(), totalCrew * Enum.GetValues<CertificateType>().Length);
+        // Crew, readiness and compliance: from the medical records.
+        var figures = await readiness.GetAsync(today, TrendMonths, cancellationToken);
+        var available = await db.CrewMembers.AsNoTracking()
+            .Where(c => c.IsActive && c.AvailableForDeployment).Select(c => c.Id).ToListAsync(cancellationToken);
 
         // Requests.
         // Drafts are not requests yet, and cancelled or rejected requests (not set by anything yet) have ended: they count nowhere.
@@ -110,24 +77,16 @@ internal sealed class DashboardQueries(ImmunoCareDbContext db, ClientCalendars c
         var staleOpenRequests = await requests.CountAsync(
             r => r.Stage != MedicalRequestStage.Completed && r.RequestedAt < staleBefore, cancellationToken);
 
-        var readyPercent = DashboardMath.Percent(ready, totalCrew);
-        double? lastMonthReadyPercent = lastMonth is null
-            ? null
-            : DashboardMath.Percent(lastMonth.MedicallyReady, lastMonth.TotalCrew);
-
         var summary = new DashboardSummary(
-            TotalCrew: totalCrew,
-            TotalCrewChangePercent: DashboardMath.ChangePercent(totalCrew, lastMonth?.TotalCrew),
-            MedicallyReady: ready,
-            InProcess: byReadiness.GetValueOrDefault(MedicalReadiness.InProcess),
-            ForAction: byReadiness.GetValueOrDefault(MedicalReadiness.ForAction),
+            TotalCrew: figures.TotalCrew,
+            MedicallyReady: figures.ReadyCrew.Count,
+            InProcess: figures.InProcess,
+            ForAction: figures.ForAction,
             AppointmentsToday: appointments.Appointments.Sum(a => a.CrewCount),
-            ReadyForDeployment: readyForDeployment,
-            MedicalCompliancePercent: overallCompliance,
-            MedicalComplianceChangePoints: lastMonth is null
-                ? null
-                : DashboardMath.Round1(overallCompliance - (double)lastMonth.CompliancePercent),
-            ReadinessTargetPercent: target);
+            ReadyForDeployment: available.Count(figures.ReadyCrew.Contains),
+            MedicalCompliancePercent: figures.CompliantPercent,
+            MedicalComplianceChangePoints: figures.PreviousCompliantPercent is { } before ? DashboardMath.Round1(figures.CompliantPercent - before) : null,
+            ReadinessTargetPercent: figures.TargetPercent);
 
         var pipeline = new RequestPipelineCounts(
             // "Requested" on the dashboard: submitted and not booked yet, whether or not it is approved.
@@ -136,15 +95,6 @@ internal sealed class DashboardQueries(ImmunoCareDbContext db, ClientCalendars c
             openByStage.GetValueOrDefault(MedicalRequestStage.InProgress),
             openByStage.GetValueOrDefault(MedicalRequestStage.ForReview),
             completedInPeriod);
-
-        // Trend: month-end snapshots, then this month so far (the same figure as the readiness donut).
-        var trend = snapshots
-            .Select(s => new ReadinessTrendPoint(
-                s.Month.ToString("yyyy-MM"),
-                DashboardMath.Percent(s.MedicallyReady, s.TotalCrew),
-                (double)s.TargetPercent))
-            .Append(new ReadinessTrendPoint(thisMonth.ToString("yyyy-MM"), readyPercent, target))
-            .ToList();
 
         // Request types: most frequent first, "Others" always last.
         var requestTypes = Enum.GetValues<MedicalRequestType>()
@@ -159,20 +109,20 @@ internal sealed class DashboardQueries(ImmunoCareDbContext db, ClientCalendars c
             .ToList();
 
         var insights = DashboardInsightRules.Build(new DashboardInsightInputs(
-            totalCrew,
-            readyPercent,
-            lastMonthReadyPercent,
+            figures.TotalCrew,
+            figures.ReadyPercent,
+            figures.PreviousReadyPercent,
             crewNeedingActionSoon,
             ActionWindowDays,
             pemeThisWeek,
             pemeLastWeek,
             staleOpenRequests,
             StaleRequestDays,
-            compliance,
+            figures.Certificates,
             ComplianceRiskThreshold));
 
         return new DashboardResponse(
-            period, now, summary, pipeline, insights, appointments, cases, compliance, trend, turnaround, requestTypes);
+            period, now, summary, pipeline, insights, appointments, cases, figures.Certificates, figures.Trend, turnaround, requestTypes);
     }
 
     /// <summary>Average request-to-clearance days for the last window and the window before it.</summary>

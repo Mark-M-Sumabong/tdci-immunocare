@@ -5,6 +5,7 @@ using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Authentication;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.CrewRecords;
+using ImmunoCare.Application.Dashboard;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Application.Tracking;
 using ImmunoCare.Application.Workforce;
@@ -270,6 +271,22 @@ public sealed class WorkforceReadinessTests(TestDatabase database, ITestOutputHe
         }
     }
 
+    [DatabaseFact]
+    public async Task TheDashboard_AgreesWithThisPage_AndTheRecordsHub()
+    {
+        var page = await SummaryAsync();
+        await using var scope = Request(officerId);
+        var figures = await scope.ServiceProvider.GetRequiredService<IDashboardReadiness>().GetAsync(Today, 6, CancellationToken.None);
+        var hub = await scope.ServiceProvider.GetRequiredService<ICrewRecordStore>().CountsAsync(Today, CancellationToken.None);
+
+        // Foxtrot, Golf and Juliet have an open request; Echo's was cancelled, and Kilo has none.
+        Assert.Equal((page.Crew, page.ReadyNow.Count, 3, 2), (figures.TotalCrew, figures.ReadyCrew.Count, figures.InProcess, figures.ForAction));
+        Assert.Equal(page.TargetPercent, figures.TargetPercent);
+        Assert.Equal(DashboardMath.Percent(hub.Compliant, hub.Crew), figures.CompliantPercent);
+        Assert.Equal(["medical-certificate", "fit-to-work-clearance"], figures.Certificates.Select(c => c.Key));
+        Assert.Equal((6, "2031-06", figures.ReadyPercent), (figures.Trend.Count, figures.Trend[^1].Month, figures.Trend[^1].ReadyPercent));
+    }
+
     /// <summary>In a transaction that is never committed: the demo company is shared with other tests.</summary>
     [DatabaseFact]
     public async Task DemoJoinings_AreGivenOnce_AndOnlyToCrewWithoutAnAssignment()
@@ -336,6 +353,15 @@ public sealed class WorkforceReadinessTests(TestDatabase database, ITestOutputHe
         // The target is 500 ms (section 7); this bound only catches a query per crew member, so a busy computer doesn't fail it.
         output.WriteLine($"5,000 crew: {string.Join(", ", times.Select(t => $"{t:0} ms"))}");
         Assert.True(times.Min() < 1500, $"The list took {times.Min():0} ms at best.");
+
+        // The dashboard isn't kept for a minute like the summary, so it must be quick too.
+        await using var scope = Request(officerId);
+        var dashboard = scope.ServiceProvider.GetRequiredService<IDashboardReadiness>();
+        await dashboard.GetAsync(Today, 6, CancellationToken.None);
+        var second = Stopwatch.StartNew();
+        await dashboard.GetAsync(Today, 6, CancellationToken.None);
+        output.WriteLine($"The dashboard's readiness: {second.ElapsedMilliseconds} ms");
+        Assert.True(second.ElapsedMilliseconds < 3000, $"The dashboard's readiness took {second.ElapsedMilliseconds} ms.");
     }
 
     // ---- Setup ----

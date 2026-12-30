@@ -124,6 +124,7 @@ public static class DependencyInjection
         services.AddScoped<IDemoCrewRecordSeeder, DemoCrewRecordSeeder>();
         services.AddScoped<IDemoJoiningSeeder, DemoJoiningSeeder>();
         services.AddScoped<ClientCalendars>();
+        services.AddScoped<IDashboardReadiness, DashboardReadiness>();
         services.AddScoped<IDashboardQueries, DashboardQueries>();
 
         // Create Medical Request: drafts and the choices Step 1 offers.

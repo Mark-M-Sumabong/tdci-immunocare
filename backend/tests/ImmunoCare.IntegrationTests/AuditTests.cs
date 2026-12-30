@@ -193,7 +193,7 @@ public sealed class AuditTests(ApiFactory factory) : IClassFixture<ApiFactory>
         public Task<DashboardResponse> GetAsync(CancellationToken cancellationToken) => Task.FromResult(new DashboardResponse(
             new DashboardPeriod(new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 4)),
             DateTimeOffset.UnixEpoch,
-            new DashboardSummary(1, null, 1, 0, 1, 0, 0, 100, null, 95),
+            new DashboardSummary(1, 1, 0, 1, 0, 0, 100, null, 95),
             new RequestPipelineCounts(0, 0, 0, 0, 0),
             [],
             new AppointmentDay(new DateOnly(2026, 12, 4), []),

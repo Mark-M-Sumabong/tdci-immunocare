@@ -90,8 +90,8 @@ public sealed class FinalDocumentRequirement : AuditableEntity, IClientOwned
 /// The crew member's medical clearance as finalized (table <c>CrewMedicalClearances</c>, F3): one row per request.
 /// Finalizing marks the crew member's earlier current row of the same purpose superseded, so each crew member and
 /// purpose has one current row. Ids, codes and dates only: no restriction text and no test results.
-/// TODO(readiness-sync): a Workforce Readiness module reads these rows; <c>CrewMember.Readiness</c> and
-/// <c>MedicalCertificates</c> are the dashboard's demo data and aren't written.
+/// Readiness comes from the crew medical records that finalizing also files, not from <c>CrewMember.Readiness</c>,
+/// <c>MedicalCertificates</c> or <c>ReadinessSnapshots</c>: those hold demo data that nothing reads any more.
 /// </summary>
 public sealed class CrewMedicalClearance : AuditableEntity, IClientOwned
 {

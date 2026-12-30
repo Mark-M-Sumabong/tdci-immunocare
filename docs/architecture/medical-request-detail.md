@@ -1902,7 +1902,7 @@ The correction endpoint, its history, the outbox event and the SLA didn't change
 - **Columns:** client, crew member, request (unique), purpose (the clearance type), medical result, clearance, cleared on (the results' release time), Valid Until, readiness code, recorded at and by, and a `Superseded` flag for Reopen.
 - Finalizing marks the crew member's earlier current row of the same purpose superseded, so each crew member and purpose has one current row.
 - **Outbox `MedicalRequestCompleted`:** requestId, clientId, crewMemberId, clearance code, Valid Until, readiness code and the finalization time. No restriction text and no test results. Since 2026-12-28 (version 2) it carries requestId, clientId, crewMemberId, who and when only.
-- *Not done:* updating `CrewMember.Readiness` or adding a `MedicalCertificates` row. Those are the dashboard's demo data; a Workforce Readiness module should own them (`TODO(readiness-sync)`). Until then, the dashboard doesn't reflect finalized requests.
+- *Not done:* updating `CrewMember.Readiness` or adding a `MedicalCertificates` row. Those are old demo data. Since Workforce Readiness, part C, the dashboard reads the crew medical records, which finalizing files, so it reflects finalized requests.
 - *Alternative:* also set `CrewMember.Readiness = Ready` and add a Peme certificate. That's quicker for the dashboard, but it writes into data no module owns.
 
 **F4. Required final documents.**
@@ -2341,7 +2341,7 @@ Opening a restricted document directly wasn't tried in the browser, because the 
 | Outbox dispatch | `crew-notifications`, `clinic-integration` (7). People are told in the app since 2026-12-28 ([outbox-dispatcher.md](outbox-dispatcher.md)) |
 | Actions not built | `actions` (Edit, Escalate, Cancel and Reschedule logic), `reopen` (2) |
 | Results | `validity-by-age-flag` |
-| Final stage | `receiving-team-by-purpose`, `readiness-sync`, `stage-document-replace` |
+| Final stage | `receiving-team-by-purpose`, `stage-document-replace` |
 | Documents and storage | `pdf` (2), `av-scan` (3), `object-storage`, `orphan-sweep` (2), `retention` |
 | Security | `field-encryption` (4) |
 | Wizard | `follow-up-prefill` (6), `recommendations` (13), `coverage-policy` (2), `compliance-rules` (3) |
@@ -2352,7 +2352,7 @@ Opening a restricted document directly wasn't tried in the browser, because the 
 - The wording for Not Cleared (issue 6).
 - Whether the Fit-to-Work Assessment should really be required for Not Cleared.
 - Whether a Medical Officer should see outcomes by default.
-- The demo dashboard figures don't reflect real requests. `readiness-sync` is open.
+- The dashboard's readiness reflects finalized requests since Workforce Readiness, part C. Its active medical cases are still demo data.
 
 **Test data left in the development database.** The walkthrough left:
 - requests 1951–1953, with 20 test attachments;

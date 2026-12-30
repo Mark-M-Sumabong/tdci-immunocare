@@ -3,7 +3,7 @@ using System.Globalization;
 namespace ImmunoCare.Application.Dashboard;
 
 /// <summary>The figures the insight rules look at.</summary>
-/// <param name="PreviousReadyPercent">Readiness at the end of last month; null without a snapshot.</param>
+/// <param name="PreviousReadyPercent">Readiness at the end of last month; null when nobody had a record yet.</param>
 /// <param name="CrewNeedingActionSoon">Crew with an open case overdue or due within <paramref name="ActionWindowDays"/>.</param>
 /// <param name="StaleOpenRequests">Open requests raised more than <paramref name="StaleAfterDays"/> ago.</param>
 public sealed record DashboardInsightInputs(

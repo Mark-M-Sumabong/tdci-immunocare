@@ -23,11 +23,11 @@ public sealed record DashboardResponse(
 public sealed record DashboardPeriod(DateOnly From, DateOnly To);
 
 /// <summary>KPI cards and readiness donut.</summary>
-/// <param name="TotalCrewChangePercent">Against the end of last month; null without a monthly snapshot.</param>
-/// <param name="MedicalComplianceChangePoints">Against the end of last month, in percentage points; null without a snapshot.</param>
+/// <param name="ReadyForDeployment">Medically ready, and marked available for deployment.</param>
+/// <param name="MedicalCompliancePercent">Compliant crew, as in the records hub.</param>
+/// <param name="MedicalComplianceChangePoints">Against the end of last month, in percentage points; null when nobody had a record yet.</param>
 public sealed record DashboardSummary(
     int TotalCrew,
-    double? TotalCrewChangePercent,
     int MedicallyReady,
     int InProcess,
     int ForAction,
@@ -64,7 +64,8 @@ public sealed record ActiveCaseItem(
 
 public sealed record CrewName(string FamilyName, string GivenName);
 
-/// <param name="Key">peme, certificate, vaccination or training.</param>
+/// <summary>A certificate type that someone needs, and the share of them with a valid one.</summary>
+/// <param name="Key">The type's code in lower case, e.g. medical-certificate.</param>
 public sealed record ComplianceRate(string Key, string Label, double Percent);
 
 /// <param name="Month">"YYYY-MM".</param>

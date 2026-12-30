@@ -17,12 +17,6 @@ public sealed class DashboardLabelsTests
             Enum.GetValues<MedicalCaseStatus>().Select(DashboardLabels.CaseStatus));
 
     [Fact]
-    public void ComplianceKeys_UseFrontendKeys() =>
-        Assert.Equal(
-            ["peme", "certificate", "vaccination", "training"],
-            Enum.GetValues<CertificateType>().Select(type => DashboardLabels.Compliance(type).Key));
-
-    [Fact]
     public void RequestTypeKeys_UseFrontendKeys() =>
         Assert.Equal(
             ["peme", "fit-to-work", "periodic", "special", "others"],

@@ -7,6 +7,8 @@
 | **Depends on** | [Module 7a: database and dummy data](module-07a-database-demo-data.md) |
 | **Next module** | 7c: the dashboard uses this API instead of its sample files |
 
+> **Changed since:** readiness, compliance, the trend and the target now come from the crew medical records, not from the demo tables and snapshots described here. See [workforce-readiness.md](../architecture/workforce-readiness.md), section 14, "C notes".
+
 ## 1. Purpose
 
 Module 7a filled the database. Module 7b adds the API that turns those tables into the numbers the dashboard shows. The frontend does not use it yet; that is 7c.

@@ -310,7 +310,7 @@ All figures count active crew of the company, on the client's date. The date ran
 | C-5 | `RequestNumberCounters` accepts the series `CMR` | Decision 9 |
 | C-6 | The menu's Crew Medical Records gets sub-pages: All Records, and Medical History, Certificates & Clearances and Record Requests as "Coming soon" | The task |
 
-**The dashboard stays as it is.** It keeps its demo tables until Workforce Readiness replaces them (`TODO(readiness-sync)`), so its figures and the hub's will differ.
+**The dashboard stayed as it was** in this module. Since Workforce Readiness, part C, its readiness and compliance come from these records too, by the same rules ([workforce-readiness.md](workforce-readiness.md), section 14).
 
 ## 4. Contract
 

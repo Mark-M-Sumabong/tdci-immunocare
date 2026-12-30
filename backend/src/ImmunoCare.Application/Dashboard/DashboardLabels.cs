@@ -27,15 +27,6 @@ public static class DashboardLabels
         _ => throw new ArgumentOutOfRangeException(nameof(status), status, null),
     };
 
-    public static (string Key, string Label) Compliance(CertificateType type) => type switch
-    {
-        CertificateType.Peme => ("peme", "PEME Completion"),
-        CertificateType.MedicalCertificate => ("certificate", "Medical Certificate Validity"),
-        CertificateType.Vaccination => ("vaccination", "Vaccination / Immunization"),
-        CertificateType.TrainingMedicalFit => ("training", "Training Medical Fit"),
-        _ => throw new ArgumentOutOfRangeException(nameof(type), type, null),
-    };
-
     public static (string Key, string Label) RequestType(MedicalRequestType type) => type switch
     {
         MedicalRequestType.Peme => ("peme", "PEME (Pre-Employment)"),

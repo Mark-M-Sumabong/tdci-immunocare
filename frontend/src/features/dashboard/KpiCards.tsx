@@ -14,12 +14,6 @@ import './KpiCards.css'
 
 type Tone = 'navy' | 'teal' | 'blue' | 'red' | 'purple' | 'sky' | 'green'
 
-type Trend = {
-  change: number
-  unit: 'percent' | 'points'
-  comparison?: string
-}
-
 type Kpi = {
   key: string
   label: string
@@ -28,17 +22,13 @@ type Kpi = {
   tone: Tone
   /** Small line under the label, e.g. a share of total crew. */
   note?: { text: string; tone: 'positive' | 'negative' | 'neutral' }
-  trend?: Trend
+  /** Change since the end of last month, in percentage points. */
+  change?: number | null
 }
 
 /** "(78.7%)": the part as a share of the total, or "(—)" when there is no total. */
 function shareOfTotal(part: number, total: number): string {
   return `(${formatShare(part, total)})`
-}
-
-/** A trend line, or none when there is nothing to compare with yet. */
-function trendOf(change: number | null, unit: Trend['unit'], comparison?: string): Trend | undefined {
-  return change === null ? undefined : { change, unit, comparison }
 }
 
 function buildKpis(summary: DashboardSummary): Kpi[] {
@@ -51,7 +41,6 @@ function buildKpis(summary: DashboardSummary): Kpi[] {
       value: formatCount(totalCrew),
       icon: UsersRound,
       tone: 'navy',
-      trend: trendOf(summary.totalCrewChangePercent, 'percent', 'vs. last month'),
     },
     {
       key: 'medically-ready',
@@ -97,15 +86,14 @@ function buildKpis(summary: DashboardSummary): Kpi[] {
       value: `${formatOneDecimal(summary.medicalCompliancePercent)}%`,
       icon: ShieldCheck,
       tone: 'green',
-      trend: trendOf(summary.medicalComplianceChangePoints, 'points'),
+      change: summary.medicalComplianceChangePoints,
     },
   ]
 }
 
-function TrendLine({ trend }: { trend: Trend }) {
-  const direction = trend.change > 0 ? 'up' : trend.change < 0 ? 'down' : 'flat'
-  const sign = trend.change > 0 ? '+' : trend.change < 0 ? '−' : ''
-  const unit = trend.unit === 'percent' ? '%' : ' pp'
+function TrendLine({ change }: { change: number }) {
+  const direction = change > 0 ? 'up' : change < 0 ? 'down' : 'flat'
+  const sign = change > 0 ? '+' : change < 0 ? '−' : ''
   const arrow = { up: '▲', down: '▼', flat: '■' }[direction]
   const spoken = { up: 'Up', down: 'Down', flat: 'No change,' }[direction]
 
@@ -113,9 +101,7 @@ function TrendLine({ trend }: { trend: Trend }) {
     <span className={`kpi__trend kpi__trend--${direction}`}>
       <span aria-hidden="true">{arrow}</span>
       <span className="visually-hidden">{spoken}</span> {sign}
-      {formatOneDecimal(Math.abs(trend.change))}
-      {unit}
-      {trend.comparison && ` ${trend.comparison}`}
+      {formatOneDecimal(Math.abs(change))} pp
     </span>
   )
 }
@@ -139,9 +125,9 @@ export function KpiCards({ summary, className }: KpiCardsProps) {
                 <p className="kpi__value">{kpi.value}</p>
                 <p className="kpi__label">{kpi.label}</p>
                 {kpi.note && <p className={`kpi__note kpi__note--${kpi.note.tone}`}>{kpi.note.text}</p>}
-                {kpi.trend && (
+                {typeof kpi.change === 'number' && (
                   <p className="kpi__note">
-                    <TrendLine trend={kpi.trend} />
+                    <TrendLine change={kpi.change} />
                   </p>
                 )}
               </div>

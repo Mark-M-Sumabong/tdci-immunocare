@@ -1,25 +1,23 @@
 /**
- * Headline numbers for the KPI row and the readiness donut.
- * "Last month" means the month-end snapshot before the current month.
+ * Headline numbers for the KPI row and the readiness donut. Readiness and compliance come from the medical records, by
+ * the rules of Workforce Readiness and the records hub. "Last month" means its last day.
  */
 export type DashboardSummary = {
   /** Active crew. */
   totalCrew: number
-  /** Change in total crew against last month, in percent (3.2 means +3.2%); null when there is no history. */
-  totalCrewChangePercent: number | null
-  /** Crew cleared as medically fit. */
+  /** Crew ready today, with or without restrictions. */
   medicallyReady: number
-  /** Crew with a medical process still running. */
+  /** Crew who aren't ready and have an open medical request. */
   inProcess: number
-  /** Crew whose medical case needs action. */
+  /** Crew who aren't ready and have no open medical request. */
   forAction: number
   /** Crew booked for a medical appointment today. */
   appointmentsToday: number
-  /** Medically ready crew who can be deployed now. */
+  /** Medically ready crew marked available for deployment. */
   readyForDeployment: number
-  /** Valid certificates as a share of the certificates required, in percent. */
+  /** Compliant crew, as in the crew medical records, in percent. */
   medicalCompliancePercent: number
-  /** Change in compliance against last month, in percentage points; null when there is no history. */
+  /** Change in compliance against last month, in percentage points; null when nobody had a record yet. */
   medicalComplianceChangePoints: number | null
   /** Readiness the organization aims for, in percent (shown under the readiness donut). */
   readinessTargetPercent: number
