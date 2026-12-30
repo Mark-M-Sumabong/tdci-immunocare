@@ -7,14 +7,14 @@ const WEEK = { from: '2027-01-04', to: '2027-01-10' }
 describe('the page’s address', () => {
   it('keeps every filter, the order and the page', () => {
     const search =
-      'q=Aquino&vessel=3&joiningVessel=4&position=Chief+Cook&readiness=expired&onJoining=overdue&blocker=no-record&progress=late&joining=custom&from=2027-01-01&to=2027-01-31&preset=needs-attention&sort=-joining&page=3'
+      'q=Aquino&vessel=3&joiningVessel=4&position=Chief+Cook&readiness=expired&onJoining=overdue&blocker=no-record&progress=late&joining=custom&from=2027-01-01&to=2027-01-31&preset=needs-attention&sort=-joining&page=3&crew=8'
     expect(write(read(`?${search}`))).toBe(search)
   })
 
   it('is empty at the defaults', () => {
     expect(write(read(''))).toBe('')
     expect(read('').sort).toBe('attention')
-    expect(hasFilters(read('?sort=name&page=2'))).toBe(false)
+    expect(hasFilters(read('?sort=name&page=2&crew=8'))).toBe(false)
   })
 
   it('drops what it doesn’t know', () => {

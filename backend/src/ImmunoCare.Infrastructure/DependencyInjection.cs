@@ -122,6 +122,7 @@ public static class DependencyInjection
         services.AddScoped<IDemoClinicSeeder, DemoClinicSeeder>();
         services.AddScoped<IDemoCostSeeder, DemoCostSeeder>();
         services.AddScoped<IDemoCrewRecordSeeder, DemoCrewRecordSeeder>();
+        services.AddScoped<IDemoJoiningSeeder, DemoJoiningSeeder>();
         services.AddScoped<ClientCalendars>();
         services.AddScoped<IDashboardQueries, DashboardQueries>();
 

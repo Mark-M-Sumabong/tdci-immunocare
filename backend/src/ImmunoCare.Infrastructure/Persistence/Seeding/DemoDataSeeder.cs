@@ -562,8 +562,10 @@ internal sealed class DemoDataSeeder(
         return counters;
     }
 
-    private List<Vessel> CreateVessels() =>
-        VesselSeeds.Select(v => new Vessel { ClientId = _clientId, Name = v.Name, ImoNumber = v.Imo }).ToList();
+    private List<Vessel> CreateVessels() => CreateVessels(_clientId);
+
+    internal static List<Vessel> CreateVessels(int clientId) =>
+        VesselSeeds.Select(v => new Vessel { ClientId = clientId, Name = v.Name, ImoNumber = v.Imo }).ToList();
 
     /// <summary>
     /// Crew available for deployment have a planned joining in the next two months; some other ready crew are on

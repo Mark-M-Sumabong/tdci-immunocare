@@ -10,7 +10,7 @@ public enum WorkforceProgress
     /// <summary>Nothing under way, or what is under way leaves something blocking.</summary>
     None,
 
-    /// <summary>It will, but not before the joining date.</summary>
+    /// <summary>It would, but its target date is after the joining date or has already passed.</summary>
     Late,
 
     InTime,
@@ -27,6 +27,13 @@ public sealed record WorkforceRequest(int Id, MedicalRequestStage Stage, string 
     ];
 
     public bool IsOpen => OpenStages.Contains(Stage);
+
+    /// <summary>
+    /// Whether it can be expected before the joining. A target date that was missed says nothing about when it will finish,
+    /// so it isn't. Always true without a joining, or with an overdue one: there is no date to be late for.
+    /// </summary>
+    public bool IsInTimeFor(PlannedJoining? joining, DateOnly today) =>
+        joining is null || joining.IsOverdue(today) || (TargetDate >= today && TargetDate <= joining.JoiningDate);
 }
 
 /// <param name="Requests">The open requests that help with at least one blocker, the earliest target first.</param>
@@ -60,9 +67,8 @@ public static class WorkforceProgressRules
         }
 
         bool Enough(IEnumerable<WorkforceRequest> some) => needed.IsSubsetOf(some.SelectMany(r => FinalizedRecords.CertificateTypesFor(r.PurposeCode)));
-        var inTime = joining is null || joining.IsOverdue(today) ? helping : helping.Where(r => r.TargetDate <= joining.JoiningDate);
         return new WorkforceProgressResult(
-            Enough(inTime) ? WorkforceProgress.InTime : Enough(helping) ? WorkforceProgress.Late : WorkforceProgress.None,
+            Enough(helping.Where(r => r.IsInTimeFor(joining, today))) ? WorkforceProgress.InTime : Enough(helping) ? WorkforceProgress.Late : WorkforceProgress.None,
             helping);
     }
 

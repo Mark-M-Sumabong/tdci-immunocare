@@ -1,14 +1,15 @@
 import { InfoCallout } from '../../../components/feedback/InfoCallout.tsx'
 import { t } from '../../../i18n/i18n.ts'
+import type { WizardStart } from './renewalUrl.ts'
 import { useRenewalStart } from './useRenewalStart.ts'
 import { useMedicalRequestForm } from './wizard/MedicalRequestFormContext.ts'
 
 const text = (key: string, options?: Record<string, unknown>) => t(`medicalRequests.create.renewal.${key}`, options)
 
-/** Says that the request renews a medical record, while it isn't saved yet. */
-export function RenewalNotice({ crewId }: { crewId: number }) {
+/** Says what the request was started with, while it isn't saved yet: a medical record to renew, or only a crew member. */
+export function RenewalNotice({ from }: { from: WizardStart }) {
   const { draft, errors, renewal, setRenewal, setErrors, values } = useMedicalRequestForm()
-  const start = useRenewalStart(crewId)
+  const start = useRenewalStart(from)
   if (draft) return null
   if (start.busy) return <p role="status">{text('loading')}</p>
   if (start.error) {
@@ -20,6 +21,13 @@ export function RenewalNotice({ crewId }: { crewId: number }) {
         </button>
       </InfoCallout>
     )
+  }
+  if (from.kind === 'for') {
+    return values.crewMember?.id === from.crewId ? (
+      <InfoCallout tone="info">
+        <p>{text('started')}</p>
+      </InfoCallout>
+    ) : null
   }
   if (!renewal || values.crewMember?.id !== renewal.crewId) return null
   const refused = errors.renewsRecordId?.[0]

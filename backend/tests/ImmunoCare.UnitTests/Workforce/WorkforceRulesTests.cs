@@ -230,14 +230,25 @@ public sealed class WorkforceRulesTests
     }
 
     [Theory]
+    [InlineData(-1, WorkforceProgress.Late)]
+    [InlineData(0, WorkforceProgress.InTime)]
     [InlineData(20, WorkforceProgress.InTime)]
     [InlineData(21, WorkforceProgress.Late)]
-    public void ATargetAfterTheJoiningDay_IsLate(int target, WorkforceProgress expected)
+    public void ATargetAfterTheJoiningDay_OrAlreadyPassed_IsLate(int target, WorkforceProgress expected)
     {
         var blockers = Person.With(medical: null).Blockers(Joining(20));
 
         Assert.Equal(expected, Progress(blockers, Joining(20), Request("PEME", target)).Progress);
         Assert.Equal(WorkforceProgress.InTime, Progress(Person.With(medical: null).Blockers(), null, Request("PEME", target)).Progress);
+        Assert.Equal(WorkforceProgress.InTime, Progress(blockers, Joining(-5), Request("PEME", target)).Progress);
+    }
+
+    [Fact]
+    public void ANewRequest_MakesUpForOneThatMissedItsTarget()
+    {
+        var blockers = Person.With(medical: null).Blockers(Joining(20));
+
+        Assert.Equal(WorkforceProgress.InTime, Progress(blockers, Joining(20), Request("PEME", -3, id: 1), Request("PEME", 10, id: 2)).Progress);
     }
 
     [Fact]

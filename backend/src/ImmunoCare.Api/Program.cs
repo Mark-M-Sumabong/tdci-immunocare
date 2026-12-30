@@ -21,13 +21,14 @@ var seedDemoClinics = hostArguments.Contains(SeedDemoClinicsCommand.Flag);
 var seedDemoCosts = hostArguments.Contains(SeedDemoCostsCommand.Flag);
 var seedStagingFixtures = hostArguments.Contains(SeedStagingFixturesCommand.Flag);
 var seedDemoCrewRecords = hostArguments.Contains(SeedDemoCrewRecordsCommand.Flag);
+var seedDemoJoinings = hostArguments.Contains(SeedDemoJoiningsCommand.Flag);
 var rebuildCrewProfiles = hostArguments.Contains(RebuildCrewProfilesCommand.Flag);
 var migrate = hostArguments.Contains(MigrateCommand.Flag);
 var builder = WebApplication.CreateBuilder(
     hostArguments.Where(arg =>
         arg != CheckDatabaseFlag && arg != SeedDemoDataFlag && arg != SeedDemoClinicsCommand.Flag && arg != SeedDemoCostsCommand.Flag
         && arg != SeedStagingFixturesCommand.Flag && arg != SeedDemoCrewRecordsCommand.Flag && arg != RebuildCrewProfilesCommand.Flag
-        && arg != MigrateCommand.Flag).ToArray());
+        && arg != SeedDemoJoiningsCommand.Flag && arg != MigrateCommand.Flag).ToArray());
 
 if (migrate)
 {
@@ -129,6 +130,19 @@ if (seedDemoCrewRecords)
     }
 
     return await SeedDemoCrewRecordsCommand.RunAsync(app.Services);
+}
+
+if (seedDemoJoinings)
+{
+    // Made-up assignments must never reach a real database.
+    if (!app.Environment.IsDevelopment())
+    {
+        Console.Error.WriteLine(
+            $"{SeedDemoJoiningsCommand.Flag} only runs in the Development environment (current: {app.Environment.EnvironmentName}). Nothing was changed.");
+        return 1;
+    }
+
+    return await SeedDemoJoiningsCommand.RunAsync(app.Services);
 }
 
 if (rebuildCrewProfiles)

@@ -173,7 +173,44 @@
   border-radius: 3px;
 }
 
+/* ---------- The panel ---------- */
+.workforce__badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.workforce__section {
+  display: grid;
+  gap: 8px;
+}
+
+.workforce__section h3 {
+  margin: 0;
+  color: var(--navy-800);
+  font-size: 14px;
+}
+
+.workforce__section > .ui-status-badge {
+  justify-self: start;
+}
+
+.workforce__fact {
+  display: contents;
+}
+
+.workforce .detail-panel__actions {
+  flex-wrap: wrap;
+}
+
 /* ---------- The list ---------- */
+/* A click on the row opens the panel; its link stays on top. */
+.workforce .data-table__row .workforce__link {
+  position: relative;
+  z-index: 1;
+}
+
 .workforce__list-head {
   display: flex;
   align-items: center;
@@ -232,6 +269,10 @@
     min-width: 120px;
   }
 
+  .workforce__progress {
+    min-width: 160px;
+  }
+
   .workforce .selectable-table .ui-status-badge {
     border-radius: 12px;
     white-space: normal;
@@ -239,6 +280,13 @@
 
   .workforce .selectable-table .ui-status-badge__dot {
     flex: none;
+  }
+}
+
+/* Beside the open panel, which has the position and vessel, the list goes without its third and fourth column. */
+@media (min-width: 1101px) and (max-width: 1750px) {
+  .workforce .hub__layout--open .selectable-table tr > :is(:nth-child(3), :nth-child(4)) {
+    display: none;
   }
 }
 

@@ -76,11 +76,12 @@ Each crew member who isn't ready has one or more blockers, in this order. The fi
 
 ### 3.4 In progress
 
-A crew member is **in progress** when their open medical requests would give every certificate they lack. The row then shows the request's number, stage and target date. When that comes after the joining date, the row shows **Won't finish in time**.
+A crew member is **in progress** when their open medical requests would give every certificate they lack. The row then shows the request's number, stage and target date. When that comes after the joining date, or has already passed, the row shows **Won't finish in time**.
 
 - What a request gives depends on its purpose, by the mapping finalizing uses. A vaccination doesn't help someone without a Fit-to-Work Clearance, and a Fit-to-Work request doesn't replace a missing Medical Certificate. Counting them would hide people from Needs attention.
 - Not Cleared and No Record need a Fit-to-Work Clearance.
 - Open means submitted and not Completed, Rejected or Cancelled. A target on the joining day is in time.
+- A target date that has passed counts as late (approved 2026-12-30): it says nothing about when the request will finish, and counting it as in time hid people from Needs attention. Without a planned joining, or with an overdue one, there is no date to be late for, so the row shows In progress.
 - Record update requests don't count: they fix paperwork, not fitness.
 
 A user who may not open that request sees "In progress" with no number or link.
@@ -209,7 +210,7 @@ After each part: the files changed, the decisions made and the open questions, t
 - [ ] A certificate that ends the day before joining blocks; one that ends on the joining day doesn't.
 - [ ] A Crewing Officer sees who is blocked, and no answer from the API contains Unfit, Pending, restriction text or results. Tested on the raw answers.
 - [ ] Finalizing a medical request changes the crew member's readiness here with no extra step.
-- [ ] A request that finishes after the joining date is marked Won't finish in time.
+- [ ] A request that finishes after the joining date, or has passed its target date, is marked Won't finish in time.
 - [ ] Another company's crew never appear.
 - [ ] Panel views and exports are in the access log.
 - [ ] Rules are tested on fixed dates and time zones, never on the real clock.
@@ -259,11 +260,26 @@ After each part: the files changed, the decisions made and the open questions, t
 | B1 | `App.tsx`, `appRoute.ts` | The address `/workforce-readiness`; the menu item and the dashboard's shortcut open it (W-1) |
 | B1 | `SelectableTable` | An optional first order for the phone's Sort by list. Other tables don't use it and are unchanged |
 | B1 | `workforceQuery.test.ts`, `workforce.test.tsx` | 22 tests, one of which checks that every tile, week and vessel count equals the rows it opens |
+| B2 | `WorkforcePanel.tsx`, `workforceRights.ts` | The side panel and its actions, each only for those who may use it |
+| B2 | `medical-requests/create/` (`renewalUrl.ts`, `useRenewalStart.ts`, `RenewalNotice.tsx`), `App.tsx` | The wizard's second start, `?for=<crew id>` (W-4). `?renew=` and the normal opening work as before |
+| B2 | Export CSV on the page | The filtered list in its current order, for `workforce.export` |
+| B2 | `--seed-demo-joinings` (`DemoJoiningSeeder.cs`, `SeedDemoJoiningsCommand.cs`) | Development only: fictional joinings for the demo client, chosen by crew id |
+| B2 | `workforce.test.tsx`, `renewal.test.ts`, `WorkforceReadinessTests` | The panel's texts and actions, the wizard's two starts, and the seed on PostgreSQL |
 
 **B1 notes**
 
 - Tiles, weeks and vessels replace the other filters, so the list shows exactly the number clicked. Choosing the same week or vessel again removes it.
 - The weekly chart is blue and orange, with stripes on Not ready: green and red failed the colour-blindness check (ΔE 5.0, where 8 is needed). Every week also says both figures to screen readers.
 - Passed joining dates are mentioned above the charts, with a link to them, because they mean the crew data needs an update.
-- Rows don't open anything yet; the side panel is B2. A request's number is a link when the user may open it.
+- A request's number is a link when the user may open it.
 - "Next 30 days" counts from the company's today, which the summary gives, not from the computer's.
+
+**B2 notes**
+
+- A click anywhere on a row opens the panel, and `?crew=<id>` keeps it through a reload and Back. Changing the filters, order or page closes it.
+- Every panel opened is logged (`workforce.crew-viewed`), every export too (`workforce.exported`).
+- The button says **Request Renewal** when a certificate has expired or ends too early, or when nothing is in the way. It says **Request Medical** when there is no record, a certificate is missing or the crew member isn't cleared. Both open the same wizard.
+- With a request already open, **Open Request** comes first; a second request can still be started, as from the wizard itself.
+- A start with `?for=` fills in the crew member and purpose and saves no link to a medical record. If an address has both, `?renew=` counts.
+- Between 1,101 and 1,750 pixels wide, the list hides Position and Vessel while the panel is open. The panel shows both.
+- `--seed-demo-joinings` gives about one crew member in five a planned joining within 81 days, one in forty an overdue one, and puts one in twenty on board. Anyone with a planned or current assignment is left alone, so a second run adds nothing. If the demo client has no vessel at all, it gets the demo data's six first.

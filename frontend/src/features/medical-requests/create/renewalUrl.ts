@@ -1,20 +1,27 @@
 /**
- * Request Renewal (crew-medical-records.md, C-3): `/?renew=8` opens the wizard with that crew member and the purpose
- * that renews their record. Without it the wizard opens as always.
+ * Two addresses open the wizard for a crew member; without either it opens as always:
+ * - `/?renew=8`, Request Renewal (crew-medical-records.md, C-3): the purpose that renews their record, linked to it.
+ * - `/?for=8`, from Workforce Readiness (workforce-readiness.md, W-4): the crew member and purpose only, no record.
  */
-const PARAM = 'renew'
+export const START_PARAMS = ['renew', 'for'] as const
 
-/** The crew member whose record is renewed, or null. A saved draft in the address wins. */
-export function readRenewalFromUrl(search: string = window.location.search): number | null {
+export type WizardStartKind = (typeof START_PARAMS)[number]
+export type WizardStart = { kind: WizardStartKind; crewId: number }
+
+/** How the wizard starts, or null. A saved draft in the address wins, then a renewal. */
+export function readWizardStart(search: string = window.location.search): WizardStart | null {
   const params = new URLSearchParams(search)
-  const value = params.get(PARAM)
-  return value !== null && /^[1-9]\d{0,8}$/.test(value) && !params.has('draft') ? Number(value) : null
+  const kind = START_PARAMS.find((param) => params.has(param))
+  const value = kind ? params.get(kind) : null
+  return kind && value && /^[1-9]\d{0,8}$/.test(value) && !params.has('draft') ? { kind, crewId: Number(value) } : null
 }
 
-/** Puts the crew member in the address (or removes them), without adding a history entry. */
-export function writeRenewalToUrl(crewId: number | null): void {
+export const wizardStartQuery = ({ kind, crewId }: WizardStart) => `?${kind}=${crewId}`
+
+/** Puts the start in the address (or removes it), without adding a history entry. */
+export function writeWizardStart(start: WizardStart | null): void {
   const url = new URL(window.location.href)
-  if (crewId === null) url.searchParams.delete(PARAM)
-  else url.searchParams.set(PARAM, String(crewId))
+  for (const param of START_PARAMS) url.searchParams.delete(param)
+  if (start) url.searchParams.set(start.kind, String(start.crewId))
   if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url)
 }

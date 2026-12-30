@@ -103,6 +103,20 @@ export function mockWorkforceServices(): WorkforceServices {
       return { items: rows.slice((page - 1) * pageSize, page * pageSize), total: rows.length, page, pageSize }
     },
     summary: async () => sampleSummary,
+    crew: async (crewId) => {
+      const crew = sampleRows.find((row) => row.crewId === crewId) ?? sampleRows[0]
+      return {
+        crew,
+        coverUntil: crew.joining && crew.joining.daysToJoining >= 0 ? crew.joining.date : null,
+        blockers: crew.mainBlocker ? [crew.mainBlocker] : [],
+        certificates: [
+          { name: 'Medical Certificate', status: 'expiring', issuedOn: '2026-01-05', expiresOn: '2027-01-05', critical: true, toBeConfirmed: false },
+          { name: 'Vaccination / Immunization', status: 'missing', issuedOn: null, expiresOn: null, critical: false, toBeConfirmed: true },
+        ],
+        requests: crew.request ? [crew.request] : [],
+      }
+    },
+    exportList: async () => ({ blob: new Blob(['Crew ID']), fileName: 'workforce-readiness-2026-12-30.csv' }),
     filterOptions: async () => ({ vessels: [HORIZON, STAR], positions: ['Cook', 'Oiler'] }),
   }
 }

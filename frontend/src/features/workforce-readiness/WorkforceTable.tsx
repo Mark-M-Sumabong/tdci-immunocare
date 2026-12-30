@@ -6,6 +6,7 @@ import { formatDate } from '../../utils/format.ts'
 import { followLink } from '../medical-requests/list/followLink.ts'
 import { statusLabel } from '../medical-requests/statusConfig.ts'
 import type { WorkforceList, WorkforceRow } from './types.ts'
+import { openButtonId } from './openButton.ts'
 import { DEFAULT_SORT } from './workforceQuery.ts'
 import { blockerText, codeText, counted, daysText, JOINING_TONES, READINESS_TONES, wt } from './workforceText.ts'
 
@@ -15,15 +16,18 @@ type WorkforceTableProps = {
   sort: string
   onSort: (sort: string) => void
   onPage: (page: number) => void
+  /** The crew member whose panel is open. */
+  openId: number | null
+  onOpen: (crew: WorkforceRow) => void
   empty: ReactNode
 }
 
-/** The crew with their readiness. Nothing here is clinical: a blocker says what is missing, never a result. */
-export function WorkforceTable({ list, busy, sort, onSort, onPage, empty }: WorkforceTableProps) {
+/** The crew with their readiness; a click anywhere on a row opens the panel. Nothing here is clinical: a blocker says what is missing, never a result. */
+export function WorkforceTable({ list, busy, sort, onSort, onPage, openId, onOpen, empty }: WorkforceTableProps) {
   return (
     <SelectableTable
       rows={list.items}
-      columns={columns()}
+      columns={columns(openId, onOpen)}
       rowKey={(crew) => crew.crewId}
       caption={wt('table.caption')}
       sort={sort}
@@ -41,17 +45,33 @@ export function WorkforceTable({ list, busy, sort, onSort, onPage, empty }: Work
         select: wt('table.select'),
         selectPage: wt('table.selectPage'),
       }}
+      activeKey={openId}
       empty={empty}
       busy={busy}
     />
   )
 }
 
-function columns(): SelectableColumn<WorkforceRow>[] {
+function columns(openId: number | null, onOpen: (crew: WorkforceRow) => void): SelectableColumn<WorkforceRow>[] {
   const column = (id: string, sortKey?: string) => ({ id, header: wt(`table.columns.${id}`), sortKey })
   const none = <span className="hub__muted">{wt('none')}</span>
   return [
-    { ...column('crewId', 'crewId'), primary: true, cell: (crew) => <span className="hub__strong">{crew.employeeNumber}</span> },
+    {
+      ...column('crewId', 'crewId'),
+      primary: true,
+      cell: (crew) => (
+        <button
+          id={openButtonId(crew.crewId)}
+          type="button"
+          className="data-table__open"
+          aria-label={wt('table.open', { id: crew.employeeNumber })}
+          aria-expanded={crew.crewId === openId}
+          onClick={() => onOpen(crew)}
+        >
+          {crew.employeeNumber}
+        </button>
+      ),
+    },
     {
       ...column('name', 'name'),
       cell: (crew) => (
@@ -98,7 +118,7 @@ function columns(): SelectableColumn<WorkforceRow>[] {
           none
         ),
     },
-    { ...column('progress'), cell: (crew) => (crew.progress === 'none' ? none : <ProgressCell crew={crew} />) },
+    { ...column('progress'), className: 'workforce__progress', cell: (crew) => (crew.progress === 'none' ? none : <ProgressCell crew={crew} />) },
   ]
 }
 

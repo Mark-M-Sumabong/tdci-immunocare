@@ -300,9 +300,9 @@ public sealed class WorkforceQueryService(
                 ? p.Blockers(board.Records[p.Row.CrewId], board.Today).FirstOrDefault(b => b.Kind == kind) ?? new WorkforceBlocker(kind)
                 : null;
             var requests = p.Progress.Progress == WorkforceProgress.None ? [] : p.Progress.Requests.Where(r => openable.ContainsKey(r.Id)).ToList();
-            var request = p.Progress.Progress == WorkforceProgress.Late
-                ? requests.FirstOrDefault(r => r.TargetDate > p.Joining!.JoiningDate) ?? requests.FirstOrDefault()
-                : requests.FirstOrDefault();
+            // The one that explains the progress: a late one when it is late, otherwise one in time.
+            var request = requests.FirstOrDefault(r => r.IsInTimeFor(p.Joining, board.Today) != (p.Progress.Progress == WorkforceProgress.Late))
+                ?? requests.FirstOrDefault();
             return new WorkforceRowView(
                 p.Row.CrewId,
                 p.Row.EmployeeNumber,

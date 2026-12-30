@@ -218,6 +218,22 @@ public sealed class WorkforceReadinessTests(TestDatabase database, ITestOutputHe
     }
 
     [DatabaseFact]
+    public async Task ARequestPastItsTarget_IsLate_UntilAnotherIsInTime()
+    {
+        async Task<(string, bool, DateOnly?)> EchoAsync()
+        {
+            var echo = (await ListAsync(new WorkforceListInput { PageSize = 50 }, crewingId, Permissions.MedicalRequestsView)).Items.Single(r => r.CrewId == crew["Echo"]);
+            return (echo.Progress, echo.NeedsAttention, echo.Request?.TargetDate);
+        }
+
+        await RequestAsync("Echo", "FIT-TO-WORK", -5, crewingId);
+        Assert.Equal(("late", true, (DateOnly?)Today.AddDays(-5)), await EchoAsync());
+
+        await RequestAsync("Echo", "FIT-TO-WORK", 2, crewingId);
+        Assert.Equal(("in-time", false, (DateOnly?)Today.AddDays(2)), await EchoAsync());
+    }
+
+    [DatabaseFact]
     public async Task SomeoneWhoLeft_AndAnotherCompany_AreNotFound()
     {
         Assert.Null(await CrewAsync("Lima", officerId));
@@ -252,6 +268,39 @@ public sealed class WorkforceReadinessTests(TestDatabase database, ITestOutputHe
         {
             Assert.Equal(CheckViolation, await TestDatabase.TryExecuteAsync(database.OwnerConnectionString, $"""UPDATE "Clients" SET {wrong} WHERE "Id" = {clientId}"""));
         }
+    }
+
+    /// <summary>In a transaction that is never committed: the demo company is shared with other tests.</summary>
+    [DatabaseFact]
+    public async Task DemoJoinings_AreGivenOnce_AndOnlyToCrewWithoutAnAssignment()
+    {
+        await using var owner = TestDatabase.Services(database.OwnerConnectionString);
+        await using var scope = owner.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ImmunoCareDbContext>();
+        var seeder = scope.ServiceProvider.GetRequiredService<IDemoJoiningSeeder>();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        Task<List<CrewDeployment>> CurrentAsync() => db.CrewDeployments.IgnoreQueryFilters().AsNoTracking()
+            .Where(d => d.ClientId == database.DemoClientId && (d.Status == DeploymentStatus.Planned || d.Status == DeploymentStatus.Onboard)).ToListAsync();
+
+        var before = await CurrentAsync();
+        var first = await seeder.SeedAsync(CancellationToken.None);
+        var added = (await CurrentAsync()).ExceptBy(before.Select(d => d.Id), d => d.Id).ToList();
+
+        Assert.True(first is { Ready: true, VesselsAdded: 0, Planned: > 0, Overdue: > 0, Onboard: > 0 });
+        Assert.Equal(first.Planned + first.Overdue + first.Onboard, added.Count);
+        Assert.Equal(added.Count, added.Select(d => d.CrewMemberId).Except(before.Select(d => d.CrewMemberId)).Count());
+        var active = await db.CrewMembers.IgnoreQueryFilters().Where(c => c.ClientId == database.DemoClientId && c.IsActive).Select(c => c.Id).ToListAsync();
+        Assert.Empty(added.Select(d => d.CrewMemberId).Except(active));
+
+        Assert.Equal(new DemoJoiningSeedResult(true, 0, 0, 0, 0), await seeder.SeedAsync(CancellationToken.None));
+
+        // A database seeded before the demo data had vessels.
+        await db.MedicalRequests.IgnoreQueryFilters().Where(r => r.ClientId == database.DemoClientId && r.DeploymentId != null)
+            .ExecuteUpdateAsync(r => r.SetProperty(x => x.DeploymentId, (int?)null));
+        await db.CrewDeployments.IgnoreQueryFilters().Where(d => d.ClientId == database.DemoClientId).ExecuteDeleteAsync();
+        await db.Vessels.IgnoreQueryFilters().Where(v => v.ClientId == database.DemoClientId).ExecuteDeleteAsync();
+        db.ChangeTracker.Clear();
+        Assert.True(await seeder.SeedAsync(CancellationToken.None) is { Ready: true, VesselsAdded: 6, Planned: > 0 });
     }
 
     [DatabaseFact]

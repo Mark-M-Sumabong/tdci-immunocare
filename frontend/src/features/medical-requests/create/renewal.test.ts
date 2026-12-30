@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { readRenewalFromUrl } from './renewalUrl.ts'
+import { readWizardStart, wizardStartQuery } from './renewalUrl.ts'
 import { EMPTY_VALUES, toDraftInput } from './wizard/formModel.ts'
 import { withRenewal } from './wizard/useDraftSaving.ts'
 
@@ -10,10 +10,17 @@ const crewMember = { id: 8, displayName: 'Sample', employeeNumber: 'CRW-00008', 
 
 describe('Request Renewal', () => {
   it('starts from the address, unless a draft is open', () => {
-    expect(readRenewalFromUrl('?renew=8')).toBe(8)
-    expect(readRenewalFromUrl('?renew=8&draft=3')).toBeNull()
-    expect(readRenewalFromUrl('?renew=x')).toBeNull()
-    expect(readRenewalFromUrl('')).toBeNull()
+    expect(readWizardStart('?renew=8')).toEqual({ kind: 'renew', crewId: 8 })
+    expect(readWizardStart('?renew=8&draft=3')).toBeNull()
+    expect(readWizardStart('?renew=x')).toBeNull()
+    expect(readWizardStart('')).toBeNull()
+  })
+
+  it('is kept apart from a start in Workforce Readiness, which names no record', () => {
+    expect(readWizardStart('?for=8')).toEqual({ kind: 'for', crewId: 8 })
+    expect(readWizardStart('?for=8&renew=9')).toEqual({ kind: 'renew', crewId: 9 })
+    expect(readWizardStart('?for=0')).toBeNull()
+    expect(readWizardStart(wizardStartQuery({ kind: 'for', crewId: 8 }))).toEqual({ kind: 'for', crewId: 8 })
   })
 
   it('sends the record only for its own crew member', () => {

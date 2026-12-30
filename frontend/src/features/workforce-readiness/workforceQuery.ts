@@ -50,6 +50,8 @@ export type WorkforceQuery = {
   preset: WorkforcePreset | ''
   sort: string
   page: number
+  /** The crew member whose panel is open. */
+  crewId: number | null
 }
 
 const SORT = /^(attention|-?(joining|name|crewId|position|vessel|readiness|onJoining|blocker))$/
@@ -86,6 +88,7 @@ export function readWorkforceQuery(search: string): WorkforceQuery {
     preset: known(WORKFORCE_PRESETS, params.get('preset')),
     sort: SORT.test(sort) ? sort : DEFAULT_SORT,
     page: Number.isInteger(page) && page > 1 && page <= 1_000_000 ? page : 1,
+    crewId: readId(params.get('crew')),
   }
 }
 
@@ -111,6 +114,7 @@ export function writeWorkforceQuery(query: WorkforceQuery): string {
   set('preset', query.preset)
   if (query.sort !== DEFAULT_SORT) set('sort', query.sort)
   if (query.page > 1) set('page', query.page)
+  set('crew', query.crewId)
   return params.toString()
 }
 
@@ -159,7 +163,7 @@ export function clearFilters(query: WorkforceQuery): WorkforceQuery {
 }
 
 /** A tile, week or vessel counts all crew, so applying it drops the other filters: the list then shows its own number. */
-export function applyFigure(query: WorkforceQuery, figure: Partial<Omit<WorkforceQuery, 'sort' | 'page'>>): WorkforceQuery {
+export function applyFigure(query: WorkforceQuery, figure: Partial<Omit<WorkforceQuery, 'sort' | 'page' | 'crewId'>>): WorkforceQuery {
   return { ...clearFilters(query), ...figure }
 }
 

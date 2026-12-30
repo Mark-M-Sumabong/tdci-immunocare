@@ -1,12 +1,15 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
+import { Permission } from '../../auth/permissions.ts'
 import { hasText } from '../../i18n/i18n.ts'
 import { mockWorkforceServices, sampleRows, sampleSummary } from './services/workforceMocks.ts'
-import { BLOCKERS, JOINING_READINESS, PROGRESS, READINESS, WORKFORCE_PRESETS, type WorkforcePreset } from './types.ts'
+import { BLOCKERS, CERTIFICATE_STATUSES, JOINING_READINESS, PROGRESS, READINESS, WORKFORCE_PRESETS, type WorkforcePreset } from './types.ts'
 import { VesselsCard } from './VesselsCard.tsx'
 import { BlockersCard, JoiningWeeksCard, ReadinessDonutCard } from './WorkforceCharts.tsx'
 import { WorkforceFilterBar } from './WorkforceFilterBar.tsx'
 import { applyFigure, filtersOf, readWorkforceQuery, vesselFigure, weekFigure, type WorkforceQuery } from './workforceQuery.ts'
+import { PanelActions, PanelSections } from './WorkforcePanel.tsx'
+import { workforceRights } from './workforceRights.ts'
 import { WorkforceTable } from './WorkforceTable.tsx'
 import { WorkforceTiles } from './WorkforceTiles.tsx'
 import { blockerText, daysText } from './workforceText.ts'
@@ -30,7 +33,7 @@ const tiles = (search = '', change: Partial<typeof sampleSummary> = {}) =>
   )
 const table = (rows = sampleRows) =>
   renderToStaticMarkup(
-    <WorkforceTable list={{ items: [...rows], total: rows.length, page: 1, pageSize: 10 }} busy={false} sort="attention" onSort={nothing} onPage={nothing} empty="Nobody" />,
+    <WorkforceTable list={{ items: [...rows], total: rows.length, page: 1, pageSize: 10 }} busy={false} sort="attention" onSort={nothing} onPage={nothing} openId={null} onOpen={nothing} empty="Nobody" />,
   )
 
 describe('the tiles', () => {
@@ -122,6 +125,43 @@ describe('the crew list', () => {
   })
 })
 
+describe('the panel', () => {
+  const [ben, carla, ana, dan] = sampleRows
+  const sections = async (crewId: number) => renderToStaticMarkup(<PanelSections view={await mockWorkforceServices().crew(crewId)} />)
+  const actions = (crew: (typeof sampleRows)[number], ...permissions: string[]) =>
+    renderToStaticMarkup(<PanelActions crew={crew} rights={workforceRights(permissions)} onRequestMedical={nothing} />)
+  const ALL = [Permission.MedicalRequestsCreate, Permission.CrewRecordsView]
+
+  it('shows the deployment, blockers, requests and certificates', async () => {
+    const said = words(await sections(carla.crewId))
+    expect(said).toContain('On board MV Sample Star Joining MV Sample Horizon As Cook Joining date Jan 12, 2027 · In 13 days')
+    expect(said).toContain('Medical Certificate ends Jan 5, 2027, before joining Crewing to act')
+    expect(said).toContain('Won’t finish in time IMC-REQ-2026-000042 Clinic Scheduled')
+    expect(said).toContain('Issued Jan 5, 2026 · Valid until Jan 5, 2027 Expiring')
+    expect(said).toContain('Vaccination / Immunization Requirement to be confirmed Missing')
+  })
+
+  it('says when nothing is in the way, nothing is in progress, or the request is not theirs to see', async () => {
+    const ready = words(await sections(ana.crewId))
+    expect(ready).toContain('Nothing is in the way.')
+    expect(ready).not.toContain('In progress')
+    expect(words(await sections(ben.crewId))).toContain('No open request will fix this.')
+    const hidden = await sections(dan.crewId)
+    expect(hidden).toContain('You don’t have access to it.')
+    expect(hidden).not.toContain('href')
+  })
+
+  it('offers only what the user may do', () => {
+    expect(actions(ben)).toBe('')
+    expect(words(actions(ben, ...ALL))).toBe(' Request Medical Open Medical Record ')
+    expect(actions(ben, Permission.CrewRecordsView)).toContain('href="/crew-medical-records?q=CRW-00002&amp;crew=2"')
+    expect(words(actions(carla, Permission.MedicalRequestsCreate))).toBe(' Open Request Request Renewal ')
+    expect(words(actions(ana, Permission.MedicalRequestsCreate))).toBe(' Request Renewal ')
+    expect(workforceRights([Permission.WorkforceView]).export).toBe(false)
+    expect(workforceRights([Permission.WorkforceExport]).export).toBe(true)
+  })
+})
+
 describe('the filters', () => {
   it('name the tile and vessel applied, and keep a choice whose name isn’t known', () => {
     const bar = (search: string, loaded = true) =>
@@ -150,6 +190,7 @@ describe('the texts', () => {
       ...READINESS.map((code) => `readiness.${code}`),
       ...JOINING_READINESS.map((code) => `onJoining.${code}`),
       ...BLOCKERS.map((code) => `blocker.${code}`),
+      ...CERTIFICATE_STATUSES.map((code) => `certificateStatus.${code}`),
       ...PROGRESS.map((code) => `progress.${code}`),
       ...WORKFORCE_PRESETS.map((code) => `tiles.${code}`),
     ]

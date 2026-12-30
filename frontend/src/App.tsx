@@ -5,7 +5,7 @@ import { ErrorBoundary } from './components/feedback/ErrorBoundary.tsx'
 import { PageLoading } from './components/feedback/PageLoading.tsx'
 import { recordRights } from './features/crew-medical-records/hub/recordRights.ts'
 import { readDraftIdFromUrl } from './features/medical-requests/create/draftUrl.ts'
-import { readRenewalFromUrl } from './features/medical-requests/create/renewalUrl.ts'
+import { readWizardStart, wizardStartQuery, type WizardStart } from './features/medical-requests/create/renewalUrl.ts'
 import { t } from './i18n/i18n.ts'
 import { AppShell } from './layouts/AppShell.tsx'
 import { canOpen, findNavLabel, startPage } from './layouts/navigation.ts'
@@ -68,9 +68,9 @@ const WORKFORCE = 'workforce'
 
 export default function App() {
   const { user } = useSession()
-  // A draft link (?draft=<id>) or a renewal (?renew=<crew>) opens Create Request; otherwise the dashboard if the user's roles allow it, else the first page they may open.
+  // A draft link (?draft=<id>) or a start for a crew member (?renew= or ?for=) opens Create Request; otherwise the dashboard if the user's roles allow it, else the first page they may open.
   const [activeKey, setActiveKey] = useState(() =>
-    (readDraftIdFromUrl() !== null || readRenewalFromUrl() !== null) && canOpen(user.permissions, CREATE_REQUEST) ? CREATE_REQUEST : (startPage(user.permissions) ?? 'dashboard'),
+    (readDraftIdFromUrl() !== null || readWizardStart() !== null) && canOpen(user.permissions, CREATE_REQUEST) ? CREATE_REQUEST : (startPage(user.permissions) ?? 'dashboard'),
   )
   const canApprove = hasPermission(user.permissions, Permission.MedicalRequestsApprove)
   const canViewQueue = hasPermission(user.permissions, Permission.MedicalRequestsViewApprovalsQueue)
@@ -142,12 +142,13 @@ export default function App() {
     navigateTo(`${appPaths.home}?draft=${draftId}`, { replace: true })
   }, [])
 
-  // Request Renewal in the crew medical records: the wizard, started for that crew member (crew-medical-records.md, C-3).
-  const openRenewal = useCallback((crewId: number) => {
+  // The wizard, started for a crew member: Request Renewal in the crew medical records (crew-medical-records.md, C-3), or
+  // from Workforce Readiness (workforce-readiness.md, W-4).
+  const startRequest = useCallback((start: WizardStart) => {
     menuChosen.current = true
     setQuickAccessRequest(0)
     setActiveKey(CREATE_REQUEST)
-    navigateTo(`${appPaths.home}?renew=${crewId}`)
+    navigateTo(`${appPaths.home}${wizardStartQuery(start)}`)
   }, [])
 
   const canViewRequests = hasPermission(user.permissions, Permission.MedicalRequestsView)
@@ -225,14 +226,14 @@ export default function App() {
         )
       }
       return route.kind === 'crew-records' ? (
-        <CrewMedicalRecordsPage onOpenHistory={() => navigate('crew-records/history')} onRequestRenewal={openRenewal} />
+        <CrewMedicalRecordsPage onOpenHistory={() => navigate('crew-records/history')} onRequestRenewal={(crewId) => startRequest({ kind: 'renew', crewId })} />
       ) : (
         <ComingSoonPage title={t('crewMedicalRecords.fullRecord')} />
       )
     }
     if (route.kind === 'workforce') {
       return canOpen(user.permissions, WORKFORCE) ? (
-        <WorkforceReadinessPage />
+        <WorkforceReadinessPage onRequestMedical={(crewId) => startRequest({ kind: 'for', crewId })} />
       ) : (
         <NoAccessPage title={findNavLabel(WORKFORCE)} hasAnyPage={startPage(user.permissions) !== null} />
       )
