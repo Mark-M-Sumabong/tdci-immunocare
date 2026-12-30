@@ -1,6 +1,6 @@
 # Workforce Readiness: who can join, who can't, and why
 
-**Status:** the draft's recommendations (Q1 to Q10, W-1 to W-3) were approved 2026-12-30. Module 0 then checked it against the code and corrected it: [section 13](#13-module-0-what-the-code-check-changed). The corrections and W-4 were approved 2026-12-30. A1, A2 and B1 are built: [section 14](#14-what-is-built).
+**Status:** the draft's recommendations (Q1 to Q10, W-1 to W-3) were approved 2026-12-30. Module 0 then checked it against the code and corrected it: [section 13](#13-module-0-what-the-code-check-changed). The corrections and W-4 were approved 2026-12-30. All parts are built and verified: [section 14](#14-what-is-built).
 
 ## 1. Goal
 
@@ -206,15 +206,15 @@ After each part: the files changed, the decisions made and the open questions, t
 
 ## 11. Done when
 
-- [ ] Each tile's number equals the rows its filter shows.
-- [ ] A certificate that ends the day before joining blocks; one that ends on the joining day doesn't.
-- [ ] A Crewing Officer sees who is blocked, and no answer from the API contains Unfit, Pending, restriction text or results. Tested on the raw answers.
-- [ ] Finalizing a medical request changes the crew member's readiness here with no extra step.
-- [ ] A request that finishes after the joining date, or has passed its target date, is marked Won't finish in time.
-- [ ] Another company's crew never appear.
-- [ ] Panel views and exports are in the access log.
-- [ ] Rules are tested on fixed dates and time zones, never on the real clock.
-- [ ] All existing tests still pass, and existing pages are unchanged except for the approved W items.
+- [x] Each tile's number equals the rows its filter shows. *`EachTile_CountsTheRowsItOpens`, and in the browser.*
+- [x] A certificate that ends the day before joining blocks; one that ends on the joining day doesn't. *`WorkforceRulesTests`.*
+- [x] A Crewing Officer sees who is blocked, and no answer from the API contains Unfit, Pending, restriction text or results. *`NoAnswer_SaysWhySomeoneWasNotCleared_WhateverTheViewerHolds` reads the raw answers. In the browser too, as a Crewing Officer, for a crew member finalized as Unfit: the list, panel and export only say "Not medically cleared".*
+- [x] Finalizing a medical request changes the crew member's readiness here with no extra step. *`Finalizing_ChangesTheReadinessPageAndTheDashboard_ByItself`, and in the browser.*
+- [x] A request that finishes after the joining date, or has passed its target date, is marked Won't finish in time. *`WorkforceRulesTests`, `ARequestPastItsTarget_IsLate_UntilAnotherIsInTime`, and in the browser.*
+- [x] Another company's crew never appear. *`SomeoneWhoLeft_AndAnotherCompany_AreNotFound`.*
+- [x] Panel views and exports are in the access log. *`WorkforceReadinessEndpointTests`.*
+- [x] Rules are tested on fixed dates and time zones, never on the real clock.
+- [x] All existing tests still pass, and existing pages are unchanged except for the approved W items.
 
 ## 12. Constraints
 
@@ -269,6 +269,7 @@ After each part: the files changed, the decisions made and the open questions, t
 | C | `CrewRecordTimeline.On(day).Ready` | How many crew were ready on a past day, for the trend |
 | C | `DashboardQueries`, `features/dashboard/` | The dashboard reads those figures; requests, appointments, cases and turnaround are as before |
 | C | `DashboardReadinessTests`, `WorkforceReadinessTests` | The three groups and the trend on fixed dates; on PostgreSQL, the dashboard equals this page and the records hub |
+| D | `FitToWorkFinalTests` | A new crew member goes from no record to ready to not cleared, on this page and the dashboard, by finalizing alone |
 
 **B1 notes**
 
@@ -298,3 +299,9 @@ After each part: the files changed, the decisions made and the open questions, t
 - The target is the company's readiness target setting.
 - **Active Medical Cases** and the "immediate action" insight still read the demo `MedicalCases`, so they don't match For Action.
 - Nothing reads `CrewMember.Readiness`, `MedicalCertificates` or `ReadinessSnapshots` any more. They stay in the database, and the demo seed still fills them.
+
+**D notes** (30 December 2026)
+
+- IMC-REQ-2026-001924 (CRW-00815) was taken from approval to Finalize & Release as Not Cleared, with made-up results. Recording the results changed nothing here; finalizing changed the crew member from Ready to Not ready on this page, and the dashboard from 4 ready to 3, with no other step.
+- **Fixed:** the list, panel and export showed a request's draft number (`MR-…`), while every other page shows the number it got when submitted (`IMC-REQ-…`). The two series share digits, so the number could be read as another request's.
+- That request, its two system-test files and its medical record are test data to remove before go-live.

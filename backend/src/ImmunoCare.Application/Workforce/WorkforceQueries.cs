@@ -127,7 +127,7 @@ public interface IWorkforceStore
     /// <summary>The certificates in use and the requirements of these crew members.</summary>
     Task<IReadOnlyDictionary<int, WorkforceRecords>> RecordsAsync(int clientId, IReadOnlyCollection<int> crewIds, CancellationToken cancellationToken);
 
-    /// <summary>The numbers of those requests the viewer may open.</summary>
+    /// <summary>The numbers, as on the other pages, of those requests the viewer may open.</summary>
     Task<IReadOnlyDictionary<int, string>> OpenableAsync(IReadOnlyCollection<int> requestIds, RequestScopeViewer viewer, CancellationToken cancellationToken);
 
     Task<WorkforceFilterOptionsView> FilterOptionsAsync(CancellationToken cancellationToken);

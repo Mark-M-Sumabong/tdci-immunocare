@@ -191,7 +191,7 @@ public sealed class WorkforceReadinessTests(TestDatabase database, ITestOutputHe
     {
         // The Crewing Officer raised Foxtrot's; Golf's is the Medical Officer's.
         var crewing = (await ListAsync(new WorkforceListInput { Sort = "name", PageSize = 50 }, crewingId, Permissions.MedicalRequestsView)).Items;
-        Assert.StartsWith("MR-2031-", crewing.Single(r => r.CrewId == crew["Foxtrot"]).Request!.RequestNumber, StringComparison.Ordinal);
+        Assert.StartsWith("IMC-REQ-2031-", crewing.Single(r => r.CrewId == crew["Foxtrot"]).Request!.RequestNumber, StringComparison.Ordinal);
         Assert.Equal(("late", null), (crewing.Single(r => r.CrewId == crew["Golf"]).Progress, crewing.Single(r => r.CrewId == crew["Golf"]).Request));
 
         var approver = (await ListAsync(new WorkforceListInput(), officerId, Permissions.MedicalRequestsView, Permissions.MedicalRequestsApprove)).Items;

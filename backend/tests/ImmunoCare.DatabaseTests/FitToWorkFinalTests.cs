@@ -6,9 +6,11 @@ using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Authentication;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.CrewRecords;
+using ImmunoCare.Application.Dashboard;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Application.Storage;
 using ImmunoCare.Application.Tracking;
+using ImmunoCare.Application.Workforce;
 using ImmunoCare.Domain.CrewRecords;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Infrastructure.Persistence;
@@ -642,6 +644,38 @@ public sealed class FitToWorkFinalTests(TestDatabase database) : IAsyncLifetime
         Assert.Equal("Unfit true -", await ProfileAsync());
         Assert.Equal("Current,Withdrawn", await database.ScalarAsync<string>(
             $"""SELECT string_agg("State", ',' ORDER BY "State") FROM "CrewCertificates" WHERE "CrewMemberId" = {crewMemberId}"""));
+    }
+
+    /// <summary>Workforce Readiness and the dashboard follow with no step of their own (workforce-readiness.md, section 11).</summary>
+    [DatabaseFact]
+    public async Task Finalizing_ChangesTheReadinessPageAndTheDashboard_ByItself()
+    {
+        await UseNewCrewMemberAsync();
+        var (first, second) = (Thursday(12), Thursday(13));
+        async Task<(string Readiness, string? Blocker, bool OnDashboard)> ShownAsync(DateTimeOffset now)
+        {
+            await using var scope = Demo(nurseId);
+            var provider = scope.ServiceProvider;
+            var panel = await new WorkforceQueryService(
+                    provider.GetRequiredService<IWorkforceStore>(), provider.GetRequiredService<IRecordRenewals>(), provider.GetRequiredService<ITrackingCountCache>(),
+                    provider.GetRequiredService<IWorkingCalendars>(), provider.GetRequiredService<ICurrentClient>(), provider.GetRequiredService<ICurrentUser>(),
+                    new Granted(Permissions.WorkforceView), new FixedClock(now))
+                .CrewAsync(crewMemberId, CancellationToken.None);
+            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, Manila).DateTime);
+            var dashboard = await provider.GetRequiredService<IDashboardReadiness>().GetAsync(today, 6, CancellationToken.None);
+            return (panel!.Crew.Readiness, panel.Crew.MainBlocker?.Code, dashboard.ReadyCrew.Contains(crewMemberId));
+        }
+
+        var id = await RecordedAsync(first, MedicalClearance.Cleared);
+        var finalized = At(first.AddDays(1), 9);
+        Assert.Equal(("not-ready", "no-record", false), await ShownAsync(finalized));
+
+        await FinalizedAsync(id, finalized);
+        Assert.Equal(("ready-for-onboarding", null, true), await ShownAsync(finalized));
+
+        var later = await RecordedAsync(second, MedicalClearance.NotCleared);
+        await FinalizedAsync(later, At(second.AddDays(1), 9), "replacement-requested");
+        Assert.Equal(("not-ready", "not-cleared", false), await ShownAsync(At(second.AddDays(1), 9)));
     }
 
     [DatabaseFact]

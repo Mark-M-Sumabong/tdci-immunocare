@@ -78,7 +78,7 @@ internal sealed class WorkforceStore(ImmunoCareDbContext db) : IWorkforceStore
         var ids = requestIds.ToList();
         return await (await RequestScopeReads.InAsync(db, RequestScope.Accessible, viewer, cancellationToken))
             .Where(r => ids.Contains(r.Id))
-            .ToDictionaryAsync(r => r.Id, r => r.RequestNumber, cancellationToken);
+            .ToDictionaryAsync(r => r.Id, r => r.SubmissionNumber ?? r.RequestNumber, cancellationToken);
     }
 
     public async Task<WorkforceFilterOptionsView> FilterOptionsAsync(CancellationToken cancellationToken) => new(
