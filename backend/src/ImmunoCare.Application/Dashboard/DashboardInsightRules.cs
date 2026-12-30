@@ -4,14 +4,14 @@ namespace ImmunoCare.Application.Dashboard;
 
 /// <summary>The figures the insight rules look at.</summary>
 /// <param name="PreviousReadyPercent">Readiness at the end of last month; null when nobody had a record yet.</param>
-/// <param name="CrewNeedingActionSoon">Crew with an open case overdue or due within <paramref name="ActionWindowDays"/>.</param>
+/// <param name="CrewNeedingAttention">Workforce Readiness's Needs Attention, of those joining within <paramref name="JoiningSoonDays"/>.</param>
 /// <param name="StaleOpenRequests">Open requests raised more than <paramref name="StaleAfterDays"/> ago.</param>
 public sealed record DashboardInsightInputs(
     int TotalCrew,
     double ReadyPercent,
     double? PreviousReadyPercent,
-    int CrewNeedingActionSoon,
-    int ActionWindowDays,
+    int CrewNeedingAttention,
+    int JoiningSoonDays,
     int PemeCompletedThisWeek,
     int PemeCompletedLastWeek,
     int StaleOpenRequests,
@@ -62,13 +62,13 @@ public static class DashboardInsightRules
     }
 
     private static DashboardInsight ActionNeeded(DashboardInsightInputs input) =>
-        input.CrewNeedingActionSoon > 0
+        input.CrewNeedingAttention > 0
             ? new(
                 "action-needed",
                 "warning",
-                $"{input.CrewNeedingActionSoon.ToString("N0", CultureInfo.InvariantCulture)} crew require immediate action",
-                $"(case overdue or due within {input.ActionWindowDays} days)")
-            : new("action-needed", "positive", $"No cases overdue or due within {input.ActionWindowDays} days", null);
+                $"{input.CrewNeedingAttention.ToString("N0", CultureInfo.InvariantCulture)} crew need attention before joining",
+                $"(joining within {input.JoiningSoonDays} days, not ready, and nothing will finish in time)")
+            : new("action-needed", "positive", $"No one joining within {input.JoiningSoonDays} days needs attention", null);
 
     private static DashboardInsight? PemeTrend(DashboardInsightInputs input)
     {

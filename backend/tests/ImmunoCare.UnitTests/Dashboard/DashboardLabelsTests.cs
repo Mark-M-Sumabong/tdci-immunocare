@@ -11,12 +11,6 @@ public sealed class DashboardLabelsTests
         Assert.All(Enum.GetValues<AppointmentType>(), type => Assert.NotEmpty(DashboardLabels.AppointmentType(type)));
 
     [Fact]
-    public void CaseStatuses_UseFrontendKeys() =>
-        Assert.Equal(
-            ["pending-results", "for-renewal", "in-process", "for-review"],
-            Enum.GetValues<MedicalCaseStatus>().Select(DashboardLabels.CaseStatus));
-
-    [Fact]
     public void RequestTypeKeys_UseFrontendKeys() =>
         Assert.Equal(
             ["peme", "fit-to-work", "periodic", "special", "others"],

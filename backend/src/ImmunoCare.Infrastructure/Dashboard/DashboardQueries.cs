@@ -1,5 +1,6 @@
 using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Dashboard;
+using ImmunoCare.Application.Workforce;
 using ImmunoCare.Domain.Medical;
 using ImmunoCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -11,12 +12,11 @@ namespace ImmunoCare.Infrastructure.Dashboard;
 /// query filters limit every query to it). Only active crew (and their records) count.
 /// "Today" and the period use the client's own time zone; timestamps are stored in UTC.
 /// </summary>
-internal sealed class DashboardQueries(ImmunoCareDbContext db, ClientCalendars calendars, IDashboardReadiness readiness)
+internal sealed class DashboardQueries(ImmunoCareDbContext db, ClientCalendars calendars, IDashboardReadiness readiness, IWorkforceQueries workforce)
     : IDashboardQueries
 {
     public const int TrendMonths = 6;
-    public const int CaseRows = 5;
-    public const int ActionWindowDays = 7;
+    public const int AttentionRows = 5;
     public const int StaleRequestDays = 14;
     public const int TurnaroundWindowDays = 30;
     public const double ComplianceRiskThreshold = 95;
@@ -55,17 +55,11 @@ internal sealed class DashboardQueries(ImmunoCareDbContext db, ClientCalendars c
 
         var turnaround = await GetTurnaroundAsync(requests, now, cancellationToken);
 
-        // Appointments and cases.
+        // Appointments and crew who need attention.
         var appointments = await GetTodaysAppointmentsAsync(calendar, cancellationToken);
-        var cases = await GetCasesAsync(cancellationToken);
+        var attention = await GetAttentionAsync(cancellationToken);
 
         // Insight inputs.
-        var actionDeadline = today.AddDays(ActionWindowDays);
-        var crewNeedingActionSoon = await db.MedicalCases.AsNoTracking()
-            .Where(c => c.ResolvedAt == null && c.CrewMember.IsActive && c.DueDate <= actionDeadline)
-            .Select(c => c.CrewMemberId)
-            .Distinct()
-            .CountAsync(cancellationToken);
         var weekAgo = now.AddDays(-7);
         var twoWeeksAgo = now.AddDays(-14);
         var pemeThisWeek = await requests.CountAsync(
@@ -112,8 +106,8 @@ internal sealed class DashboardQueries(ImmunoCareDbContext db, ClientCalendars c
             figures.TotalCrew,
             figures.ReadyPercent,
             figures.PreviousReadyPercent,
-            crewNeedingActionSoon,
-            ActionWindowDays,
+            attention.TotalCount,
+            WorkforceRules.JoiningSoonDays,
             pemeThisWeek,
             pemeLastWeek,
             staleOpenRequests,
@@ -122,7 +116,7 @@ internal sealed class DashboardQueries(ImmunoCareDbContext db, ClientCalendars c
             ComplianceRiskThreshold));
 
         return new DashboardResponse(
-            period, now, summary, pipeline, insights, appointments, cases, figures.Certificates, figures.Trend, turnaround, requestTypes);
+            period, now, summary, pipeline, insights, appointments, attention, figures.Certificates, figures.Trend, turnaround, requestTypes);
     }
 
     /// <summary>Average request-to-clearance days for the last window and the window before it.</summary>
@@ -179,35 +173,13 @@ internal sealed class DashboardQueries(ImmunoCareDbContext db, ClientCalendars c
         return new AppointmentDay(today, slots);
     }
 
-    /// <summary>The open cases due soonest (overdue first), and the total open.</summary>
-    private async Task<CasesForAction> GetCasesAsync(CancellationToken cancellationToken)
+    /// <summary>Who joins soon and won't be ready, the soonest first.</summary>
+    private async Task<CrewForAttention> GetAttentionAsync(CancellationToken cancellationToken)
     {
-        var open = db.MedicalCases.AsNoTracking().Where(c => c.ResolvedAt == null && c.CrewMember.IsActive);
-
-        var total = await open.CountAsync(cancellationToken);
-        var rows = await open
-            .OrderBy(c => c.DueDate)
-            .ThenBy(c => c.CrewMember.FamilyName)
-            .ThenBy(c => c.Id)
-            .Take(CaseRows)
-            .Select(c => new
-            {
-                c.Id,
-                c.CrewMemberId,
-                c.CrewMember.FamilyName,
-                c.CrewMember.GivenName,
-                c.Requirement,
-                c.Status,
-                c.DueDate,
-            })
-            .ToListAsync(cancellationToken);
-
-        return new CasesForAction(total, rows.Select(c => new ActiveCaseItem(
-            c.Id.ToString(),
-            new CrewName(c.FamilyName, c.GivenName),
-            c.Requirement,
-            DashboardLabels.CaseStatus(c.Status),
-            c.DueDate,
-            c.CrewMemberId)).ToList());
+        var attention = await workforce.AttentionAsync(AttentionRows, cancellationToken);
+        return new CrewForAttention(attention.Total, attention.Rows?
+            .Select(r => new AttentionCrewItem(
+                r.EmployeeNumber, r.Name, r.Joining!.Vessel.Name, r.Joining.Date, r.Joining.DaysToJoining, r.MainBlocker, r.Progress, r.CrewId))
+            .ToList());
     }
 }

@@ -20997,34 +20997,6 @@
           }
         }
       },
-      "ActiveCaseItem": {
-        "required": [
-          "id",
-          "crew",
-          "requirement",
-          "status",
-          "dueDate"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "crew": {
-            "$ref": "#/components/schemas/CrewName"
-          },
-          "requirement": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "dueDate": {
-            "type": "string",
-            "format": "date"
-          }
-        }
-      },
       "ActivityLogSection": {
         "required": [
           "items",
@@ -22366,6 +22338,50 @@
           }
         }
       },
+      "AttentionCrewItem": {
+        "required": [
+          "employeeNumber",
+          "name",
+          "vessel",
+          "joiningDate",
+          "daysToJoining",
+          "blocker",
+          "progress"
+        ],
+        "type": "object",
+        "properties": {
+          "employeeNumber": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "vessel": {
+            "type": "string"
+          },
+          "joiningDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "daysToJoining": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "blocker": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WorkforceBlockerView"
+              }
+            ]
+          },
+          "progress": {
+            "type": "string"
+          }
+        }
+      },
       "AudienceCountsView": {
         "required": [
           "all",
@@ -22804,25 +22820,6 @@
           },
           "requiresNote": {
             "type": "boolean"
-          }
-        }
-      },
-      "CasesForAction": {
-        "required": [
-          "totalCount",
-          "items"
-        ],
-        "type": "object",
-        "properties": {
-          "totalCount": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ActiveCaseItem"
-            }
           }
         }
       },
@@ -25492,6 +25489,28 @@
           }
         }
       },
+      "CrewForAttention": {
+        "required": [
+          "totalCount",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AttentionCrewItem"
+            }
+          }
+        }
+      },
       "CrewInsightView": {
         "required": [
           "code",
@@ -25560,21 +25579,6 @@
           },
           "examinations": {
             "$ref": "#/components/schemas/ClinicalTabViewOfRecordExaminationView"
-          }
-        }
-      },
-      "CrewName": {
-        "required": [
-          "familyName",
-          "givenName"
-        ],
-        "type": "object",
-        "properties": {
-          "familyName": {
-            "type": "string"
-          },
-          "givenName": {
-            "type": "string"
           }
         }
       },
@@ -26329,7 +26333,7 @@
           "pipeline",
           "insights",
           "appointments",
-          "cases",
+          "attention",
           "compliance",
           "readinessTrend",
           "turnaround",
@@ -26359,8 +26363,8 @@
           "appointments": {
             "$ref": "#/components/schemas/AppointmentDay"
           },
-          "cases": {
-            "$ref": "#/components/schemas/CasesForAction"
+          "attention": {
+            "$ref": "#/components/schemas/CrewForAttention"
           },
           "compliance": {
             "type": "array",

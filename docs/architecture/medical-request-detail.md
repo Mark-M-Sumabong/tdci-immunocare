@@ -2352,7 +2352,7 @@ Opening a restricted document directly wasn't tried in the browser, because the 
 - The wording for Not Cleared (issue 6).
 - Whether the Fit-to-Work Assessment should really be required for Not Cleared.
 - Whether a Medical Officer should see outcomes by default.
-- The dashboard's readiness reflects finalized requests since Workforce Readiness, part C. Its active medical cases are still demo data.
+- The dashboard's readiness reflects finalized requests since Workforce Readiness, part C. So does its Crew Needing Attention list, which replaced the demo medical cases.
 
 **Test data left in the development database.** The walkthrough left:
 - requests 1951–1953, with 20 test attachments;

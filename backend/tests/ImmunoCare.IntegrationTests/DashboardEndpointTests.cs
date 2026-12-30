@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.Dashboard;
+using ImmunoCare.Application.Workforce;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -24,9 +25,9 @@ public sealed class DashboardEndpointTests(ApiFactory factory) : IClassFixture<A
             new AppointmentDay(
                 new DateOnly(2026, 6, 25),
                 [new AppointmentSlot("0800-x-Peme", "08:00", 12, "PEME (Pre-Employment)", "HealthFirst Clinic – Pasay")]),
-            new CasesForAction(
+            new CrewForAttention(
                 65,
-                [new ActiveCaseItem("c1", new CrewName("Dela Cruz", "Mark"), "PEME – Incomplete Tests", "pending-results", new DateOnly(2026, 6, 28))]),
+                [new AttentionCrewItem("CRW-00001", "Dela Cruz, Mark", "MV Test", new DateOnly(2026, 6, 28), 3, new WorkforceBlockerView("no-record", null, null, "crewing"), "late")]),
             [new ComplianceRate("medical-certificate", "Medical Certificate", 96.2)],
             [new ReadinessTrendPoint("2026-06", 78.7, 95)],
             new TurnaroundSummary(4.2, null, 30),
@@ -115,9 +116,9 @@ public sealed class DashboardEndpointTests(ApiFactory factory) : IClassFixture<A
         Assert.Equal(JsonValueKind.Null, root.GetProperty("summary").GetProperty("medicalComplianceChangePoints").ValueKind);
         Assert.Equal(316, root.GetProperty("pipeline").GetProperty("requested").GetInt32());
         Assert.Equal("08:00", root.GetProperty("appointments").GetProperty("appointments")[0].GetProperty("time").GetString());
-        Assert.Equal("Dela Cruz", root.GetProperty("cases").GetProperty("items")[0].GetProperty("crew").GetProperty("familyName").GetString());
-        Assert.Equal("2026-06-28", root.GetProperty("cases").GetProperty("items")[0].GetProperty("dueDate").GetString());
-        Assert.Equal("pending-results", root.GetProperty("cases").GetProperty("items")[0].GetProperty("status").GetString());
+        var attention = root.GetProperty("attention").GetProperty("items")[0];
+        Assert.Equal(("Dela Cruz, Mark", "2026-06-28", "late"), (attention.GetProperty("name").GetString(), attention.GetProperty("joiningDate").GetString(), attention.GetProperty("progress").GetString()));
+        Assert.Equal("no-record", attention.GetProperty("blocker").GetProperty("code").GetString());
         Assert.Equal("2026-06", root.GetProperty("readinessTrend")[0].GetProperty("month").GetString());
         Assert.Equal(4.2, root.GetProperty("turnaround").GetProperty("averageDays").GetDouble());
         Assert.Equal("peme", root.GetProperty("requestTypes")[0].GetProperty("key").GetString());

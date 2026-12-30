@@ -1,7 +1,7 @@
 import { apiFetch } from './apiFetch.ts'
 import type { AppointmentDay } from '../features/dashboard/appointmentSchedule.ts'
-import type { CasesForAction } from '../features/dashboard/casesForAction.ts'
 import type { ComplianceRate } from '../features/dashboard/complianceRates.ts'
+import type { CrewForAttention } from '../features/dashboard/crewAttention.types.ts'
 import type { DashboardInsight } from '../features/dashboard/dashboardInsights.ts'
 import type { DashboardSummary } from '../features/dashboard/dashboardSummary.ts'
 import type { RequestPipeline } from '../features/dashboard/pipelineCounts.ts'
@@ -19,7 +19,7 @@ export type DashboardData = {
   pipeline: RequestPipeline
   insights: DashboardInsight[]
   appointments: AppointmentDay
-  cases: CasesForAction
+  attention: CrewForAttention
   compliance: ComplianceRate[]
   readinessTrend: ReadinessTrendPoint[]
   turnaround: TurnaroundSummary
@@ -28,7 +28,7 @@ export type DashboardData = {
 
 export const DASHBOARD_TIMEOUT_MS = 15_000
 
-const objectKeys = ['period', 'summary', 'pipeline', 'appointments', 'cases', 'turnaround'] as const
+const objectKeys = ['period', 'summary', 'pipeline', 'appointments', 'attention', 'turnaround'] as const
 const listKeys = ['insights', 'compliance', 'readinessTrend', 'requestTypes'] as const
 
 /** Checks the top-level shape, so a wrong response fails clearly instead of breaking a widget. */

@@ -31,7 +31,7 @@ Property names are camelCase and dates are `YYYY-MM-DD`. Each part matches a typ
 | `pipeline` | Medical Request Pipeline | `RequestPipeline` |
 | `insights` | ImmunoCare AI Insights | `DashboardInsight[]` |
 | `appointments` | Upcoming Appointments | `AppointmentDay` |
-| `cases` | Active Medical Cases: `totalCount` (the badge) and `items` (the rows) | `ActiveCase[]` plus the count |
+| `attention` | Crew Needing Attention: `totalCount` (the badge) and `items` (the rows; `null` without `workforce.view`). It replaced `cases`: see [workforce-readiness.md](../architecture/workforce-readiness.md), section 14 | `CrewForAttention` |
 | `compliance` | PEME & Certificate Compliance | `ComplianceRate[]` |
 | `readinessTrend` | Medical Readiness Trend | `ReadinessTrendPoint[]` |
 | `turnaround` | Turnaround Time (TAT) | `TurnaroundSummary` |
@@ -83,7 +83,7 @@ These are **fixed rules**, not a machine-learning model. Each one is easy to exp
 | # | Insight | Rule | Today |
 |---|---|---|---|
 | 1 | Readiness | Readiness now against last month. Green if up, amber if down. | "Readiness at 78.7% (+0.4 pp)" |
-| 2 | Immediate action | Crew with an open case that is overdue or due within 7 days | "26 crew require immediate action" |
+| 2 | Needs attention | Workforce Readiness's Needs Attention: joining within 30 days, not ready, and nothing will finish in time | "118 crew need attention before joining" |
 | 3 | PEME trend | PEME requests completed in the last 7 days against the 7 days before | "PEME completion trending down (−48% WoW)" |
 | 4 | Follow-up | Open requests raised more than 14 days ago | "Follow up on 127 requests open for over 14 days" |
 | 5 | Compliance risk | Any compliance bar under 95%. The lowest is named; otherwise "No critical compliance risk detected". | "Vaccination / Immunization below 95% (94.7%)" |

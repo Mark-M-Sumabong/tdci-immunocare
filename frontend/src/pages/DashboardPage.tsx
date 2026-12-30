@@ -1,8 +1,8 @@
 import { CalendarDays, CircleAlert, LoaderCircle, RefreshCw, SlidersHorizontal } from 'lucide-react'
 import type { DashboardData } from '../api/dashboard.ts'
-import { ActiveCases } from '../features/dashboard/ActiveCases.tsx'
 import { AiInsights } from '../features/dashboard/AiInsights.tsx'
 import { ComplianceBars } from '../features/dashboard/ComplianceBars.tsx'
+import { CrewAttention } from '../features/dashboard/CrewAttention.tsx'
 import { KpiCards } from '../features/dashboard/KpiCards.tsx'
 import { QuickAccess } from '../features/dashboard/QuickAccess.tsx'
 import { ReadinessDonut } from '../features/dashboard/ReadinessDonut.tsx'
@@ -18,12 +18,14 @@ import './DashboardPage.css'
 type DashboardPageProps = {
   /** Opens another page by its navigation key (used by Quick Access). */
   onNavigate: (key: string) => void
+  /** Opens Workforce Readiness at Needs Attention; missing without access to it. */
+  onViewAttention?: () => void
   /** See QuickAccess: asks the Quick Access bar to scroll into view. */
   quickAccessRequest: number
 }
 
 /** The widgets, all fed from one API response. */
-function DashboardWidgets({ data }: { data: DashboardData }) {
+function DashboardWidgets({ data, onViewAttention }: { data: DashboardData; onViewAttention?: () => void }) {
   return (
     <>
       <KpiCards summary={data.summary} className="area-kpis" />
@@ -33,7 +35,7 @@ function DashboardWidgets({ data }: { data: DashboardData }) {
       <AiInsights insights={data.insights} className="area-insights" />
 
       <UpcomingAppointments day={data.appointments} className="area-appointments" />
-      <ActiveCases cases={data.cases.items} totalCount={data.cases.totalCount} className="area-cases" />
+      <CrewAttention attention={data.attention} onViewAll={onViewAttention} className="area-attention" />
       <ComplianceBars rates={data.compliance} className="area-compliance" />
 
       <ReadinessTrend points={data.readinessTrend} className="area-trend" />
@@ -43,7 +45,7 @@ function DashboardWidgets({ data }: { data: DashboardData }) {
   )
 }
 
-export function DashboardPage({ onNavigate, quickAccessRequest }: DashboardPageProps) {
+export function DashboardPage({ onNavigate, onViewAttention, quickAccessRequest }: DashboardPageProps) {
   const { state, refresh } = useDashboard()
   const data = state.kind === 'ready' ? state.data : null
   const busy = state.kind === 'loading' || (state.kind === 'ready' && state.refreshing)
@@ -116,7 +118,7 @@ export function DashboardPage({ onNavigate, quickAccessRequest }: DashboardPageP
           </div>
         )}
 
-        {data && <DashboardWidgets data={data} />}
+        {data && <DashboardWidgets data={data} onViewAttention={onViewAttention} />}
 
         <QuickAccess onNavigate={onNavigate} focusRequest={quickAccessRequest} className="area-quick" />
       </div>

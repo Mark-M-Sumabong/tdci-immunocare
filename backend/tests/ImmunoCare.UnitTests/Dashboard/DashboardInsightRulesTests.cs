@@ -14,8 +14,8 @@ public sealed class DashboardInsightRulesTests
         TotalCrew: 1248,
         ReadyPercent: 78.7,
         PreviousReadyPercent: 78.3,
-        CrewNeedingActionSoon: 21,
-        ActionWindowDays: 7,
+        CrewNeedingAttention: 21,
+        JoiningSoonDays: 30,
         PemeCompletedThisWeek: 28,
         PemeCompletedLastWeek: 25,
         StaleOpenRequests: 112,
@@ -73,18 +73,21 @@ public sealed class DashboardInsightRulesTests
     }
 
     [Fact]
-    public void ActionNeeded_CountsCrew()
+    public void ActionNeeded_None_IsPositive()
     {
-        var insight = Find(Inputs(), "action-needed");
+        var insight = Find(Inputs() with { CrewNeedingAttention = 0 }, "action-needed");
 
-        Assert.Equal("warning", insight.Kind);
-        Assert.Equal("21 crew require immediate action", insight.Text);
-        Assert.Equal("(case overdue or due within 7 days)", insight.Detail);
+        Assert.Equal(("positive", "No one joining within 30 days needs attention"), (insight.Kind, insight.Text));
     }
 
     [Fact]
-    public void ActionNeeded_None_IsPositive() =>
-        Assert.Equal("positive", Find(Inputs() with { CrewNeedingActionSoon = 0 }, "action-needed").Kind);
+    public void ActionNeeded_CountsCrew()
+    {
+        var insight = Find(Inputs() with { CrewNeedingAttention = 1118 }, "action-needed");
+
+        Assert.Equal(("warning", "1,118 crew need attention before joining"), (insight.Kind, insight.Text));
+        Assert.Equal("(joining within 30 days, not ready, and nothing will finish in time)", insight.Detail);
+    }
 
     [Theory]
     [InlineData(28, 25, "trend", "PEME completion trending up (+12% WoW)")]

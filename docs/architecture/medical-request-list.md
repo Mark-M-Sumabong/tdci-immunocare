@@ -16,7 +16,7 @@ No design was supplied. The page follows the style of the Request Full Details m
 - **Frontend:**
   - `routes/appRoute.ts` already has the `my-requests` route, and `App.tsx` renders `ComingSoonPage` for it.
   - The detail page's breadcrumb and its **Back to List** button already point to `/medical-requests/mine`.
-  - There's no shared table component; the dashboard's `ActiveCases` uses a plain `<table>`.
+  - There's no shared table component; the dashboard's `CrewAttention` uses a plain `<table>`.
   - `StatusBadge`, `statusConfig.ts`, `PageHeader` and `FilterPopover` can be reused.
 
 ## 2. Decisions to approve

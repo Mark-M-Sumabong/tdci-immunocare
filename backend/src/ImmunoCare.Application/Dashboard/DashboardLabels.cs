@@ -18,15 +18,6 @@ public static class DashboardLabels
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, null),
     };
 
-    public static string CaseStatus(MedicalCaseStatus status) => status switch
-    {
-        MedicalCaseStatus.PendingResults => "pending-results",
-        MedicalCaseStatus.ForRenewal => "for-renewal",
-        MedicalCaseStatus.InProcess => "in-process",
-        MedicalCaseStatus.ForReview => "for-review",
-        _ => throw new ArgumentOutOfRangeException(nameof(status), status, null),
-    };
-
     public static (string Key, string Label) RequestType(MedicalRequestType type) => type switch
     {
         MedicalRequestType.Peme => ("peme", "PEME (Pre-Employment)"),

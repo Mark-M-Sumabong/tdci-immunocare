@@ -12981,14 +12981,6 @@ export interface components {
             contactId: null | number;
             note: null | string;
         };
-        ActiveCaseItem: {
-            id: string;
-            crew: components["schemas"]["CrewName"];
-            requirement: string;
-            status: string;
-            /** Format: date */
-            dueDate: string;
-        };
         ActivityLogSection: {
             items: {
                 /** Format: int64 */
@@ -13330,6 +13322,17 @@ export interface components {
             /** Format: uint32 */
             version: number;
         };
+        AttentionCrewItem: {
+            employeeNumber: string;
+            name: string;
+            vessel: string;
+            /** Format: date */
+            joiningDate: string;
+            /** Format: int32 */
+            daysToJoining: number;
+            blocker: null | components["schemas"]["WorkforceBlockerView"];
+            progress: string;
+        };
         AudienceCountsView: {
             /** Format: int32 */
             all: number;
@@ -13447,11 +13450,6 @@ export interface components {
             code: string;
             name: string;
             requiresNote: boolean;
-        };
-        CasesForAction: {
-            /** Format: int32 */
-            totalCount: number;
-            items: components["schemas"]["ActiveCaseItem"][];
         };
         CertificateBarView: {
             typeCode: string;
@@ -14094,6 +14092,11 @@ export interface components {
             employment: string;
             deployment: null | components["schemas"]["CrewDeploymentView"];
         };
+        CrewForAttention: {
+            /** Format: int32 */
+            totalCount: number;
+            items: null | components["schemas"]["AttentionCrewItem"][];
+        };
         CrewInsightView: {
             code: string;
             tone: string;
@@ -14112,10 +14115,6 @@ export interface components {
             certificates: components["schemas"]["CertificateLineView"][];
             history: components["schemas"]["ClinicalTabViewOfRecordHistoryItemView"];
             examinations: components["schemas"]["ClinicalTabViewOfRecordExaminationView"];
-        };
-        CrewName: {
-            familyName: string;
-            givenName: string;
         };
         CrewOption: {
             /** Format: int32 */
@@ -14308,7 +14307,7 @@ export interface components {
             pipeline: components["schemas"]["RequestPipelineCounts"];
             insights: components["schemas"]["DashboardInsight"][];
             appointments: components["schemas"]["AppointmentDay"];
-            cases: components["schemas"]["CasesForAction"];
+            attention: components["schemas"]["CrewForAttention"];
             compliance: components["schemas"]["ComplianceRate"][];
             readinessTrend: components["schemas"]["ReadinessTrendPoint"][];
             turnaround: components["schemas"]["TurnaroundSummary"];

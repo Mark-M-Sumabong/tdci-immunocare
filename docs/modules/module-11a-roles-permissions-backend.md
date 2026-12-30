@@ -65,7 +65,7 @@ Every client gets these four roles. They are created automatically, and at every
 
 > **For the dev lead and product owner to confirm:**
 > 1. The role names and the table above.
-> 2. Whether the dashboard should show crew names in "Active Medical Cases" to roles without `crew-records.view` (today every role sees the dashboard).
+> 2. Whether the dashboard should show crew names in "Active Medical Cases" to roles without `crew-records.view` (today every role sees the dashboard). *Settled 2026-12-30: that list became Crew Needing Attention, and names need `workforce.view`.*
 > 3. Whether clients need their own custom roles. The tables already support them (`IsSystem = false`), but there is no API to create them yet.
 
 ## 4. How a permission is checked

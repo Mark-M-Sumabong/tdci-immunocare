@@ -244,7 +244,13 @@ export default function App() {
     }
     switch (activeKey) {
       case 'dashboard':
-        return <DashboardPage onNavigate={navigate} quickAccessRequest={quickAccessRequest} />
+        return (
+          <DashboardPage
+            onNavigate={navigate}
+            onViewAttention={canOpen(user.permissions, WORKFORCE) ? () => navigateTo(`${appPaths.workforce}?preset=needs-attention`) : undefined}
+            quickAccessRequest={quickAccessRequest}
+          />
+        )
       case CREATE_REQUEST:
         // Cancel goes back to where the user can see their requests.
         return (

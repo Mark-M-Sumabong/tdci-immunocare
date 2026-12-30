@@ -136,8 +136,16 @@ public interface IWorkforceStore
 /// <param name="View">Null with <paramref name="Errors"/>.</param>
 public sealed record WorkforceListAnswer(WorkforceListView? View, IReadOnlyDictionary<string, string[]>? Errors = null);
 
+/// <param name="Rows">The first in the page's order; null when the viewer may not see who they are.</param>
+public sealed record WorkforceAttention(int Total, IReadOnlyList<WorkforceRowView>? Rows);
+
 public interface IWorkforceQueries
 {
+    /// <summary>
+    /// The Needs Attention tile for the dashboard, which more roles see than this page: without <c>workforce.view</c> only the number.
+    /// </summary>
+    Task<WorkforceAttention> AttentionAsync(int rows, CancellationToken cancellationToken);
+
     Task<WorkforceListAnswer> ListAsync(WorkforceListInput input, CancellationToken cancellationToken);
 
     /// <summary>Kept for a minute per company.</summary>
@@ -181,6 +189,16 @@ public sealed class WorkforceQueryService(
         var matches = Matching(board, query);
         var page = matches.Skip((int)Math.Min((query.Page - 1L) * query.PageSize, int.MaxValue)).Take(query.PageSize).ToList();
         return new WorkforceListAnswer(new WorkforceListView(await RowsAsync(board, page, cancellationToken), matches.Count, query.Page, query.PageSize));
+    }
+
+    public async Task<WorkforceAttention> AttentionAsync(int rows, CancellationToken cancellationToken)
+    {
+        var board = await BoardAsync(null, cancellationToken);
+        var filter = new WorkforceFilter(Preset: WorkforcePreset.NeedsAttention);
+        var people = WorkforceBoard.Ordered(board.People.Where(p => filter.Matches(p, board.Today)), WorkforceSort.Attention, descending: false, board.Today).ToList();
+        return new WorkforceAttention(
+            people.Count,
+            permissions.Has(Permissions.WorkforceView) ? await RowsAsync(board, [.. people.Take(rows)], cancellationToken) : null);
     }
 
     public async Task<WorkforceSummaryView> SummaryAsync(CancellationToken cancellationToken) =>

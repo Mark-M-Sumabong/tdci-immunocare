@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using ImmunoCare.Application.Workforce;
 
 namespace ImmunoCare.Application.Dashboard;
 
@@ -13,7 +14,7 @@ public sealed record DashboardResponse(
     RequestPipelineCounts Pipeline,
     IReadOnlyList<DashboardInsight> Insights,
     AppointmentDay Appointments,
-    CasesForAction Cases,
+    CrewForAttention Attention,
     IReadOnlyList<ComplianceRate> Compliance,
     IReadOnlyList<ReadinessTrendPoint> ReadinessTrend,
     TurnaroundSummary Turnaround,
@@ -49,20 +50,22 @@ public sealed record AppointmentDay(DateOnly Date, IReadOnlyList<AppointmentSlot
 /// <param name="Time">Local start time, "HH:mm".</param>
 public sealed record AppointmentSlot(string Id, string Time, int CrewCount, string Type, string Clinic);
 
-/// <summary>The most urgent open cases, and how many are open in total.</summary>
-public sealed record CasesForAction(int TotalCount, IReadOnlyList<ActiveCaseItem> Items);
+/// <summary>Workforce Readiness's Needs Attention: joining soon, not ready, and nothing will finish in time.</summary>
+/// <param name="Items">The soonest to join; null for a viewer without <c>workforce.view</c>, who gets the number only.</param>
+public sealed record CrewForAttention(int TotalCount, IReadOnlyList<AttentionCrewItem>? Items);
 
-/// <param name="Status">pending-results, for-renewal, in-process or for-review.</param>
+/// <param name="Blocker">The main one, worded for viewers without clinical access.</param>
+/// <param name="Progress"><c>none</c> or <c>late</c>: someone whose request finishes in time isn't listed.</param>
 /// <param name="CrewMemberId">Server-side only (not sent): whose record is shown, for the access log.</param>
-public sealed record ActiveCaseItem(
-    string Id,
-    CrewName Crew,
-    string Requirement,
-    string Status,
-    DateOnly DueDate,
+public sealed record AttentionCrewItem(
+    string EmployeeNumber,
+    string Name,
+    string Vessel,
+    DateOnly JoiningDate,
+    int DaysToJoining,
+    WorkforceBlockerView? Blocker,
+    string Progress,
     [property: JsonIgnore] int CrewMemberId = 0);
-
-public sealed record CrewName(string FamilyName, string GivenName);
 
 /// <summary>A certificate type that someone needs, and the share of them with a valid one.</summary>
 /// <param name="Key">The type's code in lower case, e.g. medical-certificate.</param>

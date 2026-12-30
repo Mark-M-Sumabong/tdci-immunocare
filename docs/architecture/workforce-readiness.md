@@ -297,8 +297,9 @@ After each part: the files changed, the decisions made and the open questions, t
 - **Medical Compliance** is the records hub's share of compliant crew. The bars show each certificate type that someone needs, so PEME and training no longer have one.
 - **Total Crew** no longer shows a change against last month: past crew numbers aren't kept.
 - The target is the company's readiness target setting.
-- **Active Medical Cases** and the "immediate action" insight still read the demo `MedicalCases`, so they don't match For Action.
-- Nothing reads `CrewMember.Readiness`, `MedicalCertificates` or `ReadinessSnapshots` any more. They stay in the database, and the demo seed still fills them.
+- **Crew Needing Attention** replaced the demo Active Medical Cases list after part D. It is this page's Needs Attention: the same rule, number and order, with the five soonest to join. The insight ("118 crew need attention before joining") uses the same number. It is smaller than For Action, which also counts crew who aren't joining soon.
+- **Names need `workforce.view`.** The dashboard is open to more roles than this page. Without that permission the API sends the number only, no names. The names shown are recorded in the access log as before.
+- Nothing reads `CrewMember.Readiness`, `MedicalCertificates`, `ReadinessSnapshots` or `MedicalCases` any more. They stay in the database, and the demo seed still fills them.
 
 **D notes** (30 December 2026)
 

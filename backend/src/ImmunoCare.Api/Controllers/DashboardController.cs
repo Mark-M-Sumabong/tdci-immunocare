@@ -25,12 +25,12 @@ public sealed class DashboardController(IDashboardQueries queries, ICurrentClien
         }
 
         var dashboard = await queries.GetAsync(cancellationToken);
-        // The dashboard names crew members with open medical cases: record whose records were shown, before showing them.
+        // The dashboard names crew members who need attention: record whose records were shown, before showing them.
         await accessLog.RecordAsync(
             new AccessEntry(
                 AccessEvents.DashboardViewed,
                 SubjectType: SubjectTypes.CrewMember,
-                SubjectIds: dashboard.Cases.Items.Select(c => c.CrewMemberId).Where(id => id > 0).ToList()),
+                SubjectIds: (dashboard.Attention.Items ?? []).Select(c => c.CrewMemberId).Where(id => id > 0).ToList()),
             cancellationToken);
         return Ok(dashboard);
     }

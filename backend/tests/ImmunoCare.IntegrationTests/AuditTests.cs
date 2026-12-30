@@ -197,7 +197,7 @@ public sealed class AuditTests(ApiFactory factory) : IClassFixture<ApiFactory>
             new RequestPipelineCounts(0, 0, 0, 0, 0),
             [],
             new AppointmentDay(new DateOnly(2026, 12, 4), []),
-            new CasesForAction(1, [new ActiveCaseItem("c1", new CrewName("Dela Cruz", "Mark"), "PEME", "pending-results", new DateOnly(2026, 12, 6), CrewShown)]),
+            new CrewForAttention(1, [new AttentionCrewItem("CRW-00042", "Dela Cruz, Mark", "MV Test", new DateOnly(2026, 12, 6), 2, null, "none", CrewShown)]),
             [],
             [],
             new TurnaroundSummary(null, null, 30),

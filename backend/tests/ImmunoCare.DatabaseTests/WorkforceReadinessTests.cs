@@ -272,6 +272,22 @@ public sealed class WorkforceReadinessTests(TestDatabase database, ITestOutputHe
     }
 
     [DatabaseFact]
+    public async Task TheDashboardsAttentionList_IsThisPages_AndNamesNobodyWithoutItsPermission()
+    {
+        await using var scope = Request(officerId);
+        var page = await ListAsync(new WorkforceListInput { Preset = "needs-attention" });
+        var attention = await Queries(scope).AttentionAsync(3, CancellationToken.None);
+
+        Assert.Equal((4, 4), (page.Total, attention.Total));
+        Assert.Equal(page.Items.Take(3).Select(r => r.CrewId), attention.Rows!.Select(r => r.CrewId));
+        Assert.All(attention.Rows!, r => Assert.NotNull(r.Joining));
+
+        var numberOnly = await ServiceFor(scope, Permissions.DashboardView).AttentionAsync(3, CancellationToken.None);
+        Assert.Equal(4, numberOnly.Total);
+        Assert.Null(numberOnly.Rows);
+    }
+
+    [DatabaseFact]
     public async Task TheDashboard_AgreesWithThisPage_AndTheRecordsHub()
     {
         var page = await SummaryAsync();
@@ -427,13 +443,15 @@ public sealed class WorkforceReadinessTests(TestDatabase database, ITestOutputHe
             """);
     }
 
-    private static WorkforceQueryService Queries(AsyncServiceScope scope, params string[] permissions)
+    private static WorkforceQueryService Queries(AsyncServiceScope scope, params string[] permissions) => ServiceFor(scope, [Permissions.WorkforceView, .. permissions]);
+
+    private static WorkforceQueryService ServiceFor(AsyncServiceScope scope, params string[] permissions)
     {
         var provider = scope.ServiceProvider;
         return new WorkforceQueryService(
             provider.GetRequiredService<IWorkforceStore>(), provider.GetRequiredService<IRecordRenewals>(), provider.GetRequiredService<ITrackingCountCache>(),
             provider.GetRequiredService<IWorkingCalendars>(), provider.GetRequiredService<ICurrentClient>(), provider.GetRequiredService<ICurrentUser>(),
-            new Granted([Permissions.WorkforceView, .. permissions]), new FixedClock());
+            new Granted(permissions), new FixedClock());
     }
 
     private async Task<WorkforceListView> ListAsync(WorkforceListInput input, int? userId = null, params string[] permissions)

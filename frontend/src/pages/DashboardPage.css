@@ -182,7 +182,7 @@
 }
 
 .area-pipeline,
-.area-cases {
+.area-attention {
   grid-column: span 5;
 }
 
@@ -204,7 +204,7 @@
   .area-pipeline,
   .area-insights,
   .area-appointments,
-  .area-cases,
+  .area-attention,
   .area-compliance,
   .area-trend,
   .area-tat,
@@ -213,7 +213,7 @@
   }
 
   .area-pipeline,
-  .area-cases {
+  .area-attention {
     grid-column: span 12;
   }
 }

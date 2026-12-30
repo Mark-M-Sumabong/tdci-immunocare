@@ -102,6 +102,6 @@ Open it from **Settings & Administration**. Only users with `users.manage` (the 
 | Item | Where |
 |---|---|
 | Confirm the role names and the permission table (the role table on this screen shows it) | Dev lead and product owner |
-| Every role sees crew names in "Active Medical Cases" on the dashboard; decide whether roles without `crew-records.view` should | Dev lead, with the Data Protection Officer |
+| Every role sees crew names in "Active Medical Cases" on the dashboard; decide whether roles without `crew-records.view` should. *Settled 2026-12-30: names need `workforce.view`.* | Dev lead, with the Data Protection Officer |
 | Creating users and resetting passwords from the screen (needs a safe first-password handover) | Later step, to be planned |
 | Change history of role changes and deactivations | Module 12 |
