@@ -23,4 +23,18 @@ public static class RenewalRules
     /// </summary>
     public static string PurposeCode(RecordPurpose? recordPurpose) =>
         CertificateValidity.RequestPurposeCode(recordPurpose) ?? FinalizedRecords.PeriodicCode;
+
+    /// <summary>
+    /// The request purpose that gives a certificate of this type (peme-certificates.md, P-3); null when none does, as for a
+    /// Drug &amp; Alcohol Test. It agrees with <see cref="FinalizedRecords.CertificateTypesFor"/>.
+    /// </summary>
+    /// <param name="recordPurpose">Their current record's: a PEME or a periodic exam gives the same certificates.</param>
+    public static string? PurposeCodeFor(string certificateTypeCode, RecordPurpose? recordPurpose) => certificateTypeCode switch
+    {
+        StandardCrewRecords.MedicalCertificateCode or StandardCrewRecords.FitToWorkClearanceCode => PurposeCode(recordPurpose),
+        StandardCrewRecords.VaccinationCode => FinalizedRecords.VaccinationCode,
+        StandardCrewRecords.SpecialExamCode => FinalizedRecords.DiagnosticCode,
+        StandardCrewRecords.OtherCode => StandardLookups.OtherCode,
+        _ => null,
+    };
 }

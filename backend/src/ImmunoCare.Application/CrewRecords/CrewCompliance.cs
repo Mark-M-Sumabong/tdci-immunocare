@@ -176,6 +176,15 @@ public static class CrewCompliance
         return lines;
     }
 
+    /// <summary>
+    /// The lines as someone without clinical access reads them. A certificate with a problem reads exactly like having none:
+    /// one Missing line when its type is needed, nothing otherwise.
+    /// </summary>
+    public static IEnumerable<CertificateLine> WithoutProblems(IEnumerable<CertificateLine> lines) =>
+        lines.GroupBy(l => l.CertificateTypeId).SelectMany(ofType => ofType.Any(l => !l.HasProblem)
+            ? ofType.Where(l => !l.HasProblem)
+            : ofType.Where(l => l.Required || l.ToBeConfirmed).Take(1).Select(l => l with { Certificate = null, HasProblem = false }));
+
     /// <summary>The certificate that meets a requirement longest: one without an expiry, else the latest expiry.</summary>
     private static HeldCertificate? Best(IEnumerable<HeldCertificate> usable, int typeId) => usable
         .Where(c => c.CertificateTypeId == typeId)

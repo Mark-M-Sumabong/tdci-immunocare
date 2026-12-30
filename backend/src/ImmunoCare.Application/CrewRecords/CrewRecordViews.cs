@@ -38,23 +38,18 @@ public sealed record CertificateLineView(
         IReadOnlyList<CertificateLine> lines, IReadOnlyCollection<CrewCertificateType> types, CrewRecordAccess access)
     {
         var byId = types.ToDictionary(t => t.Id);
-        var visible = access.Clinical
-            ? lines
-            : lines.GroupBy(l => l.CertificateTypeId).SelectMany(ofType =>
-                ofType.Any(l => !l.HasProblem) ? ofType.Where(l => !l.HasProblem) : ofType.Where(l => l.Required || l.ToBeConfirmed).Take(1));
+        var visible = access.Clinical ? lines : CrewCompliance.WithoutProblems(lines);
         return [.. visible.OrderBy(l => byId[l.CertificateTypeId].SortOrder).Select(l => Of(l, byId[l.CertificateTypeId], access))];
     }
 
     private static CertificateLineView Of(CertificateLine line, CrewCertificateType type, CrewRecordAccess access)
     {
-        var hidden = line.HasProblem && !access.Clinical;
-        var shown = hidden ? null : line.Certificate;
         return new CertificateLineView(
             type.Code,
             type.Name,
             CrewRecordCodes.Of(line.Status),
-            shown?.IssuedOn,
-            shown?.ExpiresOn,
+            line.Certificate?.IssuedOn,
+            line.Certificate?.ExpiresOn,
             line.Required,
             line.IsCritical,
             line.ToBeConfirmed,

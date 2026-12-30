@@ -80,7 +80,7 @@ public static class RequestIssueRules
             issues.Add(RequestIssueCodes.ApprovalOverdue);
         }
 
-        if (AppointmentPassed(facts, calendar, now))
+        if (AppointmentPassed(stage, facts.AppointmentDate, facts.AppointmentTimeZoneId, calendar, now))
         {
             issues.Add(RequestIssueCodes.AppointmentPassed);
         }
@@ -128,8 +128,10 @@ public static class RequestIssueRules
     }
 
     /// <summary>The appointment day has ended without a check-in (a check-in moves the request on to Medical Examination).</summary>
-    private static bool AppointmentPassed(RequestIssueFacts facts, WorkingCalendar calendar, DateTimeOffset now) =>
-        facts.Sla.Stage is MedicalRequestStage.Approved or MedicalRequestStage.Scheduled
-        && facts.AppointmentDate is { } date
-        && (facts.AppointmentTimeZoneId is { } zone ? LocalNow.In(zone, now).Today : calendar.DateOf(now)) > date;
+    /// <param name="timeZoneId">The clinic's zone; null uses the company's calendar.</param>
+    public static bool AppointmentPassed(
+        MedicalRequestStage stage, DateOnly? appointmentDate, string? timeZoneId, WorkingCalendar calendar, DateTimeOffset now) =>
+        stage is MedicalRequestStage.Approved or MedicalRequestStage.Scheduled
+        && appointmentDate is { } date
+        && (timeZoneId is { } zone ? LocalNow.In(zone, now).Today : calendar.DateOf(now)) > date;
 }
