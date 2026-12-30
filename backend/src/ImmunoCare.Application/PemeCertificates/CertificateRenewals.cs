@@ -105,6 +105,12 @@ public static class CertificateRenewalRules
     public static bool IsNext(CrewCertificateRow row, DateOnly today) =>
         row.Required && row.Status == CertificateStatus.Valid && ExpiresWithin(row, AheadDays, today);
 
+    /// <summary>A medical request can give it, and none that will be on time is under way.</summary>
+    public static bool CanRequest(CrewCertificateRow row) =>
+        RenewalRules.PurposeCodeFor(row.Type.Code, null) is not null
+        && (row.Status == CertificateStatus.Missing || row.ExpiresOn is not null)
+        && row.Renewal?.Renewal != CertificateRenewal.InProgress;
+
     /// <summary>Expired ones too.</summary>
     private static bool ExpiresWithin(CrewCertificateRow row, int days, DateOnly today) => row.ExpiresOn <= today.AddDays(days);
 

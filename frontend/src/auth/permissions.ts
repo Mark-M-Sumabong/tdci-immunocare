@@ -26,6 +26,7 @@ export const Permission = {
   ClinicsManage: 'clinics.manage',
   PemeView: 'peme.view',
   PemeManage: 'peme.manage',
+  PemeExport: 'peme.export',
   WorkforceView: 'workforce.view',
   WorkforceExport: 'workforce.export',
   ReportsView: 'reports.view',

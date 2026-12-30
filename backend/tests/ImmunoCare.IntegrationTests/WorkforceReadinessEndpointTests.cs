@@ -256,7 +256,7 @@ public sealed class WorkforceReadinessEndpointTests(ApiFactory factory) : IClass
         public Task<WorkingCalendar> GetAsync(CancellationToken cancellationToken) =>
             Task.FromResult(new WorkingCalendar(TimeZoneInfo.FindSystemTimeZoneById("Asia/Manila"), new HashSet<DateOnly>()));
 
-        public Task<RecordRenewalView?> PrefillAsync(int crewId, CancellationToken cancellationToken) => Task.FromResult(
+        public Task<RecordRenewalView?> PrefillAsync(int crewId, string? certificateTypeCode, CancellationToken cancellationToken) => Task.FromResult(
             crewId == 8 ? new RecordRenewalView(new CrewOption(8, "CRW-00008", "Aquino", "Alvin", "Oiler", "Aquino, Alvin (Crew ID: CRW-00008)"), 3, 41) : null);
     }
 }

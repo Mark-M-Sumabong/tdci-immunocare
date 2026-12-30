@@ -1,6 +1,6 @@
 # PEME & Certificates: what to renew next, and where each PEME is waiting
 
-**Status:** the draft's recommendations (Q1 to Q10, P-1 to P-4) were approved 2026-12-30. Module 0 then checked it against the code and corrected it ([section 12](#12-module-0-what-the-code-check-changed)), also approved 2026-12-30. Part A1, the rules, is built ([section 13](#13-part-a1-as-built)); nothing uses them yet.
+**Status:** the draft's recommendations (Q1 to Q10, P-1 to P-4) were approved 2026-12-30. Module 0 then checked it against the code and corrected it ([section 12](#12-module-0-what-the-code-check-changed)), also approved 2026-12-30. Part A1, the rules, is built ([section 13](#13-part-a1-as-built)), and so is Part A2, the API ([section 14](#14-part-a2-as-built)); the page comes in B1 and B2.
 
 ## 1. Goal
 
@@ -275,3 +275,29 @@ After each part: the files changed, the decisions made and the open questions, t
 - When several open requests give a certificate but none is in time, the row shows one whose target is still to come rather than one that has passed.
 - A certificate with a problem whose type is only "to be confirmed" isn't listed, like having none. Listing it would reveal the problem.
 - An older request at the clinic without a recorded check-in stays At the clinic: it says nothing about its tests.
+
+## 14. Part A2 as built
+
+| File | Holds |
+|---|---|
+| `PemeCertificates/CertificateBoard.cs`, `PemeBoard.cs` | Each list's filters, orders and tiles. A tile counts with the filter it opens, so they can't disagree |
+| `PemeCertificates/PemeCertificateQueries.cs` | The queries; `PemeCertificateViews.cs` what they answer, `PemeCertificateExport.cs` the two files |
+| `Infrastructure/PemeCertificates/PemeStore.cs` | PEME requests, clinics and rules. Crew and certificates come from Workforce Readiness's store |
+| `Controllers/PemeCertificatesController.cs` | The nine endpoints of section 6 |
+
+**Speed.** On PostgreSQL with 5,000 crew, 10,000 certificates, 5,000 planned joinings and 1,000 open PEMEs, on the development computer: a page of certificates 150 to 220 ms, a page of PEMEs about 25 ms, the side panel about 6 ms. The target was 500 ms.
+
+**Changed in existing code**
+
+- `IRecordRenewals.PrefillAsync` takes the certificate to renew (P-3). Crew Medical Records and Workforce Readiness pass none and get the same purpose as before.
+- `peme.export`, for the Medical Officer and the Crewing Officer (Q6). No migration.
+- Six access events: each list, a crew member's panel, a started request, each export.
+
+**Decided while building**
+
+- The Missing tile and filter include required certificates only, like every tile. What is only to be confirmed is in the side panel.
+- The `waiting` filter refuses `evaluation` and `release` without access to outcomes, naming only the steps the viewer can use.
+- The two outcome columns are left out of the PEME file, header too, without access to outcomes.
+- Completed PEMEs replace the open ones in the list when asked for. The tiles always count the open ones.
+- Every order puts rows without a vessel, clinic or date last, in both directions.
+- The Rules tab's answer shows a rule that can't be read as "not for everyone, without conditions": it never counts.

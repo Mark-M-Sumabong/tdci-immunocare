@@ -169,7 +169,7 @@ public sealed class CrewMedicalRecordsController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<RecordRenewalView>> Renewal(int crewId, CancellationToken cancellationToken)
     {
-        if (await renewals.PrefillAsync(crewId, cancellationToken) is not { } view)
+        if (await renewals.PrefillAsync(crewId, null, cancellationToken) is not { } view)
         {
             return CrewNotFound();
         }

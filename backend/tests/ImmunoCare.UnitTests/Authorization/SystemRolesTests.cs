@@ -121,6 +121,15 @@ public sealed partial class SystemRolesTests
     }
 
     [Fact]
+    public void PemeAndCertificates_AreExportedByTwo()
+    {
+        // The 2 grants approved 2026-12-30 (peme-certificates.md, Q6).
+        AssertHolders(Permissions.PemeExport, SystemRoles.MedicalOfficer, SystemRoles.CrewingOfficer);
+        AssertHolders(Permissions.PemeView, SystemRoles.MedicalOfficer, SystemRoles.CrewingOfficer);
+        AssertHolders(Permissions.PemeManage, SystemRoles.MedicalOfficer);
+    }
+
+    [Fact]
     public void TeamRequests_AreReadByTheTeamsRoles_AndTheWholeCompanyByThree()
     {
         // The 21 grants approved 2026-12-26 (medical-request-tracking.md, decision 10).

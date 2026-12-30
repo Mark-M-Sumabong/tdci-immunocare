@@ -191,6 +191,9 @@ public static class Permissions
     public const string PemeView = "peme.view";
     public const string PemeManage = "peme.manage";
 
+    /// <summary>Export the certificate and PEME lists (peme-certificates.md, Q6). Medical Officer and Crewing Officer.</summary>
+    public const string PemeExport = "peme.export";
+
     public const string WorkforceView = "workforce.view";
 
     /// <summary>Export the readiness list (workforce-readiness.md, Q5). Medical Officer and Crewing Officer.</summary>
@@ -257,6 +260,7 @@ public static class Permissions
         new(ClinicsManage, "Clinic Management", "Add and edit clinics and contracts"),
         new(PemeView, "PEME & Certificates", "View PEME results and certificates"),
         new(PemeManage, "PEME & Certificates", "Record PEME results and certificates"),
+        new(PemeExport, "PEME & Certificates", "Export certificates and PEME progress"),
         new(WorkforceView, "Workforce Readiness", "View workforce readiness"),
         new(WorkforceExport, "Workforce Readiness", "Export workforce readiness"),
         new(ReportsView, "Reports & Analytics", "View reports and analytics"),

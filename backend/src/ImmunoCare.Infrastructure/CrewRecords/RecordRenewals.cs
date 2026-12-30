@@ -8,7 +8,7 @@ namespace ImmunoCare.Infrastructure.CrewRecords;
 /// <summary>Limited to the current client by the DbContext's filters.</summary>
 internal sealed class RecordRenewals(ImmunoCareDbContext db) : IRecordRenewals
 {
-    public async Task<RecordRenewalView?> PrefillAsync(int crewId, CancellationToken cancellationToken)
+    public async Task<RecordRenewalView?> PrefillAsync(int crewId, string? certificateTypeCode, CancellationToken cancellationToken)
     {
         var crew = await db.CrewMembers.AsNoTracking()
             .Where(c => c.Id == crewId && c.IsActive)
@@ -25,7 +25,9 @@ internal sealed class RecordRenewals(ImmunoCareDbContext db) : IRecordRenewals
                 join e in db.MedicalRecordEntries on p.CurrentEntryId equals e.Id
                 select new { e.Id, e.Purpose })
             .SingleOrDefaultAsync(cancellationToken);
-        var purposeCode = RenewalRules.PurposeCode(record?.Purpose);
+        var purposeCode = certificateTypeCode is null
+            ? RenewalRules.PurposeCode(record?.Purpose)
+            : RenewalRules.PurposeCodeFor(certificateTypeCode, record?.Purpose);
         var purposeId = await db.MedicalRequestPurposes
             .Where(p => p.Code == purposeCode && p.IsActive)
             .Select(p => (int?)p.Id)

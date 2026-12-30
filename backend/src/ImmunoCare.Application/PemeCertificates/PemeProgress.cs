@@ -107,29 +107,3 @@ public static class PemeRules
             _ => true,
         })];
 }
-
-public static class PemeCertificateCodes
-{
-    public static string Of(CertificateRenewal renewal) => renewal switch
-    {
-        CertificateRenewal.NotStarted => "not-started",
-        CertificateRenewal.WontFinishInTime => "late",
-        CertificateRenewal.InProgress => "in-progress",
-        _ => throw new ArgumentOutOfRangeException(nameof(renewal), renewal, null),
-    };
-
-    public static string Of(PemeWait wait) => wait switch
-    {
-        PemeWait.Answer => "answer",
-        PemeWait.Approval => "approval",
-        PemeWait.Missed => "missed",
-        PemeWait.Confirmation => "confirmation",
-        PemeWait.Appointment => "appointment",
-        PemeWait.Examination => "examination",
-        PemeWait.Results => "results",
-        PemeWait.Evaluation => "evaluation",
-        PemeWait.Release => "release",
-        PemeWait.UnderReview => "under-review",
-        _ => throw new ArgumentOutOfRangeException(nameof(wait), wait, null),
-    };
-}

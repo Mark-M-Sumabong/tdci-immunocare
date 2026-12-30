@@ -12,7 +12,8 @@ public sealed record RecordRenewalView(CrewOption Crew, int? PurposeId, int? Rec
 public interface IRecordRenewals
 {
     /// <summary>Null for a crew member who isn't active in the viewer's company.</summary>
-    Task<RecordRenewalView?> PrefillAsync(int crewId, CancellationToken cancellationToken);
+    /// <param name="certificateTypeCode">The certificate to renew, which decides the purpose; null renews the record itself.</param>
+    Task<RecordRenewalView?> PrefillAsync(int crewId, string? certificateTypeCode, CancellationToken cancellationToken);
 }
 
 public static class RenewalRules

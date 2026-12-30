@@ -170,6 +170,25 @@ public static class AccessEvents
     public const string WorkforceExported = "workforce.exported";
 
     /// <summary>
+    /// A page of the Certificates or the PEME list was shown (peme-certificates.md, section 4). SubjectIds are the crew members
+    /// on it. Neither the search nor a filter's value is logged.
+    /// </summary>
+    public const string CertificatesListed = "peme.certificates-listed";
+
+    public const string PemesListed = "peme.requests-listed";
+
+    /// <summary>A crew member's certificates and renewals were shown.</summary>
+    public const string CrewCertificatesViewed = "peme.crew-viewed";
+
+    /// <summary>A medical request was started for a crew member's certificate.</summary>
+    public const string CertificateRequestStarted = "peme.request-started";
+
+    /// <summary>One of the two lists was exported; written before the file is sent. Detail names the filters used, never their values.</summary>
+    public const string CertificatesExported = "peme.certificates-exported";
+
+    public const string PemesExported = "peme.requests-exported";
+
+    /// <summary>
     /// A Documents tab answer listed clinical or clearance documents the viewer may read (D7); SubjectIds is the crew
     /// member. Logged on every such answer, whatever the view window. Detail names the request and the attachment ids,
     /// e.g. "request 1949: attachments 33, 34"; never a file name.

@@ -233,7 +233,7 @@ public sealed class WorkforceQueryService(
     }
 
     public async Task<WorkforceRequestStartView?> RequestStartAsync(int crewId, CancellationToken cancellationToken) =>
-        await renewals.PrefillAsync(crewId, cancellationToken) is { } start ? new WorkforceRequestStartView(start.Crew, start.PurposeId) : null;
+        await renewals.PrefillAsync(crewId, null, cancellationToken) is { } start ? new WorkforceRequestStartView(start.Crew, start.PurposeId) : null;
 
     public async Task<CrewRecordFileAnswer> ExportAsync(WorkforceListInput input, CancellationToken cancellationToken)
     {

@@ -429,7 +429,7 @@ public sealed class CrewRecordDraftTests(TestDatabase database) : IAsyncLifetime
     private async Task<RecordRenewalView?> PrefillAsync(int crew)
     {
         await using var scope = Request(authorId);
-        return await scope.ServiceProvider.GetRequiredService<IRecordRenewals>().PrefillAsync(crew, default);
+        return await scope.ServiceProvider.GetRequiredService<IRecordRenewals>().PrefillAsync(crew, null, default);
     }
 
     private Task<string> PurposeAsync(int? id) => database.ScalarAsync<string>($"""SELECT "Code" FROM "MedicalRequestPurposes" WHERE "Id" = {id}""");

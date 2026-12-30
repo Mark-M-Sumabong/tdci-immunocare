@@ -9405,6 +9405,559 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/peme-certificates/certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    type?: string;
+                    status?: string;
+                    renewal?: string;
+                    required?: boolean;
+                    expiresFrom?: string;
+                    expiresTo?: string;
+                    vessel?: number;
+                    position?: string;
+                    preset?: string;
+                    sort?: string;
+                    page?: number;
+                    pageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CertificateListView"];
+                        "application/json": components["schemas"]["CertificateListView"];
+                        "text/json": components["schemas"]["CertificateListView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/peme-certificates/certificates/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CertificateSummaryView"];
+                        "application/json": components["schemas"]["CertificateSummaryView"];
+                        "text/json": components["schemas"]["CertificateSummaryView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/peme-certificates/certificates/crew/{crewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    crewId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CertificatePanelView"];
+                        "application/json": components["schemas"]["CertificatePanelView"];
+                        "text/json": components["schemas"]["CertificatePanelView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/peme-certificates/certificates/crew/{crewId}/request-start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    type?: string;
+                };
+                header?: never;
+                path: {
+                    crewId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["WorkforceRequestStartView"];
+                        "application/json": components["schemas"]["WorkforceRequestStartView"];
+                        "text/json": components["schemas"]["WorkforceRequestStartView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/peme-certificates/certificates/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    type?: string;
+                    status?: string;
+                    renewal?: string;
+                    required?: boolean;
+                    expiresFrom?: string;
+                    expiresTo?: string;
+                    vessel?: number;
+                    position?: string;
+                    preset?: string;
+                    sort?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/peme-certificates/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    waiting?: string;
+                    clinic?: number;
+                    appointmentFrom?: string;
+                    appointmentTo?: string;
+                    late?: boolean;
+                    completed?: boolean;
+                    sort?: string;
+                    page?: number;
+                    pageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PemeListView"];
+                        "application/json": components["schemas"]["PemeListView"];
+                        "text/json": components["schemas"]["PemeListView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/peme-certificates/requests/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    waiting?: string;
+                    clinic?: number;
+                    appointmentFrom?: string;
+                    appointmentTo?: string;
+                    late?: boolean;
+                    completed?: boolean;
+                    sort?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/peme-certificates/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PemeCertificateOptionsView"];
+                        "application/json": components["schemas"]["PemeCertificateOptionsView"];
+                        "text/json": components["schemas"]["PemeCertificateOptionsView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/peme-certificates/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CertificateRulesView"];
+                        "application/json": components["schemas"]["CertificateRulesView"];
+                        "text/json": components["schemas"]["CertificateRulesView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/medical-requests/{id}/cancel-reasons": {
         parameters: {
             query?: never;
@@ -13470,6 +14023,15 @@ export interface components {
             hasProblem: boolean;
             hasFile: boolean;
         };
+        CertificateCrewView: {
+            /** Format: int32 */
+            crewId: number;
+            employeeNumber: string;
+            name: string;
+            position: string;
+            vessel: null | components["schemas"]["NamedReference"];
+            joining: null | components["schemas"]["NextJoiningView"];
+        };
         CertificateLineView: {
             typeCode: string;
             typeName: string;
@@ -13483,11 +14045,106 @@ export interface components {
             toBeConfirmed: boolean;
             clinical: null | components["schemas"]["CertificateClinicalView"];
         };
+        CertificateListItemView: {
+            crew: components["schemas"]["CertificateCrewView"];
+            certificate: components["schemas"]["CertificateView"];
+        };
+        CertificateListView: {
+            items: components["schemas"]["CertificateListItemView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
+        CertificateMonthView: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: int32 */
+            certificates: number;
+        };
         /** @enum {unknown} */
         CertificateOutcome: "Acceptable" | "NotAcceptable" | null;
+        CertificatePanelView: {
+            crew: components["schemas"]["CertificateCrewView"];
+            certificates: components["schemas"]["CertificateView"][];
+        };
+        CertificateRequirementView: {
+            critical: boolean;
+            everyone: boolean;
+            conditions: components["schemas"]["RequirementConditionView"][];
+        };
+        CertificateRulesView: {
+            types: components["schemas"]["CertificateTypeRuleView"][];
+            clearanceValidity: components["schemas"]["ClearanceValidityView"][];
+            /** Format: int32 */
+            expiringDays: number;
+            /** Format: int32 */
+            renewWithinDays: number;
+            /** Format: int32 */
+            marginDays: number;
+            /** Format: int32 */
+            targetPercent: number;
+        };
+        CertificateSummaryView: {
+            /** Format: date */
+            today: string;
+            /** Format: int32 */
+            crew: number;
+            toRenew: components["schemas"]["CertificateTileView"];
+            expired: components["schemas"]["CertificateTileView"];
+            expiring: components["schemas"]["CertificateTileView"];
+            next: components["schemas"]["CertificateTileView"];
+            renewing: components["schemas"]["CertificateTileView"];
+            missing: components["schemas"]["CertificateTileView"];
+            months: components["schemas"]["CertificateMonthView"][];
+            types: components["schemas"]["CertificateTypeShareView"][];
+        };
+        CertificateTileView: {
+            /** Format: int32 */
+            certificates: number;
+            /** Format: int32 */
+            crew: number;
+        };
         CertificateTypeOption: {
             code: string;
             name: string;
+        };
+        CertificateTypeOptionView: {
+            type: string;
+            name: string;
+        };
+        CertificateTypeRuleView: {
+            type: string;
+            name: string;
+            needsExpiry: boolean;
+            validity: null | components["schemas"]["ValidityMonthsView"];
+            requirements: components["schemas"]["CertificateRequirementView"][];
+        };
+        CertificateTypeShareView: {
+            type: string;
+            name: string;
+            valid: components["schemas"]["WorkforceShareView"];
+        };
+        CertificateView: {
+            type: string;
+            name: string;
+            status: string;
+            /** Format: date */
+            issuedOn: null | string;
+            /** Format: date */
+            expiresOn: null | string;
+            /** Format: int32 */
+            daysLeft: null | number;
+            required: boolean;
+            critical: boolean;
+            toBeConfirmed: boolean;
+            renewal: null | string;
+            request: null | components["schemas"]["WorkforceRequestView"];
+            canRequest: boolean;
         };
         CertificateWithdrawalInput: {
             /** Format: int32 */
@@ -13758,6 +14415,10 @@ export interface components {
         ClarificationStatus: "Draft" | "Open" | "Answered" | "Closed" | "Withdrawn";
         ClarificationTemplateView: {
             text: string;
+        };
+        ClearanceValidityView: {
+            purpose: null | string;
+            validity: components["schemas"]["ValidityMonthsView"];
         };
         ClinicalTabViewOfRecordExaminationView: {
             restricted: boolean;
@@ -15114,6 +15775,13 @@ export interface components {
             params: components["schemas"]["NextActionParams"];
             yourTurn: boolean;
         };
+        NextJoiningView: {
+            vessel: components["schemas"]["NamedReference"];
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            daysToJoining: number;
+        };
         NoteItemCountsView: {
             /** Format: int32 */
             keyNote: number;
@@ -15252,6 +15920,75 @@ export interface components {
             serviceTypeIds: number[];
             explanation: null | string;
             highlights: components["schemas"]["RecommendationItem"][];
+        };
+        PemeCertificateOptionsView: {
+            vessels: components["schemas"]["NamedReference"][];
+            positions: string[];
+            types: components["schemas"]["CertificateTypeOptionView"][];
+            clinics: components["schemas"]["NamedReference"][];
+        };
+        PemeCountsView: {
+            /** Format: int32 */
+            open: number;
+            /** Format: int32 */
+            approval: number;
+            /** Format: int32 */
+            confirmation: number;
+            /** Format: int32 */
+            missed: number;
+            /** Format: int32 */
+            appointment: number;
+            /** Format: int32 */
+            examination: number;
+            /** Format: int32 */
+            review: number;
+            /** Format: int32 */
+            late: number;
+        };
+        PemeListView: {
+            items: components["schemas"]["PemeView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            counts: components["schemas"]["PemeCountsView"];
+            waitingFor: string[];
+        };
+        PemeView: {
+            /** Format: int32 */
+            requestId: number;
+            requestNumber: string;
+            /** Format: int32 */
+            crewId: number;
+            employeeNumber: string;
+            name: string;
+            position: string;
+            clinic: null | components["schemas"]["NamedReference"];
+            /** Format: date */
+            appointmentDate: null | string;
+            /** Format: time */
+            appointmentTime: null | string;
+            /** Format: int32 */
+            tests: null | number;
+            /** Format: int32 */
+            testsFinished: null | number;
+            stage: components["schemas"]["MedicalRequestStage"];
+            waitingFor: null | string;
+            /** Format: date */
+            since: null | string;
+            /** Format: int32 */
+            daysWaiting: null | number;
+            /** Format: date */
+            targetDate: string;
+            late: boolean;
+            joining: null | components["schemas"]["NextJoiningView"];
+            /** Format: date */
+            completedOn: null | string;
+            outcome: null | string;
+            /** Format: date */
+            validUntil: null | string;
         };
         PendingCountView: {
             /** Format: int32 */
@@ -16061,6 +16798,11 @@ export interface components {
         RequiredDocumentView: {
             documentType: components["schemas"]["DocumentTypeView"];
             attached: boolean;
+        };
+        RequirementConditionView: {
+            input: string;
+            op: string;
+            values: string[];
         };
         RescheduleEstimateSide: {
             total: components["schemas"]["MoneyView"];
@@ -16905,6 +17647,12 @@ export interface components {
             /** Format: date-time */
             lastLoginAt: null | string;
             roles: components["schemas"]["RoleReference"][];
+        };
+        ValidityMonthsView: {
+            /** Format: int32 */
+            defaultMonths: null | number;
+            /** Format: int32 */
+            maxMonths: null | number;
         };
         ValidityRuleView: {
             /** Format: int32 */

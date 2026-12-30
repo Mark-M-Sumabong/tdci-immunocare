@@ -117,7 +117,7 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
 
     private sealed class Renewals : IRecordRenewals
     {
-        public Task<RecordRenewalView?> PrefillAsync(int crewId, CancellationToken cancellationToken) => Task.FromResult(
+        public Task<RecordRenewalView?> PrefillAsync(int crewId, string? certificateTypeCode, CancellationToken cancellationToken) => Task.FromResult(
             crewId == 8 ? new RecordRenewalView(new CrewOption(8, "CRW-00815", "Aquino", "Alvin", "Oiler", "Aquino, Alvin (Crew ID: CRW-00815)"), 3, 41) : null);
     }
 
