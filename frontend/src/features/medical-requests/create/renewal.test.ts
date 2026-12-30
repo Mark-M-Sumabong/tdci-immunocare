@@ -23,6 +23,13 @@ describe('Request Renewal', () => {
     expect(readWizardStart(wizardStartQuery({ kind: 'for', crewId: 8 }))).toEqual({ kind: 'for', crewId: 8 })
   })
 
+  it('carries the certificate to renew, only from PEME & Certificates', () => {
+    const start = { kind: 'for', crewId: 8, certificate: 'VACCINATION' } as const
+    expect(readWizardStart(wizardStartQuery(start))).toEqual(start)
+    expect(readWizardStart('?for=8&certificate=x<y')).toEqual({ kind: 'for', crewId: 8 })
+    expect(readWizardStart('?renew=8&certificate=VACCINATION')).toEqual({ kind: 'renew', crewId: 8 })
+  })
+
   it('sends the record only for its own crew member', () => {
     const input = toDraftInput({ ...EMPTY_VALUES, crewMember })
     expect(withRenewal(input, { crewId: 8, recordId: 41 })).toEqual({ ...input, renewsRecordId: 41 })

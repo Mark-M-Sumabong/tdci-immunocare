@@ -1,10 +1,11 @@
 import { RotateCcw, X } from 'lucide-react'
-import { useCallback, useId, useState } from 'react'
+import { useCallback } from 'react'
 import '../../components/form/form.css'
 import '../../components/data/FilterBar.css'
-import { CustomDates, SearchBox } from '../medical-requests/tracking/hub/RequestFilters.tsx'
+import { SearchBox } from '../medical-requests/tracking/hub/RequestFilters.tsx'
+import { Choice, PeriodDates } from './filterParts.tsx'
 import { BLOCKERS, JOINING_READINESS, PROGRESS, READINESS, type WorkforceFilterOptions } from './types.ts'
-import { hasFilters, isValidPeriod, joiningDays, JOINING_PERIODS, type JoiningPeriod, type WorkforceQuery } from './workforceQuery.ts'
+import { hasFilters, joiningDays, JOINING_PERIODS, type JoiningPeriod, type WorkforceQuery } from './workforceQuery.ts'
 import { codeText, wt } from './workforceText.ts'
 
 type WorkforceFilterBarProps = {
@@ -96,7 +97,15 @@ export function WorkforceFilterBar({ query, today, options, optionsError, onChan
           onChange({ joining, from: days?.from ?? '', to: days?.to ?? '' })
         }}
       />
-      {query.joining === 'custom' ? <JoiningDates from={query.from} to={query.to} onChange={(from, to) => onChange({ from, to })} /> : null}
+      {query.joining === 'custom' ? (
+        <PeriodDates
+          from={query.from}
+          to={query.to}
+          onChange={(from, to) => onChange({ from, to })}
+          label={(end) => wt(`filters.${end}`)}
+          invalidText={wt('filters.datesInvalid')}
+        />
+      ) : null}
       <button type="button" className="button" disabled={!hasFilters(query)} onClick={onReset}>
         <RotateCcw size={15} aria-hidden="true" />
         {wt('filters.reset')}
@@ -115,56 +124,5 @@ export function WorkforceFilterBar({ query, today, options, optionsError, onChan
         </p>
       ) : null}
     </form>
-  )
-}
-
-/** The two days. They hold what is being typed, so a week chosen on the chart starts them again with its own days. */
-function JoiningDates({ from, to, onChange }: { from: string; to: string; onChange: (from: string, to: string) => void }) {
-  const days = `${from}|${to}`
-  const [held, setHeld] = useState({ days, version: 0 })
-  if (held.days !== days) {
-    setHeld({ days, version: held.version + 1 })
-  }
-  return (
-    <CustomDates
-      key={held.version}
-      from={from}
-      to={to}
-      onChange={(nextFrom, nextTo) => {
-        setHeld({ ...held, days: `${nextFrom}|${nextTo}` })
-        onChange(nextFrom, nextTo)
-      }}
-      label={(end) => wt(`filters.${end}`)}
-      isValid={isValidPeriod}
-      invalidText={wt('filters.datesInvalid')}
-    />
-  )
-}
-
-type ChoiceProps<Value extends string> = {
-  label: string
-  /** The first choice: no filter. */
-  all: string
-  value: Value | ''
-  options: readonly { value: Value; label: string }[]
-  onChange: (value: Value | '') => void
-}
-
-function Choice<Value extends string>({ label, all, value, options, onChange }: ChoiceProps<Value>) {
-  const id = useId()
-  return (
-    <div className="field hub__filter">
-      <label className="field__label" htmlFor={id}>
-        {label}
-      </label>
-      <select id={id} className="field__control" value={value} onChange={(event) => onChange(event.target.value as Value | '')}>
-        <option value="">{all}</option>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </div>
   )
 }

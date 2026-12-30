@@ -70,6 +70,7 @@ describe('appPaths', () => {
     expect(readRoute(appPaths.approvalChanges, '')).toEqual({ kind: 'approval-changes' })
     expect(readRoute(appPaths.clarifications, '')).toEqual({ kind: 'clarifications' })
     expect(readRoute(appPaths.workforce, '')).toEqual({ kind: 'workforce' })
+    expect(readRoute(appPaths.peme, '')).toEqual({ kind: 'peme' })
     expect(readRoute('/medical-requests/7', '?from=clarifications')).toMatchObject({ from: 'clarifications' })
 
     const [path, query = ''] = appPaths.requestTab(7, 'sla', 'approvals').split('?')

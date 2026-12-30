@@ -1,0 +1,21 @@
+/* PEME & Certificates (peme-certificates.md, B1). The layout is the Team Requests hub's; tiles, cards and bars are Workforce Readiness's. */
+.peme .hub__preview-list .ui-status-badge,
+.peme__request {
+  justify-self: start;
+}
+
+.peme__request {
+  width: fit-content;
+  margin-top: 4px;
+}
+
+.peme__only-required {
+  margin: 0;
+}
+
+/* The open panel has the next joining too, so the list beside it goes without its last column. */
+@media (min-width: 1101px) and (max-width: 1750px) {
+  .peme .hub__layout--open .selectable-table tr > :nth-child(9) {
+    display: none;
+  }
+}

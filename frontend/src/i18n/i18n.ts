@@ -2,6 +2,7 @@ import i18next, { type TOptions } from 'i18next'
 import { crewMedicalRecordsEn } from '../features/crew-medical-records/i18n/en.ts'
 import { medicalRequestsEn } from '../features/medical-requests/i18n/en.ts'
 import { notificationsEn } from '../features/notifications/i18n/en.ts'
+import { pemeEn } from '../features/peme-certificates/i18n/en.ts'
 import { workforceEn } from '../features/workforce-readiness/i18n/en.ts'
 import { appEn } from './app.en.ts'
 
@@ -25,6 +26,7 @@ void i18n.init({
         crewMedicalRecords: crewMedicalRecordsEn,
         medicalRequests: medicalRequestsEn,
         notifications: notificationsEn,
+        peme: pemeEn,
         workforce: workforceEn,
       },
     },

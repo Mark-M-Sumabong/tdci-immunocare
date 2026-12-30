@@ -56,6 +56,9 @@ const CreateMedicalRecordWizard = lazy(() =>
 const WorkforceReadinessPage = lazy(() =>
   import('./features/workforce-readiness/WorkforceReadinessPage.tsx').then((module) => ({ default: module.WorkforceReadinessPage })),
 )
+const CertificatesPage = lazy(() =>
+  import('./features/peme-certificates/CertificatesPage.tsx').then((module) => ({ default: module.CertificatesPage })),
+)
 const UsersPage = lazy(() => import('./pages/UsersPage.tsx').then((module) => ({ default: module.UsersPage })))
 const AuditPage = lazy(() => import('./pages/AuditPage.tsx').then((module) => ({ default: module.AuditPage })))
 
@@ -65,6 +68,7 @@ const APPROVALS = 'medical-requests/approvals'
 const TEAM_REQUESTS = 'medical-requests/team'
 const CREW_RECORDS = 'crew-records/all'
 const WORKFORCE = 'workforce'
+const PEME = 'peme'
 
 export default function App() {
   const { user } = useSession()
@@ -143,7 +147,7 @@ export default function App() {
   }, [])
 
   // The wizard, started for a crew member: Request Renewal in the crew medical records (crew-medical-records.md, C-3), or
-  // from Workforce Readiness (workforce-readiness.md, W-4).
+  // from Workforce Readiness (workforce-readiness.md, W-4) or PEME & Certificates (peme-certificates.md, P-3).
   const startRequest = useCallback((start: WizardStart) => {
     menuChosen.current = true
     setQuickAccessRequest(0)
@@ -238,6 +242,13 @@ export default function App() {
         <NoAccessPage title={findNavLabel(WORKFORCE)} hasAnyPage={startPage(user.permissions) !== null} />
       )
     }
+    if (route.kind === 'peme') {
+      return canOpen(user.permissions, PEME) ? (
+        <CertificatesPage onRequest={(crewId, certificate) => startRequest({ kind: 'for', crewId, certificate })} />
+      ) : (
+        <NoAccessPage title={findNavLabel(PEME)} hasAnyPage={startPage(user.permissions) !== null} />
+      )
+    }
     // The menu only offers allowed pages; this also covers shortcuts and a user with no access at all.
     if (!canOpen(user.permissions, activeKey)) {
       return <NoAccessPage title={findNavLabel(activeKey)} hasAnyPage={startPage(user.permissions) !== null} />
@@ -286,6 +297,8 @@ export default function App() {
         return CREW_RECORDS
       case 'workforce':
         return WORKFORCE
+      case 'peme':
+        return PEME
       case 'request':
       case 'request-action':
         return route.from === null ? MY_REQUESTS : route.from === 'team' ? TEAM_REQUESTS : APPROVALS

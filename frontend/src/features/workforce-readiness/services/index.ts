@@ -9,12 +9,12 @@ const EXPORT_TIMEOUT_MS = 60_000
 type Options = Omit<NonNullable<Parameters<typeof requestJson>[1]>, 'base'>
 
 /** A refusal reads as one about this page; the shared client's text is about medical requests. */
-async function refusalNamed<T>(answer: Promise<T>): Promise<T> {
+export async function refusalNamed<T>(answer: Promise<T>, textKey = 'workforce.refused'): Promise<T> {
   try {
     return await answer
   } catch (error) {
     if (error instanceof ApiProblem && error.kind === 'forbidden') {
-      throw new ApiProblem('forbidden', error.status, t('workforce.refused'), { traceId: error.traceId, code: error.code })
+      throw new ApiProblem('forbidden', error.status, t(textKey), { traceId: error.traceId, code: error.code })
     }
     throw error
   }

@@ -66,6 +66,8 @@ export type AppRoute =
   | { kind: 'crew-record'; crewId: number }
   /** `/workforce-readiness`: who can join, who can't, and why (workforce-readiness.md). */
   | { kind: 'workforce' }
+  /** `/peme-certificates`: which certificates to renew next (peme-certificates.md). */
+  | { kind: 'peme' }
   /** Any other address: the menu decides the page. */
   | { kind: 'menu' }
 
@@ -108,6 +110,7 @@ export const appPaths = {
   },
   crewRecord: (crewId: number) => `/crew-medical-records/${crewId}`,
   workforce: '/workforce-readiness',
+  peme: '/peme-certificates',
   home: '/',
 } as const
 
@@ -125,6 +128,7 @@ const CREW_RECORDS = /^\/crew-medical-records\/?$/
 const CREW_RECORD_NEW = /^\/crew-medical-records\/new\/?$/
 const CREW_RECORD = new RegExp(`^/crew-medical-records/${ID}/?$`)
 const WORKFORCE = /^\/workforce-readiness\/?$/
+const PEME = /^\/peme-certificates\/?$/
 
 /** The route of an address (its path, and `?from=` on a request's). */
 export function readRoute(pathname: string = window.location.pathname, search: string = window.location.search): AppRoute {
@@ -175,6 +179,9 @@ export function readRoute(pathname: string = window.location.pathname, search: s
   }
   if (WORKFORCE.test(pathname)) {
     return { kind: 'workforce' }
+  }
+  if (PEME.test(pathname)) {
+    return { kind: 'peme' }
   }
   return { kind: 'menu' }
 }

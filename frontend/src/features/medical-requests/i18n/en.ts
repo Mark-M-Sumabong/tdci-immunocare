@@ -18,6 +18,7 @@ export const medicalRequestsEn = {
       retry: 'Try again',
       linked: 'This request renews the crew member’s medical record. The crew member and purpose are filled in; check them before you go on.',
       started: 'Started from Workforce Readiness. The crew member and purpose are filled in; check them before you go on.',
+      startedCertificate: 'Started from PEME & Certificates. The crew member and the purpose that gives this certificate are filled in; check them before you go on.',
       unlink: 'Go on without the record',
     },
     subtitle: 'Prepare a medical request for a crew member. You can save it as a draft and finish it later.',

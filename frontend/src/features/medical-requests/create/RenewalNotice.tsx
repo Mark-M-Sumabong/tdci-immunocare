@@ -25,7 +25,7 @@ export function RenewalNotice({ from }: { from: WizardStart }) {
   if (from.kind === 'for') {
     return values.crewMember?.id === from.crewId ? (
       <InfoCallout tone="info">
-        <p>{text('started')}</p>
+        <p>{text(from.certificate ? 'startedCertificate' : 'started')}</p>
       </InfoCallout>
     ) : null
   }

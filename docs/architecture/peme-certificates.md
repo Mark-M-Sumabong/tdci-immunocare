@@ -1,6 +1,6 @@
 # PEME & Certificates: what to renew next, and where each PEME is waiting
 
-**Status:** the draft's recommendations (Q1 to Q10, P-1 to P-4) were approved 2026-12-30. Module 0 then checked it against the code and corrected it ([section 12](#12-module-0-what-the-code-check-changed)), also approved 2026-12-30. Part A1, the rules, is built ([section 13](#13-part-a1-as-built)), and so is Part A2, the API ([section 14](#14-part-a2-as-built)); the page comes in B1 and B2.
+**Status:** the draft's recommendations (Q1 to Q10, P-1 to P-4) were approved 2026-12-30. Module 0 then checked it against the code and corrected it ([section 12](#12-module-0-what-the-code-check-changed)), also approved 2026-12-30. Part A1, the rules, is built ([section 13](#13-part-a1-as-built)), and so is Part A2, the API ([section 14](#14-part-a2-as-built)), and Part B1, the Certificates page ([section 15](#15-part-b1-as-built)). The PEME and Rules tabs and the menu come in B2.
 
 ## 1. Goal
 
@@ -301,3 +301,29 @@ After each part: the files changed, the decisions made and the open questions, t
 - Completed PEMEs replace the open ones in the list when asked for. The tiles always count the open ones.
 - Every order puts rows without a vessel, clinic or date last, in both directions.
 - The Rules tab's answer shows a rule that can't be read as "not for everyone, without conditions": it never counts.
+
+## 15. Part B1 as built
+
+In `frontend/src/features/peme-certificates/`:
+
+| File | Holds |
+|---|---|
+| `CertificatesPage.tsx` | The page at `/peme-certificates`; its filters, order, page and open panel are in the address (`certificateQuery.ts`) |
+| `CertificateTiles.tsx`, `CertificateCharts.tsx` | Six tiles, expiring by month, valid by type |
+| `CertificateFilterBar.tsx`, `CertificateTable.tsx`, `CertificatePanel.tsx` | The filters, the list and the side panel with its actions |
+| `certificateRights.ts` | What each user is offered. The API checks again |
+
+Until B2 the menu item still opens "Coming soon"; the page is reached by its address.
+
+**Changed in existing code**
+
+- The request wizard accepts `/?for=8&certificate=VACCINATION` (P-3) and says it was started from PEME & Certificates. Without `certificate` nothing changes.
+- `PeriodDates` and `Choice` moved from the Workforce Readiness filter bar to `filterParts.tsx`, to be shared. Its `refusalNamed` takes the text to show. No change in behaviour.
+
+**Decided while building**
+
+- The page opens with To Renew, shown as a removable "Showing: To Renew". Clear filters returns to it.
+- A tile or month drops the other filters, so the list shows exactly its number. A status, renewal or expiry chosen by hand takes the tile off; search, type, vessel and position combine with it.
+- The request buttons are beside each certificate in the side panel, because the certificate decides the purpose.
+- Upload Certificate is offered only to those who can use the records wizard.
+- Without access to medical records, the page says that only required certificates are shown.
