@@ -1,6 +1,6 @@
 # PEME & Certificates: what to renew next, and where each PEME is waiting
 
-**Status:** the draft's recommendations (Q1 to Q10, P-1 to P-4) were approved 2026-12-30. Module 0 then checked it against the code and corrected it ([section 12](#12-module-0-what-the-code-check-changed)), also approved 2026-12-30. Part A1, the rules, is built ([section 13](#13-part-a1-as-built)), and so is Part A2, the API ([section 14](#14-part-a2-as-built)), and Part B1, the Certificates page ([section 15](#15-part-b1-as-built)), and Part B2, the PEME and Rules tabs and the menu ([section 16](#16-part-b2-as-built)). Part C, the full verification, is left.
+**Status:** the draft's recommendations (Q1 to Q10, P-1 to P-4) were approved 2026-12-30. Module 0 then checked it against the code and corrected it ([section 12](#12-module-0-what-the-code-check-changed)), also approved 2026-12-30. Part A1, the rules, is built ([section 13](#13-part-a1-as-built)), and so is Part A2, the API ([section 14](#14-part-a2-as-built)), and Part B1, the Certificates page ([section 15](#15-part-b1-as-built)), and Part B2, the PEME and Rules tabs and the menu ([section 16](#16-part-b2-as-built)). Part C, the full verification, is done ([section 17](#17-part-c-the-verification)).
 
 ## 1. Goal
 
@@ -227,18 +227,18 @@ After each part: the files changed, the decisions made and the open questions, t
 
 ## 11. Done when
 
-- [ ] Each tile's number equals the rows its filter shows.
-- [ ] A certificate that ends today is Expiring; one that ended yesterday is Expired. Both show the same status in Crew Medical Records.
-- [ ] A renewal whose target date is the expiry day is in time; one a day later isn't.
-- [ ] A Fit-to-Work request doesn't count as a renewal of a Medical Certificate.
-- [ ] A viewer without `crew-records.view` can't find a certificate that isn't required, by type filter, search, count or export.
-- [ ] Requesting a renewal of a vaccination starts a Vaccination request.
-- [ ] Finalizing a PEME takes its certificates off To renew with no extra step.
-- [ ] Every open PEME waits for exactly one thing.
-- [ ] A Crewing Officer's raw answers contain no certificate that isn't required, no test name, no result and no restriction text.
-- [ ] A user without outcome access can't tell "Further evaluation" from "Ready to finalize", by row, filter or count.
-- [ ] Another company's crew and requests never appear.
-- [ ] Panel views and exports are in the access log.
+- [x] Each tile's number equals the rows its filter shows. *`EachTile_AndChart_CountsTheRowsItOpens`, and in the browser: every tile of both tabs and every month.*
+- [x] A certificate that ends today is Expiring; one that ended yesterday is Expired. Both show the same status in Crew Medical Records. *`TheLastDay_IsExpiring_AndTheNextIsExpired_AsInCrewMedicalRecords`, and in the browser for one crew member.*
+- [x] A renewal whose target date is the expiry day is in time; one a day later isn't. *`ARenewal_IsInTime_UntilTheExpiryDay`.*
+- [x] A Fit-to-Work request doesn't count as a renewal of a Medical Certificate. *`OnlyARequestThatGivesTheCertificate_RenewsIt`, `ToRenew_IsWhatRunsOut_WithoutARenewalInTime`.*
+- [x] A viewer without `crew-records.view` can't find a certificate that isn't required, by type filter, search, count or export. *`WhatIsntRequired_CantBeFound_WithoutAccessToRecords`. In the browser as a Crewing Officer, for a crew member with a drug test that isn't required: not in the panel, the filter's choices, or a type filter typed into the address.*
+- [x] Requesting a renewal of a vaccination starts a Vaccination request. *`ARenewal_StartsWithThePurposeThatGivesTheCertificate`, and in the browser.*
+- [x] Finalizing a PEME takes its certificates off To renew with no extra step. *`Finalizing_TakesTheCertificatesOffToRenew_AndThePemeOffTheOpenOnes`, through the real Finalize & Release.*
+- [x] Every open PEME waits for exactly one thing. *`EveryOpenPeme_WaitsForOneVisibleThing_AndAClosedOneForNothing`, `EachPeme_WaitsForOneThing_SinceItsStepBegan`.*
+- [x] A Crewing Officer's raw answers contain no certificate that isn't required, no test name, no result and no restriction text. *`ACertificateThatIsntRequired_NeedsAccessToRecords`, `WithoutOutcomeAccess_NoAnswerTellsAnOutcome`, and the raw answers in the browser. The number of tests is sent, never their names.*
+- [x] A user without outcome access can't tell "Further evaluation" from "Ready to finalize", by row, filter or count. *`TheFilters_NeverTellTheTwoReviewStepsApart`, `WithoutOutcomeAccess_TheReviewStepsAreOne_AndNoOutcomeIsSent`.*
+- [x] Another company's crew and requests never appear. *`AnotherCompany_SeesNothingOfThis`.*
+- [x] Panel views and exports are in the access log. *`PemeCertificatesEndpointTests`; panel and list views also in the browser's Audit Log.*
 
 ## 12. Module 0: what the code check changed
 
@@ -350,3 +350,29 @@ In `frontend/src/features/peme-certificates/`:
 - "Who acts" stands under each step, and crew ID and position under the name, so the list fits without scrolling sideways.
 - A step this user can't tell apart is dropped from an old link instead of being refused.
 - The Rules tab names a rule that can't be read as one that never counts.
+
+## 17. Part C: the verification
+
+30 December 2026. No application code changed; each item of [section 11](#11-done-when) names what proves it.
+
+| File | Added |
+|---|---|
+| `FitToWorkFinalTests` | A PEME whose renewal is late: finalizing alone takes both certificates off To renew, and the PEME from Ready to finalize to Completed |
+| `PemeCertificatesTests` | A certificate on its last day and the day after, here and in Crew Medical Records |
+
+**Not checked in the browser, only by tests**
+
+- A viewer without outcome access: every standard role that can open the PEME tab has it.
+- The CSV exports: their contents and their log entries.
+
+**End to end, in the browser**
+
+- IMC-REQ-2026-001936 (CRW-01083) was started from a missing certificate as a Crewing Officer, and approved and scheduled as a Medical Officer. Each step showed at once on both tabs and the dashboard. Its check-in, results and Finalize wait for the appointment day, 31 December 2026.
+- IMC-REQ-2026-001937 (CRW-01048) was scheduled, then cancelled through the HR Manager, Manning Manager and Clinic Coordinator, in that order; it then left the PEME tab.
+- Each role opened exactly the pages its permissions give.
+- Both requests, with their eight system-test files, are test data to remove before go-live.
+
+**Known**
+
+- Requesting from the panel, then pressing Back and Forward, shows the Dashboard instead of the form. That is the app shell's rule for every form started from another page (Back never leads to an old form); the panel's button opens it again.
+- Nearly every open demo PEME won't finish in time, and most crew have no certificate, because of the demo data's dates.

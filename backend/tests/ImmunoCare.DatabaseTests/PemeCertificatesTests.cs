@@ -10,6 +10,7 @@ using ImmunoCare.Application.CrewRecords;
 using ImmunoCare.Application.Dashboard;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Application.PemeCertificates;
+using ImmunoCare.Application.Storage;
 using ImmunoCare.Application.Tracking;
 using ImmunoCare.Application.Workforce;
 using ImmunoCare.Domain.CrewRecords;
@@ -43,6 +44,7 @@ public sealed class PemeCertificatesTests(TestDatabase database, ITestOutputHelp
     private int crewingId;
     private int aurora;
     private int requestCount;
+    private int daysLater;
 
     /// <summary>Days are from today: the certificates' last day, the planned joining and the requests' target.</summary>
     public async Task InitializeAsync()
@@ -161,6 +163,30 @@ public sealed class PemeCertificatesTests(TestDatabase database, ITestOutputHelp
         Assert.Equal(
             figures.Certificates.Select(c => (c.Label, c.Percent)),
             summary.Types.Select(t => (t.Name, DashboardMath.Percent(t.Valid.Count, t.Valid.OutOf))));
+    }
+
+    [DatabaseFact]
+    public async Task TheLastDay_IsExpiring_AndTheNextIsExpired_AsInCrewMedicalRecords()
+    {
+        await RecordAsync("Echo", 0, Both);
+        async Task<List<(string Type, string Status)>> InRecordsAsync()
+        {
+            await using var scope = Request(officerId);
+            var provider = scope.ServiceProvider;
+            var records = new CrewRecordQueryService(
+                provider.GetRequiredService<ICrewRecordStore>(), provider.GetRequiredService<ITrackingCountCache>(), provider.GetRequiredService<IWorkingCalendars>(),
+                provider.GetRequiredService<ICurrentClient>(), provider.GetRequiredService<ICurrentUser>(), new Granted(Permissions.CrewRecordsView),
+                provider.GetRequiredService<IFileStorage>(), new FixedClock(daysLater));
+            return [.. (await records.PreviewAsync(crew["Echo"], CrewRecordTab.Certificates, default))!.Certificates!.Select(c => (c.TypeCode, c.Status)).Order()];
+        }
+
+        foreach (var (day, expected) in new[] { (0, "expiring"), (1, "expired") })
+        {
+            daysLater = day;
+            var here = (await PanelAsync("Echo", officerId, Permissions.CrewRecordsView))!.Certificates.Select(c => (c.Type, c.Status)).Order().ToList();
+            Assert.Equal([(FitToWork, expected), (MedicalCertificate, expected)], here.Where(c => Both.Contains(c.Type)));
+            Assert.Equal(here, await InRecordsAsync());
+        }
     }
 
     [DatabaseFact]
@@ -498,13 +524,13 @@ public sealed class PemeCertificatesTests(TestDatabase database, ITestOutputHelp
             """);
     }
 
-    private static PemeCertificateQueryService Queries(AsyncServiceScope scope, params string[] permissions)
+    private PemeCertificateQueryService Queries(AsyncServiceScope scope, params string[] permissions)
     {
         var provider = scope.ServiceProvider;
         return new PemeCertificateQueryService(
             provider.GetRequiredService<IWorkforceStore>(), provider.GetRequiredService<IPemeStore>(), provider.GetRequiredService<IRecordRenewals>(),
             provider.GetRequiredService<ITrackingCountCache>(), provider.GetRequiredService<IWorkingCalendars>(), provider.GetRequiredService<ICurrentClient>(),
-            provider.GetRequiredService<ICurrentUser>(), new Granted([Permissions.PemeView, .. permissions]), new FixedClock());
+            provider.GetRequiredService<ICurrentUser>(), new Granted([Permissions.PemeView, .. permissions]), new FixedClock(daysLater));
     }
 
     private async Task<CertificateListView> CertificatesAsync(CertificateListInput input, int? userId = null, params string[] permissions)
@@ -540,8 +566,8 @@ public sealed class PemeCertificatesTests(TestDatabase database, ITestOutputHelp
         public bool Has(string permission) => permissions.Contains(permission);
     }
 
-    private sealed class FixedClock : TimeProvider
+    private sealed class FixedClock(int daysLater) : TimeProvider
     {
-        public override DateTimeOffset GetUtcNow() => Now;
+        public override DateTimeOffset GetUtcNow() => Now.AddDays(daysLater);
     }
 }

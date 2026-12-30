@@ -8,6 +8,7 @@ using ImmunoCare.Application.Authorization;
 using ImmunoCare.Application.CrewRecords;
 using ImmunoCare.Application.Dashboard;
 using ImmunoCare.Application.MedicalRequests;
+using ImmunoCare.Application.PemeCertificates;
 using ImmunoCare.Application.Storage;
 using ImmunoCare.Application.Tracking;
 using ImmunoCare.Application.Workforce;
@@ -676,6 +677,61 @@ public sealed class FitToWorkFinalTests(TestDatabase database) : IAsyncLifetime
         var later = await RecordedAsync(second, MedicalClearance.NotCleared);
         await FinalizedAsync(later, At(second.AddDays(1), 9), "replacement-requested");
         Assert.Equal(("not-ready", "not-cleared", false), await ShownAsync(At(second.AddDays(1), 9)));
+    }
+
+    /// <summary>PEME &amp; Certificates follows with no step of its own (peme-certificates.md, section 11).</summary>
+    [DatabaseFact]
+    public async Task Finalizing_TakesTheCertificatesOffToRenew_AndThePemeOffTheOpenOnes()
+    {
+        await UseNewCrewMemberAsync();
+        var day = Thursday(14);
+        var lastExam = day.AddDays(10).AddYears(-1);
+        await using (var scope = Demo(medicalOfficerId))
+        {
+            // A PEME of a year ago; both its certificates end ten days after the new exam.
+            var db = scope.ServiceProvider.GetRequiredService<ImmunoCareDbContext>();
+            var types = await db.CrewCertificateTypes.ToListAsync();
+            var old = new MedicalRecordEntry
+            {
+                ClientId = database.DemoClientId, CrewMemberId = crewMemberId, Purpose = RecordPurpose.Peme, ExamDate = lastExam, ClinicId = healthFirstId,
+                Outcome = FitnessOutcome.FitToWork,
+            };
+            old.Activate(RecordNumber.Format(2098, crewMemberId), medicalOfficerId, At(day.AddDays(-30), 10), Guid.NewGuid());
+            List<CrewCertificate> certificates = [.. new[] { StandardCrewRecords.MedicalCertificateCode, StandardCrewRecords.FitToWorkClearanceCode }.Select(code => new CrewCertificate
+            {
+                ClientId = database.DemoClientId, CrewMemberId = crewMemberId, Entry = old, IssuedOn = lastExam, ExpiresOn = day.AddDays(10),
+                CertificateTypeId = types.Single(t => t.Code == code).Id,
+            })];
+            RecordFiling.File(old, certificates, [], [], types);
+            db.CrewCertificates.AddRange(certificates);
+            await db.SaveChangesAsync();
+        }
+
+        var id = await RecordedAsync(day, MedicalClearance.Cleared);
+        var now = At(day.AddDays(1), 9);
+        // Past its target by now, so the renewal is late and both stay on the list until it is finalized.
+        await database.ScalarAsync<int>($"""UPDATE "MedicalRequests" SET "TargetCompletionDate" = DATE '{day:yyyy-MM-dd}' WHERE "Id" = {id} RETURNING "Id" """);
+        var employee = await database.ScalarAsync<string>($"""SELECT "EmployeeNumber" FROM "CrewMembers" WHERE "Id" = {crewMemberId}""");
+        async Task<(int ToRenew, string? Waiting, string? Outcome)> ShownAsync()
+        {
+            await using var scope = Demo(medicalOfficerId);
+            var provider = scope.ServiceProvider;
+            var queries = new PemeCertificateQueryService(
+                provider.GetRequiredService<IWorkforceStore>(), provider.GetRequiredService<IPemeStore>(), provider.GetRequiredService<IRecordRenewals>(),
+                provider.GetRequiredService<ITrackingCountCache>(), provider.GetRequiredService<IWorkingCalendars>(), provider.GetRequiredService<ICurrentClient>(),
+                provider.GetRequiredService<ICurrentUser>(),
+                new Granted(Permissions.PemeView, Permissions.MedicalRequestsView, Permissions.MedicalRequestsApprove, Permissions.MedicalRequestsViewClearance), new FixedClock(now));
+            async Task<PemeView?> PemeAsync(bool completed) =>
+                (await queries.PemesAsync(new PemeListInput { Q = employee, Completed = completed }, CancellationToken.None)).View!.Items.SingleOrDefault(p => p.RequestId == id);
+            return (
+                (await queries.CertificatesAsync(new CertificateListInput { Q = employee, Preset = "to-renew" }, CancellationToken.None)).View!.Total,
+                (await PemeAsync(false))?.WaitingFor,
+                (await PemeAsync(true))?.Outcome);
+        }
+
+        Assert.Equal((2, "release", null), await ShownAsync());
+        await FinalizedAsync(id, now);
+        Assert.Equal((0, null, "cleared"), await ShownAsync());
     }
 
     [DatabaseFact]
