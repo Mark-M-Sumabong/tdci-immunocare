@@ -200,11 +200,11 @@ public static class Permissions
 
     /// <summary>
     /// Generate Medical Summary, its PDF and the user's templates (crew-medical-records.md, E4 and E10). Also needs view;
-    /// what it contains follows view-clinical. Administrator only until its grant is approved.
+    /// what it contains follows view-clinical.
     /// </summary>
     public const string CrewRecordsGenerateSummary = "crew-records.generate-summary";
 
-    /// <summary>Share a medical summary with other users who can view records. Also needs view. Administrator only until its grant is approved.</summary>
+    /// <summary>Share a medical summary with other users who can view records. Also needs view.</summary>
     public const string CrewRecordsShareSummary = "crew-records.share-summary";
 
     public const string ClinicsView = "clinics.view";

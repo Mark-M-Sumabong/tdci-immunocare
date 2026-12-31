@@ -73,6 +73,10 @@ export type AppRoute =
   | { kind: 'crew-record-update'; id: number | null }
   /** `/medical-requests/approvals/crew-records`: the record updates that wait for the user. */
   | { kind: 'crew-record-approvals' }
+  /** `/crew-medical-records/{crewId}/summary/new`: what a medical summary should contain. */
+  | { kind: 'crew-summary-new'; crewId: number }
+  /** `/crew-medical-records/summaries/{id}`: a saved medical summary. */
+  | { kind: 'crew-summary'; id: number }
   /** `/crew-medical-records/{crewId}`: the full record, not built yet. */
   | { kind: 'crew-record'; crewId: number }
   /** `/workforce-readiness`: who can join, who can't, and why (workforce-readiness.md). */
@@ -124,6 +128,9 @@ export const appPaths = {
   crewRecordUpdateNew: (start: { crewId: number; fromId?: number }) =>
     `/crew-medical-records/updates/new?crew=${start.crewId}${start.fromId ? `&from=${start.fromId}` : ''}`,
   crewRecordApprovals: '/medical-requests/approvals/crew-records',
+  crewSummaryNew: (crewId: number) => `/crew-medical-records/${crewId}/summary/new`,
+  /** `made`: it was just generated, and this output was asked for. */
+  crewSummary: (id: number, made?: 'pdf' | 'print' | 'share') => `/crew-medical-records/summaries/${id}${made ? `?made=${made}` : ''}`,
   crewRecord: (crewId: number) => `/crew-medical-records/${crewId}`,
   workforce: '/workforce-readiness',
   peme: '/peme-certificates',
@@ -145,6 +152,8 @@ const TRACK_REQUEST = new RegExp(`^/medical-requests/track/${ID}(?:/(details|act
 const CREW_RECORDS = /^\/crew-medical-records\/?$/
 const CREW_RECORD_NEW = /^\/crew-medical-records\/new\/?$/
 const CREW_RECORD = new RegExp(`^/crew-medical-records/${ID}/?$`)
+const CREW_SUMMARY_NEW = new RegExp(`^/crew-medical-records/${ID}/summary/new/?$`)
+const CREW_SUMMARY = new RegExp(`^/crew-medical-records/summaries/${ID}/?$`)
 const CREW_RECORD_UPDATE = new RegExp(`^/crew-medical-records/updates/(?:new|${ID})/?$`)
 const CREW_RECORD_APPROVALS = /^\/medical-requests\/approvals\/crew-records\/?$/
 const WORKFORCE = /^\/workforce-readiness\/?$/
@@ -202,6 +211,14 @@ export function readRoute(pathname: string = window.location.pathname, search: s
   }
   if (CREW_RECORD_APPROVALS.test(pathname)) {
     return { kind: 'crew-record-approvals' }
+  }
+  const summaryFor = CREW_SUMMARY_NEW.exec(pathname)
+  if (summaryFor) {
+    return { kind: 'crew-summary-new', crewId: Number(summaryFor[1]) }
+  }
+  const summary = CREW_SUMMARY.exec(pathname)
+  if (summary) {
+    return { kind: 'crew-summary', id: Number(summary[1]) }
   }
   const record = CREW_RECORD.exec(pathname)
   if (record) {

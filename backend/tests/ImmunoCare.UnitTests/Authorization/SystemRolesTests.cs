@@ -130,6 +130,16 @@ public sealed partial class SystemRolesTests
     }
 
     [Fact]
+    public void MedicalSummaries_AreGeneratedAndSharedByTheMedicalOfficer()
+    {
+        // The 2 grants approved 2026-12-31 (crew-medical-records.md, E10). The other two of E10 still wait.
+        AssertHolders(Permissions.CrewRecordsGenerateSummary, SystemRoles.MedicalOfficer);
+        AssertHolders(Permissions.CrewRecordsShareSummary, SystemRoles.MedicalOfficer);
+        AssertHolders(Permissions.CrewRecordsUploadCertificate);
+        AssertHolders(Permissions.CrewRecordsApplyUpdate);
+    }
+
+    [Fact]
     public void TeamRequests_AreReadByTheTeamsRoles_AndTheWholeCompanyByThree()
     {
         // The 21 grants approved 2026-12-26 (medical-request-tracking.md, decision 10).

@@ -9575,87 +9575,6 @@
         }
       }
     },
-    "/api/crew-medical-records/{crewId}/summary": {
-      "get": {
-        "tags": [
-          "CrewMedicalRecords"
-        ],
-        "parameters": [
-          {
-            "name": "crewId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/CrewMedicalSummaryView"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CrewMedicalSummaryView"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CrewMedicalSummaryView"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/crew-medical-records/update-request-options": {
       "get": {
         "tags": [
@@ -29862,41 +29781,6 @@
               "number"
             ],
             "format": "double"
-          }
-        }
-      },
-      "CrewMedicalSummaryView": {
-        "required": [
-          "generatedAt",
-          "crew",
-          "clinical",
-          "certificates",
-          "history",
-          "examinations"
-        ],
-        "type": "object",
-        "properties": {
-          "generatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "crew": {
-            "$ref": "#/components/schemas/CrewRecordRowView"
-          },
-          "clinical": {
-            "type": "boolean"
-          },
-          "certificates": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CertificateLineView"
-            }
-          },
-          "history": {
-            "$ref": "#/components/schemas/ClinicalTabViewOfRecordHistoryItemView"
-          },
-          "examinations": {
-            "$ref": "#/components/schemas/ClinicalTabViewOfRecordExaminationView"
           }
         }
       },

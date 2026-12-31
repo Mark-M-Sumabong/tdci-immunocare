@@ -278,14 +278,5 @@ export const crewMedicalRecordsEn = {
       cancelled: 'The update request was cancelled.',
       fulfilled: 'The update request was marked as done.',
     },
-    summary: {
-      title: 'Medical Summary',
-      generated: 'Generated {{time}}',
-      certificates: 'Certificates & Clearances',
-      history: 'Medical History',
-      examinations: 'Examinations',
-      statusOnly: 'This summary holds the status level only: clinical details are left out.',
-      confidential: 'Confidential health information. Share it only with people who need it.',
-    },
   },
 }

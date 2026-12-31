@@ -5,8 +5,8 @@ using ImmunoCare.Domain.CrewRecords;
 
 namespace ImmunoCare.Application.CrewRecords;
 
-// Export Records, Compliance Report and Generate Medical Summary (crew-medical-records.md, decision 12). A file leaves the
-// app's control, so the two CSV files are the same with and without clinical access.
+// Export Records and Compliance Report (crew-medical-records.md, decision 12). A file leaves the app's control, so both are
+// the same with and without clinical access.
 
 /// <param name="Certificates">By crew id; someone without any has no entry.</param>
 public sealed record CrewRecordExportData(

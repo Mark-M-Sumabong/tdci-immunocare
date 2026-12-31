@@ -32,7 +32,6 @@ type RecordPreviewPanelProps = {
   onRequestUpdate: (crew: CrewRecordRow) => void
   onRequestRenewal: (crewId: number) => void
   onCloseUpdate: (close: CloseUpdate) => void
-  onSummary: (crew: CrewRecordRow) => void
   onSetReview: (crew: CrewRecordRow, review: RecordPreview['nextReview']) => void
 }
 
@@ -43,7 +42,7 @@ export function RecordPreviewPanel(props: RecordPreviewPanelProps) {
   return <Preview key={props.crewId} {...props} tab={tab} onTab={setTab} />
 }
 
-function Preview({ crewId, row, rights, service, version, onClose, onRequestUpdate, onRequestRenewal, onCloseUpdate, onSummary, onSetReview, tab, onTab }: RecordPreviewPanelProps & { tab: RecordPreviewTab; onTab: (tab: RecordPreviewTab) => void }) {
+function Preview({ crewId, row, rights, service, version, onClose, onRequestUpdate, onRequestRenewal, onCloseUpdate, onSetReview, tab, onTab }: RecordPreviewPanelProps & { tab: RecordPreviewTab; onTab: (tab: RecordPreviewTab) => void }) {
   const { value, busy, error, retry } = useKept(`${tab}-${version}`, (signal) => service.get(crewId, tab, signal))
   const files = useRecordFileViewer(crewId, service)
   const crew = value?.crew ?? row
@@ -77,7 +76,7 @@ function Preview({ crewId, row, rights, service, version, onClose, onRequestUpda
               {ht('preview.requestRenewal')}
             </button>
           ) : null}
-          {crew && ((rights.requestUpdate && !rights.startUpdate) || rights.export) ? (
+          {crew && ((rights.requestUpdate && !rights.startUpdate) || rights.summary) ? (
             <details className="records__more">
               <summary className="button">{ht('preview.more')}</summary>
               <div className="records__more-list">
@@ -91,10 +90,10 @@ function Preview({ crewId, row, rights, service, version, onClose, onRequestUpda
                     </button>
                   )
                 ) : null}
-                {rights.export ? (
-                  <button type="button" className="button" onClick={() => onSummary(crew)}>
+                {rights.summary ? (
+                  <a className="button" href={appPaths.crewSummaryNew(crewId)} onClick={(event) => followLink(event, appPaths.crewSummaryNew(crewId))}>
                     {ht('actions.summary')}
-                  </button>
+                  </a>
                 ) : null}
               </div>
             </details>

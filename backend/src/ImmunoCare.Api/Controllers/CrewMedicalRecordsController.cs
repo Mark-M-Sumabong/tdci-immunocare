@@ -253,33 +253,6 @@ public sealed class CrewMedicalRecordsController(
     public async Task<IActionResult> Report([FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken cancellationToken) =>
         await SendCsvAsync(await records.ComplianceReportAsync(from, to, cancellationToken), AccessEvents.CrewRecordsReportExported, cancellationToken);
 
-    /// <summary>
-    /// One crew member's medical summary, for the print view. Needs <c>crew-records.export</c>. The history and examinations
-    /// are <c>{ "restricted": true }</c> without <c>crew-records.view-clinical</c>.
-    /// </summary>
-    [HttpGet("{crewId:int}/summary")]
-    [RequirePermission(Permissions.CrewRecordsExport)]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<CrewMedicalSummaryView>> Summary(int crewId, CancellationToken cancellationToken)
-    {
-        if (await records.SummaryAsync(crewId, cancellationToken) is not { } view)
-        {
-            return CrewNotFound();
-        }
-
-        await accessLog.RecordAsync(
-            new AccessEntry(
-                AccessEvents.CrewRecordSummaryGenerated,
-                SubjectType: SubjectTypes.CrewMember,
-                SubjectIds: [crewId],
-                Detail: view.Clinical ? "medical summary, clinical" : "medical summary"),
-            cancellationToken);
-        Response.Headers[HeaderNames.CacheControl] = "no-store";
-        return Ok(view);
-    }
-
     // ---- Request Record Update ----
 
     /// <summary>The reasons to choose from, and who can be asked. Needs <c>crew-records.request-update</c>.</summary>

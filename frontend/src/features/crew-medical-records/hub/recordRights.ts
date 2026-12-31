@@ -14,6 +14,9 @@ export type RecordRights = {
   /** Prepares record updates: they show the current clinical values. Without this, Request Record Update asks a colleague. */
   startUpdate: boolean
   export: boolean
+  /** Generates medical summaries; what is in them follows the viewer's access. */
+  summary: boolean
+  shareSummary: boolean
   viewRequests: boolean
   createRequest: boolean
 }
@@ -30,6 +33,8 @@ export function recordRights(permissions: readonly string[]): RecordRights {
     clinical,
     startUpdate: clinical && requestUpdate,
     export: hasPermission(permissions, Permission.CrewRecordsExport),
+    summary: hasPermission(permissions, Permission.CrewRecordsGenerateSummary),
+    shareSummary: hasPermission(permissions, Permission.CrewRecordsShareSummary),
     viewRequests: hasPermission(permissions, Permission.MedicalRequestsView),
     createRequest: hasPermission(permissions, Permission.MedicalRequestsCreate),
   }

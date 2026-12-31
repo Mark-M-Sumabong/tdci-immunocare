@@ -53,15 +53,6 @@ export type RecordPreview = {
   attachments?: ClinicalTab<RecordFile>
 }
 
-export type MedicalSummary = {
-  generatedAt: string
-  crew: CrewRecordRow
-  clinical: boolean
-  certificates: CertificateLine[]
-  history: ClinicalTab<RecordHistoryItem>
-  examinations: ClinicalTab<RecordExamination>
-}
-
 export type RecordUpdateOptions = ApiSchemas['RecordUpdateOptionsView']
 export type RecordUpdateInput = { reasonCode: string; dueDate: string | null; assigneeUserId: number }
 export type RecordUpdateChange = ApiSchemas['RecordUpdateChange']

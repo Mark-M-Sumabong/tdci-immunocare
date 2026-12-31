@@ -58,6 +58,7 @@ export const notificationsEn = {
       open: 'You were asked to update a medical record',
       closed: 'A medical record update no longer needs you',
     },
+    MedicalSummaryShared: '{{name}} shared a medical summary with you',
     Mention: '{{name}} mentioned you',
     ApproverNotified: '{{name}} notified the approvers',
     Broadcast: '{{name}} sent a message to the team',

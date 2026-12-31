@@ -77,6 +77,9 @@ describe('appPaths', () => {
     expect(readRoute(appPaths.crewRecordUpdate(9), '')).toEqual({ kind: 'crew-record-update', id: 9 })
     expect(readRoute('/crew-medical-records/updates/new', '?crew=8')).toEqual({ kind: 'crew-record-update', id: null })
     expect(appPaths.crewRecordUpdateNew({ crewId: 8, fromId: 9 })).toBe('/crew-medical-records/updates/new?crew=8&from=9')
+    expect(readRoute(appPaths.crewSummaryNew(8), '')).toEqual({ kind: 'crew-summary-new', crewId: 8 })
+    expect(readRoute(appPaths.crewSummary(9), '')).toEqual({ kind: 'crew-summary', id: 9 })
+    expect(appPaths.crewSummary(9, 'pdf')).toBe('/crew-medical-records/summaries/9?made=pdf')
     // Only a request's own page remembers a list; record updates have their own address.
     expect(readRoute('/medical-requests/7', '?from=crew-records')).toMatchObject({ from: null })
     expect(readRoute(appPaths.workforce, '')).toEqual({ kind: 'workforce' })

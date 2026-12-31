@@ -376,15 +376,6 @@ public sealed record StoredRecordFile(string StorageKey, string FileName, string
 
 public sealed record RecordFileContent(string FileName, string ContentType, Func<CancellationToken, Task<Stream?>> OpenAsync);
 
-/// <summary>Generate Medical Summary: the print view's data. The history and examinations need clinical access.</summary>
-public sealed record CrewMedicalSummaryView(
-    DateTimeOffset GeneratedAt,
-    CrewRecordRowView Crew,
-    bool Clinical,
-    IReadOnlyList<CertificateLineView> Certificates,
-    ClinicalTabView<RecordHistoryItemView> History,
-    ClinicalTabView<RecordExaminationView> Examinations);
-
 /// <param name="CanCancel">The viewer asked for it, or can edit records.</param>
 public sealed record OpenRecordUpdateView(
     int Id, uint Version, string ReasonCode, string ReasonName, DateOnly? DueDate, string AssigneeName, string RequestedByName, DateTimeOffset RequestedAt, bool CanCancel);
@@ -456,9 +447,6 @@ public interface ICrewRecordQueries
     Task<CrewRecordFileAnswer> ExportAsync(CrewRecordListInput input, string? ids, CancellationToken cancellationToken);
 
     Task<CrewRecordFileAnswer> ComplianceReportAsync(DateOnly? from, DateOnly? to, CancellationToken cancellationToken);
-
-    /// <summary>Null for a crew member the viewer's company doesn't have.</summary>
-    Task<CrewMedicalSummaryView?> SummaryAsync(int crewId, CancellationToken cancellationToken);
 }
 
 public sealed class CrewRecordQueryService(
@@ -598,24 +586,6 @@ public sealed class CrewRecordQueryService(
         var period = string.Create(CultureInfo.InvariantCulture, $"{view.From:yyyy-MM-dd} to {view.To:yyyy-MM-dd}");
         return new CrewRecordFileAnswer(new CrewRecordFile(
             $"medical-record-compliance-{period.Replace(' ', '-')}.csv", ComplianceReport.Write(view), [], $"compliance report, {period}"));
-    }
-
-    public async Task<CrewMedicalSummaryView?> SummaryAsync(int crewId, CancellationToken cancellationToken)
-    {
-        if (await store.FindAsync(crewId, cancellationToken) is not { } row)
-        {
-            return null;
-        }
-
-        var today = await TodayAsync(cancellationToken);
-        var access = CrewRecordAccess.Of(permissions);
-        return new CrewMedicalSummaryView(
-            clock.GetUtcNow(),
-            CrewRecordRowView.Of(row, today),
-            access.Clinical,
-            await CertificatesAsync(crewId, access, today, cancellationToken),
-            await HistoryAsync(crewId, access, cancellationToken),
-            await ExaminationsAsync(crewId, access, cancellationToken));
     }
 
     public Task<RecordUpdateOptionsView> UpdateOptionsAsync(CancellationToken cancellationToken) => store.UpdateOptionsAsync(cancellationToken);

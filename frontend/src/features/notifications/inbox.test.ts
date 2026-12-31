@@ -34,6 +34,15 @@ describe('a crew record notice', () => {
   })
 })
 
+it('a shared medical summary says who shared it, never about whom, and leads to it', () => {
+  const shared = item(1, {
+    kind: 'MedicalSummaryShared', requestId: null, requestNumber: null, changeKind: null, changeStatus: null, awaitsYou: false, byName: 'Sam Sample',
+    summary: { id: 4, number: 'MSU-2026-000004', employeeNumber: 'CRW-00815' },
+  })
+  expect(inboxText(shared)).toBe('Sam Sample shared a medical summary with you')
+  expect(inboxPath(shared)).toBe('/crew-medical-records/summaries/4')
+})
+
 describe('inboxText', () => {
   it('says whether an approval still waits for the user', () => {
     expect(inboxText(item(1))).toBe('Cancellation Request needs your decision')

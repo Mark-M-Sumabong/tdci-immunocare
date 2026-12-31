@@ -1,0 +1,139 @@
+/* Generate Medical Summary: the setup, the saved summary and the full preview share the report's look. */
+.summary-setup__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  align-items: start;
+  gap: 16px;
+}
+
+.summary-setup__form,
+.summary-report,
+.summary-result {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.summary-setup__side {
+  position: sticky;
+  top: 12px;
+}
+
+.summary-setup__template {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.summary-setup__template .field {
+  flex: 1 1 260px;
+}
+
+/* In line with the control, under its label. */
+.summary-setup__template .button {
+  margin-top: 26px;
+}
+
+.summary-setup__dates {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.summary-setup__dates .field__hint {
+  margin: 4px 0 10px;
+}
+
+.summary-setup__thumbnails {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.summary-setup__thumbnails li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.summary-setup__thumbnails svg {
+  flex: none;
+  color: var(--blue-600);
+}
+
+.summary-report__heading {
+  margin: 14px 0 8px;
+  color: var(--navy-800);
+  font-size: 13px;
+}
+
+.summary-report__cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+.summary-report__ready {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 0;
+}
+
+.summary-report__assessments,
+.summary-result__shares {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.summary-report__flagged {
+  color: var(--red-600);
+}
+
+.summary-result__shares li {
+  display: grid;
+  font-size: 13px;
+}
+
+.summary-share .radio-group__options {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+@media (max-width: 1100px) {
+  .summary-setup__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .summary-setup__side {
+    position: static;
+  }
+}
+
+@media (max-width: 760px) {
+  .summary-report__cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.summary-preview__start:focus {
+  outline: none;
+}
+
+/* The tracker's own rule for its first and last step would grey them, even when done. */
+.summary-report .workflow-tracker__step.workflow-tracker__step--completed {
+  color: var(--navy-800);
+}

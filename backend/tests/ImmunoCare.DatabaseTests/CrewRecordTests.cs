@@ -343,7 +343,6 @@ public sealed class CrewRecordTests(TestDatabase database) : IAsyncLifetime
                 answers.Add(history);
                 answers.Add((await queries.PreviewAsync(crew[name], CrewRecordTab.Examinations, CancellationToken.None))!);
                 answers.Add((await queries.PreviewAsync(crew[name], CrewRecordTab.Attachments, CancellationToken.None))!);
-                answers.Add((await queries.SummaryAsync(crew[name], CancellationToken.None))!);
             }
         }
 

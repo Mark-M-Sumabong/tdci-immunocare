@@ -7,6 +7,8 @@ import { apiRecordsExportService, type RecordsExportService } from './recordsExp
 import { apiRecordUpdateRequestService, type RecordUpdateRequestService } from './recordUpdateRequests.ts'
 import { apiRecordUpdatesService, type RecordUpdatesService } from './recordUpdates.ts'
 import { apiRecordValidationService, type RecordValidationService } from './recordValidation.ts'
+import { apiSummariesService, type SummariesService } from './summaries.ts'
+import { apiSummaryTemplatesService, type SummaryTemplatesService } from './summaryTemplates.ts'
 
 /** Everything the hub loads, so a test or a demo can swap the API for mocks in one place. */
 export type CrewRecordServices = {
@@ -51,3 +53,8 @@ export type RecordUpdateServices = {
 }
 
 export const apiRecordUpdateServices: RecordUpdateServices = { updates: apiRecordUpdatesService, preview: apiRecordPreviewService }
+
+/** Everything the medical summary pages load and save. */
+export type MedicalSummaryServices = { summaries: SummariesService; templates: SummaryTemplatesService }
+
+export const apiMedicalSummaryServices: MedicalSummaryServices = { summaries: apiSummariesService, templates: apiSummaryTemplatesService }

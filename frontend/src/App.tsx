@@ -60,6 +60,12 @@ const RecordUpdateWizard = lazy(() =>
 const RecordApprovalsPage = lazy(() =>
   import('./features/crew-medical-records/actions/recordUpdate/RecordApprovalsPage.tsx').then((module) => ({ default: module.RecordApprovalsPage })),
 )
+const SummarySetupPage = lazy(() =>
+  import('./features/crew-medical-records/actions/medicalSummary/SummarySetupPage.tsx').then((module) => ({ default: module.SummarySetupPage })),
+)
+const SummaryResultPage = lazy(() =>
+  import('./features/crew-medical-records/actions/medicalSummary/SummaryResultPage.tsx').then((module) => ({ default: module.SummaryResultPage })),
+)
 const WorkforceReadinessPage = lazy(() =>
   import('./features/workforce-readiness/WorkforceReadinessPage.tsx').then((module) => ({ default: module.WorkforceReadinessPage })),
 )
@@ -278,6 +284,13 @@ export default function App() {
         <NoAccessPage title={approvals ? findNavLabel(APPROVALS) : t('crewMedicalRecords.actions.update.title')} hasAnyPage={startPage(user.permissions) !== null} />
       )
     }
+    if (route.kind === 'crew-summary-new' || route.kind === 'crew-summary') {
+      const setup = route.kind === 'crew-summary-new'
+      if (!canOpen(user.permissions, CREW_RECORDS) || (setup && !recordRights(user.permissions).summary)) {
+        return <NoAccessPage title={t(`crewMedicalRecords.actions.summary.${setup ? 'title' : 'result'}`)} hasAnyPage={startPage(user.permissions) !== null} />
+      }
+      return setup ? <SummarySetupPage key={route.crewId} crewId={route.crewId} /> : <SummaryResultPage key={route.id} id={route.id} />
+    }
     if (route.kind === 'workforce') {
       return canOpen(user.permissions, WORKFORCE) ? (
         <WorkforceReadinessPage onRequestMedical={(crewId) => startRequest({ kind: 'for', crewId })} />
@@ -346,6 +359,8 @@ export default function App() {
       case 'crew-record':
       case 'crew-record-new':
       case 'crew-record-update':
+      case 'crew-summary-new':
+      case 'crew-summary':
         return CREW_RECORDS
       case 'workforce':
         return WORKFORCE

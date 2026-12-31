@@ -69,7 +69,6 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
     [InlineData("GET", "/8/renewal")]
     [InlineData("GET", "/8/files/1/content")]
     [InlineData("GET", "/8/certificates/1/content")]
-    [InlineData("GET", "/8/summary")]
     [InlineData("GET", "/export.csv")]
     [InlineData("GET", "/compliance-report")]
     [InlineData("GET", "/update-request-options")]
@@ -163,7 +162,7 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
     {
         await using var host = Host();
         Log(host).FailWith = new InvalidOperationException("No database.");
-        foreach (var path in new[] { "", "/8/preview", "/8/summary", "/export.csv", "/compliance-report", "/8/files/1/content", "/8/certificates/1/content" })
+        foreach (var path in new[] { "", "/8/preview", "/export.csv", "/compliance-report", "/8/files/1/content", "/8/certificates/1/content" })
         {
             var response = await Viewer(host, Permissions.CrewRecordsViewClinical, Permissions.CrewRecordsExport).GetAsync(Base + path);
             Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
@@ -200,7 +199,7 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
     {
         await using var host = Host();
         var client = Viewer(host, Permissions.CrewRecordsEdit, Permissions.CrewRecordsRequestUpdate, Permissions.CrewRecordsExport);
-        foreach (var path in new[] { "", "/filters", "/dashboard", "/8/preview", "/8/preview?tab=certificates", "/8/preview?tab=history", "/8/preview?tab=examinations", "/8/preview?tab=attachments", "/8/summary", "/export.csv", "/compliance-report", "/update-request-options" })
+        foreach (var path in new[] { "", "/filters", "/dashboard", "/8/preview", "/8/preview?tab=certificates", "/8/preview?tab=history", "/8/preview?tab=examinations", "/8/preview?tab=attachments", "/export.csv", "/compliance-report", "/update-request-options" })
         {
             var response = await client.GetAsync(Base + path);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -220,8 +219,6 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
             Assert.Equal("{\"restricted\":true}", (await Body(await client.GetAsync($"{Base}/8/preview?tab={tab}"))).GetProperty(tab).GetRawText());
         }
 
-        var summary = await Body(await client.GetAsync($"{Base}/8/summary"));
-        Assert.Equal(("{\"restricted\":true}", "{\"restricted\":true}", false), (summary.GetProperty("history").GetRawText(), summary.GetProperty("examinations").GetRawText(), summary.GetProperty("clinical").GetBoolean()));
         Assert.Equal(0, world.HistoryReads);
         Assert.DoesNotContain(Log(host).Entries, e => e.Event == AccessEvents.CrewRecordClinicalViewed);
         Assert.Contains(Log(host).Entries, e => e is { Event: AccessEvents.CrewRecordViewed, Detail: "preview: history" } && e.SubjectIds!.SequenceEqual([World.Crew]));
@@ -262,7 +259,6 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
 
         Assert.Equal(await Refusal(await other.GetAsync($"{Base}/999/preview")), await Refusal(await other.GetAsync($"{Base}/8/preview")));
         await Refusal(await other.SendAsync(Ask(World.Crew)));
-        await Refusal(await other.GetAsync($"{Base}/8/summary"));
         await Refusal(await other.GetAsync($"{Base}/8/files/1/content"));
         await Refusal(await other.GetAsync($"{Base}/8/certificates/1/content"));
         await Body(await Viewer(host, Permissions.CrewRecordsRequestUpdate).SendAsync(Ask(World.Crew)));
@@ -299,10 +295,10 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
     // ---- Exports and reports ----
 
     [Fact]
-    public async Task ExportsAndTheSummary_NeedTheirOwnPermission()
+    public async Task Exports_NeedTheirOwnPermission()
     {
         await using var host = Host();
-        foreach (var path in new[] { "/export.csv", "/compliance-report", "/8/summary" })
+        foreach (var path in new[] { "/export.csv", "/compliance-report" })
         {
             Assert.Equal(HttpStatusCode.Forbidden, (await Viewer(host, Permissions.CrewRecordsViewClinical, Permissions.CrewRecordsEdit).GetAsync(Base + path)).StatusCode);
         }
@@ -358,18 +354,6 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
         var entry = Assert.Single(Log(host).Entries);
         Assert.Equal((AccessEvents.CrewRecordsReportExported, "compliance report, 2026-01-01 to 2026-01-31", null), (entry.Event, entry.Detail, entry.SubjectIds));
         await Body(await client.GetAsync($"{Base}/compliance-report?from=2026-02-01&to=2026-01-31"), HttpStatusCode.BadRequest);
-    }
-
-    [Fact]
-    public async Task TheSummary_HasTheHistoryWithClinicalAccess_AndIsLogged()
-    {
-        await using var host = Host();
-        var body = await Body(await Viewer(host, Permissions.CrewRecordsExport, Permissions.CrewRecordsViewClinical).GetAsync($"{Base}/8/summary"));
-
-        Assert.Equal(("CRW-00815", Secret), (body.GetProperty("crew").GetProperty("employeeNumber").GetString(), body.GetProperty("history").GetProperty("items")[0].GetProperty("restrictionSummary").GetString()));
-        Assert.Equal("Blood Chemistry", body.GetProperty("examinations").GetProperty("items")[0].GetProperty("tests")[0].GetProperty("name").GetString());
-        var entry = Assert.Single(Log(host).Entries);
-        Assert.Equal((AccessEvents.CrewRecordSummaryGenerated, "medical summary, clinical"), (entry.Event, entry.Detail));
     }
 
     // ---- Request Record Update ----

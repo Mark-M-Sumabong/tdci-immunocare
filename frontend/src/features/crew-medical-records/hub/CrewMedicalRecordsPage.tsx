@@ -12,11 +12,10 @@ import { useKept } from '../../medical-requests/tracking/hub/useKept.ts'
 import { NextReviewDialog } from '../actions/recordUpdate/NextReviewDialog.tsx'
 import { apiCrewRecordServices, type CrewRecordServices } from '../services/index.ts'
 import type { ExportedFile } from '../services/recordsExport.ts'
-import { MAX_SELECTED, type CrewRecordRow, type MedicalSummary, type RecordPreview } from '../types.ts'
+import { MAX_SELECTED, type CrewRecordRow, type RecordPreview } from '../types.ts'
 import { CertificateStatusBarsCard } from './CertificateStatusBarsCard.tsx'
 import { CloseUpdateDialog, type CloseUpdate } from './CloseUpdateDialog.tsx'
 import { ComplianceDonutCard } from './ComplianceDonutCard.tsx'
-import { MedicalSummaryPrint } from './MedicalSummaryPrint.tsx'
 import { openButtonId } from './openButton.ts'
 import { QuickAccessBar } from './QuickAccessBar.tsx'
 import { RecordPreviewPanel } from './RecordPreviewPanel.tsx'
@@ -38,7 +37,7 @@ const UploadCertificateDialog = lazy(() =>
 )
 
 type Selection = RowSelection<number, CrewRecordRow>
-/** What the last export, report, summary or update request did. */
+/** What the last export, report or update request did. */
 type Message = { kind: 'working' | 'done' | 'failed'; text: string } | null
 type OpenDialog =
   | { kind: 'request'; crew: CrewRecordRow }
@@ -70,7 +69,6 @@ export function CrewMedicalRecordsPage({ onOpenHistory, onRequestRenewal, startU
   const [selectionFull, setSelectionFull] = useState(false)
   const [dialog, setDialog] = useState<OpenDialog>(() => (startUpload && rights.upload ? { kind: 'upload', crewId: startUpload.crewId } : null))
   const [message, setMessage] = useState<Message>(null)
-  const [printed, setPrinted] = useState<MedicalSummary | null>(null)
   // Goes up when a record changed here: everything shown is loaded again.
   const [version, setVersion] = useState(0)
 
@@ -126,11 +124,10 @@ export function CrewMedicalRecordsPage({ onOpenHistory, onRequestRenewal, startU
     window.setTimeout(() => (id === null ? undefined : document.getElementById(openButtonId(id))?.focus()))
   }
 
-  const run = async (work: () => Promise<string | null>) => {
+  const run = async (work: () => Promise<string>) => {
     setMessage({ kind: 'working', text: ht('actions.working') })
     try {
-      const done = await work()
-      setMessage(done === null ? null : { kind: 'done', text: done })
+      setMessage({ kind: 'done', text: await work() })
     } catch (error) {
       setMessage({ kind: 'failed', text: ht('actions.failed', { message: describeProblem(error) }) })
     }
@@ -141,20 +138,6 @@ export function CrewMedicalRecordsPage({ onOpenHistory, onRequestRenewal, startU
       saveBlob(blob, fileName)
       return ht('actions.done', { name: fileName })
     })
-  const summarize = (crew: CrewRecordRow) =>
-    void run(async () => {
-      setPrinted(await services.preview.summary(crew.crewId))
-      return null
-    })
-
-  // Prints once the summary is on the page, then takes it away, so the browser's own Print shows the page again.
-  useEffect(() => {
-    if (!printed) return undefined
-    const done = () => setPrinted(null)
-    window.addEventListener('afterprint', done)
-    window.print()
-    return () => window.removeEventListener('afterprint', done)
-  }, [printed])
 
   const recordChanged = (text: string) => {
     setDialog(null)
@@ -169,7 +152,7 @@ export function CrewMedicalRecordsPage({ onOpenHistory, onRequestRenewal, startU
 
   return (
     <div className="hub records">
-      <div className={printed ? 'print-hidden' : undefined}>
+      <div>
         <PageHeader
           title={ht('title')}
           icon={<FolderHeart size={24} aria-hidden="true" />}
@@ -201,7 +184,6 @@ export function CrewMedicalRecordsPage({ onOpenHistory, onRequestRenewal, startU
           busy={message?.kind === 'working'}
           onUpload={(crewId) => setDialog({ kind: 'upload', crewId })}
           onRequestUpdate={requestUpdate}
-          onSummary={summarize}
           onExport={() => void save(selection.size > 0 ? services.exports.selected([...selection.keys()], query.sort) : services.exports.filtered(filters, query.sort))}
           onReport={() => void save(services.exports.complianceReport(dates))}
           onHistory={onOpenHistory}
@@ -274,7 +256,6 @@ export function CrewMedicalRecordsPage({ onOpenHistory, onRequestRenewal, startU
               onRequestUpdate={requestUpdate}
               onRequestRenewal={onRequestRenewal}
               onCloseUpdate={(close) => setDialog({ kind: 'close', close })}
-              onSummary={summarize}
               onSetReview={(crew, review) => setDialog({ kind: 'review', crew, review })}
             />
           ) : null}
@@ -323,7 +304,6 @@ export function CrewMedicalRecordsPage({ onOpenHistory, onRequestRenewal, startU
           onDone={() => recordChanged(ht(dialog.close.how === 'cancel' ? 'update.cancelled' : 'update.fulfilled'))}
         />
       ) : null}
-      {printed ? <MedicalSummaryPrint summary={printed} /> : null}
     </div>
   )
 }

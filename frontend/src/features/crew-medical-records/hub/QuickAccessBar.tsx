@@ -1,4 +1,4 @@
-import { ClipboardPlus, Download, FileBarChart, FilePlus2, FileUp, History, Printer, Zap } from 'lucide-react'
+import { ClipboardPlus, Download, FileBarChart, FileHeart, FilePlus2, FileUp, History, Zap } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { appPaths } from '../../../routes/appRoute.ts'
 import { followLink } from '../../medical-requests/list/followLink.ts'
@@ -18,13 +18,12 @@ type QuickAccessBarProps = {
   /** Null: the dialog asks who it is for. */
   onUpload: (crewId: number | null) => void
   onRequestUpdate: (crew: CrewRecordRow) => void
-  onSummary: (crew: CrewRecordRow) => void
   onExport: () => void
   onReport: () => void
   onHistory: () => void
 }
 
-export function QuickAccessBar({ rights, crew, selected, total, busy, onUpload, onRequestUpdate, onSummary, onExport, onReport, onHistory }: QuickAccessBarProps) {
+export function QuickAccessBar({ rights, crew, selected, total, busy, onUpload, onRequestUpdate, onExport, onReport, onHistory }: QuickAccessBarProps) {
   return (
     <section className="records__actions print-hidden" aria-label={ht('actions.title')}>
       <h2 className="records__actions-title">
@@ -58,19 +57,20 @@ export function QuickAccessBar({ rights, crew, selected, total, busy, onUpload, 
             </LaterButton>
           )
         ) : null}
+        {rights.summary ? (
+          crew ? (
+            <WizardLink path={appPaths.crewSummaryNew(crew.crewId)} icon={<FileHeart size={16} aria-hidden="true" />}>
+              {ht('actions.summary')}
+            </WizardLink>
+          ) : (
+            <LaterButton why={ht('actions.chooseCrew')}>
+              <FileHeart size={16} aria-hidden="true" />
+              {ht('actions.summary')}
+            </LaterButton>
+          )
+        ) : null}
         {rights.export ? (
           <>
-            {crew ? (
-              <button type="button" className="button" disabled={busy} onClick={() => onSummary(crew)}>
-                <Printer size={16} aria-hidden="true" />
-                {ht('actions.summary')}
-              </button>
-            ) : (
-              <LaterButton why={ht('actions.chooseCrew')}>
-                <Printer size={16} aria-hidden="true" />
-                {ht('actions.summary')}
-              </LaterButton>
-            )}
             <button type="button" className="button" disabled={busy || (selected === 0 && total === 0)} onClick={onExport}>
               <Download size={16} aria-hidden="true" />
               {selected > 0 ? ht('actions.exportSelected', { count: selected }) : ht('actions.export')}

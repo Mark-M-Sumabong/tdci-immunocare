@@ -213,17 +213,6 @@ export function mockCrewRecordServices({ clinical = false } = {}): CrewRecordSer
         if (!clinical) throw new ApiProblem('forbidden', 403, 'Refused.')
         return new Blob(['%PDF-'], { type: 'application/pdf' })
       },
-      summary: async (crewId) => {
-        const row = find(crewId)
-        return {
-          generatedAt: '2026-12-29T02:00:00Z',
-          crew: row,
-          clinical,
-          certificates: samplePreview(row, 'certificates', clinical).certificates ?? [],
-          history: samplePreview(row, 'history', clinical).history ?? { restricted: true },
-          examinations: samplePreview(row, 'examinations', clinical).examinations ?? { restricted: true },
-        }
-      },
     },
     updates: {
       options: async () => ({ reasons: [{ code: 'certificate-missing', name: 'Certificate missing' }], assignees: [{ id: 9, name: 'Sam Sample' }] }),

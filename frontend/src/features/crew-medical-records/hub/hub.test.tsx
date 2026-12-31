@@ -15,7 +15,6 @@ import {
 } from '../types.ts'
 import { CertificateStatusBarsCard } from './CertificateStatusBarsCard.tsx'
 import { ComplianceDonutCard } from './ComplianceDonutCard.tsx'
-import { MedicalSummaryPrint } from './MedicalSummaryPrint.tsx'
 import { QuickAccessBar } from './QuickAccessBar.tsx'
 import { AttachmentsList, CertificatesList, ExaminationsList, HistoryList } from './RecordPreviewSections.tsx'
 import { recordRights } from './recordRights.ts'
@@ -129,18 +128,6 @@ describe('the preview’s tabs', () => {
   })
 })
 
-describe('the printed summary', () => {
-  it('has the clinical parts only with clinical access', async () => {
-    const print = async (clinical: boolean) =>
-      words(renderToStaticMarkup(<MedicalSummaryPrint summary={await mockCrewRecordServices({ clinical }).preview.summary(ana.crewId)} />))
-    expect(await print(true)).toMatch(/Sample restriction/)
-    const plain = await print(false)
-    expect(plain).toContain('Aquino, Ana')
-    expect(plain).toContain('clinical details are left out')
-    expect(plain).not.toMatch(/Sample restriction|Sample Test|Sample Clinic|Restricted/)
-  })
-})
-
 describe('Quick Access', () => {
   const bar = (permissions: string[], crew = ana as typeof ana | null, selected = 0) =>
     renderToStaticMarkup(
@@ -152,7 +139,6 @@ describe('Quick Access', () => {
         busy={false}
         onUpload={nothing}
         onRequestUpdate={nothing}
-        onSummary={nothing}
         onExport={nothing}
         onReport={nothing}
         onHistory={nothing}
@@ -161,8 +147,14 @@ describe('Quick Access', () => {
 
   it('offers only what the user may do', () => {
     expect(words(bar([Permission.CrewRecordsView]))).toMatch(/^ Quick Access For Aquino, Ana Medical History Review $/)
-    expect(words(bar([Permission.CrewRecordsExport], ana, 2))).toContain('Generate Medical Summary Export Selected (2) Compliance Report')
+    expect(words(bar([Permission.CrewRecordsExport], ana, 2))).toMatch(/Ana Export Selected \(2\) Compliance Report/)
     expect(words(bar([Permission.CrewRecordsRequestUpdate]))).toContain('Request Record Update Medical History Review')
+  })
+
+  it('opens the summary for the chosen crew member, with its own permission', () => {
+    expect(bar([Permission.CrewRecordsGenerateSummary])).toContain('href="/crew-medical-records/1/summary/new"')
+    expect(words(bar([Permission.CrewRecordsGenerateSummary], null))).toContain('Open or select one crew member first')
+    expect(words(bar([Permission.CrewRecordsExport]))).not.toContain('Generate Medical Summary')
   })
 
   it('opens the wizard for the chosen crew member, or lets it ask', () => {
@@ -183,7 +175,7 @@ describe('Quick Access', () => {
   })
 
   it('asks for a crew member first, and never for a second update', () => {
-    const permissions = [Permission.CrewRecordsRequestUpdate, Permission.CrewRecordsExport]
+    const permissions = [Permission.CrewRecordsRequestUpdate, Permission.CrewRecordsGenerateSummary]
     expect(words(bar(permissions, null)).match(/Open or select one crew member first/g)).toHaveLength(2)
     expect(words(bar(permissions, dan))).toContain('An update is already requested for this crew member')
   })

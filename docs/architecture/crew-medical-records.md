@@ -286,7 +286,7 @@ All figures count active crew of the company, on the client's date. The date ran
 |---|---|---|
 | **Export Records** | Crew ID, name, rank, vessel, medical status, compliance, next expiry, and each certificate type's status and expiry | CSV, at most 5,000 rows, otherwise 400 `export-too-large` |
 | **Compliance Report** | The donut, bars and tiles for the range. Figures only, no names | CSV |
-| **Generate Medical Summary** | One crew member: identity, status and certificates. With clinical access also history, restrictions and examinations | Print view, saved as PDF by the browser |
+| **Generate Medical Summary** | Replaced by E4 (C-12): a saved summary with its own page, PDF and permission | |
 
 - **The export is the same with clinical access:** no issuer, number, outcome or restriction. A file leaves the app's control.
 - **No PDF library**, as decided before: `TODO(pdf)`.
@@ -324,7 +324,6 @@ The base address is `/api/crew-medical-records`. Every endpoint needs `crew-reco
 | `GET /filters` | | Vessels and certificate types for the filters |
 | `GET /dashboard?from=&to=` | | Tiles with trends, donut, bars, insights. At most 366 days, by default the last 30, never in the future |
 | `GET /{crewId}/preview?tab=` | | `certificates`, or with clinical access `history`, `examinations`, `attachments`; otherwise `{ "restricted": true }` |
-| `GET /{crewId}/summary` | `export` | The print view's data. Replaces `summary.pdf` |
 | `GET /{crewId}/files/{fileId}/content` | `view-clinical` | Streams the file; logged first |
 | `GET /{crewId}/certificates/{certificateId}/content` | `view-clinical` | The same, also when the file belongs to a medical request |
 | `GET /export.csv` | `export` | The list's filters, or `ids` for up to 200 selected crew members. At most 5,000 rows |
@@ -364,7 +363,7 @@ The base address is `/api/crew-medical-records`. Every endpoint needs `crew-reco
 }
 ```
 
-**Access events:** `crew-records.listed`, `crew-record.viewed`, `crew-record.clinical-viewed`, `crew-record.file-viewed`, `crew-record.file-downloaded`, `crew-records.exported`, `crew-records.report-exported`, `crew-record.summary-generated`, `crew-record.refused`.
+**Access events:** `crew-records.listed`, `crew-record.viewed`, `crew-record.clinical-viewed`, `crew-record.file-viewed`, `crew-record.file-downloaded`, `crew-records.exported`, `crew-records.report-exported`, `crew-record.refused`.
 
 **Browser addresses:** `/crew-medical-records`, `/crew-medical-records/new`, `/crew-medical-records/new?draft={id}`, `/crew-medical-records/{crewId}` ("Coming soon").
 
@@ -461,7 +460,7 @@ A2 connects this code to the database and the API.
 | `CrewRecordDashboard` | The range, tiles, donut, bars and insights |
 | `CrewRecordExport`, `ComplianceReport` | The two CSV files |
 | `CrewRecordStore` | Reads for all of these, the Examinations and Attachments tabs, and where a file is kept |
-| `CrewMedicalRecordsController` | `/dashboard` with a range, the two tabs, both `content` addresses, `/export.csv`, `/compliance-report`, `/{crewId}/summary` |
+| `CrewMedicalRecordsController` | `/dashboard` with a range, the two tabs, both `content` addresses, `/export.csv`, `/compliance-report` |
 
 **Details settled while building**
 
@@ -478,7 +477,7 @@ A2 connects this code to the database and the API.
 
 | Where (`frontend/src/`) | What |
 |---|---|
-| `features/crew-medical-records/hub/` | The page: tiles, donut, bars, insights, filters, table, preview panel, Quick Access, Request Record Update, the printed summary |
+| `features/crew-medical-records/hub/` | The page: tiles, donut, bars, insights, filters, table, preview panel, Quick Access, Request Record Update |
 | `features/crew-medical-records/services/` | One service per part of the API, and `recordsMocks.ts` for tests |
 | `components/data/HorizontalBarList.tsx` | New shared component: labelled bars, with their figures as text |
 | `components/feedback/RestrictedPlaceholder.tsx` | New shared component: stands where details the viewer may not read would be |
@@ -491,7 +490,7 @@ A2 connects this code to the database and the API.
 - **Compliance is also a filter.** The spec's four filters can't show the crew behind the donut or the "non-compliant" insight.
 - **What the viewer may read follows the server's answer**, not a permission read in the browser.
 - **Request Record Update and Generate Medical Summary** act on the open preview, or else on the only selected row. Without either, the buttons say that a crew member must be chosen.
-- **The medical summary is printed by the browser**, which can also save it as PDF.
+- **Generate Medical Summary has its own page** since Module C2.
 - **Request Renewal** came with C-3 in module C2.
 
 ### Module C1: the wizard's backend
@@ -584,7 +583,7 @@ Checked 2026-12-29 and 2026-12-30. "Browser" means the running application, sign
 ### Left for later
 
 - `TODO(ocr)`: certificates are typed in; nothing reads the files.
-- `TODO(pdf)`: Generate Medical Summary prints from the browser.
+- `TODO(pdf)` is done for the medical summary (Module C1).
 - `TODO(photo)`: initials until the crew data has photos.
 - The View Full Record, Medical History, Certificates & Clearances and Record Requests pages are placeholders.
 - Expiry reminders: expiry is worked out when read, and nobody is told.
@@ -763,8 +762,8 @@ Files are made once, stored with their hash and served as stored. A summary has 
 |---|---|---|
 | UploadCertificate | `crew-records.upload-certificate` | Medical Officer |
 | ApplyRecordUpdate | `crew-records.apply-update` | Medical Officer |
-| GenerateMedicalSummary | `crew-records.generate-summary` | Medical Officer |
-| ShareMedicalSummary | `crew-records.share-summary` | Medical Officer |
+| GenerateMedicalSummary | `crew-records.generate-summary` | Medical Officer (granted 2026-12-31) |
+| ShareMedicalSummary | `crew-records.share-summary` | Medical Officer (granted 2026-12-31) |
 | CreateDeploymentClearance | `crew-records.create-clearance` | Medical Officer |
 | ApproveDeploymentClearance | `crew-records.approve-clearance` | Medical Officer |
 | RevokeDeploymentClearance | `crew-records.revoke-clearance` | Medical Officer |
@@ -998,7 +997,7 @@ The document rules are marked `TODO(medical-review)`.
 | `Infrastructure/Documents` | `SummaryPdfWriter` with PDFsharp-MigraDoc 6.2.4, and the one font, Noto Sans Regular, with its licence |
 | `MedicalSummariesController` | The endpoints of section 12 |
 | Migration `MedicalSummaries`, `docs/operations/sql/medical-summaries.sql` | `MedicalSummaries`, `MedicalSummaryShares`, `SummaryTemplates`, `CrewGeneratedDocuments`; a notice can be about a summary; the `MSU` counter. It can be run twice and taken back, which loses the summaries |
-| `Permissions` | `crew-records.generate-summary`, `crew-records.share-summary`. Only the Administrator has them, until their grant is approved |
+| `Permissions` | `crew-records.generate-summary`, `crew-records.share-summary`. Granted to the Medical Officer on 2026-12-31 |
 
 **Types**
 
@@ -1026,4 +1025,23 @@ The document rules are marked `TODO(medical-review)`.
 - **The verification code identifies a summary.** Nothing checks it yet, and the PDF makes no claim about it.
 - **`System.Security.Cryptography.Pkcs` is raised to 10.0.16.** PDFsharp asks for 8.0.1, which has known vulnerabilities, and CI refuses those.
 - **The `DCL` counter comes with Part D**, which uses it.
-- **Not built yet:** the pages (C2), so the bell doesn't show the notice of a shared summary properly before then.
+
+### Module C2: medical summaries, pages
+
+| Where | What |
+|---|---|
+| `actions/medicalSummary/SummarySetupPage` | `/crew-medical-records/{crewId}/summary/new`: type, period, sections, output format, notes, templates and the live preview |
+| `actions/medicalSummary/SummaryResultPage` | `/crew-medical-records/summaries/{id}`: the saved summary, Print, Download PDF, Share Internally |
+| `SummaryReport` | What a summary says. The result page and Preview Full Summary both use it |
+| `services/summaries`, `services/summaryTemplates` | The API of section 12, with mocks |
+| `components/data/DataTableCard` | A titled card around `DataTable` |
+
+- **C-12 is done.** Quick Access and the preview panel open the setup page, with `generate-summary` instead of `export`. `GET /{crewId}/summary`, the print-only view and the access event `crew-record.summary-generated` are gone; the Audit Log still names old entries.
+- **One read per period.** The preview answers every section the viewer may read, and the page shows the chosen ones. Ticking a section sends nothing, so the access log isn't filled with previews.
+- **The output format is what happens first** on the result page: the PDF downloads, the print window opens, or the share dialog opens. The address then loses `?made=`, so a reload does nothing again.
+- **There is no Save Summary button:** generating saves it, and the page says so.
+- **Create Deployment Clearance isn't shown** until Part D builds it.
+- **Share Internally** says for each colleague whether they will see the clinical details.
+- **Required sections can't be unticked**, and locked ones say why.
+- **The bell** opens a shared summary. It shows the summary's number, never the crew member's name. The bell itself needs `medical-requests.view`, so somebody with record access only gets no visible notice; changing that waits for approval.
+- **The page and the PDF use the same words:** "Ready with Restrictions", and "To be confirmed" for a certificate whose need is not settled.

@@ -223,51 +223,6 @@
   display: contents;
 }
 
-.records-summary {
-  font-size: 11px;
-}
-
-.records-summary h1 {
-  margin: 0 0 4px;
-  font-size: 18px;
-}
-
-.records-summary h2 {
-  margin: 14px 0 6px;
-  font-size: 13px;
-}
-
-.records-summary__name {
-  margin: 0 0 8px;
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.records-summary > dl {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px 14px;
-  margin: 0;
-}
-
-.records-summary dt {
-  color: #475569;
-}
-
-.records-summary dd {
-  margin: 0;
-}
-
-.records-summary .records__entry,
-.records-summary tr {
-  break-inside: avoid;
-}
-
-.records-summary footer {
-  margin-top: 14px;
-  color: #475569;
-}
-
 @media (max-width: 1280px) {
   .records__cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));

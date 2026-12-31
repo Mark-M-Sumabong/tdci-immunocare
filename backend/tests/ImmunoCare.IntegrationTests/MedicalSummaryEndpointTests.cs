@@ -77,13 +77,6 @@ public sealed class MedicalSummaryEndpointTests(ApiFactory factory) : IClassFixt
         Assert.Equal(1, script.Calls);
     }
 
-    /// <summary>Both permissions are the Administrator's only, until their grant is approved.</summary>
-    [Fact]
-    public void NoRole_HasTheNewPermissionsYet() =>
-        Assert.All(
-            new[] { Permissions.CrewRecordsGenerateSummary, Permissions.CrewRecordsShareSummary },
-            code => Assert.Equal([SystemRoles.Administrator], SystemRoles.All.Where(r => r.Permissions.Contains(code)).Select(r => r.Name.ToUpperInvariant())));
-
     [Fact]
     public async Task Generating_PassesTheKey_IsLoggedOnce_AndSaysWhenItIsARepeat()
     {

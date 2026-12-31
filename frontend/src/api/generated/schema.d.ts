@@ -5766,67 +5766,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/crew-medical-records/{crewId}/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    crewId: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["CrewMedicalSummaryView"];
-                        "application/json": components["schemas"]["CrewMedicalSummaryView"];
-                        "text/json": components["schemas"]["CrewMedicalSummaryView"];
-                    };
-                };
-                /** @description Forbidden */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ProblemDetails"];
-                        "application/json": components["schemas"]["ProblemDetails"];
-                        "text/json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Not Found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ProblemDetails"];
-                        "application/json": components["schemas"]["ProblemDetails"];
-                        "text/json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/crew-medical-records/update-request-options": {
         parameters: {
             query?: never;
@@ -16583,15 +16522,6 @@ export interface components {
             percent?: null | number;
             /** Format: double */
             changePoints?: null | number;
-        };
-        CrewMedicalSummaryView: {
-            /** Format: date-time */
-            generatedAt: string;
-            crew: components["schemas"]["CrewRecordRowView"];
-            clinical: boolean;
-            certificates: components["schemas"]["CertificateLineView"][];
-            history: components["schemas"]["ClinicalTabViewOfRecordHistoryItemView"];
-            examinations: components["schemas"]["ClinicalTabViewOfRecordExaminationView"];
         };
         CrewOption: {
             /** Format: int32 */

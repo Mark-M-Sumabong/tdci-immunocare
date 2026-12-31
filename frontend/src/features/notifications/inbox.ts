@@ -17,6 +17,7 @@ export type InboxKind =
   | 'ClarificationAnswered'
   | 'ClarificationWithdrawn'
   | 'RecordUpdateRequested'
+  | 'MedicalSummaryShared'
   | RequestEventKind
 
 /** What happened to a request, from the API's outbox dispatcher. Never says why, nor a medical outcome. */
@@ -49,6 +50,9 @@ const ABOUT_THE_REQUEST: ReadonlySet<InboxKind> = new Set<InboxKind>([
 /** A notice about a crew member's medical record: the crew ID, never the name. `status` is where the update request stands now. */
 export type InboxCrewRecord = { crewId: number; employeeNumber: string; status: 'Open' | 'Fulfilled' | 'Cancelled' }
 
+/** A notice about a shared medical summary: numbers only. */
+export type InboxSummary = { id: number; number: string; employeeNumber: string }
+
 /** One notice in the header bell. The API sends codes, the request's number (or the crew ID) and, for a message, who wrote it. */
 export type InboxItem = {
   id: number
@@ -66,6 +70,8 @@ export type InboxItem = {
   read: boolean
   /** For RecordUpdateRequested; left out otherwise. */
   crewRecord?: InboxCrewRecord
+  /** For MedicalSummaryShared; left out otherwise. */
+  summary?: InboxSummary
 }
 
 /** `unread` counts every unread notice, not only these; `nextBefore` leads to older ones, null on the last page. */
@@ -97,9 +103,12 @@ export function inboxText(item: InboxItem): string {
 /**
  * Where a notice leads: an assignment or a request's event to the request, a message or a clarification to the Notes & Communication tab, a change to its action page. An edit or a reschedule
  * that is applied, and any withdrawn change, has nothing left there, so it leads to the request. A crew record's
- * notice opens the crew member's preview on the hub.
+ * notice opens the crew member's preview on the hub, and a shared summary's opens the summary.
  */
 export function inboxPath(item: InboxItem): string | null {
+  if (item.summary) {
+    return appPaths.crewSummary(item.summary.id)
+  }
   if (item.requestId === null) {
     return item.crewRecord ? appPaths.crewRecordPreview(item.crewRecord.crewId) : null
   }

@@ -148,9 +148,6 @@ public static class AccessEvents
     /// <summary>The compliance report was made: figures only. Detail has its period.</summary>
     public const string CrewRecordsReportExported = "crew-records.report-exported";
 
-    /// <summary>A crew member's medical summary was made for printing. Detail tells whether it had clinical fields.</summary>
-    public const string CrewRecordSummaryGenerated = "crew-record.summary-generated";
-
     /// <summary>A record update was opened, with its values before and after; Detail has its id.</summary>
     public const string RecordUpdateViewed = "record-update.viewed";
 

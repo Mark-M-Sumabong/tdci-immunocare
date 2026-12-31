@@ -1,0 +1,16 @@
+/* The card has the frame already. */
+.data-table-card .data-table {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.data-table-card .data-table__table {
+  font-size: 13px;
+}
+
+.data-table-card__empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}

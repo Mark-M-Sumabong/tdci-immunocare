@@ -1,5 +1,8 @@
+import { medicalSummaryEn } from './summary.en.ts'
+
 /** English texts of the Quick Access actions, under `crewMedicalRecords.actions.*`. */
 export const recordActionsEn = {
+  summary: medicalSummaryEn,
   upload: {
     title: 'Upload Certificate',
     stepper: 'Upload steps',

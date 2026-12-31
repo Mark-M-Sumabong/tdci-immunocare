@@ -19,11 +19,14 @@ export const Permission = {
   CrewRecordsView: 'crew-records.view',
   CrewRecordsEdit: 'crew-records.edit',
   CrewRecordsViewClinical: 'crew-records.view-clinical',
-  /** Request Record Update, and the exports, report and summary (crew-medical-records.md, decision 5). */
+  /** Request Record Update, and the exports and report (crew-medical-records.md, decision 5). */
   CrewRecordsRequestUpdate: 'crew-records.request-update',
   CrewRecordsExport: 'crew-records.export',
   /** Upload Certificate without the right to edit (crew-medical-records.md, E1). */
   CrewRecordsUploadCertificate: 'crew-records.upload-certificate',
+  /** Medical summaries (crew-medical-records.md, E10). */
+  CrewRecordsGenerateSummary: 'crew-records.generate-summary',
+  CrewRecordsShareSummary: 'crew-records.share-summary',
   ClinicsView: 'clinics.view',
   ClinicsManage: 'clinics.manage',
   PemeView: 'peme.view',
