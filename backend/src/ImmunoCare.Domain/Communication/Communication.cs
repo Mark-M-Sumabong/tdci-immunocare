@@ -106,6 +106,9 @@ public enum NotificationKind
 
     /// <summary>This user was asked to update a crew member's medical record (crew-medical-records.md, decision 11).</summary>
     RecordUpdateRequested,
+
+    /// <summary>A medical summary was shared with this user (crew-medical-records.md, E4).</summary>
+    MedicalSummaryShared,
 }
 
 /// <summary>A conversation about one request (table <c>CommunicationThreads</c>).</summary>
@@ -417,6 +420,9 @@ public sealed class InAppNotification : AuditableEntity, IClientOwned
 
     /// <summary>For <see cref="NotificationKind.RecordUpdateRequested"/>, instead of a request.</summary>
     public int? RecordUpdateRequestId { get; set; }
+
+    /// <summary>For <see cref="NotificationKind.MedicalSummaryShared"/>, instead of a request.</summary>
+    public int? MedicalSummaryId { get; set; }
 
     public int? ThreadId { get; set; }
 

@@ -55,6 +55,10 @@ internal sealed class ChangeHistoryInterceptor(
         [typeof(CrewCertificate)] = [nameof(CrewCertificate.Issuer), nameof(CrewCertificate.Number), nameof(CrewCertificate.Outcome), nameof(CrewCertificate.WithdrawnReason)],
         [typeof(CrewCertificateWithdrawal)] = [nameof(CrewCertificateWithdrawal.Reason)],
         [typeof(RecordUpdate)] = [nameof(RecordUpdate.Changes)],
+        [typeof(MedicalSummary)] =
+        [
+            nameof(MedicalSummary.Notes), nameof(MedicalSummary.StatusSnapshot), nameof(MedicalSummary.ClinicalSnapshot), nameof(MedicalSummary.VerificationCode),
+        ],
     };
 
     /// <summary>

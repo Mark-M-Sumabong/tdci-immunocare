@@ -237,8 +237,9 @@ internal sealed class InAppNotificationConfiguration : IEntityTypeConfiguration<
             .HasForeignKey(n => new { n.ClientId, n.RecordUpdateRequestId })
             .HasPrincipalKey(r => new { r.ClientId, r.Id })
             .OnDelete(DeleteBehavior.Restrict);
+        builder.ReferencesSummary(n => new { n.ClientId, n.MedicalSummaryId });
         builder.ToTable(t => t.HasCheckConstraint(
-            "CK_InAppNotifications_Subject", "(\"MedicalRequestId\" IS NULL) <> (\"RecordUpdateRequestId\" IS NULL)"));
+            "CK_InAppNotifications_Subject", "num_nonnulls(\"MedicalRequestId\", \"RecordUpdateRequestId\", \"MedicalSummaryId\") = 1"));
 
         // The dispatcher's notices: from a message of the same client, and one per user and message (outbox-dispatcher.md).
         builder.HasOne<OutboxMessage>().WithMany()

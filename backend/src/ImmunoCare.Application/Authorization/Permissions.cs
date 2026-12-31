@@ -198,6 +198,15 @@ public static class Permissions
     /// </summary>
     public const string CrewRecordsApplyUpdate = "crew-records.apply-update";
 
+    /// <summary>
+    /// Generate Medical Summary, its PDF and the user's templates (crew-medical-records.md, E4 and E10). Also needs view;
+    /// what it contains follows view-clinical. Administrator only until its grant is approved.
+    /// </summary>
+    public const string CrewRecordsGenerateSummary = "crew-records.generate-summary";
+
+    /// <summary>Share a medical summary with other users who can view records. Also needs view. Administrator only until its grant is approved.</summary>
+    public const string CrewRecordsShareSummary = "crew-records.share-summary";
+
     public const string ClinicsView = "clinics.view";
     public const string ClinicsManage = "clinics.manage";
 
@@ -271,6 +280,8 @@ public static class Permissions
         new(CrewRecordsExport, "Crew Medical Records", "Export crew medical records and reports"),
         new(CrewRecordsUploadCertificate, "Crew Medical Records", "Upload medical certificates to crew records"),
         new(CrewRecordsApplyUpdate, "Crew Medical Records", "Apply crew medical record updates without an approval"),
+        new(CrewRecordsGenerateSummary, "Crew Medical Records", "Generate medical summaries"),
+        new(CrewRecordsShareSummary, "Crew Medical Records", "Share medical summaries with other users"),
         new(ClinicsView, "Clinic Management", "View clinics and contracts"),
         new(ClinicsManage, "Clinic Management", "Add and edit clinics and contracts"),
         new(PemeView, "PEME & Certificates", "View PEME progress and certificates"),

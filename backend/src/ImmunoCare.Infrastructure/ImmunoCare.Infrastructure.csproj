@@ -17,6 +17,16 @@
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
     <PackageReference Include="Npgsql.OpenTelemetry" Version="10.0.3" />
     <PackageReference Include="OpenIddict.EntityFrameworkCore" Version="7.10.1" />
+    <!-- Fixed at 6.2.4, the last MIT version: 6.5 and later are AGPL or commercial (crew-medical-records.md, E5). -->
+    <PackageReference Include="PDFsharp-MigraDoc" Version="[6.2.4]" />
+    <!-- PDFsharp asks for 8.0.1, which has known vulnerabilities (GHSA-846f-f764-76mx): this raises it to a patched version. -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The server image has no fonts. SIL Open Font License: Documents/Fonts/OFL.txt. -->
+    <EmbeddedResource Include="Documents/Fonts/NotoSans-Regular.ttf" LogicalName="NotoSans-Regular.ttf" />
+    <EmbeddedResource Include="Documents/Fonts/OFL.txt" LogicalName="NotoSans-OFL.txt" />
   </ItemGroup>
 
   <ItemGroup>

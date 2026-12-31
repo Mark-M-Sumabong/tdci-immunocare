@@ -20,7 +20,8 @@ namespace ImmunoCare.Application.Communication;
 /// <param name="AwaitsYou">For <c>ApprovalRequested</c>: the step waiting now is still the user's to decide.</param>
 /// <param name="RequestId">Null for a notice about a crew record.</param>
 /// <param name="CrewRecord">For <c>RecordUpdateRequested</c>, left out otherwise.</param>
-/// <param name="ByName">For mentions, approver notices and broadcasts.</param>
+/// <param name="ByName">For mentions, approver notices, broadcasts and shared summaries.</param>
+/// <param name="Summary">For <c>MedicalSummaryShared</c>, left out otherwise.</param>
 public sealed record InboxItemView(
     int Id,
     [property: JsonConverter(typeof(JsonStringEnumConverter<NotificationKind>))] NotificationKind Kind,
@@ -32,7 +33,11 @@ public sealed record InboxItemView(
     string? ByName,
     DateTimeOffset CreatedAt,
     bool Read,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] InboxCrewRecord? CrewRecord = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] InboxCrewRecord? CrewRecord = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] InboxMedicalSummary? Summary = null);
+
+/// <param name="EmployeeNumber">The crew ID; never the name.</param>
+public sealed record InboxMedicalSummary(int Id, string Number, string EmployeeNumber);
 
 /// <param name="EmployeeNumber">The crew ID; never the name.</param>
 /// <param name="Status">Where the update request stands now, not when the notice was written.</param>
@@ -65,7 +70,8 @@ public sealed record InboxViewer(Tracking.RequestScopeViewer Requests, bool CanV
 /// <param name="Approval">The change's approval, when it has one.</param>
 /// <param name="RequestNumber">Null for a notice about a crew record.</param>
 public sealed record InboxFact(
-    InAppNotification Notification, string? RequestNumber, ChangeRequest? ChangeRequest, ApprovalInstance? Approval, string? ByName, InboxCrewRecord? CrewRecord = null);
+    InAppNotification Notification, string? RequestNumber, ChangeRequest? ChangeRequest, ApprovalInstance? Approval, string? ByName, InboxCrewRecord? CrewRecord = null,
+    InboxMedicalSummary? Summary = null);
 
 /// <summary>The bell's reads and writes (Infrastructure), for the session's client.</summary>
 public interface INotificationInboxStore
@@ -150,10 +156,12 @@ public sealed class NotificationInboxService(
             fact.ChangeRequest?.Kind,
             fact.ChangeRequest?.Status,
             notification.Kind == NotificationKind.ApprovalRequested && approver is not null && Awaits(fact, approver),
-            notification.Kind is NotificationKind.Mention or NotificationKind.ApproverNotified or NotificationKind.Broadcast ? fact.ByName : null,
+            notification.Kind is NotificationKind.Mention or NotificationKind.ApproverNotified or NotificationKind.Broadcast
+                or NotificationKind.MedicalSummaryShared ? fact.ByName : null,
             notification.CreatedAt,
             notification.ReadAt is not null,
-            fact.CrewRecord);
+            fact.CrewRecord,
+            fact.Summary);
     }
 
     /// <summary>The queue's rule (decision 4): the active step fits the user, who didn't ask for the change.</summary>

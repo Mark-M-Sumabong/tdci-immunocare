@@ -987,3 +987,43 @@ The document rules are marked `TODO(medical-review)`.
 - **The documents read** "Waits for verification", then "Verified by {officer}" after an approval, or "Not separately verified" after a direct change.
 - **Print / Download Summary** prints the page. A summary document comes with Part C.
 - **Records made from a finalized medical request can be corrected.** The wizard's check of what a record covers no longer applies to updates: these records cover nothing, and an update can't change that.
+
+### Module C1: medical summaries, backend
+
+| Where | What |
+|---|---|
+| `Domain/CrewRecords/MedicalSummary.cs` | The summary, its shares, its files (`CrewGeneratedDocument`), a user's templates and the verification code |
+| `SummaryRules`, `SummaryContent` | What each type and section contains, at either access level, and the insights: pure code |
+| `MedicalSummaryService`, `MedicalSummaryStore` | Preview, generate, read, save as PDF, share and templates |
+| `Infrastructure/Documents` | `SummaryPdfWriter` with PDFsharp-MigraDoc 6.2.4, and the one font, Noto Sans Regular, with its licence |
+| `MedicalSummariesController` | The endpoints of section 12 |
+| Migration `MedicalSummaries`, `docs/operations/sql/medical-summaries.sql` | `MedicalSummaries`, `MedicalSummaryShares`, `SummaryTemplates`, `CrewGeneratedDocuments`; a notice can be about a summary; the `MSU` counter. It can be run twice and taken back, which loses the summaries |
+| `Permissions` | `crew-records.generate-summary`, `crew-records.share-summary`. Only the Administrator has them, until their grant is approved |
+
+**Types**
+
+| Type | Always has | Starts with also |
+|---|---|---|
+| `full` | Personal Info, Certificates & Clearances, Fit-to-Work Status | Every other section |
+| `deployment-readiness` | Certificates & Clearances, Fit-to-Work Status | Personal Info, Immunization Records, Compliance Notes, Insights |
+| `certificates` | Certificates & Clearances | Personal Info, Immunization Records, Compliance Notes, Insights |
+| `medical-history` | Medical History, so it needs clinical access | Personal Info, PEME / Exams, Fit-to-Work Status, Attachments, Insights |
+
+**Details settled while building**
+
+- **Two contents are stored**, one per access level, each with its own PDF made at the same moment. A reader gets one or the other; nothing is filtered on the way out. A user without clinical access makes only the status-level one.
+- **The database account can't change or delete a summary or its files' entries.** A file that is gone or was changed in storage isn't served: 409 `file-unavailable`.
+- **A locked section is refused**, not silently left out: 400 on `sections`. A saved template does leave it out.
+- **The period** limits history, examinations, attachments and what the insights say about examinations. Statuses and certificates are as of the day it was generated. At most 20 years, never in the future.
+- **Notes written with clinical access** are shown only to clinical readers.
+- **The medical recommendation follows from the medical status:** the records keep none of their own. `TODO(medical-review)`.
+- **Left out for everybody:** internal notes, licence numbers, file names and replaced records.
+- **The status-level timeline has no examination dates**, because those are clinical.
+- **An empty preview** is a full summary of the last 12 months, and also says what the form can offer: the types, the sections and which are locked.
+- **Insights** name what is missing, expired or due within 90 days. A certificate with a problem reads as such only to clinical readers.
+- **Anyone who can view records can open a summary by its address**, at their own level. Its PDF needs `generate-summary`, or that the summary was shared with them.
+- **Sharing twice changes nothing** and sends no second notice. A template's name can be used once. Neither needs an `Idempotency-Key`.
+- **The verification code identifies a summary.** Nothing checks it yet, and the PDF makes no claim about it.
+- **`System.Security.Cryptography.Pkcs` is raised to 10.0.16.** PDFsharp asks for 8.0.1, which has known vulnerabilities, and CI refuses those.
+- **The `DCL` counter comes with Part D**, which uses it.
+- **Not built yet:** the pages (C2), so the bell doesn't show the notice of a shared summary properly before then.

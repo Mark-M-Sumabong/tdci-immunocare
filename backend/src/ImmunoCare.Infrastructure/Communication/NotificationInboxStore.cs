@@ -33,6 +33,9 @@ internal sealed class NotificationInboxStore(ImmunoCareDbContext db) : INotifica
                             u.Status,
                         })
                         .FirstOrDefault(),
+                    Summary = db.MedicalSummaries.Where(s => s.Id == n.MedicalSummaryId)
+                        .Select(s => new InboxMedicalSummary(s.Id, s.Number, db.CrewMembers.Where(c => c.Id == s.CrewMemberId).Select(c => c.EmployeeNumber).First()))
+                        .FirstOrDefault(),
                     ChangeRequest = db.ChangeRequests.AsNoTracking().FirstOrDefault(c => c.Id == n.ChangeRequestId),
                     Approval = db.ApprovalInstances.AsNoTracking()
                         .FirstOrDefault(i => db.ChangeRequests.Any(c => c.Id == n.ChangeRequestId && c.ApprovalInstanceId == i.Id)),
@@ -42,7 +45,7 @@ internal sealed class NotificationInboxStore(ImmunoCareDbContext db) : INotifica
             .ToListAsync(cancellationToken);
         return [.. rows.Select(r => new InboxFact(
             r.Notification, r.Number, r.ChangeRequest, r.Approval, r.ByName,
-            r.CrewRecord is { } crew ? new InboxCrewRecord(crew.CrewMemberId, crew.Number, crew.Status) : null))];
+            r.CrewRecord is { } crew ? new InboxCrewRecord(crew.CrewMemberId, crew.Number, crew.Status) : null, r.Summary))];
     }
 
     public async Task<int> UnreadAsync(InboxViewer viewer, CancellationToken cancellationToken) =>
@@ -80,7 +83,8 @@ internal sealed class NotificationInboxStore(ImmunoCareDbContext db) : INotifica
         var requests = await RequestScopeReads.ReadableAsync(db, viewer.Requests, cancellationToken);
         var notices = db.InAppNotifications.AsNoTracking()
             .Where(n => n.UserId == userId
-                && (requests.Any(r => r.Id == n.MedicalRequestId) || (crewRecords && n.RecordUpdateRequestId != null))
+                && (requests.Any(r => r.Id == n.MedicalRequestId) || (crewRecords && (n.RecordUpdateRequestId != null
+                    || db.MedicalSummaries.Any(s => s.Id == n.MedicalSummaryId && db.CrewMembers.Any(c => c.Id == s.CrewMemberId && c.IsActive)))))
                 && (n.Kind != NotificationKind.EscalationUpdated || !db.InAppNotifications.Any(
                     later => later.UserId == userId && later.Kind == n.Kind && later.ChangeRequestId == n.ChangeRequestId && later.Id > n.Id)));
         return viewer.CanViewCommunication

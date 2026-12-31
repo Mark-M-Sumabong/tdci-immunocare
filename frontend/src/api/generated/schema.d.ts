@@ -10489,6 +10489,608 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crew-medical-records/{crewId}/summaries/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    crewId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["SummaryInput"];
+                    "text/json": null | components["schemas"]["SummaryInput"];
+                    "application/*+json": null | components["schemas"]["SummaryInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SummaryPreviewView"];
+                        "application/json": components["schemas"]["SummaryPreviewView"];
+                        "text/json": components["schemas"]["SummaryPreviewView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/{crewId}/summaries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    crewId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["SummaryInput"];
+                    "text/json": null | components["schemas"]["SummaryInput"];
+                    "application/*+json": null | components["schemas"]["SummaryInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SummaryGeneratedView"];
+                        "application/json": components["schemas"]["SummaryGeneratedView"];
+                        "text/json": components["schemas"]["SummaryGeneratedView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/summaries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["MedicalSummaryView"];
+                        "application/json": components["schemas"]["MedicalSummaryView"];
+                        "text/json": components["schemas"]["MedicalSummaryView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/summaries/{id}.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/summaries/{id}/share-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SummaryShareOptionsView"];
+                        "application/json": components["schemas"]["SummaryShareOptionsView"];
+                        "text/json": components["schemas"]["SummaryShareOptionsView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/summaries/{id}/share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["SummaryShareInput"];
+                    "text/json": null | components["schemas"]["SummaryShareInput"];
+                    "application/*+json": null | components["schemas"]["SummaryShareInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SummarySharedView"];
+                        "application/json": components["schemas"]["SummarySharedView"];
+                        "text/json": components["schemas"]["SummarySharedView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/me/summary-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SummaryTemplatesView"];
+                        "application/json": components["schemas"]["SummaryTemplatesView"];
+                        "text/json": components["schemas"]["SummaryTemplatesView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["SummaryTemplateInput"];
+                    "text/json": null | components["schemas"]["SummaryTemplateInput"];
+                    "application/*+json": null | components["schemas"]["SummaryTemplateInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SummaryTemplatesView"];
+                        "application/json": components["schemas"]["SummaryTemplatesView"];
+                        "text/json": components["schemas"]["SummaryTemplatesView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/me/summary-templates/{templateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    templateId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/notifications/inbox": {
         parameters: {
             query?: never;
@@ -16684,6 +17286,13 @@ export interface components {
             createdAt: string;
             read: boolean;
             crewRecord?: null | components["schemas"]["InboxCrewRecord"];
+            summary?: null | components["schemas"]["InboxMedicalSummary"];
+        };
+        InboxMedicalSummary: {
+            /** Format: int32 */
+            id: number;
+            number: string;
+            employeeNumber: string;
         };
         InboxReadInput: {
             ids: null | number[];
@@ -16865,6 +17474,21 @@ export interface components {
         };
         /** @enum {unknown} */
         MedicalResult: "FitToWork" | "FitWithRestrictions" | "Unfit" | "PendingFurtherEvaluation";
+        MedicalSummaryView: {
+            /** Format: int32 */
+            id: number;
+            number: string;
+            verificationCode: string;
+            /** Format: date-time */
+            generatedAt: string;
+            generatedByName: null | string;
+            clinical: boolean;
+            notes: null | string;
+            content: components["schemas"]["SummaryContent"];
+            canDownload: boolean;
+            canShare: boolean;
+            sharedWith: null | components["schemas"]["SummaryShareView"][];
+        };
         MessageAttachmentView: {
             /** Format: int32 */
             id: number;
@@ -17056,7 +17680,7 @@ export interface components {
             version: number;
         };
         /** @enum {unknown} */
-        NotificationKind: "Mention" | "ApproverNotified" | "Broadcast" | "ApprovalRequested" | "ApprovalDecided" | "EscalationRaised" | "EscalationUpdated" | "RequestAssigned" | "RequestUnassigned" | "RequestSubmitted" | "RequestApproved" | "RequestRejected" | "RequestScheduled" | "RequestRescheduled" | "RequestCancelled" | "RequestEdited" | "RequestResultsUpdated" | "RequestCompleted" | "ClarificationRequested" | "ClarificationAnswered" | "ClarificationWithdrawn" | "RecordUpdateRequested";
+        NotificationKind: "Mention" | "ApproverNotified" | "Broadcast" | "ApprovalRequested" | "ApprovalDecided" | "EscalationRaised" | "EscalationUpdated" | "RequestAssigned" | "RequestUnassigned" | "RequestSubmitted" | "RequestApproved" | "RequestRejected" | "RequestScheduled" | "RequestRescheduled" | "RequestCancelled" | "RequestEdited" | "RequestResultsUpdated" | "RequestCompleted" | "ClarificationRequested" | "ClarificationAnswered" | "ClarificationWithdrawn" | "RecordUpdateRequested" | "MedicalSummaryShared";
         NotificationReadChange: {
             /** Format: int32 */
             id: number;
@@ -18808,6 +19432,231 @@ export interface components {
         };
         /** @enum {unknown} */
         SuggestedDecision: "Approve" | "Review" | "Reject";
+        SummaryAction: {
+            code: string;
+            certificate?: null | string;
+            /** Format: date */
+            due?: null | string;
+        };
+        SummaryAssessment: {
+            name: string;
+            kind: components["schemas"]["ProcedureKind"];
+            resultName: null | string;
+            result: null | components["schemas"]["ResultStatus"];
+        };
+        SummaryAttachment: {
+            documentType: string;
+            recordNumber: string;
+            /** Format: date */
+            addedOn: string;
+        };
+        SummaryCertificate: {
+            typeCode: string;
+            typeName: string;
+            status: string;
+            /** Format: date */
+            issuedOn: null | string;
+            /** Format: date */
+            expiresOn: null | string;
+            required: boolean;
+            critical: boolean;
+            toBeConfirmed: boolean;
+            issuer?: null | string;
+            number?: null | string;
+            /** @default false */
+            hasProblem: boolean;
+        };
+        SummaryCompliance: {
+            compliance: string;
+            /** Format: int32 */
+            required: number;
+            /** Format: int32 */
+            met: number;
+            /** Format: date */
+            nextExpiry: null | string;
+            restrictions?: null | string;
+        };
+        SummaryContent: {
+            /** Format: int32 */
+            version: number;
+            /** Format: date */
+            asOf: string;
+            type: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            sections: string[];
+            restricted: string[];
+            crew: components["schemas"]["SummaryCrew"];
+            personal?: null | components["schemas"]["SummaryPersonal"];
+            fitness?: null | components["schemas"]["SummaryFitness"];
+            certificates?: null | components["schemas"]["SummaryCertificate"][];
+            immunizations?: null | components["schemas"]["SummaryCertificate"][];
+            compliance?: null | components["schemas"]["SummaryCompliance"];
+            nextDue?: null | components["schemas"]["SummaryNextDue"];
+            insights?: null | components["schemas"]["SummaryInsight"][];
+            timeline?: null | components["schemas"]["SummaryStep"][];
+            medical?: null | components["schemas"]["SummaryMedical"];
+            examinations?: null | components["schemas"]["SummaryExam"][];
+            history?: null | components["schemas"]["SummaryHistoryEntry"][];
+            attachments?: null | components["schemas"]["SummaryAttachment"][];
+        };
+        SummaryCrew: {
+            /** Format: int32 */
+            crewId: number;
+            employeeNumber: string;
+            name: string;
+        };
+        SummaryDue: {
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            days: number;
+        };
+        SummaryExam: {
+            recordNumber: string;
+            purpose: components["schemas"]["RecordPurpose"];
+            purposeOtherText: null | string;
+            /** Format: date */
+            examDate: string;
+            provider: null | string;
+            outcome: components["schemas"]["FitnessOutcome"];
+            assessments: components["schemas"]["SummaryAssessment"][];
+        };
+        SummaryFitness: {
+            medicalStatus: string;
+            readiness: string;
+            reason: string;
+            /** Format: date */
+            validUntil: null | string;
+        };
+        SummaryGeneratedView: {
+            /** Format: int32 */
+            id: number;
+            number: string;
+        };
+        SummaryHistoryEntry: {
+            recordNumber: string;
+            kind: components["schemas"]["RecordEntryKind"];
+            purpose: null | components["schemas"]["RecordPurpose"];
+            purposeOtherText: null | string;
+            /** Format: date */
+            on: string;
+            provider: null | string;
+            physicianName: null | string;
+            outcome: null | components["schemas"]["FitnessOutcome"];
+            restrictions: null | string;
+        };
+        SummaryInput: {
+            type: null | string;
+            /** Format: date */
+            from: null | string;
+            /** Format: date */
+            to: null | string;
+            sections: null | string[];
+            notes?: null | string;
+        };
+        SummaryInsight: {
+            code: string;
+            level: string;
+            values: {
+                [key: string]: string;
+            };
+        };
+        SummaryMedical: {
+            peme: null | components["schemas"]["SummaryOutcome"];
+            deciding: null | components["schemas"]["SummaryOutcome"];
+            assessments: null | components["schemas"]["SummaryAssessment"][];
+            restrictions: null | string;
+            recommendation: string;
+        };
+        SummaryNextDue: {
+            medicalRenewal: null | components["schemas"]["SummaryDue"];
+            vaccine: null | components["schemas"]["SummaryDue"];
+            actions: components["schemas"]["SummaryAction"][];
+        };
+        SummaryOutcome: {
+            recordNumber: string;
+            /** Format: date */
+            examDate: string;
+            outcome: components["schemas"]["FitnessOutcome"];
+        };
+        SummaryPersonal: {
+            rank: string;
+            vessel: null | string;
+            assignment: string;
+        };
+        SummaryPreviewView: {
+            crew: components["schemas"]["CrewRecordRowView"];
+            clinical: boolean;
+            /** Format: int32 */
+            validCertificates: number;
+            /** Format: date */
+            latestExam: null | string;
+            content: components["schemas"]["SummaryContent"];
+            types: components["schemas"]["SummaryTypeOption"][];
+            sections: components["schemas"]["SummarySectionOption"][];
+        };
+        SummaryRecipientView: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            clinical: boolean;
+            shared: boolean;
+        };
+        SummarySectionOption: {
+            code: string;
+            locked: boolean;
+        };
+        SummarySharedView: {
+            /** Format: int32 */
+            shared: number;
+        };
+        SummaryShareInput: {
+            userIds: null | number[];
+        };
+        SummaryShareOptionsView: {
+            users: components["schemas"]["SummaryRecipientView"][];
+        };
+        SummaryShareView: {
+            name: string;
+            /** Format: date-time */
+            sharedAt: string;
+            sharedByName: null | string;
+        };
+        SummaryStep: {
+            code: string;
+            state: string;
+            /** Format: date */
+            on?: null | string;
+        };
+        SummaryTemplateInput: {
+            name: null | string;
+            type: null | string;
+            sections: null | string[];
+            format: null | string;
+        };
+        SummaryTemplatesView: {
+            items: components["schemas"]["SummaryTemplateView"][];
+            /** Format: int32 */
+            max: number;
+        };
+        SummaryTemplateView: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            type: string;
+            sections: string[];
+            format: string;
+            available: boolean;
+        };
+        SummaryTypeOption: {
+            code: string;
+            sections: string[];
+            required: string[];
+            available: boolean;
+        };
         TargetCompletionView: {
             /** Format: date */
             date: string;

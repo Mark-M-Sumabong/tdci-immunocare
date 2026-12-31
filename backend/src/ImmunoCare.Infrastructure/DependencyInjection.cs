@@ -20,6 +20,7 @@ using ImmunoCare.Infrastructure.Authorization;
 using ImmunoCare.Infrastructure.Communication;
 using ImmunoCare.Infrastructure.Context;
 using ImmunoCare.Infrastructure.CrewRecords;
+using ImmunoCare.Infrastructure.Documents;
 using ImmunoCare.Infrastructure.Dashboard;
 using ImmunoCare.Infrastructure.MedicalRequests;
 using ImmunoCare.Infrastructure.Notifications;
@@ -294,6 +295,9 @@ public static class DependencyInjection
         services.AddScoped<IRecordDrafts, RecordDraftService>();
         services.AddScoped<IRecordChangeStore, RecordChangeStore>();
         services.AddScoped<IRecordChanges, RecordChangeService>();
+        services.AddScoped<IMedicalSummaryStore, MedicalSummaryStore>();
+        services.AddScoped<IMedicalSummaries, MedicalSummaryService>();
+        services.AddSingleton<ISummaryPdfWriter, SummaryPdfWriter>();
 
         // The approval decision (section 9.3). TODO(clinic-integration) delivers MedicalRequestApproved to the clinic; the
         // outbox dispatcher tells the requester about either decision.

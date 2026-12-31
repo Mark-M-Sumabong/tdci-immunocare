@@ -154,6 +154,20 @@ public static class AccessEvents
     /// <summary>A record update was opened, with its values before and after; Detail has its id.</summary>
     public const string RecordUpdateViewed = "record-update.viewed";
 
+    /// <summary>
+    /// A medical summary was previewed, generated, opened, saved as PDF or shared (crew-medical-records.md, E4). Detail tells
+    /// the summary's id and whether it had clinical content; the file's entry is written before it is sent.
+    /// </summary>
+    public const string MedicalSummaryPreviewed = "medical-summary.previewed";
+
+    public const string MedicalSummaryGenerated = "medical-summary.generated";
+
+    public const string MedicalSummaryViewed = "medical-summary.viewed";
+
+    public const string MedicalSummaryDownloaded = "medical-summary.downloaded";
+
+    public const string MedicalSummaryShared = "medical-summary.shared";
+
     /// <summary>A crew record command was refused; Detail names the route and the missing permission.</summary>
     public const string CrewRecordRefused = "crew-record.refused";
 

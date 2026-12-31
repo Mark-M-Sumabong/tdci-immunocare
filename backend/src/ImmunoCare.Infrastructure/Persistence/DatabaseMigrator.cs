@@ -14,6 +14,9 @@ internal sealed partial class DatabaseMigrator(ImmunoCareDbContext dbContext) : 
 
         // The request journal (medical-request-audit-communication.md, A4, Q2); also in docs/operations/sql/audit-append-only.sql.
         "MedicalRequestEvents", "MedicalRequestVersions", "AuditIntegrityChecks",
+
+        // Generated medical summaries and their files never change (crew-medical-records.md, E4).
+        "MedicalSummaries", "CrewGeneratedDocuments",
     ];
 
     /// <summary>EF Core's own table: the runtime account reads it (readiness check) but never writes it.</summary>
