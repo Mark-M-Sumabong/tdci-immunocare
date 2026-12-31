@@ -237,15 +237,27 @@ export default function App() {
       if (!canOpen(user.permissions, CREW_RECORDS)) {
         return <NoAccessPage title={findNavLabel('crew-records')} hasAnyPage={startPage(user.permissions) !== null} />
       }
+      const hub = (startUpload: { crewId: number | null } | null) => (
+        <CrewMedicalRecordsPage
+          // Another key, so the address that asks for the upload always opens it.
+          key={startUpload ? 'upload' : 'hub'}
+          onOpenHistory={() => navigate('crew-records/history')}
+          onRequestRenewal={(crewId) => startRequest({ kind: 'renew', crewId })}
+          startUpload={startUpload}
+        />
+      )
       if (route.kind === 'crew-record-new') {
-        return recordRights(user.permissions).create ? (
+        const rights = recordRights(user.permissions)
+        // Upload Certificate is a dialog on the hub; an older draft with several certificates still opens in the wizard.
+        if (route.upload && rights.upload) return hub(route.upload)
+        return rights.create || (rights.upload && route.draft) ? (
           <CreateMedicalRecordWizard />
         ) : (
           <NoAccessPage title={t('crewMedicalRecords.create.title.create')} hasAnyPage={startPage(user.permissions) !== null} />
         )
       }
       return route.kind === 'crew-records' ? (
-        <CrewMedicalRecordsPage onOpenHistory={() => navigate('crew-records/history')} onRequestRenewal={(crewId) => startRequest({ kind: 'renew', crewId })} />
+        hub(null)
       ) : (
         <ComingSoonPage title={t('crewMedicalRecords.fullRecord')} />
       )

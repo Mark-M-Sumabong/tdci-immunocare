@@ -12,8 +12,9 @@ namespace ImmunoCare.Api.Controllers;
 
 /// <summary>
 /// The Create Medical Record wizard (docs/architecture/crew-medical-records.md, section 4): its choices, drafts,
-/// validation and create. Everything here needs <c>crew-records.view</c>, <c>edit</c> and <c>view-clinical</c>. The service
-/// decides every rule; this controller answers and logs:
+/// validation and create. Everything here needs <c>crew-records.view</c>, <c>view-clinical</c> and <c>edit</c>. Upload
+/// Certificate (<c>mode=certificates</c>, section 10, E1) accepts <c>upload-certificate</c> instead of <c>edit</c>. The
+/// service decides every rule; this controller answers and logs:
 /// <list type="bullet">
 /// <item>Changes are in the change history, in their own transaction. Opening a draft and the lookups that name a crew
 /// member are written to the access log before they are sent.</item>
@@ -23,8 +24,8 @@ namespace ImmunoCare.Api.Controllers;
 [ApiController]
 [Route("api/crew-medical-records")]
 [RequirePermission(Permissions.CrewRecordsView)]
-[RequirePermission(Permissions.CrewRecordsEdit)]
 [RequirePermission(Permissions.CrewRecordsViewClinical)]
+[RequireAnyPermission(Permissions.CrewRecordsEdit, Permissions.CrewRecordsUploadCertificate)]
 public sealed class CrewRecordDraftsController(
     IRecordDrafts drafts,
     IMedicalRequestLookups lookups,
@@ -70,6 +71,7 @@ public sealed class CrewRecordDraftsController(
     /// One that has a record already names it: it can be updated, not linked again.
     /// </summary>
     [HttpGet("linkable-requests")]
+    [RequirePermission(Permissions.CrewRecordsEdit)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]

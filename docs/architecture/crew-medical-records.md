@@ -9,6 +9,8 @@ Two features share this document:
 
 They are built in four parts, with a review after each: A foundation, B hub, C wizard, D verification.
 
+The Quick Access actions (certificate dialog, record updates, medical summaries, deployment clearances) are in [sections 9 to 14](#9-quick-access-actions-module-0). Module 0 was approved 2026-12-31; [section 14](#14-quick-access-actions-what-is-built) says what is built.
+
 ## 1. Audit of the repository (2026-12-28)
 
 ### 1.1 The task's prerequisites
@@ -586,3 +588,327 @@ Checked 2026-12-29 and 2026-12-30. "Browser" means the running application, sign
 - `TODO(photo)`: initials until the crew data has photos.
 - The View Full Record, Medical History, Certificates & Clearances and Record Requests pages are placeholders.
 - Expiry reminders: expiry is worked out when read, and nobody is told.
+
+## 9. Quick Access actions: Module 0
+
+**Status:** approved 2026-12-31, all recommendations included. [Section 14](#14-quick-access-actions-what-is-built) says what is built.
+
+Four actions, in four parts with a review after each: A Upload Certificate, B record updates, C medical summary, D deployment clearance.
+
+### 9.1 Prerequisites
+
+| The task asks for | What the repository has | Result |
+|---|---|---|
+| Records hub, wizard, compliance, validation, supersede, finalize integration | Built (section 7) | Reused |
+| Attachments, access log, change history, outbox, in-app notifications | Built; notices can already be about a crew record (C-4) | Reused |
+| **Approval engine** | Built, but **every approval belongs to a medical request**: `ApprovalInstances` requires a request and a change request | Its rules are reused. Its table needs C-8 |
+| **PDF decision** | Postponed; no library was approved | Decision E5 |
+| `KeyValueCard`, `ImpactChecklist`, `FormDialog`, `HorizontalWorkflowTracker`, `StatusChecklist`, `ApprovalProgress` | Exist | Reused |
+| `FilePreviewModal`, `DataTableCard`, `ChangeSummaryTable` | `FilePreviewDialog` exists; there is no table card; `ChangesTable` exists for request edits only | The first is reused. The last two are built, small |
+| `AGENTS.md`, Level 3 evaluator, module availability check | Don't exist | As in section 1.1: this folder's documents and `[RequirePermission]` |
+
+### 9.2 Findings that shape the decisions
+
+1. **Upload Certificate already works**, as the wizard's `certificates` mode: a certificate-only record (`CertificateFiling`) with drafts, validation and its own number. Part A is mostly a new screen.
+2. **"Request Record Update" already means something else:** asking a colleague to update a record, with a reason from a list (decision 11). It carries no new values.
+3. **Only the Medical Officer (and the Administrator) can open crew records.** There is no Records Officer role, and HR has no access.
+4. **Nobody approves their own request, so approvals need two Medical Officers.** With one, every record update and clearance that needs approval waits forever.
+5. **Users have no title and no signature.** Both are asked for on the clearance document.
+6. **`CrewDeployments` holds only** vessel, position, joining date and status. Deployment type, period and requestor have no source.
+7. **"Planning & Deployment" is a text on the company**, not a team with members. A notice needs people.
+8. **The profile isn't in the change history** (section 7, A2), so a next review date stored there would leave no trace.
+9. **Test results per procedure** (vision, hearing and so on) exist only for exams that came from a medical request.
+10. **PDFsharp/MigraDoc is no longer MIT.** Version 6.5.0 and later are AGPL-3.0 or commercial. 6.2.4 is the last MIT version, and it supports .NET 10. An earlier document called the library MIT without this limit.
+
+## 10. Quick Access actions: decisions
+
+### E1: what Upload Certificate does
+
+**A small record entry of its own, as today.** It gets a `CMR` number, and the current exam entry never changes. Attaching to the active entry would break the rule that an active entry never changes.
+
+- The dialog uses the existing draft endpoints with `mode: "certificates"`. **No second set of endpoints**: the task's `certificate-uploads` would do the same work twice.
+- One certificate per upload, with "Add another" at the end. An older draft with several certificates still opens in the wizard.
+- **Results:** Problem found when a check fails; Valid with warnings when one warns; otherwise Valid. Problem found can't be completed.
+- **An already expired certificate is a warning**, as approved in Q7. It is filed as history, and compliance shows Expired.
+- The company check reads "Checked against company requirements".
+- `crew-records.upload-certificate` opens this mode without `edit`. It still needs `view-clinical`, because the certificate's number and issuer are clinical.
+
+### E2: record updates
+
+**A new `RecordUpdate`, beside the existing request.** The two do different jobs:
+
+| | Request Record Update (exists) | Record update (new) |
+|---|---|---|
+| Says | "Please update this record" | "Change these values" |
+| Holds | Reason, due date, assignee | The change, documents, priority, approval |
+| Needs | `request-update` | `request-update` and `view-clinical` |
+
+- **With clinical access, Quick Access opens the new flow. Without it, the existing dialog stays**, because the new flow shows the current clinical values.
+- An applied update can close an open request, as the wizard already does.
+- **The change is prepared as a draft entry**, so the wizard's validation, files, supersede and numbering code does the work. The before and after values are stored when it is submitted.
+
+| Update type | Certificate | Exam entry |
+|---|---|---|
+| Update existing record | A newer certificate replaces it | Not offered: a new exam is a new record |
+| Add new record | A certificate is added | Opens Create Medical Record |
+| Correct details | The corrected certificate replaces it | A corrected version supersedes it |
+| Mark as superseded | Withdrawn, with a reason from the existing list | Not offered |
+
+- "Mark as superseded" is labelled **"No longer in use"**: in this module, superseded means that something took its place.
+- **Remarks** are stored as the entry's notes.
+- **Fit-to-work result, restrictions and exam date** can only be changed on an exam entry.
+
+**When it is applied straight away:** the user holds `apply-update`, and the fitness outcome, restrictions and exam date don't change. Otherwise it goes for approval.
+
+**Approval:** one step, the Medical Officer role, 16 working hours, marked for review. No new Records Officer role.
+
+**States:** Draft → Pending Approval → Applied, or Rejected, or Withdrawn. Applying straight away goes from Draft to Applied.
+
+- One pending update per record, so two people can't change the same one.
+- **Approving checks everything again.** If the record changed meanwhile, the answer is 409 `stale-record`; the approver can only reject.
+- A rejection leaves the record as it was. The rejected update stays readable, and a new one can start from it.
+- **Requested Effective Date is labelled "Needed by".** A change takes effect when it is applied: nothing runs on a schedule, so a future date would promise something the system doesn't do.
+- **Documents:** the matrix lists certificate types, not documents per change. A short rule list is seeded for review: the certificate's file for a new, renewed or corrected certificate; the Fit-to-Work assessment or PEME report for a changed outcome; otherwise optional.
+- **Honest status:** a document reads "Verified by {name}" once an approver approved the update. After a direct change it reads "Not separately verified".
+- **Pending Updates** counts crew with an open request or a pending update, once each.
+
+### E3: non-medical certificates
+
+**Left out.** The six certificate types are all medical, and no crewing or training system is connected. The form says so beside "Other Certificate". The requirements matrix covers medical types only.
+
+### E4: medical summaries
+
+| Section | `view` | + `view-clinical` |
+|---|:-:|:-:|
+| Personal Info: crew ID, name, rank, vessel | ✓ | ✓ |
+| Fit-to-Work Status: status, readiness, validity | ✓ | ✓ |
+| Certificates & Clearances: type, status, dates | ✓ | ✓, with issuer and number |
+| Immunization Records: status and dates | ✓ | ✓, with issuer and number |
+| Compliance Notes; Insights | ✓ | ✓, with restrictions |
+| Medical History; PEME / Exams | Locked | ✓ |
+| Attachments: document types and dates, never file names | Locked | ✓ |
+| Key assessments; restrictions; medical recommendation | Left out | ✓ |
+
+- **A snapshot is stored data**, with its number, code, time and the versions it was made from. It never changes.
+- **Who reads it decides what is shown.** A summary made with clinical access and shared with a status-level user shows that user the status level only. Clinical sections are stored apart.
+- **Key assessments** come from the medical request's procedures. A hand-entered exam shows "Not recorded".
+- **Insights are rules.** "No critical findings" becomes "No Unfit or restricted outcome in this period", which is what the data can show. Status-level users don't get that line.
+- **Sharing** offers active users with `crew-records.view`. Today that is the Medical Officers and the Administrator. A share gives no access: the reader's own permissions are checked every time.
+- Snapshots are health data: encryption at rest and a retention period are still open ([P0-5](production-readiness-review.md)).
+
+### E5: PDF files
+
+| | Licence | Notes |
+|---|---|---|
+| **PDFsharp-MigraDoc 6.2.4** | **MIT**, any use | Supports .NET 10. The last MIT version: later ones are AGPL-3.0 or commercial |
+| PDFsharp-MigraDoc 6.5 and later | AGPL-3.0 or commercial | AGPL would oblige us to publish the application's source, or to buy a licence |
+| QuestPDF | Community: free below USD 1M yearly revenue; not for listed or public-sector companies | Paid above that. Ships native files |
+| No library | | Print view only, `TODO(pdf)` |
+
+**Recommended: PDFsharp-MigraDoc, fixed at exactly 6.2.4.**
+
+- A test fails the build if the version changes, so nobody updates into the AGPL by accident.
+- **The risk:** 6.2 may get no more security fixes. It is small here, because we only write PDFs from our own data and never open someone else's file with it.
+- It also needs **one font file in the repository** (Noto Sans, SIL Open Font Licence), because the server image has no fonts.
+- Licences were read from the packages on nuget.org on 2026-12-31. For a legal opinion, ask your lawyer.
+
+Files are made once, stored with their hash and served as stored. A summary has a status-level file, and a clinical one when it was made with clinical access.
+
+### E6: deployment clearances
+
+**Source:** the crew record's compliance. A medical request only opens the form.
+
+**Ready means:** the medical status is Fit to Work or Fit with Restrictions, and every required certificate is Valid or Expiring. A missing or expired one blocks, critical or not. "To be confirmed" is shown and doesn't block.
+
+**States:** Draft → Pending Approval → Approved → Issued → Revoked; or Rejected, or Withdrawn before it is issued. Expired is worked out on read.
+
+- **Valid until** is never later than the earliest expiry of the required certificates, nor than 12 months after Valid from (a company setting, marked for review). It warns when it ends before the deployment does.
+- **The checks run again** when it is submitted, approved and issued.
+- **Restrictions** are required for Fit with Restrictions. They show on screen with clinical access. **The document says only "Cleared with restrictions"**, because it leaves the app's control.
+- **An issued clearance stops being valid when the crew member stops being ready**, for example after an Unfit exam. The verification page then shows "Not valid: medical readiness changed". It is worked out on read, so finalizing a request doesn't change.
+- **Reissuing** makes a new clearance and revokes the old one, with the reason `reissued`. One draft or pending clearance per crew member.
+
+**The approver** is the chosen user, who needs `approve-clearance`, `view-clinical` and a title, and isn't the requester. If they leave or lose access, the requester withdraws and chooses someone else.
+
+**Signature: typed only.** "Approved electronically by {name}, {title} on {time}". **Signature images are left out:** an image proves nothing that the approval record doesn't, and it can be copied from any PDF. Adding them later would need upload, storage and removal of personal data that nothing else needs.
+
+**Titles** are set by an administrator in Users & Roles, not by the user. The document keeps the name and title as they were at approval.
+
+**Verification:** an internal page that takes the number and code.
+
+- It answers Valid, Expired, Revoked, or Not valid, with the crew ID, name, vessel and dates. Never a reason or restriction.
+- A wrong code and an unknown number get the same answer. Attempts are limited per user and logged.
+- The code is 16 random characters, about 80 bits.
+- **The code is sent in the request's body, not in the address** (the task has `GET …?number=&code=`), because addresses end up in logs and browser history.
+- It also checks summaries, which carry a code too.
+
+### E7: medical requests and clearances
+
+- **A finalized request with the outcome Cleared offers "Create Deployment Clearance"**, prefilled with the crew member, to users who may create one.
+- **"Ready for Onboarding" stays beside it.** Finalizing doesn't change. The handoff says the medical work is done; the clearance is the signed document. Replacing it would stop deployments until every step has two officers.
+
+### E8: templates and next review
+
+- **Templates** belong to one user: name, type, sections, format. At most 20. A section the user may no longer read is left out when the template is used.
+- **Next review** gets its own table, `CrewMedicalReviews`, so its changes are in the change history (finding 8). It needs `edit`.
+- "Review due" shows from that date on, in the list and as a filter. It is a separate mark and **doesn't change compliance or readiness**. It stays until someone sets a new date or clears it.
+
+### E9: numbers
+
+`MRU-2026-000123`, `MSU-2026-000123` and `DCL-2026-000123`: **six digits, like every other number**, not the task's five. They use the existing counter. A record update gets its number when submitted, a summary when generated, a clearance when issued.
+
+### E10: permissions
+
+| Task name | Code | Proposed for |
+|---|---|---|
+| UploadCertificate | `crew-records.upload-certificate` | Medical Officer |
+| ApplyRecordUpdate | `crew-records.apply-update` | Medical Officer |
+| GenerateMedicalSummary | `crew-records.generate-summary` | Medical Officer |
+| ShareMedicalSummary | `crew-records.share-summary` | Medical Officer |
+| CreateDeploymentClearance | `crew-records.create-clearance` | Medical Officer |
+| ApproveDeploymentClearance | `crew-records.approve-clearance` | Medical Officer |
+| RevokeDeploymentClearance | `crew-records.revoke-clearance` | Medical Officer |
+| VerifyClearance | `crew-records.verify-clearance` | Medical Officer, Crewing Officer, Manning Manager, Operations Head |
+
+- **These 11 grants need your approval.** Each part asks for its own at its end, when you can see what they open. Until then only the Administrator has them.
+- All but `verify-clearance` also need `crew-records.view`. Creating a clearance also needs `view-clinical`, because of the restrictions.
+- `verify-clearance` alone opens the verification page and nothing else.
+- The task lets the approver revoke as well. One permission decides it: `revoke-clearance`.
+- **HR gets nothing**, as today. The status level is checked by tests; no role has only that level.
+
+**Notify Planning & Deployment** tells every active user with `verify-clearance`, except the sender. The notice has the clearance number and crew ID, and opens the verification result. The outbox event carries ids only.
+
+## 11. Quick Access actions: changes to existing behaviour (each needs approval)
+
+| # | Change | Why |
+|---|---|---|
+| C-7 | Upload Certificate opens the new dialog instead of the wizard | Part A |
+| C-8 | `ApprovalInstances` can belong to a record update or a clearance: request and change request may be empty, and a check requires exactly one subject. Two action types are added. Existing approvals and their screens don't change | The engine only knows medical requests |
+| C-9 | Approvals gets a fourth view, **Crew records**, for these approvals. The existing three don't change. It shows only to users who have something to decide there or may approve | Mixing them into the request queue would change its rows, filters and bulk actions |
+| C-10 | With clinical access, Request Record Update and Update Record open the new flow. The wizard's update mode stays for its open drafts | Part B |
+| C-11 | Pending Updates also counts updates waiting for approval; the hub gets the "Review due" mark and filter | Part B |
+| C-12 | Generate Medical Summary opens the new page and needs `generate-summary` instead of `export`. The print-only summary and `GET /{crewId}/summary` are removed | Part C |
+| C-13 | Users get a title, edited in Users & Roles | E6 |
+| C-14 | A finalized, cleared request shows Create Deployment Clearance | E7 |
+| C-15 | `RequestNumberCounters` accepts `MRU`, `MSU` and `DCL` | E9 |
+
+## 12. Quick Access actions: contract
+
+Base address `/api/crew-medical-records`, with the rules of section 4: `crew-records.view` everywhere except verification, `Idempotency-Key` on commands that create something, a `version` on changes, another company's data answers 404.
+
+**Part A** adds no endpoint. `POST /drafts` with `mode: "certificates"`, and that draft's own endpoints, also accept `upload-certificate` instead of `edit`.
+
+| Task | Here |
+|---|---|
+| `POST …/{crewId}/certificate-uploads` | `POST /drafts` and `POST /drafts/{id}/certificates` |
+| `PATCH …/{uploadId}` | `PATCH /drafts/{id}/certificates/{certificateId}` |
+| `POST …/validate`, `…/complete` | `POST /drafts/{id}/validate`, `…/create` |
+
+**Part B**
+
+| Endpoint | Also needs | Notes |
+|---|---|---|
+| `GET /{crewId}/record-updates/options` | `request-update`, `view-clinical` | The records that can be changed, types, reasons, document rules, deployments |
+| `POST /{crewId}/record-updates` | same | `{ type, certificateId? \| entryId?, reasonCode }`; opens the author's own draft if there is one |
+| `GET /record-updates/{id}` | author, approver or `edit`; with `view-clinical` | Values, changes, documents, checks, approval |
+| `PATCH /record-updates/{id}` | author | `{ step, version, values }` |
+| `POST`, `DELETE /record-updates/{id}/documents` | author | The upload rules of section 4 |
+| `POST /record-updates/{id}/validate` | author | Saves nothing |
+| `POST /record-updates/{id}/submit` | author | `{ version, confirmed }` → `{ number, status: "applied" \| "pending-approval" }` |
+| `POST /record-updates/{id}/withdraw` | author | Before the decision |
+| `POST /record-updates/{id}/approve`, `…/reject` | the step's approver | Reject needs a reason code |
+| `PUT /{crewId}/next-review` | `edit` | `{ date \| null, version }` |
+
+**Part C**
+
+| Endpoint | Also needs | Notes |
+|---|---|---|
+| `POST /{crewId}/summaries/preview` | `generate-summary` | Saves nothing; the access is logged |
+| `POST /{crewId}/summaries` | `generate-summary` | `{ type, from, to, sections, notes? }` → id and number |
+| `GET /summaries/{id}` | | Shown at the reader's own access level |
+| `GET /summaries/{id}.pdf` | `generate-summary`, or shared with the user | Logged before it is sent |
+| `GET /summaries/{id}/share-options`, `POST /summaries/{id}/share` | `share-summary` | `{ userIds }`, at most 20 |
+| `GET`, `POST`, `DELETE /me/summary-templates` | `generate-summary` | |
+
+**Part D**
+
+| Endpoint | Also needs | Notes |
+|---|---|---|
+| `GET /{crewId}/clearance-readiness` | `create-clearance` | Status, checks, deployment, latest Valid until, possible approvers |
+| `POST /{crewId}/deployment-clearances` | `create-clearance` | Draft |
+| `GET`, `PATCH /deployment-clearances/{id}` | creator edits; `view` reads | |
+| `POST …/{id}/submit`, `…/withdraw` | creator | Submit runs every check |
+| `POST …/{id}/approve`, `…/reject` | the chosen officer | |
+| `POST …/{id}/issue` | creator or the officer | After approval: number, code, file |
+| `POST …/{id}/revoke` | `revoke-clearance` | Reason code |
+| `GET …/{id}.pdf` | `create-`, `approve-` or `revoke-clearance` | Issued ones only |
+| `POST …/{id}/notify` | creator | Once per clearance |
+| `POST /verify` | `verify-clearance` | `{ number, code }`; the only endpoint, with the next, that doesn't need `view` |
+| `GET /deployment-clearances/{id}/verification` | `verify-clearance` | The same answer, from a notice |
+
+**New 409 codes:** `update-pending`, `clearance-open`, `not-ready`, `valid-until-too-late`, `not-approved`, `already-issued`, `approver-not-available`. **403:** `not-approver`, `own-request`.
+
+**Access events:** `record-update.viewed`, `medical-summary.previewed`, `.generated`, `.viewed`, `.downloaded`, `.shared`, `deployment-clearance.viewed`, `.issued`, `.downloaded`, `.verified`, `.verify-failed`. Changes are in the change history. Masked there: the changes' values, notes, restrictions, snapshot contents, verification codes and storage keys.
+
+**New tables:** `RecordUpdates`, `CrewMedicalReviews` (B); `MedicalSummaries`, `MedicalSummaryShares`, `SummaryTemplates`, `CrewGeneratedDocuments` (C); `DeploymentClearances` (D).
+
+**Browser addresses:** `/crew-medical-records/{crewId}/summary/new`, `/crew-medical-records/summaries/{id}`, `/crew-medical-records/updates/{id}`, `/crew-medical-records/clearances/{id}`, `/crew-medical-records/verify`, `/medical-requests/approvals/crew-records`.
+
+## 13. Quick Access actions: questions for approval
+
+Approved 2026-12-31, each with its recommendation. The grants of Q26 are still decided part by part.
+
+| # | Question | Recommendation | Reason |
+|---|---|---|---|
+| Q14 | Keep the certificate upload as its own small record, on the existing endpoints? | **Yes** | It is built, tested, and keeps active entries unchanged |
+| Q15 | Add record updates beside the existing request, instead of replacing it? | **Yes** | One asks a colleague, the other changes values |
+| Q16 | Always send fitness outcome, restrictions and exam date for approval? | **Yes** | They decide whether someone may sail; a second person should look |
+| Q17 | Seed the Medical Officer as approver, without a Records Officer role? | **Yes** | No such role exists. **You need at least two Medical Officers** |
+| Q18 | Leave out non-medical certificates? | **Yes** | There is no source for them |
+| Q19 | Use PDFsharp-MigraDoc 6.2.4 and the Noto Sans font? | **Yes** | The only option that is free for any company size. Fixed at that version |
+| Q20 | Leave out signature images? | **Yes** | The logged approval is the proof; an image can be copied |
+| Q21 | Limit a clearance to 12 months? | **Yes**, marked for review | The same as the default clearance validity |
+| Q22 | Show an issued clearance as not valid when the crew member is no longer ready? | **Yes** | Otherwise someone found unfit still has a valid clearance |
+| Q23 | Offer the clearance on finalized requests and keep "Ready for Onboarding"? | **Yes** | Nothing existing changes |
+| Q24 | Send the verification code in the body, not the address? | **Yes** | Addresses are logged |
+| Q25 | Approve the changes C-7 to C-15? | **Yes** | Each part needs its own; none changes a medical request's behaviour |
+| Q26 | Decide the 11 grants at the end of each part? | **Yes** | As in Q13: you see first what each one opens |
+
+## 14. Quick Access actions: what is built
+
+### Module A1: Upload Certificate, backend
+
+No new endpoint, table or migration. The certificate drafts of module C1 already checked the file, validated, filed and recalculated.
+
+| Where | What |
+|---|---|
+| `Permissions` | `crew-records.upload-certificate`. Only the Administrator has it, until its grant is approved |
+| `RequireAnyPermission` | New attribute: one of several permissions opens an endpoint. The access log names them all when it refuses |
+| `CrewRecordDraftsController`, `RecordDraftService` | A `certificates` draft accepts `upload-certificate` instead of `edit` |
+
+**What `upload-certificate` without `edit` doesn't open**
+
+- Creating or updating a whole record, or an older draft of one.
+- `replacesCertificateId`: naming the certificate to replace corrects a record, whatever its dates. A newer certificate still takes over by itself.
+- Closing an update request with the upload, and the list of finalized requests.
+
+### Module A2: Upload Certificate, the dialog
+
+| Where (`frontend/src/features/crew-medical-records`) | What |
+|---|---|
+| `actions/uploadCertificate` | The dialog: Select File, Certificate Details, Validation & Compliance, Complete |
+| `create/steps/CertificateFields.tsx` | The certificate's fields, taken out of the wizard's form so both use them |
+| `hub/QuickAccessBar.tsx`, `CrewMedicalRecordsPage.tsx` | The Upload Certificate button opens the dialog, for the selected crew member if there is one |
+| `routes/appRoute.ts` | `/crew-medical-records/new?mode=certificates` opens the hub with the dialog. The links on PEME & Certificates use it |
+
+The dialog uses the wizard's draft, certificate and validation services. It has no service of its own.
+
+**Details settled while building**
+
+- **The browser reads the file's first bytes** and says at once when it isn't a PDF, JPG or PNG. The server checks again.
+- **Upload & Validate needs the file and the certificate number; Save as Draft doesn't.** In the wizard both stay optional.
+- **The expiry date comes from the validity rules** until the user types another.
+- **An older draft with several certificates or supporting files opens in the wizard**, which can show them all.
+- **Cancel asks** when something was entered or saved in this visit. A draft with nothing in it is deleted.
+- **A file that is already saved can't be previewed** until the upload is complete.
+- **Fixed: another type for a saved certificate** failed with a server error, in the wizard too, because the type is part of the certificate's key. The certificate now gets a new row and keeps its file.

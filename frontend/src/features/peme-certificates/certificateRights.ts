@@ -19,8 +19,8 @@ export function certificateRights(permissions: readonly string[]): CertificateRi
     export: hasPermission(permissions, Permission.PemeExport),
     createRequest: hasPermission(permissions, Permission.MedicalRequestsCreate),
     viewRecord,
-    // The records wizard is a page of the crew medical records.
-    upload: viewRecord && recordRights(permissions).create,
+    // The upload opens on the crew medical records page.
+    upload: viewRecord && recordRights(permissions).upload,
     canSeeOutcome: hasPermission(permissions, Permission.MedicalRequestsViewClearance) || hasPermission(permissions, Permission.MedicalRequestsViewClinicalDocuments),
   }
 }

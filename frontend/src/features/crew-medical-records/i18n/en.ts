@@ -1,3 +1,4 @@
+import { recordActionsEn } from './actions.en.ts'
 import { recordValidationEn, recordWizardEn } from './create.en.ts'
 
 /** English texts of Crew Medical Records, under `crewMedicalRecords.*`. */
@@ -34,6 +35,7 @@ export const crewMedicalRecordsEn = {
   testStatus: { Pending: 'Pending', Scheduled: 'Scheduled', InProgress: 'In progress', Completed: 'Completed', Waived: 'Waived', NotRequired: 'Not required' },
   testResult: { Cleared: 'Cleared', Flagged: 'Flagged' },
   create: recordWizardEn,
+  actions: recordActionsEn,
   validation: recordValidationEn,
   hub: {
     title: 'Crew Medical Records',

@@ -319,6 +319,13 @@ public static class RecordDraftRules
         certificate.ReplacesCertificateId = replaces;
     }
 
+    /// <summary>The type the form names, or null when it isn't one of the client's.</summary>
+    public static CrewCertificateType? TypeOf(RecordDraftState state, RecordCertificateInput input)
+    {
+        var code = MedicalRequestText.Normalize(input.TypeCode);
+        return state.Types.FirstOrDefault(t => t.Code == code);
+    }
+
     /// <summary>The same certificate again, e.g. a form sent twice after a lost answer.</summary>
     public static bool IsSameCertificate(CrewCertificate a, CrewCertificate b) =>
         a.CertificateTypeId == b.CertificateTypeId && a.Issuer == b.Issuer && a.Number == b.Number && a.IssuedOn == b.IssuedOn

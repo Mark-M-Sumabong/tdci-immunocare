@@ -19,6 +19,21 @@ public sealed class RequirePermissionAttribute(string permission) : AuthorizeAtt
 
 public sealed record PermissionRequirement(string Permission) : IAuthorizationRequirement;
 
+/// <summary>
+/// Allows the action to users with at least one of the permissions, where several lead to it. The service behind it
+/// decides what each of them opens. Use it beside <see cref="RequirePermissionAttribute"/>, which names the module.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true)]
+public sealed class RequireAnyPermissionAttribute(params string[] permissions) : AuthorizeAttribute, IAuthorizationRequirementData
+{
+    public IReadOnlyList<string> Permissions { get; } = permissions;
+
+    public IEnumerable<IAuthorizationRequirement> GetRequirements() =>
+        [new AnyPermissionRequirement(Permissions), ClientRequirement.Instance];
+}
+
+public sealed record AnyPermissionRequirement(IReadOnlyList<string> Permissions) : IAuthorizationRequirement;
+
 /// <summary>A permission only means something within a client, so the client claim is required too.</summary>
 public sealed class ClientRequirement : IAuthorizationRequirement
 {
@@ -30,6 +45,19 @@ internal sealed class PermissionHandler : AuthorizationHandler<PermissionRequire
     protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, PermissionRequirement requirement)
     {
         if (context.User.HasClaim(ImmunoCareClaims.Permission, requirement.Permission))
+        {
+            context.Succeed(requirement);
+        }
+
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class AnyPermissionHandler : AuthorizationHandler<AnyPermissionRequirement>
+{
+    protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, AnyPermissionRequirement requirement)
+    {
+        if (requirement.Permissions.Any(p => context.User.HasClaim(ImmunoCareClaims.Permission, p)))
         {
             context.Succeed(requirement);
         }

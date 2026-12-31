@@ -4,18 +4,16 @@ import { FileDropZone } from '../../../../components/files/FileDropZone.tsx'
 import { FileList, FileRow } from '../../../../components/files/FileList.tsx'
 import { FilePreviewDialog } from '../../../../components/files/FilePreviewDialog.tsx'
 import { formatFileSize } from '../../../../components/files/fileSize.ts'
-import { SelectField } from '../../../../components/form/SelectField.tsx'
-import { TextField } from '../../../../components/form/TextField.tsx'
-import { formatDate } from '../../../../utils/format.ts'
 import { saveBlob } from '../../../../utils/saveBlob.ts'
 import { checkFile } from '../../../medical-requests/create/steps/ReviewAttachStep/reviewAttachSchema.ts'
 import { ApiProblem } from '../../../medical-requests/services/http.ts'
 import type { FieldErrors } from '../../../medical-requests/types/medicalRequest.ts'
-import { codeText, ht } from '../../hub/recordsText.ts'
-import { CERTIFICATE_LIMITS, checkCertificate, EMPTY_CERTIFICATE, expiryRule, hasErrors, type CertificateValues } from '../recordForm.ts'
+import { ht } from '../../hub/recordsText.ts'
+import { checkCertificate, EMPTY_CERTIFICATE, expiryRule, hasErrors, type CertificateValues } from '../recordForm.ts'
 import type { OpenCertificate, StepProps } from '../StepProps.ts'
 import type { WizardCertificateType } from '../types.ts'
 import { ct, fileErrorText } from '../wizardText.ts'
+import { CertificateFields } from './CertificateFields.tsx'
 
 export const ACCEPTED_FILES = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png'
 
@@ -32,8 +30,6 @@ export function CertificateForm({ wizard, values: record, options, services, tod
   const [errors, setErrors] = useState<FieldErrors>({})
   const type = options.certificateTypes.find((item) => item.code === values.typeCode)
   const expiry = expiryRule(type, values.issuedOn, record.purpose, options)
-  // The type being changed or replaced stays a choice in every category.
-  const choices = type && !types.includes(type) ? [type, ...types] : types
 
   const set = <K extends keyof CertificateValues>(key: K, value: CertificateValues[K]) => {
     onForm({ ...form, values: { ...values, [key]: value } })
@@ -106,83 +102,7 @@ export function CertificateForm({ wizard, values: record, options, services, tod
       ) : null}
       <h3 className="record-wizard__heading">{ct(editing ? 'certificates.edit' : 'certificates.add')}</h3>
       {values.replacesCertificateId !== null ? <p className="field__hint">{ct('certificates.replacing', { type: type?.name ?? '' })}</p> : null}
-      <div className="record-wizard__fields">
-        <SelectField
-          id="typeCode"
-          label={ct('certificates.type')}
-          placeholder={ct('certificates.chooseType')}
-          required
-          requiredText={ct('required')}
-          // A replacement is of the same type.
-          disabled={values.replacesCertificateId !== null}
-          options={choices.map((item) => ({ value: item.code, label: item.name }))}
-          value={values.typeCode}
-          onChange={(code) => set('typeCode', code)}
-          error={errors.typeCode?.[0] ?? errors.replacesCertificateId?.[0]}
-        />
-        <TextField
-          id="issuer"
-          label={ct('certificates.issuer')}
-          required
-          requiredText={ct('required')}
-          maxLength={CERTIFICATE_LIMITS.issuer}
-          value={values.issuer}
-          onChange={(typed) => set('issuer', typed)}
-          error={errors.issuer?.[0]}
-        />
-        <TextField
-          id="number"
-          label={ct('certificates.number')}
-          maxLength={CERTIFICATE_LIMITS.number}
-          value={values.number}
-          onChange={(typed) => set('number', typed)}
-          error={errors.number?.[0]}
-        />
-        <TextField
-          id="issuedOn"
-          type="date"
-          label={ct('certificates.issuedOn')}
-          required
-          requiredText={ct('required')}
-          max={today}
-          value={values.issuedOn}
-          onChange={(date) => set('issuedOn', date)}
-          error={errors.issuedOn?.[0]}
-        />
-        <TextField
-          id="expiresOn"
-          type="date"
-          label={ct('certificates.expiresOn')}
-          min={values.issuedOn || undefined}
-          value={values.expiresOn}
-          onChange={(date) => set('expiresOn', date)}
-          hint={
-            values.expiresOn
-              ? expiry.latest && values.expiresOn > expiry.latest
-                ? ct('certificates.tooLong', { date: formatDate(expiry.latest) })
-                : undefined
-              : type?.needsExpiry && expiry.usual
-                ? ct('certificates.usualExpiry', { date: formatDate(expiry.usual) })
-                : type && !type.needsExpiry
-                  ? ct('certificates.optionalExpiry')
-                  : undefined
-          }
-          error={errors.expiresOn?.[0]}
-        />
-        {type?.needsOutcome ? (
-          <SelectField
-            id="certificateOutcome"
-            label={ct('certificates.outcome')}
-            placeholder={ct('certificates.chooseOutcome')}
-            required
-            requiredText={ct('required')}
-            options={['Acceptable', 'NotAcceptable'].map((code) => ({ value: code, label: codeText('certificateOutcome', code) }))}
-            value={values.outcome}
-            onChange={(outcome) => set('outcome', outcome)}
-            error={errors.outcome?.[0]}
-          />
-        ) : null}
-      </div>
+      <CertificateFields values={values} errors={errors} options={options} types={types} purpose={record.purpose} today={today} onChange={set} />
       <div className="record-wizard__buttons">
         <button
           type="button"

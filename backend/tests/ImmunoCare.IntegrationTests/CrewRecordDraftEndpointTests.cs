@@ -79,6 +79,28 @@ public sealed class CrewRecordDraftEndpointTests(ApiFactory factory) : IClassFix
         Assert.All(Log(host).Entries, e => Assert.Equal(AccessEvents.AccessDenied, e.Event));
     }
 
+    [Theory]
+    [MemberData(nameof(Endpoints))]
+    public async Task UploadCertificate_OpensTheDrafts_ButNeedsClinicalAccess(string method, string path)
+    {
+        await using var host = Host();
+        script.Next = new RecordDraftResult(RecordDraftOutcome.Done, View, CrewMemberId: 8);
+        async Task<HttpStatusCode> Send(params string[] permissions) => (await host.CreateClient().SignedInAs(7, 1, permissions).SendAsync(
+            new HttpRequestMessage(new HttpMethod(method), Base + path) { Content = method is "POST" or "PATCH" ? JsonContent.Create(new { }) : null })).StatusCode;
+
+        // At the status level nobody uploads, and a request's outcome is for editors only.
+        Assert.Equal(HttpStatusCode.Forbidden, await Send(Permissions.CrewRecordsView, Permissions.CrewRecordsUploadCertificate));
+        var allowed = await Send(Permissions.CrewRecordsView, Permissions.CrewRecordsViewClinical, Permissions.CrewRecordsUploadCertificate);
+        Assert.Equal(path.StartsWith("/linkable-requests", StringComparison.Ordinal), allowed == HttpStatusCode.Forbidden);
+
+        await Send(Permissions.CrewRecordsView, Permissions.CrewRecordsViewClinical);
+        Assert.Contains("crew-records.edit", Log(host).Entries[^1].Detail);
+        if (path == "/drafts")
+        {
+            Assert.Equal("POST api/crew-medical-records/drafts: needs crew-records.edit or crew-records.upload-certificate", Log(host).Entries[^1].Detail);
+        }
+    }
+
     [Fact]
     public async Task OpeningADraft_IsLogged_WithoutItsContent()
     {

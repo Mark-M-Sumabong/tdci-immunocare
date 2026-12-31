@@ -185,6 +185,12 @@ public static class Permissions
     /// <summary>Export the list, the compliance report and a crew member's medical summary (decision 12).</summary>
     public const string CrewRecordsExport = "crew-records.export";
 
+    /// <summary>
+    /// Upload Certificate without <see cref="CrewRecordsEdit"/> (crew-medical-records.md, E1 and E10): file new certificates,
+    /// nothing else. Also needs view and view-clinical. Administrator only until its grant is approved.
+    /// </summary>
+    public const string CrewRecordsUploadCertificate = "crew-records.upload-certificate";
+
     public const string ClinicsView = "clinics.view";
     public const string ClinicsManage = "clinics.manage";
 
@@ -256,6 +262,7 @@ public static class Permissions
         new(CrewRecordsViewClinical, "Crew Medical Records", "View medical history, examinations and clinical files"),
         new(CrewRecordsRequestUpdate, "Crew Medical Records", "Ask for a crew medical record to be updated"),
         new(CrewRecordsExport, "Crew Medical Records", "Export crew medical records and reports"),
+        new(CrewRecordsUploadCertificate, "Crew Medical Records", "Upload medical certificates to crew records"),
         new(ClinicsView, "Clinic Management", "View clinics and contracts"),
         new(ClinicsManage, "Clinic Management", "Add and edit clinics and contracts"),
         new(PemeView, "PEME & Certificates", "View PEME progress and certificates"),

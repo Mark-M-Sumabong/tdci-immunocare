@@ -15,6 +15,8 @@ type QuickAccessBarProps = {
   /** How many crew members match; null while unknown. */
   total: number | null
   busy: boolean
+  /** Null: the dialog asks who it is for. */
+  onUpload: (crewId: number | null) => void
   onRequestUpdate: (crew: CrewRecordRow) => void
   onSummary: (crew: CrewRecordRow) => void
   onExport: () => void
@@ -22,7 +24,7 @@ type QuickAccessBarProps = {
   onHistory: () => void
 }
 
-export function QuickAccessBar({ rights, crew, selected, total, busy, onRequestUpdate, onSummary, onExport, onReport, onHistory }: QuickAccessBarProps) {
+export function QuickAccessBar({ rights, crew, selected, total, busy, onUpload, onRequestUpdate, onSummary, onExport, onReport, onHistory }: QuickAccessBarProps) {
   return (
     <section className="records__actions print-hidden" aria-label={ht('actions.title')}>
       <h2 className="records__actions-title">
@@ -32,14 +34,15 @@ export function QuickAccessBar({ rights, crew, selected, total, busy, onRequestU
       </h2>
       <div className="records__actions-list">
         {rights.create ? (
-          <>
-            <WizardLink path={appPaths.crewRecordNew({ crewId: crew?.crewId })} icon={<FilePlus2 size={16} aria-hidden="true" />}>
-              {ht('actions.create')}
-            </WizardLink>
-            <WizardLink path={appPaths.crewRecordNew({ mode: 'certificates', crewId: crew?.crewId })} icon={<FileUp size={16} aria-hidden="true" />}>
-              {ht('actions.upload')}
-            </WizardLink>
-          </>
+          <WizardLink path={appPaths.crewRecordNew({ crewId: crew?.crewId })} icon={<FilePlus2 size={16} aria-hidden="true" />}>
+            {ht('actions.create')}
+          </WizardLink>
+        ) : null}
+        {rights.upload ? (
+          <button type="button" className="button" onClick={() => onUpload(crew?.crewId ?? null)}>
+            <FileUp size={16} aria-hidden="true" />
+            {ht('actions.upload')}
+          </button>
         ) : null}
         {rights.requestUpdate ? (
           crew && !crew.updateRequested ? (

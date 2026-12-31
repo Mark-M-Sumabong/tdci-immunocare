@@ -1,10 +1,10 @@
 import { FolderHeart } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { useSession } from '../../../auth/sessionContext.ts'
 import { changeRows, type RowSelection } from '../../../components/data/rowSelection.ts'
 import { InfoCallout } from '../../../components/feedback/InfoCallout.tsx'
 import { PageHeader } from '../../../components/layout/PageHeader.tsx'
-import { appPaths, onAddressChange } from '../../../routes/appRoute.ts'
+import { appPaths, navigate, onAddressChange } from '../../../routes/appRoute.ts'
 import { saveBlob } from '../../../utils/saveBlob.ts'
 import { describeProblem } from '../../medical-requests/services/http.ts'
 import { localToday } from '../../medical-requests/tracking/hub/hubQuery.ts'
@@ -31,10 +31,15 @@ import { TrendRangePicker } from './TrendRangePicker.tsx'
 import '../../medical-requests/tracking/hub/TeamRequestsHubPage.css'
 import './CrewMedicalRecordsPage.css'
 
+// Loaded with its first use: the hub opens without the certificate form.
+const UploadCertificateDialog = lazy(() =>
+  import('../actions/uploadCertificate/UploadCertificateDialog.tsx').then((module) => ({ default: module.UploadCertificateDialog })),
+)
+
 type Selection = RowSelection<number, CrewRecordRow>
 /** What the last export, report, summary or update request did. */
 type Message = { kind: 'working' | 'done' | 'failed'; text: string } | null
-type OpenDialog = { kind: 'request'; crew: CrewRecordRow } | { kind: 'close'; close: CloseUpdate } | null
+type OpenDialog = { kind: 'request'; crew: CrewRecordRow } | { kind: 'upload'; crewId: number | null } | { kind: 'close'; close: CloseUpdate } | null
 
 const NOTHING_SELECTED: Selection = new Map()
 
@@ -43,6 +48,8 @@ type CrewMedicalRecordsPageProps = {
   onOpenHistory: () => void
   /** Starts a medical request that renews the crew member's record. */
   onRequestRenewal: (crewId: number) => void
+  /** Opens Upload Certificate with the page: `/crew-medical-records/new?mode=certificates`. */
+  startUpload?: { crewId: number | null } | null
   services?: CrewRecordServices
 }
 
@@ -50,14 +57,14 @@ type CrewMedicalRecordsPageProps = {
  * `/crew-medical-records`: the records hub (docs/architecture/crew-medical-records.md, Module B2). The filters, sort,
  * page, trend period and open preview live in the address. What each user sees is decided by the server's answers.
  */
-export function CrewMedicalRecordsPage({ onOpenHistory, onRequestRenewal, services = apiCrewRecordServices }: CrewMedicalRecordsPageProps) {
+export function CrewMedicalRecordsPage({ onOpenHistory, onRequestRenewal, startUpload = null, services = apiCrewRecordServices }: CrewMedicalRecordsPageProps) {
   const { user } = useSession()
   const rights = useMemo(() => recordRights(user.permissions), [user.permissions])
   const today = localToday()
   const [query, setQuery] = useState<RecordsQuery>(() => readRecordsQuery(window.location.search, today))
   const [selection, setSelection] = useState<Selection>(NOTHING_SELECTED)
   const [selectionFull, setSelectionFull] = useState(false)
-  const [dialog, setDialog] = useState<OpenDialog>(null)
+  const [dialog, setDialog] = useState<OpenDialog>(() => (startUpload && rights.upload ? { kind: 'upload', crewId: startUpload.crewId } : null))
   const [message, setMessage] = useState<Message>(null)
   const [printed, setPrinted] = useState<MedicalSummary | null>(null)
   // Goes up when a record changed here: everything shown is loaded again.
@@ -186,6 +193,7 @@ export function CrewMedicalRecordsPage({ onOpenHistory, onRequestRenewal, servic
           selected={selection.size}
           total={shown?.total ?? null}
           busy={message?.kind === 'working'}
+          onUpload={(crewId) => setDialog({ kind: 'upload', crewId })}
           onRequestUpdate={requestUpdate}
           onSummary={summarize}
           onExport={() => void save(selection.size > 0 ? services.exports.selected([...selection.keys()], query.sort) : services.exports.filtered(filters, query.sort))}
@@ -273,6 +281,23 @@ export function CrewMedicalRecordsPage({ onOpenHistory, onRequestRenewal, servic
           onClose={() => setDialog(null)}
           onSent={() => recordChanged(ht('update.sent'))}
         />
+      ) : null}
+      {dialog?.kind === 'upload' ? (
+        <Suspense fallback={null}>
+          <UploadCertificateDialog
+            crewId={dialog.crewId}
+            canEdit={rights.edit}
+            onSaved={() => setVersion((current) => current + 1)}
+            onClose={(note) => {
+              setDialog(null)
+              if (note) setMessage({ kind: 'done', text: note })
+            }}
+            onView={(crew) => {
+              setDialog(null)
+              navigate(appPaths.crewRecordInList(crew.crewId, crew.employeeNumber))
+            }}
+          />
+        </Suspense>
       ) : null}
       {dialog?.kind === 'close' ? (
         <CloseUpdateDialog

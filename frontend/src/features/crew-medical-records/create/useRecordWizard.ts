@@ -70,7 +70,14 @@ export function problemOf(error: unknown): WizardProblem {
 }
 
 /** The wizard's draft: opening, editing and saving it. `onOpened` hears about each one that is opened or reloaded. */
-export function useRecordWizard(start: WizardStart, services: RecordWizardServices, today: string, onOpened: (draft: RecordDraft) => void): RecordWizard {
+export function useRecordWizard(
+  start: WizardStart,
+  services: RecordWizardServices,
+  today: string,
+  onOpened: (draft: RecordDraft) => void,
+  /** False for a dialog: the address stays its page's. */
+  ownsAddress = true,
+): RecordWizard {
   type Ask = { draftId: number } | { mode: WizardMode; crewId: number; entryId: number | null }
   const [ask, setAsk] = useState<{ what: Ask } | null>(() =>
     start.draftId !== null
@@ -122,8 +129,8 @@ export function useRecordWizard(start: WizardStart, services: RecordWizardServic
   // The draft's address, so a reload opens it again. Replaced, not added: Back leaves the wizard.
   const draftId = draft?.id ?? null
   useEffect(() => {
-    if (draftId !== null) window.history.replaceState(null, '', appPaths.crewRecordNew({ draftId }))
-  }, [draftId])
+    if (ownsAddress && draftId !== null) window.history.replaceState(null, '', appPaths.crewRecordNew({ draftId }))
+  }, [ownsAddress, draftId])
 
   const open = (what: Ask) => {
     setBusy('loading')

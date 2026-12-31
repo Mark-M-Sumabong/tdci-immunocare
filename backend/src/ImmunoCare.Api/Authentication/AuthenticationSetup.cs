@@ -128,6 +128,7 @@ public static class AuthenticationSetup
         });
         // [RequirePermission(...)] on top of that: the access token must carry the permission.
         services.AddSingleton<IAuthorizationHandler, PermissionHandler>();
+        services.AddSingleton<IAuthorizationHandler, AnyPermissionHandler>();
         services.AddSingleton<IAuthorizationHandler, ClientHandler>();
         // Every 403 to a signed-in user is recorded in the access log (access.denied).
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, DenialLogging>();

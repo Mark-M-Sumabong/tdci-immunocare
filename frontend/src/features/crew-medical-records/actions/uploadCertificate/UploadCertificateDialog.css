@@ -1,0 +1,63 @@
+/* Upload Certificate. The form, checks and steps are the medical record wizard's. */
+.upload-certificate {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  /* Room for the crew search's results, and a dialog that keeps its size from step to step. */
+  min-height: min(440px, calc(100vh - 200px));
+  /* Only the step scrolls: the buttons stay in sight. */
+  max-height: calc(100vh - 200px);
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.upload-certificate__status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 600;
+}
+
+.upload-certificate__status svg {
+  flex: none;
+  color: var(--green-600);
+}
+
+.upload-certificate__columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+.upload-certificate__columns > * {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.upload-certificate .file-preview__frame {
+  height: 380px;
+}
+
+.upload-certificate .file-preview__image {
+  max-height: 380px;
+}
+
+@media (max-width: 760px) {
+  /* A narrow dialog scrolls as a whole, like the others. */
+  .upload-certificate {
+    max-height: none;
+    overflow-y: visible;
+  }
+
+  .upload-certificate .file-preview__frame {
+    height: 260px;
+  }
+
+  .upload-certificate__columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

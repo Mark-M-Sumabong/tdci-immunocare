@@ -63,8 +63,11 @@ export type AppRoute =
   | { kind: 'track-request'; id: number; step: TrackStep; part: string | null }
   /** `/crew-medical-records`: the records hub (crew-medical-records.md); `?crew=` opens a preview. */
   | { kind: 'crew-records' }
-  /** `/crew-medical-records/new`: the Create Medical Record wizard; its query says for whom, or which draft. */
-  | { kind: 'crew-record-new' }
+  /**
+   * `/crew-medical-records/new`: the Create Medical Record wizard; its query says for whom, or which draft. `upload`:
+   * with `?mode=certificates` it is the Upload Certificate dialog, for the crew member or for one to choose.
+   */
+  | { kind: 'crew-record-new'; draft: boolean; upload: { crewId: number | null } | null }
   /** `/crew-medical-records/{crewId}`: the full record, not built yet. */
   | { kind: 'crew-record'; crewId: number }
   /** `/workforce-readiness`: who can join, who can't, and why (workforce-readiness.md). */
@@ -176,7 +179,10 @@ export function readRoute(pathname: string = window.location.pathname, search: s
     return { kind: 'crew-records' }
   }
   if (CREW_RECORD_NEW.test(pathname)) {
-    return { kind: 'crew-record-new' }
+    const query = new URLSearchParams(search)
+    const [draft, crewId] = [query.has('draft'), Number(query.get('crew'))]
+    const upload = !draft && query.get('mode') === 'certificates' ? { crewId: Number.isInteger(crewId) && crewId > 0 ? crewId : null } : null
+    return { kind: 'crew-record-new', draft, upload }
   }
   const record = CREW_RECORD.exec(pathname)
   if (record) {

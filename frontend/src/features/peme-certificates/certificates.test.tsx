@@ -119,6 +119,7 @@ describe('the panel', () => {
     expect(actions(Permission.CrewRecordsView)).toBe('Open Medical Record')
     expect(actions(Permission.CrewRecordsView, Permission.CrewRecordsEdit)).toBe('Open Medical Record')
     expect(actions(Permission.CrewRecordsView, Permission.CrewRecordsEdit, Permission.CrewRecordsViewClinical)).toBe('Open Medical Record Upload Certificate')
+    expect(actions(Permission.CrewRecordsView, Permission.CrewRecordsUploadCertificate, Permission.CrewRecordsViewClinical)).toBe('Open Medical Record Upload Certificate')
     expect(certificateRights([Permission.PemeView]).export).toBe(false)
   })
 })

@@ -6,6 +6,8 @@ export type RecordRights = {
   edit: boolean
   /** Creates and updates records: they show clinical details, so it also needs the right to see those. */
   create: boolean
+  /** Files certificates: the same clinical details, with the right to edit or only to upload. */
+  upload: boolean
   requestUpdate: boolean
   export: boolean
   viewRequests: boolean
@@ -13,9 +15,12 @@ export type RecordRights = {
 }
 
 export function recordRights(permissions: readonly string[]): RecordRights {
+  const edit = hasPermission(permissions, Permission.CrewRecordsEdit)
+  const clinical = hasPermission(permissions, Permission.CrewRecordsViewClinical)
   return {
-    edit: hasPermission(permissions, Permission.CrewRecordsEdit),
-    create: hasPermission(permissions, Permission.CrewRecordsEdit) && hasPermission(permissions, Permission.CrewRecordsViewClinical),
+    edit,
+    create: edit && clinical,
+    upload: clinical && (edit || hasPermission(permissions, Permission.CrewRecordsUploadCertificate)),
     requestUpdate: hasPermission(permissions, Permission.CrewRecordsRequestUpdate),
     export: hasPermission(permissions, Permission.CrewRecordsExport),
     viewRequests: hasPermission(permissions, Permission.MedicalRequestsView),

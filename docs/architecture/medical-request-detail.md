@@ -132,7 +132,7 @@ Only uploaded attachments are listed, with `TODO(request-form-pdf)`. A generated
 
 - **Print:** a print stylesheet only (Module 4). The browser's own "Save as PDF" also works from it.
 - **Download Summary (PDF):** recommended **postponed** with `TODO(pdf)`, the button hidden behind a frontend flag (`features.requestSummaryPdf`, off). Two options if you want it now (each is a new dependency):
-  - **PDFsharp + MigraDoc** (MIT licence: free for any use; layout written in code).
+  - **PDFsharp + MigraDoc** (MIT licence up to version 6.2.4: free for any use; 6.5.0 and later are AGPL or commercial; layout written in code).
   - **QuestPDF** (a nicer API, but its Community licence is free only for organisations under USD 1M annual revenue, otherwise a paid licence).
 
 > **Update (2026-12-16):** Download Summary (PDF) now prints the Request Details tab through the browser's print dialog, and `features.requestSummaryPdf` is removed (medical-request-details-tab.md, Q7). A server-side PDF stays postponed.

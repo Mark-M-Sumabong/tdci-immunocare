@@ -8,7 +8,8 @@ using ImmunoCare.Domain.Medical;
 namespace ImmunoCare.Application.CrewRecords;
 
 // The Create Medical Record wizard's drafts (crew-medical-records.md, decisions 7 to 9): what goes in, what comes out and
-// the database work. A draft belongs to its author, who needs view, edit and view-clinical; nobody else ever sees it.
+// the database work. A draft belongs to its author, who needs view, view-clinical and edit; nobody else ever sees it. For
+// certificates only (Upload Certificate, E1), upload-certificate is enough instead of edit.
 
 /// <summary>What a draft is for. The browser's codes.</summary>
 public static class RecordDraftModes

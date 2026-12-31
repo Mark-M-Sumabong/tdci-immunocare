@@ -60,6 +60,11 @@ public sealed class RecordDraftService(
             return RecordDraftResult.Invalid(errors);
         }
 
+        if (mode != RecordDraftModes.Certificates && !CanEdit)
+        {
+            return NeedsEdit();
+        }
+
         var (crewId, userId) = (input.CrewId!.Value, currentUser.UserId!.Value);
         await using var session = await store.BeginAsync(cancellationToken);
         if (await session.CrewAsync(crewId, cancellationToken) is not { IsActive: true } crew)
@@ -240,9 +245,16 @@ public sealed class RecordDraftService(
         }
 
         var crewId = state.Draft.CrewMemberId;
+        if (!CanEdit && !string.IsNullOrWhiteSpace(input.ReplacesCertificateId))
+        {
+            // Naming the certificate to replace corrects a record, whatever the dates. A newer one takes over by itself.
+            return NeedsEdit(crewId);
+        }
+
         var today = await TodayAsync(cancellationToken);
         var errors = new FieldErrors();
         CrewCertificate certificate;
+        CrewCertificate? retyped = null;
         var removeFile = false;
         if (certificateId is { } id)
         {
@@ -264,6 +276,17 @@ public sealed class RecordDraftService(
             if (!string.IsNullOrEmpty(input.RemoveFile) && !bool.TryParse(input.RemoveFile, out removeFile))
             {
                 errors.Add(RecordDraftFields.RemoveFile, AttachmentMessages.TrueOrFalse);
+            }
+
+            if (RecordDraftRules.TypeOf(state, input) is { } chosen && chosen.Id != existing.CertificateTypeId)
+            {
+                // A certificate's type is part of its key, so another type is another certificate, with the same file.
+                retyped = existing;
+                state.Certificates.Remove(existing);
+                certificate = new CrewCertificate
+                {
+                    ClientId = state.Draft.ClientId, CrewMemberId = crewId, EntryId = draftId, Entry = state.Draft, CrewRecordAttachmentId = existing.CrewRecordAttachmentId,
+                };
             }
         }
         else
@@ -304,7 +327,12 @@ public sealed class RecordDraftService(
             file = checkedFile;
         }
 
-        if (certificateId is null)
+        if (retyped is not null)
+        {
+            session.Remove(retyped);
+        }
+
+        if (certificateId is null || retyped is not null)
         {
             session.Add(certificate);
             state.Certificates.Add(certificate);
@@ -445,6 +473,12 @@ public sealed class RecordDraftService(
 
         var draft = state.Draft;
         var crewId = draft.CrewMemberId;
+        if (input.FulfilUpdateRequestId is not null && !CanEdit)
+        {
+            // Closing an update request is an editor's, as on the hub.
+            return NeedsEdit(crewId);
+        }
+
         if (input.Version != draft.Version)
         {
             return RecordDraftResult.Conflict(RecordDraftCodes.StaleVersion, crewId);
@@ -544,7 +578,9 @@ public sealed class RecordDraftService(
             return (Exists(new ExistingRecord(owner.EntryId, owner.RecordNumber!), owner.CrewMemberId), null);
         }
 
-        return (null, await session.ReadAsync(draftId, cancellationToken));
+        // Someone who may only upload certificates now can still have an older draft of a whole record.
+        var state = await session.ReadAsync(draftId, cancellationToken);
+        return state.Draft.Kind == RecordEntryKind.CertificateFiling || CanEdit ? (null, state) : (NeedsEdit(owner.CrewMemberId), null);
     }
 
     private async Task<RecordDraftResult?> SaveDetailsAsync(
@@ -757,10 +793,18 @@ public sealed class RecordDraftService(
     private async Task<DateOnly> TodayAsync(CancellationToken cancellationToken) =>
         (await calendars.GetAsync(cancellationToken)).DateOf(clock.GetUtcNow());
 
-    /// <summary>The first permission the user lacks; signed out counts as lacking it.</summary>
+    private bool CanEdit => permissions.Has(Permissions.CrewRecordsEdit);
+
+    private static RecordDraftResult NeedsEdit(int? crewId = null) =>
+        new(RecordDraftOutcome.Refused, CrewMemberId: crewId, MissingPermission: Permissions.CrewRecordsEdit);
+
+    /// <summary>
+    /// The first permission the user lacks; signed out counts as lacking it. Every draft needs these; one that isn't only
+    /// certificates also needs <see cref="CanEdit"/>.
+    /// </summary>
     private RecordDraftResult? Missing() =>
-        new[] { Permissions.CrewRecordsView, Permissions.CrewRecordsEdit, Permissions.CrewRecordsViewClinical }
+        new[] { Permissions.CrewRecordsView, Permissions.CrewRecordsViewClinical }
             .FirstOrDefault(p => currentUser.UserId is null || !permissions.Has(p)) is { } code
             ? new RecordDraftResult(RecordDraftOutcome.Refused, MissingPermission: code)
-            : null;
+            : CanEdit || permissions.Has(Permissions.CrewRecordsUploadCertificate) ? null : NeedsEdit();
 }

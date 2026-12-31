@@ -288,6 +288,97 @@ public sealed class CrewRecordDraftTests(TestDatabase database) : IAsyncLifetime
     // ---- Certificates and files of a draft ----
 
     [DatabaseFact]
+    public async Task UploadCertificate_FilesNewCertificates_AndNothingElse()
+    {
+        string[] uploader = [Permissions.CrewRecordsView, Permissions.CrewRecordsViewClinical, Permissions.CrewRecordsUploadCertificate];
+        async Task RefusedAsync(Func<IRecordDrafts, Task<RecordDraftResult>> act, string[] permissions, string missing)
+        {
+            var refused = await DoAsync(act, permissions: permissions);
+            Assert.Equal((RecordDraftOutcome.Refused, missing), (refused.Outcome, refused.MissingPermission));
+        }
+
+        Task<RecordDraftResult> Start(IRecordDrafts drafts, string mode) => drafts.StartAsync(new RecordDraftStartInput(mode, crewId, null), default);
+        await CreateRecordAsync("MEDICAL_CERTIFICATE");
+        var whole = await StartAsync();
+        var held = await database.ScalarAsync<int>($"""SELECT "Id" FROM "CrewCertificates" WHERE "CrewMemberId" = {crewId}""");
+        var asked = await UpdateRequestAsync();
+
+        // Not at the status level, not without the permission, and never a whole record, not even an older draft of one.
+        await RefusedAsync(d => Start(d, "certificates"), [Permissions.CrewRecordsView, Permissions.CrewRecordsUploadCertificate], Permissions.CrewRecordsViewClinical);
+        await RefusedAsync(d => Start(d, "certificates"), [Permissions.CrewRecordsView, Permissions.CrewRecordsViewClinical], Permissions.CrewRecordsEdit);
+        await RefusedAsync(d => Start(d, "create"), uploader, Permissions.CrewRecordsEdit);
+        await RefusedAsync(d => Start(d, "update"), uploader, Permissions.CrewRecordsEdit);
+        await RefusedAsync(d => d.GetAsync(whole.Id, default), uploader, Permissions.CrewRecordsEdit);
+        await RefusedAsync(d => d.DiscardAsync(whole.Id, default), uploader, Permissions.CrewRecordsEdit);
+
+        // Naming the certificate to replace, and closing an update request, stay an editor's.
+        var draft = Done(await DoAsync(d => Start(d, "certificates"), permissions: uploader));
+        await RefusedAsync(d => d.AddCertificateAsync(draft.Id, Certificate("MEDICAL_CERTIFICATE", "A-9", Today.AddDays(-40), replaces: held), default), uploader, Permissions.CrewRecordsEdit);
+        draft = Done(await DoAsync(d => d.AddCertificateAsync(draft.Id, Certificate("FIT_TO_WORK_CLEARANCE", "F-1", file: "clearance"), default), permissions: uploader));
+        await RefusedAsync(d => d.CreateAsync(draft.Id, new RecordCreateInput(draft.Version, true, null, asked), Key(), default), uploader, Permissions.CrewRecordsEdit);
+
+        // Completing it is safe to repeat, and the crew member's compliance follows.
+        Assert.Contains("true", await ProfileAsync());
+        var key = Key();
+        Task<RecordDraftResult> CompleteAsync() =>
+            DoAsync(d => d.CreateAsync(draft.Id, new RecordCreateInput(draft.Version, true, null, null), key, default), permissions: uploader);
+        var completed = await CompleteAsync();
+        var repeated = await CompleteAsync();
+        Assert.Equal((RecordDraftOutcome.Done, RecordDraftOutcome.Replayed, completed.Created), (completed.Outcome, repeated.Outcome, repeated.Created));
+        Assert.Equal("FIT_TO_WORK_CLEARANCE Current,MEDICAL_CERTIFICATE Current", await CertificatesAsync());
+        Assert.StartsWith("FitToWork false", await ProfileAsync());
+        Assert.Contains("CrewCertificates", await HistoryAsync());
+    }
+
+    [DatabaseFact]
+    public async Task UploadingACertificate_AnswersValid_Warnings_OrAProblem()
+    {
+        var draft = await StartAsync(RecordDraftModes.Certificates);
+        async Task<RecordValidationView> ResultAsync(RecordCertificateInput certificate)
+        {
+            foreach (var earlier in draft.Certificates)
+            {
+                draft = Done(await DoAsync(d => d.RemoveCertificateAsync(draft.Id, earlier.Id, default)));
+            }
+
+            draft = Done(await DoAsync(d => d.AddCertificateAsync(draft.Id, certificate, default)));
+            return (await DoAsync(d => d.ValidateAsync(draft.Id, default))).Validation!;
+        }
+
+        static string Findings(RecordValidationView view) => string.Join(", ", view.Checks.Where(c => c.Level != "pass").Select(c => c.MessageKey));
+
+        // Everything the crew member needs is there: no finding at all.
+        await CreateRecordAsync("MEDICAL_CERTIFICATE");
+        var valid = await ResultAsync(Certificate("FIT_TO_WORK_CLEARANCE", "F-1", file: "one"));
+        Assert.Equal(("pass", "", "compliant"), (valid.Result, Findings(valid), valid.Compliance));
+
+        // An expired one is history: it is filed with a warning and doesn't make the crew member compliant.
+        var expired = await ResultAsync(Certificate("FIT_TO_WORK_CLEARANCE", "F-1", Today.AddYears(-3), file: "two"));
+        Assert.Equal(("warn", "dates.expired", "non-compliant"), (expired.Result, Findings(expired), expired.Compliance));
+
+        // Longer than the policy allows, or issued in the future.
+        var tooLong = await ResultAsync(Certificate("FIT_TO_WORK_CLEARANCE", "F-1", file: "three") with { ExpiresOn = Today.AddYears(5).ToString("yyyy-MM-dd") });
+        Assert.Equal(("fail", "validity.too-long", null), (tooLong.Result, Findings(tooLong), tooLong.Compliance));
+
+        // The one that is filed already, by type and number, can't be filed again.
+        draft = Done(await DoAsync(d => d.AddCertificateAsync(draft.Id, Certificate("VACCINATION", "V-1", file: "four"), default)));
+        draft = Done(await DoAsync(d => d.RemoveCertificateAsync(draft.Id, draft.Certificates[0].Id, default)));
+        Assert.NotNull((await DoAsync(d => d.CreateAsync(draft.Id, new RecordCreateInput(draft.Version, true, null, null), Key(), default))).Created);
+        draft = await StartAsync(RecordDraftModes.Certificates);
+        var duplicate = await ResultAsync(Certificate("VACCINATION", "v-1", file: "five"));
+        Assert.Equal("fail", duplicate.Result);
+        Assert.Contains("duplicate.certificate", Findings(duplicate));
+        Assert.Equal(RecordDraftCodes.ValidationFailed,
+            (await DoAsync(d => d.CreateAsync(draft.Id, new RecordCreateInput(draft.Version, true, null, null), Key(), default))).Code);
+
+        // The file's content decides its format, not its name.
+        var fake = await DoAsync(d => d.AddCertificateAsync(
+            draft.Id, Certificate("VACCINATION", "V-2") with { Content = new MemoryStream("not a pdf"u8.ToArray()), FileName = "real.pdf" }, default));
+        Assert.Equal(RecordDraftOutcome.Invalid, fake.Outcome);
+        Assert.NotNull(fake.Code);
+    }
+
+    [DatabaseFact]
     public async Task Certificates_AreAddedOnce_Changed_AndRemovedWithTheirFiles()
     {
         var draft = await StartAsync(RecordDraftModes.Certificates);
@@ -325,6 +416,24 @@ public sealed class CrewRecordDraftTests(TestDatabase database) : IAsyncLifetime
         Assert.Empty(Done(await DoAsync(d => d.RemoveAttachmentAsync(draft.Id, attached.Attachments[0].Id, default))).Attachments);
         Assert.Empty(Done(await DoAsync(d => d.RemoveCertificateAsync(draft.Id, certificate.Id, default))).Certificates);
         Assert.Equal(0, Stored());
+    }
+
+    [DatabaseFact]
+    public async Task ACertificatesType_CanBeChanged_AndItsFileStaysOrIsReplaced()
+    {
+        var draft = await StartAsync(RecordDraftModes.Certificates);
+        var saved = Assert.Single(Done(await DoAsync(d => d.AddCertificateAsync(draft.Id, Certificate(StandardCrewRecords.VaccinationCode, number: "T-1", file: "first"), default))).Certificates);
+        async Task<DraftCertificateView> Change(DraftCertificateView from, RecordCertificateInput input) => Assert.Single(
+            Done(await DoAsync(d => d.ChangeCertificateAsync(draft.Id, from.Id, input with { Version = from.Version.ToString() }, default))).Certificates);
+
+        var medical = await Change(saved, Certificate(StandardCrewRecords.MedicalCertificateCode, number: "T-1"));
+        Assert.Equal((StandardCrewRecords.MedicalCertificateCode, saved.File!.Id, 1), (medical.TypeCode, medical.File!.Id, Stored()));
+
+        var refiled = await Change(medical, Certificate(StandardCrewRecords.VaccinationCode, number: "T-1", file: "second"));
+        Assert.Equal((StandardCrewRecords.VaccinationCode, "second.pdf", 1), (refiled.TypeCode, refiled.File!.FileName, Stored()));
+
+        var bare = await Change(refiled, Certificate(StandardCrewRecords.MedicalCertificateCode, number: "T-1") with { RemoveFile = "true" });
+        Assert.Equal((StandardCrewRecords.MedicalCertificateCode, null, 0), (bare.TypeCode, bare.File, Stored()));
     }
 
     [DatabaseFact]

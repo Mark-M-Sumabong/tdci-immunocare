@@ -39,7 +39,9 @@ internal sealed class DenialLogging(ILogger<DenialLogging> logger) : IAuthorizat
     {
         var route = (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? context.Request.Path.Value ?? "";
         var failed = result.AuthorizationFailure?.FailedRequirements.ToList() ?? [];
-        var needs = failed.OfType<PermissionRequirement>().Select(r => r.Permission).Distinct().Order(StringComparer.Ordinal).ToList();
+        var needs = failed.OfType<PermissionRequirement>().Select(r => r.Permission)
+            .Concat(failed.OfType<AnyPermissionRequirement>().Select(r => string.Join(" or ", r.Permissions)))
+            .Distinct().Order(StringComparer.Ordinal).ToList();
         if (failed.Any(r => r is ClientRequirement || r is ClaimsAuthorizationRequirement))
         {
             needs.Add("a client");

@@ -149,6 +149,7 @@ describe('Quick Access', () => {
         selected={selected}
         total={4}
         busy={false}
+        onUpload={nothing}
         onRequestUpdate={nothing}
         onSummary={nothing}
         onExport={nothing}
@@ -166,10 +167,18 @@ describe('Quick Access', () => {
   it('opens the wizard for the chosen crew member, or lets it ask', () => {
     const permissions = [Permission.CrewRecordsEdit, Permission.CrewRecordsViewClinical]
     expect(bar(permissions)).toContain('href="/crew-medical-records/new?crew=1"')
-    expect(bar(permissions)).toContain('href="/crew-medical-records/new?mode=certificates&amp;crew=1"')
     expect(bar(permissions, null)).toContain('href="/crew-medical-records/new"')
     // The wizard shows clinical details, so the right to edit alone isn't enough.
     expect(words(bar([Permission.CrewRecordsEdit]))).not.toContain('Create Medical Record')
+  })
+
+  it('offers Upload Certificate to editors and uploaders, always with clinical access', () => {
+    const { CrewRecordsEdit, CrewRecordsViewClinical, CrewRecordsUploadCertificate } = Permission
+    expect(words(bar([CrewRecordsEdit, CrewRecordsViewClinical]))).toContain('Upload Certificate')
+    const uploader = words(bar([CrewRecordsUploadCertificate, CrewRecordsViewClinical]))
+    expect(uploader).toContain('Upload Certificate')
+    expect(uploader).not.toContain('Create Medical Record')
+    expect(words(bar([CrewRecordsUploadCertificate]))).not.toContain('Upload Certificate')
   })
 
   it('asks for a crew member first, and never for a second update', () => {

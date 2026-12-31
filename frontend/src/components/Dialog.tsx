@@ -31,6 +31,8 @@ export function Dialog({ title, onClose, children, actions, size = 'default' }: 
       className={size === 'wide' ? 'dialog dialog--wide' : 'dialog'}
       aria-labelledby={titleId}
       onCancel={(event) => {
+        // A file picker inside, closed without choosing, sends the same event.
+        if (event.target !== event.currentTarget) return
         // Escape: let React decide (unmounting closes the dialog).
         event.preventDefault()
         onClose()
