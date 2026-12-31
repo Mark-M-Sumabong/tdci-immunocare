@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ImmunoCare.Domain.Approvals;
+using ImmunoCare.Domain.CrewRecords;
 using ImmunoCare.Domain.Medical;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -65,13 +66,18 @@ internal sealed class ApprovalInstanceConfiguration : IEntityTypeConfiguration<A
         builder.HasAlternateKey(i => new { i.ClientId, i.Id });
         builder.ReferencesRequest(i => new { i.ClientId, i.MedicalRequestId });
         builder.ReferencesChangeRequest(i => new { i.ClientId, i.ChangeRequestId });
+        builder.HasOne<RecordUpdate>().WithMany()
+            .HasForeignKey(i => new { i.ClientId, i.RecordUpdateId })
+            .HasPrincipalKey(u => new { u.ClientId, u.Id })
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ApprovalPolicy>().WithMany()
             .HasForeignKey(i => new { i.ClientId, i.PolicyId })
             .HasPrincipalKey(p => new { p.ClientId, p.Id })
             .OnDelete(DeleteBehavior.Restrict);
 
-        // One approval per change request; the queue reads the pending ones.
+        // One approval per change request or record update; the queue reads the pending ones.
         builder.HasIndex(i => new { i.ClientId, i.ChangeRequestId }).IsUnique();
+        builder.HasIndex(i => new { i.ClientId, i.RecordUpdateId }).IsUnique();
         builder.HasIndex(i => new { i.ClientId, i.Status });
         builder.HasIndex(i => new { i.ClientId, i.MedicalRequestId });
 
@@ -93,6 +99,9 @@ internal sealed class ApprovalInstanceConfiguration : IEntityTypeConfiguration<A
         {
             t.HasCheckConstraint("CK_ApprovalInstances_Level", "\"CurrentLevel\" > 0");
             t.HasCheckConstraint("CK_ApprovalInstances_Finished", "(\"Status\" = 'Pending') = (\"FinishedAt\" IS NULL)");
+            t.HasCheckConstraint(
+                "CK_ApprovalInstances_Subject",
+                "(\"ChangeRequestId\" IS NULL) = (\"MedicalRequestId\" IS NULL) AND (\"ChangeRequestId\" IS NULL) <> (\"RecordUpdateId\" IS NULL)");
         });
     }
 }

@@ -570,14 +570,14 @@ public sealed class ChangeRequestService(
             }
 
             var replayInstance = await session.InstanceAsync(instanceId, cancellationToken);
-            var replayRequest = replayInstance is null ? null : await session.ChangeRequestAsync(replayInstance.ChangeRequestId, cancellationToken);
+            var replayRequest = replayInstance is null ? null : await session.ChangeRequestAsync(replayInstance.ChangeRequestId!.Value, cancellationToken);
             return replayRequest is null
                 ? ChangeRequestResult<ChangeRequestChange>.NotFound
                 : ChangeRequestResult<ChangeRequestChange>.Replay(Change(replayRequest, replayInstance));
         }
 
         var instance = await session.InstanceAsync(instanceId, cancellationToken);
-        var changeRequest = instance is null ? null : await session.ChangeRequestAsync(instance.ChangeRequestId, cancellationToken);
+        var changeRequest = instance is null ? null : await session.ChangeRequestAsync(instance.ChangeRequestId!.Value, cancellationToken);
         var target = changeRequest is null ? null : await session.RequestAsync(changeRequest.MedicalRequestId, userId, cancellationToken);
         if (target is null || !_handlers.TryGetValue(changeRequest!.Kind, out var handler))
         {

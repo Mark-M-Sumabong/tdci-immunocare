@@ -450,7 +450,8 @@ public sealed class RecordDraftState
 }
 
 /// <param name="RecordNumber">Set once it isn't a draft any more.</param>
-public sealed record RecordDraftOwner(int EntryId, int? AuthorId, int CrewMemberId, bool IsDraft, string? RecordNumber);
+/// <param name="OfRecordUpdate">It was prepared by a record update (E2): never one of the wizard's drafts.</param>
+public sealed record RecordDraftOwner(int EntryId, int? AuthorId, int CrewMemberId, bool IsDraft, string? RecordNumber, bool OfRecordUpdate = false);
 
 public interface IRecordDraftStore
 {

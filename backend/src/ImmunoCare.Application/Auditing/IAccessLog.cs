@@ -151,6 +151,9 @@ public static class AccessEvents
     /// <summary>A crew member's medical summary was made for printing. Detail tells whether it had clinical fields.</summary>
     public const string CrewRecordSummaryGenerated = "crew-record.summary-generated";
 
+    /// <summary>A record update was opened, with its values before and after; Detail has its id.</summary>
+    public const string RecordUpdateViewed = "record-update.viewed";
+
     /// <summary>A crew record command was refused; Detail names the route and the missing permission.</summary>
     public const string CrewRecordRefused = "crew-record.refused";
 

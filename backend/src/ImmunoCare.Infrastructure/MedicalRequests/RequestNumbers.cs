@@ -27,6 +27,10 @@ internal static class RequestNumbers
     public static async Task<string> NextRecordAsync(ImmunoCareDbContext db, int clientId, int year, CancellationToken cancellationToken) =>
         RecordNumber.Format(year, await NextInSeriesAsync(db, clientId, RecordNumber.Series, year, cancellationToken));
 
+    /// <summary>The next record update number (<c>MRU-…</c>). Must run inside the transaction that submits the update.</summary>
+    public static async Task<string> NextRecordChangeAsync(ImmunoCareDbContext db, int clientId, int year, CancellationToken cancellationToken) =>
+        RecordChangeNumber.Format(year, await NextInSeriesAsync(db, clientId, RecordChangeNumber.Series, year, cancellationToken));
+
     private static async Task<long> NextInSeriesAsync(ImmunoCareDbContext db, int clientId, string series, int year, CancellationToken cancellationToken)
     {
         if (db.Database.CurrentTransaction is null)

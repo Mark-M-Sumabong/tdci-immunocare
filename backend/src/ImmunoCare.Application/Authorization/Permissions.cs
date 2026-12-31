@@ -191,6 +191,13 @@ public static class Permissions
     /// </summary>
     public const string CrewRecordsUploadCertificate = "crew-records.upload-certificate";
 
+    /// <summary>
+    /// Apply a record update without an approval (crew-medical-records.md, E2 and E10), unless it changes the fitness
+    /// outcome, the restrictions or the exam date. Also needs view, view-clinical and request-update. Administrator only
+    /// until its grant is approved.
+    /// </summary>
+    public const string CrewRecordsApplyUpdate = "crew-records.apply-update";
+
     public const string ClinicsView = "clinics.view";
     public const string ClinicsManage = "clinics.manage";
 
@@ -263,6 +270,7 @@ public static class Permissions
         new(CrewRecordsRequestUpdate, "Crew Medical Records", "Ask for a crew medical record to be updated"),
         new(CrewRecordsExport, "Crew Medical Records", "Export crew medical records and reports"),
         new(CrewRecordsUploadCertificate, "Crew Medical Records", "Upload medical certificates to crew records"),
+        new(CrewRecordsApplyUpdate, "Crew Medical Records", "Apply crew medical record updates without an approval"),
         new(ClinicsView, "Clinic Management", "View clinics and contracts"),
         new(ClinicsManage, "Clinic Management", "Add and edit clinics and contracts"),
         new(PemeView, "PEME & Certificates", "View PEME progress and certificates"),

@@ -37,7 +37,7 @@ public sealed record CrewRecordListInput
     /// <summary><c>compliant</c>, <c>action-required</c> or <c>non-compliant</c>.</summary>
     public string? Compliance { get; init; }
 
-    /// <summary>A tile: <c>valid-clearances</c>, <c>expiring-soon</c>, <c>pending-updates</c> or <c>fit-to-work</c>.</summary>
+    /// <summary>A tile: <c>valid-clearances</c>, <c>expiring-soon</c>, <c>pending-updates</c> or <c>fit-to-work</c>; or <c>review-due</c>.</summary>
     public string? Preset { get; init; }
 
     /// <summary><c>name</c>, <c>crewId</c>, <c>rank</c>, <c>vessel</c>, <c>status</c>, <c>nextExpiry</c> or <c>compliance</c>; <c>-</c> first for descending.</summary>
@@ -54,6 +54,9 @@ public enum CrewRecordPreset
     ExpiringSoon,
     PendingUpdates,
     FitToWork,
+
+    /// <summary>The next review's date has come (E8).</summary>
+    ReviewDue,
 }
 
 public enum CrewRecordSort
@@ -99,6 +102,7 @@ public sealed record CrewRecordListQuery(CrewRecordFilter Filter, CrewRecordSort
         ["expiring-soon"] = CrewRecordPreset.ExpiringSoon,
         ["pending-updates"] = CrewRecordPreset.PendingUpdates,
         ["fit-to-work"] = CrewRecordPreset.FitToWork,
+        ["review-due"] = CrewRecordPreset.ReviewDue,
     };
 
     private static readonly IReadOnlyDictionary<string, CrewRecordSort> Sorts = new Dictionary<string, CrewRecordSort>(StringComparer.OrdinalIgnoreCase)
@@ -179,6 +183,8 @@ public sealed record CrewRecordListQuery(CrewRecordFilter Filter, CrewRecordSort
 // ---- What the store answers ----
 
 /// <param name="Facts">Null when the crew member has no profile yet, which reads as having no record.</param>
+/// <param name="UpdateRequested">Somebody asked for an update, and it is open.</param>
+/// <param name="UpdatePending">A record update waits for approval.</param>
 public sealed record CrewRecordRow(
     int CrewId,
     string EmployeeNumber,
@@ -189,7 +195,9 @@ public sealed record CrewRecordRow(
     string? VesselName,
     DeploymentStatus? Assignment,
     CrewRecordFacts? Facts,
-    bool UpdateRequested);
+    bool UpdateRequested,
+    bool UpdatePending = false,
+    DateOnly? NextReviewOn = null);
 
 public sealed record CrewRecordPage(IReadOnlyList<CrewRecordRow> Rows, int Total);
 
@@ -246,6 +254,9 @@ public interface ICrewRecordStore
     /// <param name="viewerUserId">May cancel their own request.</param>
     Task<OpenRecordUpdateView?> OpenUpdateAsync(int crewId, int viewerUserId, bool canEdit, CancellationToken cancellationToken);
 
+    /// <summary>When the crew member's record is next reviewed; null when none was ever set.</summary>
+    Task<CrewMedicalReview?> ReviewAsync(int crewId, CancellationToken cancellationToken);
+
     /// <summary>The reasons, and the active users who can use the wizard.</summary>
     Task<RecordUpdateOptionsView> UpdateOptionsAsync(CancellationToken cancellationToken);
 }
@@ -257,6 +268,8 @@ public sealed record CrewVesselView(int Id, string Name, string Assignment);
 
 /// <summary>One row: status level only.</summary>
 /// <param name="Vessel">Null without a current assignment.</param>
+/// <param name="UpdatePending">A record update waits for approval.</param>
+/// <param name="ReviewDue">The next review's date has come. It changes neither compliance nor readiness.</param>
 public sealed record CrewRecordRowView(
     int CrewId,
     string EmployeeNumber,
@@ -267,7 +280,9 @@ public sealed record CrewRecordRowView(
     DateOnly? NextExpiry,
     string Compliance,
     string Readiness,
-    bool UpdateRequested)
+    bool UpdateRequested,
+    bool UpdatePending,
+    bool ReviewDue)
 {
     /// <summary>Someone without a profile has no record and lacks what everyone needs.</summary>
     internal static readonly CrewRecordFacts NoFacts = new(CrewMedicalStatus.NoRecord, true, false, null, null, null, null);
@@ -285,7 +300,9 @@ public sealed record CrewRecordRowView(
             facts.NextExpiry,
             CrewRecordCodes.Of(CrewCompliance.ComplianceOf(facts, today)),
             CrewRecordCodes.Of(CrewCompliance.ReadinessOf(facts, today)),
-            row.UpdateRequested);
+            row.UpdateRequested,
+            row.UpdatePending,
+            CrewMedicalReview.IsDue(row.NextReviewOn, today));
     }
 }
 
@@ -298,10 +315,12 @@ public sealed record CrewRecordFilterOptionsView(IReadOnlyList<NamedReference> V
 /// <summary>The preview panel's data for one tab.</summary>
 /// <param name="Clinical">Whether the viewer reads clinical fields.</param>
 /// <param name="UpdateRequest">The open update request, if any.</param>
+/// <param name="NextReview">Null when none was ever set.</param>
 public sealed record CrewRecordPreviewView(
     CrewRecordRowView Crew,
     bool Clinical,
     OpenRecordUpdateView? UpdateRequest,
+    NextReviewView? NextReview,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<CertificateLineView>? Certificates,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ClinicalTabView<RecordHistoryItemView>? History,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ClinicalTabView<RecordExaminationView>? Examinations,
@@ -501,6 +520,7 @@ public sealed class CrewRecordQueryService(
             CrewRecordRowView.Of(row, today),
             access.Clinical,
             await store.OpenUpdateAsync(crewId, userId, permissions.Has(Permissions.CrewRecordsEdit), cancellationToken),
+            await store.ReviewAsync(crewId, cancellationToken) is { } review ? NextReviewView.Of(review, today) : null,
             tab == CrewRecordTab.Certificates ? await CertificatesAsync(crewId, access, today, cancellationToken) : null,
             tab == CrewRecordTab.History ? await HistoryAsync(crewId, access, cancellationToken) : null,
             tab == CrewRecordTab.Examinations ? await ExaminationsAsync(crewId, access, cancellationToken) : null,

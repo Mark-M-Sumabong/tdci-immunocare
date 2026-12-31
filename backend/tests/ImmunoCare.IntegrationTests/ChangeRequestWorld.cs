@@ -476,7 +476,7 @@ internal sealed class WorldApprovalQueue(ChangeRequestWorld world, ICurrentClien
     public Task<IReadOnlyList<ApprovalQueueFact>> PendingAsync(Approver approver, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<ApprovalQueueFact>>([.. world.Instances
             .Where(i => i.ClientId == ClientId && i.IsPending)
-            .Select(i => new ApprovalQueueFact(i, world.ChangeRequests.Single(c => c.Id == i.ChangeRequestId), Subject(i.MedicalRequestId)))]);
+            .Select(i => new ApprovalQueueFact(i, world.ChangeRequests.Single(c => c.Id == i.ChangeRequestId), Subject(i.MedicalRequestId!.Value)))]);
 
     public Task<IReadOnlyList<EscalationQueueFact>> EscalationsAsync(Approver approver, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<EscalationQueueFact>>([.. world.ChangeRequests
@@ -496,7 +496,7 @@ internal sealed class WorldApprovalQueue(ChangeRequestWorld world, ICurrentClien
             {
                 var instance = world.Instances.Single(i => i.Id == d.InstanceId);
                 var changeRequest = world.ChangeRequests.Single(c => c.Id == instance.ChangeRequestId);
-                return new ApprovalDecidedItem(instance.Id, d.Level, d.Decision, changeRequest.Id, changeRequest.Kind, instance.MedicalRequestId, $"IMC-REQ-{instance.MedicalRequestId}", CrewId, "Juan Dela Cruz", d.DecidedAt);
+                return new ApprovalDecidedItem(instance.Id, d.Level, d.Decision, changeRequest.Id, changeRequest.Kind, instance.MedicalRequestId!.Value, $"IMC-REQ-{instance.MedicalRequestId}", CrewId, "Juan Dela Cruz", d.DecidedAt);
             })]);
 
     public Task<IReadOnlySet<string>> RoleCodesAsync(int userId, CancellationToken cancellationToken) => Task.FromResult(world.RolesOf(userId, ClientId));

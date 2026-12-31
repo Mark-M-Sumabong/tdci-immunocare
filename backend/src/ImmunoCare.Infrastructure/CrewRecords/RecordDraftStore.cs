@@ -118,14 +118,10 @@ internal static class RecordDraftReads
     }
 }
 
-internal sealed class RecordDraftSession(ImmunoCareDbContext db, IDbContextTransaction transaction, int clientId) : IRecordDraftSession
+/// <summary>The crew member of a draft, with the current assignment.</summary>
+internal static class DraftCrews
 {
-    private bool committed;
-    private CrewMedicalProfile? profile;
-
-    public int ClientId => clientId;
-
-    public async Task<DraftCrew?> CrewAsync(int crewId, CancellationToken cancellationToken)
+    public static async Task<DraftCrew?> FindAsync(ImmunoCareDbContext db, int crewId, CancellationToken cancellationToken)
     {
         var crew = await db.CrewMembers.AsNoTracking()
             .Where(c => c.Id == crewId)
@@ -146,6 +142,22 @@ internal sealed class RecordDraftSession(ImmunoCareDbContext db, IDbContextTrans
             crew.Id, crew.EmployeeNumber, crew.FamilyName, crew.GivenName, crew.Position, crew.IsActive,
             assignment is null ? null : new CrewVesselView(assignment.VesselId, assignment.Name, CrewAssignments.Of(assignment.Status)));
     }
+}
+
+internal class RecordDraftSession(ImmunoCareDbContext db, IDbContextTransaction transaction, int clientId) : IRecordDraftSession
+{
+    private bool committed;
+    private CrewMedicalProfile? profile;
+
+    protected ImmunoCareDbContext Db => db;
+
+    /// <summary>Whoever changes the crew member's records takes this lock first.</summary>
+    protected async Task LockProfileAsync(int crewId, CancellationToken cancellationToken) =>
+        profile = await CrewProfiles.LockAsync(db, clientId, crewId, cancellationToken);
+
+    public int ClientId => clientId;
+
+    public Task<DraftCrew?> CrewAsync(int crewId, CancellationToken cancellationToken) => DraftCrews.FindAsync(db, crewId, cancellationToken);
 
     public async Task<int?> OpenDraftAsync(int crewId, int userId, string mode, CancellationToken cancellationToken)
     {
@@ -154,7 +166,7 @@ internal sealed class RecordDraftSession(ImmunoCareDbContext db, IDbContextTrans
         var kind = mode == RecordDraftModes.Certificates ? RecordEntryKind.CertificateFiling : RecordEntryKind.MedicalRecord;
         var isUpdate = mode == RecordDraftModes.Update;
         return await db.MedicalRecordEntries.AsNoTracking()
-            .Where(e => e.CrewMemberId == crewId && e.CreatedBy == userId && e.Status == RecordEntryStatus.Draft && e.Kind == kind
+            .Where(e => e.CrewMemberId == crewId && e.CreatedBy == userId && e.Status == RecordEntryStatus.Draft && e.Kind == kind && e.RecordUpdateId == null
                 && (e.SupersedesEntryId != null) == isUpdate)
             .Select(e => (int?)e.Id)
             .SingleOrDefaultAsync(cancellationToken);
@@ -179,7 +191,7 @@ internal sealed class RecordDraftSession(ImmunoCareDbContext db, IDbContextTrans
                 return null;
             }
 
-            profile = await CrewProfiles.LockAsync(db, clientId, crewId, cancellationToken);
+            await LockProfileAsync(crewId, cancellationToken);
         }
 
         await db.Database
@@ -187,7 +199,7 @@ internal sealed class RecordDraftSession(ImmunoCareDbContext db, IDbContextTrans
             .ToListAsync(cancellationToken);
         return await db.MedicalRecordEntries.AsNoTracking()
             .Where(e => e.Id == draftId)
-            .Select(e => new RecordDraftOwner(e.Id, e.CreatedBy, e.CrewMemberId, e.Status == RecordEntryStatus.Draft, e.RecordNumber))
+            .Select(e => new RecordDraftOwner(e.Id, e.CreatedBy, e.CrewMemberId, e.Status == RecordEntryStatus.Draft, e.RecordNumber, e.RecordUpdateId != null))
             .SingleOrDefaultAsync(cancellationToken);
     }
 
@@ -262,12 +274,15 @@ internal sealed class RecordDraftSession(ImmunoCareDbContext db, IDbContextTrans
 
     public Task<string> NextNumberAsync(int year, CancellationToken cancellationToken) => RequestNumbers.NextRecordAsync(db, clientId, year, cancellationToken);
 
-    public async Task<bool> CommitAsync(MedicalRecordEntry? draft, bool recalculate, CancellationToken cancellationToken)
+    public Task<bool> CommitAsync(MedicalRecordEntry? draft, bool recalculate, CancellationToken cancellationToken) =>
+        SaveAndCommitAsync(draft, recalculate, cancellationToken);
+
+    /// <param name="versioned">Its version covers the certificates and files too: only what its author last saw is created.</param>
+    protected async Task<bool> SaveAndCommitAsync(AuditableEntity? versioned, bool recalculate, CancellationToken cancellationToken)
     {
-        if (draft is not null)
+        if (versioned is not null)
         {
-            // Its version covers its certificates and files too: a record is only created as its author last saw it.
-            db.Entry(draft).Property(e => e.ModifiedAt).IsModified = true;
+            db.Entry(versioned).Property(e => e.ModifiedAt).IsModified = true;
         }
 
         try

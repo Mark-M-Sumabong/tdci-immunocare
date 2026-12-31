@@ -216,7 +216,7 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
                 SELECT count(*) FROM "Roles" WHERE "ClientId" = {client} AND "IsSystem"
                   AND "Code" IN ('HR-MANAGER', 'MANNING-MANAGER', 'TEAM-LEAD', 'OPERATIONS-HEAD', 'CLINIC-COORDINATOR')
                 """));
-            Assert.Equal(4L, await CountAsync($"""SELECT count(*) FROM "ApprovalPolicies" WHERE "ClientId" = {client} AND "NeedsBusinessReview" """));
+            Assert.Equal(5L, await CountAsync($"""SELECT count(*) FROM "ApprovalPolicies" WHERE "ClientId" = {client} AND "NeedsBusinessReview" """));
             Assert.Equal("HR-MANAGER/Approve/8,MANNING-MANAGER/Approve/8,CLINIC-COORDINATOR/Acknowledge/8", await database.ScalarAsync<string>($"""
                 SELECT string_agg(s."ApproverRoleCode" || '/' || s."Kind" || '/' || s."DueWorkingHours", ',' ORDER BY s."Level")
                 FROM "ApprovalPolicySteps" s JOIN "ApprovalPolicies" p ON p."Id" = s."PolicyId"
@@ -254,7 +254,7 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
             await scope.ServiceProvider.GetRequiredService<IStandardLookupSync>().SyncAllClientsAsync(CancellationToken.None);
         }
 
-        Assert.Equal(4L, await CountAsync($"""SELECT count(*) FROM "ApprovalPolicies" WHERE "ClientId" = {database.NewClientId}"""));
+        Assert.Equal(5L, await CountAsync($"""SELECT count(*) FROM "ApprovalPolicies" WHERE "ClientId" = {database.NewClientId}"""));
         Assert.Equal("Edited by the client", await database.ScalarAsync<string>(
             $"""SELECT "Name" FROM "ApprovalPolicies" WHERE "ClientId" = {database.NewClientId} AND "ActionType" = 'Reopen'"""));
     }
@@ -508,7 +508,7 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
         Assert.Equal(before, await database.ScalarAsync<string>(existing));
         Assert.All(tables, table => Assert.True(database.ScalarAsync<bool>($"""SELECT to_regclass('"{table}"') IS NOT NULL""").Result));
         Assert.Equal(1L, await CountAsync("""SELECT count(*) FROM pg_trigger WHERE tgname = 'TR_ApprovalStepDecisions_AppendOnly'"""));
-        Assert.Equal(4L, await CountAsync($"""SELECT count(*) FROM "ApprovalPolicies" WHERE "ClientId" = {database.DemoClientId}"""));
+        Assert.Equal(5L, await CountAsync($"""SELECT count(*) FROM "ApprovalPolicies" WHERE "ClientId" = {database.DemoClientId}"""));
 
         // And the tables work again for the runtime account.
         var id = await ApprovedRequestAsync(8);

@@ -13,6 +13,9 @@ public enum ApprovalActionType
     Reschedule,
     Cancellation,
     Reopen,
+
+    /// <summary>A change to a crew member's medical record (crew-medical-records.md, C-8). Not about a medical request.</summary>
+    RecordUpdate,
 }
 
 /// <summary>Who decides a step.</summary>
@@ -131,16 +134,21 @@ public sealed class ApprovalPolicyStep : AuditableEntity, IClientOwned
 }
 
 /// <summary>
-/// One running (or finished) approval of a change request (table <c>ApprovalInstances</c>). <see cref="Steps"/> is a copy
-/// of the policy's steps taken at submission, so a later policy change doesn't move it.
+/// One running (or finished) approval of a change request, or of a crew record's update (table <c>ApprovalInstances</c>).
+/// Exactly one of the two is set. <see cref="Steps"/> is a copy of the policy's steps taken at submission, so a later
+/// policy change doesn't move it.
 /// </summary>
 public sealed class ApprovalInstance : AuditableEntity, IClientOwned
 {
     public int ClientId { get; set; }
 
-    public int MedicalRequestId { get; set; }
+    /// <summary>The change request's medical request; null for a crew record's update.</summary>
+    public int? MedicalRequestId { get; set; }
 
-    public int ChangeRequestId { get; set; }
+    public int? ChangeRequestId { get; set; }
+
+    /// <summary>The crew record's update (<see cref="CrewRecords.RecordUpdate"/>), instead of a change request.</summary>
+    public int? RecordUpdateId { get; set; }
 
     public int PolicyId { get; set; }
 
@@ -177,6 +185,22 @@ public sealed class ApprovalInstance : AuditableEntity, IClientOwned
     /// <summary>Starts at the lowest level. Throws without steps: a policy with none can't be started.</summary>
     public static ApprovalInstance Start(int clientId, int requestId, int changeRequestId, int policyId, IReadOnlyList<ApprovalStepSpec> steps, DateTimeOffset at)
     {
+        var instance = Start(clientId, policyId, steps, at);
+        instance.MedicalRequestId = requestId;
+        instance.ChangeRequestId = changeRequestId;
+        return instance;
+    }
+
+    /// <summary>The same for a crew record's update.</summary>
+    public static ApprovalInstance StartForRecordUpdate(int clientId, int recordUpdateId, int policyId, IReadOnlyList<ApprovalStepSpec> steps, DateTimeOffset at)
+    {
+        var instance = Start(clientId, policyId, steps, at);
+        instance.RecordUpdateId = recordUpdateId;
+        return instance;
+    }
+
+    private static ApprovalInstance Start(int clientId, int policyId, IReadOnlyList<ApprovalStepSpec> steps, DateTimeOffset at)
+    {
         if (steps.Count == 0)
         {
             throw new InvalidOperationException("An approval needs at least one step.");
@@ -186,8 +210,6 @@ public sealed class ApprovalInstance : AuditableEntity, IClientOwned
         return new ApprovalInstance
         {
             ClientId = clientId,
-            MedicalRequestId = requestId,
-            ChangeRequestId = changeRequestId,
             PolicyId = policyId,
             Steps = ordered,
             ApproverRoleCodes = [.. ordered.Where(s => s.ApproverKind == ApproverKind.Role && s.RoleCode is not null).Select(s => s.RoleCode!).Distinct(StringComparer.Ordinal)],

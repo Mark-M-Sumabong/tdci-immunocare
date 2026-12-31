@@ -134,7 +134,7 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
         Assert.Equal((CrewRecordSort.NextExpiry, true, 2, 5), (query.Sort, query.Descending, query.Page, query.PageSize));
         Assert.Equal(30, query.Filter.Expiry!.ExpiresTo.DayNumber - query.Filter.Expiry.ExpiresFrom!.Value.DayNumber);
         Assert.Equal(
-            """{"crewId":8,"employeeNumber":"CRW-00815","name":"Aquino, Alvin","rank":"Oiler","vessel":{"id":3,"name":"MV Coral Horizon","assignment":"onboard"},"medicalStatus":"unfit","nextExpiry":"2099-01-15","compliance":"compliant","readiness":"not-ready","updateRequested":false}""",
+            """{"crewId":8,"employeeNumber":"CRW-00815","name":"Aquino, Alvin","rank":"Oiler","vessel":{"id":3,"name":"MV Coral Horizon","assignment":"onboard"},"medicalStatus":"unfit","nextExpiry":"2099-01-15","compliance":"compliant","readiness":"not-ready","updateRequested":false,"updatePending":false,"reviewDue":false}""",
             body.GetProperty("items")[0].GetRawText());
         var entry = Assert.Single(Log(host).Entries);
         Assert.Equal((AccessEvents.CrewRecordsListed, "crew records, page 2, searched: 1 crew"), (entry.Event, entry.Detail));
@@ -497,6 +497,9 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
 
         public Task<StoredRecordFile?> StoredFileAsync(int crewId, RecordFileSource source, int id, CancellationToken cancellationToken) =>
             Task.FromResult(id == 1 ? new StoredRecordFile("stored-key", $"{Secret}.pdf", "application/pdf") : null);
+
+        public Task<CrewMedicalReview?> ReviewAsync(int crewId, CancellationToken cancellationToken) =>
+            Task.FromResult<CrewMedicalReview?>(new CrewMedicalReview { CrewMemberId = crewId, NextReviewOn = new DateOnly(2020, 1, 15), Version = 9 });
 
         public Task<CrewRecordFilterOptionsView> FilterOptionsAsync(CancellationToken cancellationToken) =>
             Task.FromResult(new CrewRecordFilterOptionsView([new NamedReference(3, "MV Coral Horizon")], [new CertificateTypeOption("MEDICAL_CERTIFICATE", "Medical Certificate")]));

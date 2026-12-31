@@ -17,6 +17,8 @@ function crew(crewId: number, name: string, medicalStatus: CrewRecordRow['medica
     compliance,
     readiness: compliance === 'compliant' ? 'ready' : 'not-ready',
     updateRequested: crewId === 4,
+    updatePending: false,
+    reviewDue: false,
   }
 }
 

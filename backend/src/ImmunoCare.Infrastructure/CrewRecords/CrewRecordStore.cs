@@ -93,10 +93,17 @@ internal sealed class CrewRecordStore(ImmunoCareDbContext db) : ICrewRecordStore
                 .Where(e => e.Kind == RecordEntryKind.MedicalRecord && e.Status == RecordEntryStatus.Active && e.DecidesStatus && active.Any(m => m.Id == e.CrewMemberId))
                 .Select(e => new TimelineExam(e.Id, e.CrewMemberId, e.ExamDate!.Value, e.ConfirmedAt!.Value, e.Outcome!.Value))
                 .ToListAsync(cancellationToken),
-            await db.RecordUpdateRequests.AsNoTracking()
-                .Where(u => active.Any(m => m.Id == u.CrewMemberId))
-                .Select(u => new TimelineUpdate(u.CrewMemberId, u.RequestedAt, u.ClosedAt))
-                .ToListAsync(cancellationToken),
+            [
+                .. await db.RecordUpdateRequests.AsNoTracking()
+                    .Where(u => active.Any(m => m.Id == u.CrewMemberId))
+                    .Select(u => new TimelineUpdate(u.CrewMemberId, u.RequestedAt, u.ClosedAt))
+                    .ToListAsync(cancellationToken),
+                // One applied straight away closed when it was submitted, so it never counts.
+                .. await db.RecordUpdates.AsNoTracking()
+                    .Where(u => u.SubmittedAt != null && active.Any(m => m.Id == u.CrewMemberId))
+                    .Select(u => new TimelineUpdate(u.CrewMemberId, u.SubmittedAt!.Value, u.ClosedAt))
+                    .ToListAsync(cancellationToken),
+            ],
             rules.Types);
     }
 
@@ -278,6 +285,9 @@ internal sealed class CrewRecordStore(ImmunoCareDbContext db) : ICrewRecordStore
                 canEdit || r.RequestedBy == viewerUserId))
             .SingleOrDefaultAsync(cancellationToken);
 
+    public Task<CrewMedicalReview?> ReviewAsync(int crewId, CancellationToken cancellationToken) =>
+        db.CrewMedicalReviews.AsNoTracking().SingleOrDefaultAsync(r => r.CrewMemberId == crewId, cancellationToken);
+
     public async Task<RecordUpdateOptionsView> UpdateOptionsAsync(CancellationToken cancellationToken) => new(
         await db.RecordUpdateReasons.AsNoTracking()
             .Where(r => r.IsActive)
@@ -364,7 +374,10 @@ internal sealed class CrewRecordStore(ImmunoCareDbContext db) : ICrewRecordStore
                 return rows.Where(r => r.Profile != null
                     && Usable().Any(c => c.CrewMemberId == r.Crew.Id && c.ExpiresOn >= today && c.ExpiresOn <= soon && r.Profile.RequiredTypeIds.Contains(c.CertificateTypeId)));
             case CrewRecordPreset.PendingUpdates:
-                return rows.Where(r => db.RecordUpdateRequests.Any(u => u.CrewMemberId == r.Crew.Id && u.Status == RecordUpdateStatus.Open));
+                return rows.Where(r => db.RecordUpdateRequests.Any(u => u.CrewMemberId == r.Crew.Id && u.Status == RecordUpdateStatus.Open)
+                    || db.RecordUpdates.Any(u => u.CrewMemberId == r.Crew.Id && u.Status == RecordChangeStatus.PendingApproval));
+            case CrewRecordPreset.ReviewDue:
+                return rows.Where(r => db.CrewMedicalReviews.Any(v => v.CrewMemberId == r.Crew.Id && v.NextReviewOn <= today));
             case CrewRecordPreset.FitToWork:
                 return rows.Where(r => r.Profile != null && r.Profile.ClearanceValidUntil >= today
                     && (r.Profile.MedicalStatus == CrewMedicalStatus.FitToWork || r.Profile.MedicalStatus == CrewMedicalStatus.FitWithRestrictions));
@@ -442,6 +455,8 @@ internal sealed class CrewRecordStore(ImmunoCareDbContext db) : ICrewRecordStore
         VesselName = r.Deployment == null ? null : r.Deployment.Vessel.Name,
         Assignment = r.Deployment == null ? null : r.Deployment.Status,
         UpdateRequested = db.RecordUpdateRequests.Any(u => u.CrewMemberId == r.Crew.Id && u.Status == RecordUpdateStatus.Open),
+        UpdatePending = db.RecordUpdates.Any(u => u.CrewMemberId == r.Crew.Id && u.Status == RecordChangeStatus.PendingApproval),
+        NextReviewOn = db.CrewMedicalReviews.Where(v => v.CrewMemberId == r.Crew.Id).Select(v => v.NextReviewOn).FirstOrDefault(),
     });
 
     private sealed class Projected
@@ -465,10 +480,15 @@ internal sealed class CrewRecordStore(ImmunoCareDbContext db) : ICrewRecordStore
         public DeploymentStatus? Assignment { get; init; }
 
         public bool UpdateRequested { get; init; }
+
+        public bool UpdatePending { get; init; }
+
+        public DateOnly? NextReviewOn { get; init; }
     }
 
     private static CrewRecordRow ToRow(Projected r) => new(
-        r.Id, r.EmployeeNumber, r.FamilyName, r.GivenName, r.Rank, r.VesselId, r.VesselName, r.Assignment, r.Profile?.Facts, r.UpdateRequested);
+        r.Id, r.EmployeeNumber, r.FamilyName, r.GivenName, r.Rank, r.VesselId, r.VesselName, r.Assignment, r.Profile?.Facts, r.UpdateRequested, r.UpdatePending,
+        r.NextReviewOn);
 }
 
 /// <summary>Who can be asked to update a record: active users of the company who can use the wizard (decision 5).</summary>

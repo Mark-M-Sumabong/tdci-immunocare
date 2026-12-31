@@ -68,6 +68,8 @@ public static class StandardApprovals
         ]),
         new(ApprovalActionType.Reopen, "Reopen", ApprovalConditions.Always, 10,
             [new(1, SystemRoles.HrManager, ApprovalStepKind.Approve, 16)]),
+        new(ApprovalActionType.RecordUpdate, "Medical record update", ApprovalConditions.Always, 10,
+            [new(1, SystemRoles.MedicalOfficer, ApprovalStepKind.Approve, 16)]),
     ];
 
     public static readonly IReadOnlyList<StandardEscalationLevel> EscalationLevels =

@@ -37,7 +37,8 @@ internal static class ChangeRequestVisibility
     public static IQueryable<int> NamedRequestIds(ImmunoCareDbContext db, int userId, string[] roleCodes) =>
         db.ApprovalInstances
             .Where(i => i.ApproverUserIds.Contains(userId) || i.ApproverRoleCodes.Any(c => roleCodes.Contains(c)))
-            .Select(i => i.MedicalRequestId)
+            .Where(i => i.MedicalRequestId != null)
+            .Select(i => i.MedicalRequestId!.Value)
             .Concat(db.EscalationEvents
                 .Where(e => e.RecipientUserId == userId
                     || (e.RecipientRoleCode != null && roleCodes.Contains(e.RecipientRoleCode))
@@ -183,7 +184,7 @@ internal sealed class ChangeRequestSession(ImmunoCareDbContext db, IDbContextTra
     public async Task<ApprovalInstance?> InstanceAsync(int instanceId, CancellationToken cancellationToken)
     {
         var requestId = await db.ApprovalInstances.AsNoTracking()
-            .Where(i => i.Id == instanceId).Select(i => (int?)i.MedicalRequestId).SingleOrDefaultAsync(cancellationToken);
+            .Where(i => i.Id == instanceId).Select(i => i.MedicalRequestId).SingleOrDefaultAsync(cancellationToken);
         if (requestId is not { } id || !await LockRequestAsync(id, cancellationToken))
         {
             return null;

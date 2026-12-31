@@ -912,3 +912,51 @@ The dialog uses the wizard's draft, certificate and validation services. It has 
 - **Cancel asks** when something was entered or saved in this visit. A draft with nothing in it is deleted.
 - **A file that is already saved can't be previewed** until the upload is complete.
 - **Fixed: another type for a saved certificate** failed with a server error, in the wizard too, because the type is part of the certificate's key. The certificate now gets a new row and keeps its file.
+
+### Module B1: record updates, backend
+
+In the code these are "record changes" (`RecordChange…`), because `RecordUpdate…` already names Request Record Update, which only asks somebody to update a record. Tables and addresses use the contract's names.
+
+| Where | What |
+|---|---|
+| `Domain/CrewRecords/RecordUpdate.cs` | The update (`Draft` → `PendingApproval` → `Applied`, `Rejected` or `Withdrawn`), its field changes, and `CrewMedicalReview` |
+| `RecordChangeRules` | The fields before and after, the documents needed, when an approval is needed, and the checks beside the wizard's |
+| `RecordChangeService`, `RecordChangeStore` | The commands. New values are a draft record entry that belongs to the update; filing, replacing and recalculating are the wizard's own code |
+| `CrewRecordUpdatesController` | The endpoints of section 12 |
+| Migration `RecordUpdates`, `docs/operations/sql/record-updates.sql` | `RecordUpdates`, `CrewMedicalReviews`; an approval belongs to a change request or a record update, never both; the `MRU` counter. It can be run twice and taken back |
+| `StandardApprovals` | The policy "Medical record update": Medical Officer, 16 working hours, marked for review. The start-up sync adds it to every client |
+| `Permissions` | `crew-records.apply-update`. Only the Administrator has it, until its grant is approved |
+
+**What each type does**
+
+| Type | For | Needs |
+|---|---|---|
+| `update` | A certificate in use | A later issue date than the one it replaces, and its file |
+| `add` | A new certificate | Its file |
+| `correct` | A certificate or an examination | A certificate's file; for an examination, a Fit-to-Work Assessment or Medical Examination Report when the outcome changes |
+| `end-use` | A certificate in use | A reason from the wizard's list; no document |
+
+The document rules are marked `TODO(medical-review)`.
+
+**Endpoints added to the contract**
+
+| Endpoint | Why |
+|---|---|
+| `DELETE /record-updates/{id}` | Discard the author's own draft with its files |
+| `GET /record-updates/{id}/documents/{documentId}/content` | An approver must be able to open what they approve. Logged before the file is sent |
+| `GET /record-updates/approvals?view=pending\|decided` | The list for Approvals › Crew records. No record values |
+| `fromUpdateId` on `POST /{crewId}/record-updates` | Start again from the author's own rejected or withdrawn update: the values, not the files |
+
+**Details settled while building**
+
+- **One draft per user and crew member.** Starting again opens it, whatever it is about. Its record entry isn't one of the wizard's drafts, so neither blocks the other.
+- **An update that waits blocks another one of the same record**, whoever starts it: 409 `update-pending`.
+- **The record can change meanwhile.** Then the update is stale: a draft can only be discarded, one that waits only rejected or withdrawn.
+- **An approval runs every check again** and applies the update in the same transaction. The record is confirmed by the update's author; the decision is the approver's.
+- **Nobody approves their own update**, so a company needs two Medical Officers.
+- **A rejected or withdrawn update keeps its values and files**, readable to its author, its approvers and editors.
+- **A certificate that ends before the chosen deployment starts** is a warning, not a failure.
+- **Notes on these approvals are masked in the change history**, because they can be clinical. Notes on request approvals are recorded as before.
+- **Pending Updates** counts a crew member once, with an open request, a waiting update or both. The list says which: `updateRequested`, `updatePending`.
+- **"Review due"** is `reviewDue` on the list and the preset `review-due`. It changes neither compliance nor readiness.
+- **Not built yet:** notices to approvers and requesters.

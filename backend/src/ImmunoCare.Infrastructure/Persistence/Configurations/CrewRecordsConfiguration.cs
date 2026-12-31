@@ -1,9 +1,11 @@
+using System.Text.Json;
 using ImmunoCare.Domain.Clinics;
 using ImmunoCare.Domain.Crew;
 using ImmunoCare.Domain.CrewRecords;
 using ImmunoCare.Domain.Deployments;
 using ImmunoCare.Domain.Medical;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace ImmunoCare.Infrastructure.Persistence.Configurations;
@@ -36,12 +38,22 @@ internal sealed class MedicalRecordEntryConfiguration : IEntityTypeConfiguration
             .HasPrincipalKey(v => new { v.ClientId, v.Id })
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<RecordUpdate>().WithMany()
+            .HasForeignKey(e => new { e.ClientId, e.CrewMemberId, e.RecordUpdateId })
+            .HasPrincipalKey(u => new { u.ClientId, u.CrewMemberId, u.Id })
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_MedicalRecordEntries_RecordUpdate");
+        builder.HasIndex(e => new { e.ClientId, e.RecordUpdateId }).IsUnique()
+            .HasFilter("\"RecordUpdateId\" IS NOT NULL")
+            .HasDatabaseName("IX_MedicalRecordEntries_RecordUpdate");
+
         // One draft per author, crew member and mode: starting again opens it, so drafts with health data don't pile up.
+        // A record update's draft goes with its update, which has its own index.
         builder.HasIndex(e => new { e.ClientId, e.CreatedBy, e.CrewMemberId, e.Kind }).IsUnique()
-            .HasFilter("\"Status\" = 'Draft' AND \"SupersedesEntryId\" IS NULL")
+            .HasFilter("\"Status\" = 'Draft' AND \"SupersedesEntryId\" IS NULL AND \"RecordUpdateId\" IS NULL")
             .HasDatabaseName("IX_MedicalRecordEntries_OneDraft");
         builder.HasIndex(e => new { e.ClientId, e.CreatedBy, e.CrewMemberId }).IsUnique()
-            .HasFilter("\"Status\" = 'Draft' AND \"SupersedesEntryId\" IS NOT NULL")
+            .HasFilter("\"Status\" = 'Draft' AND \"SupersedesEntryId\" IS NOT NULL AND \"RecordUpdateId\" IS NULL")
             .HasDatabaseName("IX_MedicalRecordEntries_OneUpdateDraft");
 
         builder.Property(e => e.RecordNumber).HasMaxLength(RecordNumber.MaxLength);
@@ -293,6 +305,95 @@ internal sealed class RecordUpdateRequestConfiguration : IEntityTypeConfiguratio
             "CK_RecordUpdateRequests_Closed",
             "(\"Status\" = 'Open') = (\"ClosedAt\" IS NULL) AND (\"ClosedAt\" IS NULL) = (\"ClosedBy\" IS NULL)"
             + " AND (\"FulfilledByEntryId\" IS NULL OR \"Status\" = 'Fulfilled')"));
+    }
+}
+
+internal sealed class RecordUpdateConfiguration : IEntityTypeConfiguration<RecordUpdate>
+{
+    private static readonly JsonSerializerOptions ChangesJson = new(JsonSerializerDefaults.Web) { IgnoreReadOnlyProperties = true };
+
+    public void Configure(EntityTypeBuilder<RecordUpdate> builder)
+    {
+        builder.HasAlternateKey(u => new { u.ClientId, u.Id });
+        builder.HasAlternateKey(u => new { u.ClientId, u.CrewMemberId, u.Id });
+        builder.HasOne<CrewMember>().WithMany()
+            .HasForeignKey(u => new { u.ClientId, u.CrewMemberId })
+            .HasPrincipalKey(c => new { c.ClientId, c.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<CrewCertificate>().WithMany()
+            .HasForeignKey(u => new { u.ClientId, u.CrewMemberId, u.CertificateId })
+            .HasPrincipalKey(c => new { c.ClientId, c.CrewMemberId, c.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<MedicalRecordEntry>().WithMany()
+            .HasForeignKey(u => new { u.ClientId, u.CrewMemberId, u.EntryId })
+            .HasPrincipalKey(e => new { e.ClientId, e.CrewMemberId, e.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<CrewDeployment>().WithMany()
+            .HasForeignKey(u => new { u.ClientId, u.CrewMemberId, u.DeploymentId })
+            .HasPrincipalKey(d => new { d.ClientId, d.CrewMemberId, d.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.ReferencesUser(u => new { u.ClientId, u.ClosedBy });
+
+        // One draft per author and crew member: starting again opens it.
+        builder.HasIndex(u => new { u.ClientId, u.CreatedBy, u.CrewMemberId }).IsUnique()
+            .HasFilter("\"Status\" = 'Draft'")
+            .HasDatabaseName("IX_RecordUpdates_OneDraft");
+
+        // One pending update per record: the backstop of the profile's lock.
+        builder.HasIndex(u => new { u.ClientId, u.CertificateId }).IsUnique()
+            .HasFilter("\"Status\" = 'PendingApproval' AND \"CertificateId\" IS NOT NULL")
+            .HasDatabaseName("IX_RecordUpdates_OnePendingCertificate");
+        builder.HasIndex(u => new { u.ClientId, u.EntryId }).IsUnique()
+            .HasFilter("\"Status\" = 'PendingApproval' AND \"EntryId\" IS NOT NULL")
+            .HasDatabaseName("IX_RecordUpdates_OnePendingEntry");
+        builder.HasIndex(u => new { u.ClientId, u.CrewMemberId, u.Status });
+        builder.HasIndex(u => new { u.ClientId, u.Number }).IsUnique()
+            .HasFilter("\"Number\" IS NOT NULL");
+        builder.HasIndex(u => new { u.ClientId, u.SubmitKey }).IsUnique()
+            .HasFilter("\"SubmitKey\" IS NOT NULL");
+
+        builder.Property(u => u.ReasonCode).HasMaxLength(RecordUpdateReason.CodeMaxLength);
+        builder.Property(u => u.Number).HasMaxLength(RecordChangeNumber.MaxLength);
+        builder.Property(u => u.Changes)
+            .HasColumnType("jsonb")
+            .HasConversion(
+                changes => JsonSerializer.Serialize(changes, ChangesJson),
+                json => JsonSerializer.Deserialize<List<RecordFieldChange>>(json, ChangesJson) ?? new List<RecordFieldChange>(),
+                new ValueComparer<List<RecordFieldChange>>(
+                    (a, b) => a!.SequenceEqual(b!),
+                    changes => changes.Aggregate(0, (hash, change) => HashCode.Combine(hash, change.GetHashCode())),
+                    changes => changes.ToList()));
+        builder.Property(u => u.Version).IsRowVersion();
+        builder.Ignore(u => u.IsDraft);
+        builder.Ignore(u => u.IsPending);
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint(
+                "CK_RecordUpdates_Subject",
+                "CASE \"Type\" WHEN 'Add' THEN \"CertificateId\" IS NULL AND \"EntryId\" IS NULL"
+                + " WHEN 'Correct' THEN (\"CertificateId\" IS NULL) <> (\"EntryId\" IS NULL)"
+                + " ELSE \"CertificateId\" IS NOT NULL AND \"EntryId\" IS NULL END");
+            t.HasCheckConstraint(
+                "CK_RecordUpdates_Submitted",
+                "(\"Status\" = 'Draft') = (\"Number\" IS NULL) AND (\"Number\" IS NULL) = (\"SubmittedAt\" IS NULL) AND (\"Number\" IS NULL) = (\"SubmitKey\" IS NULL)");
+            t.HasCheckConstraint(
+                "CK_RecordUpdates_Closed",
+                "(\"Status\" IN ('Draft', 'PendingApproval')) = (\"ClosedAt\" IS NULL) AND (\"ClosedAt\" IS NULL) = (\"ClosedBy\" IS NULL)");
+        });
+    }
+}
+
+internal sealed class CrewMedicalReviewConfiguration : IEntityTypeConfiguration<CrewMedicalReview>
+{
+    public void Configure(EntityTypeBuilder<CrewMedicalReview> builder)
+    {
+        builder.HasOne<CrewMember>().WithMany()
+            .HasForeignKey(r => new { r.ClientId, r.CrewMemberId })
+            .HasPrincipalKey(c => new { c.ClientId, c.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(r => new { r.ClientId, r.CrewMemberId }).IsUnique();
+        builder.HasIndex(r => new { r.ClientId, r.NextReviewOn });
+        builder.Property(r => r.Version).IsRowVersion();
     }
 }
 

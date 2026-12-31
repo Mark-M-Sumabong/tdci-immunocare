@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Dapper;
 using ImmunoCare.Application.Abstractions;
+using ImmunoCare.Domain.Approvals;
 using ImmunoCare.Domain.Auditing;
 using ImmunoCare.Domain.Clients;
 using ImmunoCare.Domain.Common;
@@ -53,6 +54,7 @@ internal sealed class ChangeHistoryInterceptor(
         ],
         [typeof(CrewCertificate)] = [nameof(CrewCertificate.Issuer), nameof(CrewCertificate.Number), nameof(CrewCertificate.Outcome), nameof(CrewCertificate.WithdrawnReason)],
         [typeof(CrewCertificateWithdrawal)] = [nameof(CrewCertificateWithdrawal.Reason)],
+        [typeof(RecordUpdate)] = [nameof(RecordUpdate.Changes)],
     };
 
     /// <summary>
@@ -212,9 +214,17 @@ internal sealed class ChangeHistoryInterceptor(
     }
 
     private static JsonNode? Value(EntityEntry entry, string column, object? value) =>
-        Masked.Contains(column) || (MaskedIn.TryGetValue(entry.Metadata.ClrType, out var columns) && columns.Contains(column))
+        Masked.Contains(column) || (MaskedIn.TryGetValue(entry.Metadata.ClrType, out var columns) && columns.Contains(column)) || IsRecordDecisionNote(entry, column)
             ? JsonValue.Create(value is null ? null : "(changed)")
             : value is null ? null : JsonSerializer.SerializeToNode(value, value.GetType(), JsonOptions);
+
+    /// <summary>
+    /// A note on the approval of a record update can be clinical (crew-medical-records.md, section 12); one on a change request
+    /// is recorded as before. Both commands have the approval at hand; without it the note is masked.
+    /// </summary>
+    private static bool IsRecordDecisionNote(EntityEntry entry, string column) =>
+        entry.Entity is ApprovalStepDecision decision && column == nameof(ApprovalStepDecision.Note)
+        && entry.Context.Set<ApprovalInstance>().Local.FindEntry(decision.InstanceId)?.Entity is not { ChangeRequestId: not null };
 
     /// <summary>The rows to insert; identity keys of inserted records are known now.</summary>
     private IEnumerable<object> Rows()

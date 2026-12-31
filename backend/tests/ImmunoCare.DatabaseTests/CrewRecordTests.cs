@@ -552,6 +552,9 @@ public sealed class CrewRecordTests(TestDatabase database) : IAsyncLifetime
             var workforce = await File.ReadAllTextAsync(ReviewedScript("workforce-readiness.sql"));
             Assert.Null(await TestDatabase.TryExecuteAsync(fresh, workforce));
             Assert.Null(await TestDatabase.TryExecuteAsync(fresh, workforce));
+            var updates = await File.ReadAllTextAsync(ReviewedScript("record-updates.sql"));
+            Assert.Null(await TestDatabase.TryExecuteAsync(fresh, updates));
+            Assert.Null(await TestDatabase.TryExecuteAsync(fresh, updates));
             Assert.Equal("95 0", await database.ScalarAsync<string>(
                 """SELECT DISTINCT "ReadinessTargetPercent" || ' ' || "ReadinessMarginDays" FROM "Clients" """, fresh));
 

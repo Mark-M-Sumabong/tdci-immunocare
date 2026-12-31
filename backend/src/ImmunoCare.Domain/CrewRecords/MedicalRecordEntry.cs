@@ -71,6 +71,9 @@ public sealed class MedicalRecordEntry : AuditableEntity, IClientOwned
     /// <summary>The entry this one took the place of; on a draft of Update Record, the entry it started from.</summary>
     public int? SupersedesEntryId { get; set; }
 
+    /// <summary>The record update that prepared it (<see cref="RecordUpdate"/>); such a draft isn't one of the wizard's.</summary>
+    public int? RecordUpdateId { get; set; }
+
     /// <summary>The crew member's vessel when the draft was started, to tell that the assignment changed since; null without one.</summary>
     public int? StartVesselId { get; set; }
 

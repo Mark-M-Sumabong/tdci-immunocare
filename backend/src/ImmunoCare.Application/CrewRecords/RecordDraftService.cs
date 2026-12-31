@@ -318,7 +318,7 @@ public sealed class RecordDraftService(
         CrewRecordAttachment? file = null;
         if (input.Content is { } content)
         {
-            var (refused, checkedFile) = await CheckFileAsync(session, state, content, input.FileName, documentType.Id, null, earlierFile, cancellationToken);
+            var (refused, checkedFile) = await RecordFileChecks.CheckAsync(state, content, input.FileName, documentType.Id, null, earlierFile, scanner, clock.GetUtcNow(), cancellationToken);
             if (refused is not null)
             {
                 return refused;
@@ -382,7 +382,7 @@ public sealed class RecordDraftService(
                 AttachmentErrorCodes.DocumentType);
         }
 
-        var (refused, file) = await CheckFileAsync(session, state, input.Content, input.FileName, typeId, coverage, replaced: null, cancellationToken);
+        var (refused, file) = await RecordFileChecks.CheckAsync(state, input.Content, input.FileName, typeId, coverage, replaced: null, scanner, clock.GetUtcNow(), cancellationToken);
         return refused ?? await StoredAsync(session, state, file!, input.Content!, null, removed: null, await TodayAsync(cancellationToken), cancellationToken);
     }
 
@@ -563,7 +563,7 @@ public sealed class RecordDraftService(
             return (missing, null);
         }
 
-        if (await session.LockAsync(draftId, withCrew, cancellationToken) is not { } owner)
+        if (await session.LockAsync(draftId, withCrew, cancellationToken) is not { OfRecordUpdate: false } owner)
         {
             return (RecordDraftResult.NotFound, null);
         }
@@ -647,58 +647,6 @@ public sealed class RecordDraftService(
         }
     }
 
-    /// <summary>
-    /// Step 4's checks of an uploaded file (type, size, content, scanning), the record's limit, and the same content twice.
-    /// Null and null when it is the very file being replaced.
-    /// </summary>
-    private async Task<(RecordDraftResult? Refused, CrewRecordAttachment? File)> CheckFileAsync(
-        IRecordDraftSession session, RecordDraftState state, Stream? content, string? fileName, int documentTypeId, RecordCoverage? coverage,
-        CrewRecordAttachment? replaced, CancellationToken cancellationToken)
-    {
-        var crewId = state.Draft.CrewMemberId;
-        RecordDraftResult Refuse(AttachmentResult error) => new(RecordDraftOutcome.Invalid, CrewMemberId: crewId, Code: error.Code, Errors: error.Errors);
-        if (UploadChecks.Size(content) is { } sizeError)
-        {
-            return (Refuse(sizeError), null);
-        }
-
-        if (state.Files.Count - (replaced is null ? 0 : 1) >= CrewRecordAttachment.MaxPerRecord)
-        {
-            return (RecordDraftResult.Invalid(AttachmentFields.File, TooManyFiles, crewId, AttachmentErrorCodes.TooManyFiles), null);
-        }
-
-        var (fileError, inspected, kind, contentType) = await UploadChecks.ContentAsync(content!, scanner, cancellationToken);
-        if (fileError is not null)
-        {
-            return (Refuse(fileError), null);
-        }
-
-        if (replaced?.Sha256 == inspected!.Sha256)
-        {
-            return (null, null);
-        }
-
-        if (state.Files.Exists(f => f.Sha256 == inspected.Sha256))
-        {
-            return (RecordDraftResult.Invalid(AttachmentFields.File, AttachmentMessages.FileDuplicate, crewId, AttachmentErrorCodes.FileDuplicate), null);
-        }
-
-        return (null, new CrewRecordAttachment
-        {
-            ClientId = session.ClientId,
-            CrewMemberId = crewId,
-            EntryId = state.Draft.Id,
-            Entry = state.Draft,
-            DocumentTypeId = documentTypeId,
-            Coverage = coverage,
-            OriginalFileName = AttachmentFileName.Clean(fileName, kind!.Value),
-            ContentType = contentType!,
-            SizeBytes = inspected.Length,
-            Sha256 = inspected.Sha256,
-            StorageKey = StorageKeys.New(session.ClientId, clock.GetUtcNow()),
-        });
-    }
-
     /// <summary>Stores the file, then saves its row; whatever goes wrong, the stored file is removed again.</summary>
     private async Task<RecordDraftResult> StoredAsync(
         IRecordDraftSession session, RecordDraftState state, CrewRecordAttachment file, Stream content, CrewCertificate? certificate,
@@ -770,7 +718,7 @@ public sealed class RecordDraftService(
     private static RecordCreatedView CreatedView(MedicalRecordEntry entry) => new(entry.Id, entry.RecordNumber!, entry.CrewMemberId, entry.ConfirmedAt!.Value);
 
     /// <summary>Update Record starts with everything the current record says; its certificates and files stay where they are.</summary>
-    private static void CopyTo(MedicalRecordEntry draft, MedicalRecordEntry current)
+    internal static void CopyTo(MedicalRecordEntry draft, MedicalRecordEntry current)
     {
         draft.SupersedesEntryId = current.Id;
         draft.Purpose = current.Purpose;
