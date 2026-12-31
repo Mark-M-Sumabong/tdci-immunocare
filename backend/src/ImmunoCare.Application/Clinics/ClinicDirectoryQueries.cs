@@ -131,6 +131,9 @@ public interface IClinicDirectoryStore
     Task<IReadOnlyDictionary<int, ClinicAppointmentRequest>> OpenableAsync(int clinicId, DateOnly firstDay, RequestScopeViewer viewer, CancellationToken cancellationToken);
 
     Task<ClinicPriceList> PricesAsync(int clinicId, CancellationToken cancellationToken);
+
+    /// <summary>Submitted requests at the clinic that aren't finished.</summary>
+    Task<int> OpenRequestsAsync(int clinicId, CancellationToken cancellationToken);
 }
 
 /// <param name="View">Null with <paramref name="Errors"/>, and null alone for a clinic the company doesn't have.</param>
@@ -156,6 +159,9 @@ public interface IClinicDirectory
     /// <param name="affected">Only those that don't fit.</param>
     Task<ClinicAnswer<ClinicAppointmentsView>> AppointmentsAsync(int clinicId, bool affected, int? page, int? pageSize, CancellationToken cancellationToken);
 
+    /// <summary>What a change would do. Saves nothing. The caller checks <c>clinics.manage</c>.</summary>
+    Task<ClinicAnswer<ClinicImpactView>> ImpactAsync(int clinicId, ClinicImpactInput input, CancellationToken cancellationToken);
+
     /// <summary>The caller checks <c>medical-requests.view-cost</c>.</summary>
     Task<ClinicPricesView?> PricesAsync(int clinicId, CancellationToken cancellationToken);
 
@@ -173,6 +179,11 @@ public sealed class ClinicDirectoryService(
 {
     private const int MinYear = 2000;
     private const int MaxYear = 2100;
+
+    /// <summary>How many affected appointments a look at a change lists; the number counts them all.</summary>
+    public const int MaxImpactItems = 50;
+
+    public const string ChooseChange = "Send the change to look at.";
 
     private sealed record SummaryKey(int ClientId, DateOnly Today, bool CanSeeCosts);
 
@@ -343,9 +354,7 @@ public sealed class ClinicDirectoryService(
             return new(null);
         }
 
-        var openable = currentUser.UserId is { } userId && permissions.Has(Permissions.MedicalRequestsView)
-            ? await store.OpenableAsync(clinicId, from, RequestScopeViewer.From(userId, permissions), cancellationToken)
-            : new Dictionary<int, ClinicAppointmentRequest>();
+        var openable = await OpenableAsync(clinicId, from, cancellationToken);
         var all = data.Appointments[clinicId]
             .Where(a => ClinicImpact.IsUpcoming(a, now))
             .Select(a => (Appointment: a, Misfit: ClinicImpact.MisfitOf(a, clinic.Facts)))
@@ -357,17 +366,70 @@ public sealed class ClinicDirectoryService(
             .ToList();
         var (number, size) = (page ?? 1, pageSize ?? CrewRecordListQuery.DefaultPageSize);
         return new(new ClinicAppointmentsView(
-            [.. PageOf(shown, number, size).Select(a =>
-            {
-                var request = openable[a.Appointment.RequestId];
-                return new ClinicAppointmentView(
-                    a.Appointment.RequestId, request.RequestNumber, request.CrewId, request.EmployeeNumber, $"{request.FamilyName}, {request.GivenName}",
-                    a.Appointment.Stage, a.Appointment.Date, ClinicScheduleFormats.FormatTime(a.Appointment.StartTime), a.Appointment.TimeZoneId, Name(a.Misfit));
-            })],
+            [.. PageOf(shown, number, size).Select(a => View(a.Appointment, openable[a.Appointment.RequestId], a.Misfit))],
             shown.Count,
             all.Count - shown.Count,
             number,
             size));
+    }
+
+    /// <summary>Those the viewer may open.</summary>
+    private async Task<IReadOnlyDictionary<int, ClinicAppointmentRequest>> OpenableAsync(int clinicId, DateOnly from, CancellationToken cancellationToken) =>
+        currentUser.UserId is { } userId && permissions.Has(Permissions.MedicalRequestsView)
+            ? await store.OpenableAsync(clinicId, from, RequestScopeViewer.From(userId, permissions), cancellationToken)
+            : new Dictionary<int, ClinicAppointmentRequest>();
+
+    private static ClinicAppointmentView View(ClinicAppointment appointment, ClinicAppointmentRequest request, AppointmentMisfit? misfit) => new(
+        appointment.RequestId, request.RequestNumber, request.CrewId, request.EmployeeNumber, $"{request.FamilyName}, {request.GivenName}",
+        appointment.Stage, appointment.Date, ClinicScheduleFormats.FormatTime(appointment.StartTime), appointment.TimeZoneId, Name(misfit));
+
+    public async Task<ClinicAnswer<ClinicImpactView>> ImpactAsync(int clinicId, ClinicImpactInput input, CancellationToken cancellationToken)
+    {
+        var errors = new FieldErrors();
+        if (input is { Schedule: null, ServiceTypeIds: null, Closure: null, Status: null })
+        {
+            errors.Add("change", ChooseChange);
+            return new(null, errors.ToDictionary());
+        }
+
+        var now = clock.GetUtcNow();
+        var from = Yesterday(now);
+        var data = await store.LoadAsync(clinicId, from, null, cancellationToken);
+        if (data.Clinics.SingleOrDefault() is not { Facts: var before })
+        {
+            return new(null);
+        }
+
+        var after = before;
+        if (input.Schedule is { } schedule)
+        {
+            after = ClinicProposals.WithSchedule(after, schedule.Hours, schedule.SlotLengthMinutes, schedule.CapacityPerSlot, errors);
+        }
+
+        if (input.ServiceTypeIds is { } services)
+        {
+            after = ClinicProposals.WithServices(after, services, data.Services.Select(s => s.Id).ToHashSet(), errors);
+        }
+
+        if (input.Closure is { } closure)
+        {
+            after = ClinicProposals.WithClosure(after, closure.From, closure.To, LocalNow.In(before.Calendar.TimeZoneId, now).Today, errors).Clinic;
+        }
+
+        if (!errors.IsEmpty)
+        {
+            return new(null, errors.ToDictionary());
+        }
+
+        var impact = ClinicImpact.Of(before, after, data.Appointments[clinicId], now);
+        var openable = impact.Affected.Count == 0 ? new Dictionary<int, ClinicAppointmentRequest>() : await OpenableAsync(clinicId, from, cancellationToken);
+        var shown = impact.Affected.Where(a => openable.ContainsKey(a.RequestId)).ToList();
+        return new(new ClinicImpactView(
+            impact.Affected.Count,
+            [.. shown.Take(MaxImpactItems).Select(a => View(a, openable[a.RequestId], ClinicImpact.MisfitOf(a, after)))],
+            impact.Affected.Count - shown.Count,
+            impact.OverbookedSlots,
+            input.Status is null ? null : await store.OpenRequestsAsync(clinicId, cancellationToken)));
     }
 
     public async Task<ClinicPricesView?> PricesAsync(int clinicId, CancellationToken cancellationToken)

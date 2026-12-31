@@ -142,6 +142,13 @@ internal sealed class DemoClinicSeeder(ImmunoCareDbContext db, TimeProvider cloc
                 change = DemoClinicChange.Added;
             }
 
+            // Every change made in the application saves the clinic's row in somebody's name; this seeder never does.
+            if (clinic.CreatedBy is not null || clinic.ModifiedBy is not null)
+            {
+                outcomes.Add(new DemoClinicSeedOutcome(sample.Name, DemoClinicChange.KeptAsEdited));
+                continue;
+            }
+
             Apply(sample, clinic, client.Id, client.TimeZoneId, serviceTypeIds, today);
             if (change == DemoClinicChange.Updated && !db.ChangeTracker.HasChanges())
             {

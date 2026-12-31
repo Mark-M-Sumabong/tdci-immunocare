@@ -103,8 +103,8 @@ public static class SystemRoles
         Approver(OperationsHead, "Operations Head", "Receives third-level escalations.",
             MedicalRequestsResolveEscalation, MedicalRequestsViewSlaAnalytics,
             MedicalRequestsViewTeam, MedicalRequestsViewAll, MedicalRequestsExport, WorkforceView, CrewRecordsVerifyClearance),
-        Approver(ClinicCoordinator, "Clinic Coordinator (internal)", "Records the clinic's acknowledgement of a cancellation.",
-            MedicalRequestsRecordExternalMessage, MedicalRequestsRespondClarification),
+        Approver(ClinicCoordinator, "Clinic Coordinator (internal)", "Maintains the clinics, and records a clinic's acknowledgement of a cancellation.",
+            MedicalRequestsRecordExternalMessage, MedicalRequestsRespondClarification, ClinicsView, ClinicsManage),
     ];
 
     /// <summary>

@@ -127,6 +127,12 @@ public enum NotificationKind
 
     /// <summary>A clearance this user asked for, or was told about, was revoked.</summary>
     ClearanceRevoked,
+
+    /// <summary>
+    /// The request's appointment no longer fits its clinic, because the clinic's hours, closures or services changed
+    /// (clinic-management.md, L-2). For the requester; nothing was moved.
+    /// </summary>
+    AppointmentAffected,
 }
 
 /// <summary>A conversation about one request (table <c>CommunicationThreads</c>).</summary>

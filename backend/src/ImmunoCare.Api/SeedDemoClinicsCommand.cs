@@ -50,6 +50,7 @@ internal static class SeedDemoClinicsCommand
         DemoClinicChange.Added => "added",
         DemoClinicChange.TakenOver => "took over the original demo clinic",
         DemoClinicChange.Updated => "updated",
+        DemoClinicChange.KeptAsEdited => "left alone: it was changed in the application",
         _ => "already up to date",
     };
 }

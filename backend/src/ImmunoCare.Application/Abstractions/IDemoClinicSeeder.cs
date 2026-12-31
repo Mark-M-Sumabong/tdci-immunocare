@@ -5,7 +5,7 @@ namespace ImmunoCare.Application.Abstractions;
 /// hours, services, accreditations and closures (docs/architecture/medical-request-draft.md, section 12.11, item 4).
 /// Development seed data only. Each sample clinic is found by its name, or by the name of the demo clinic it takes
 /// over (so existing requests and appointments keep pointing at it), or added. Only the demo client's clinics are
-/// touched, and running it again changes nothing.
+/// touched, one that somebody changed in the application is left alone, and running it again changes nothing.
 /// </summary>
 public interface IDemoClinicSeeder
 {
@@ -27,4 +27,7 @@ public enum DemoClinicChange
 
     Updated,
     Unchanged,
+
+    /// <summary>Somebody changed it in the application, so it was left alone (clinic-management.md, L-3).</summary>
+    KeptAsEdited,
 }

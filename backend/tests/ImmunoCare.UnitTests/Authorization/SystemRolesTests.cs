@@ -121,6 +121,15 @@ public sealed partial class SystemRolesTests
     }
 
     [Fact]
+    public void Clinics_AreMaintainedByTheClinicCoordinator_WhoDoesntSeePrices()
+    {
+        // The 2 grants approved 2027-01-01 (clinic-management.md, L-4 and Q2).
+        AssertHolders(Permissions.ClinicsManage, SystemRoles.ClinicCoordinator);
+        AssertHolders(Permissions.ClinicsView, SystemRoles.MedicalOfficer, SystemRoles.CrewingOfficer, SystemRoles.ClinicCoordinator);
+        Assert.DoesNotContain(Permissions.MedicalRequestsViewCost, SystemRoles.Find(SystemRoles.ClinicCoordinator)!.Permissions);
+    }
+
+    [Fact]
     public void PemeAndCertificates_AreExportedByTwo()
     {
         // The 2 grants approved 2026-12-30 (peme-certificates.md, Q6).

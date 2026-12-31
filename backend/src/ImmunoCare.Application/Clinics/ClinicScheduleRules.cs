@@ -6,6 +6,18 @@ namespace ImmunoCare.Application.Clinics;
 /// <summary>The names of the fields a refused change of a clinic points at.</summary>
 public static class ClinicFields
 {
+    public const string Version = "version";
+    public const string IdempotencyKey = "idempotencyKey";
+    public const string Name = "name";
+    public const string City = "city";
+    public const string Address = "address";
+    public const string Phone = "phone";
+    public const string Email = "email";
+    public const string Title = "title";
+    public const string Active = "active";
+    public const string IsActive = "isActive";
+    public const string Accreditations = "accreditations";
+    public const string ServiceTypeIds = "serviceTypeIds";
     public const string TimeZoneId = "timeZoneId";
     public const string Hours = "hours";
     public const string SlotLengthMinutes = "slotLengthMinutes";
@@ -20,6 +32,7 @@ public static class ClinicFields
     public const string Notes = "notes";
     public const string ItemCode = "itemCode";
     public const string ItemName = "itemName";
+    public const string Kind = "kind";
     public const string PackageId = "packageId";
     public const string InclusionIds = "inclusionIds";
     public const string Price = "price";
@@ -34,6 +47,7 @@ public static class ClinicScheduleRules
 
     public const string UnknownTimeZone = "Choose a time zone from the list.";
     public const string PastClosure = "Choose today or a later date.";
+    public const string AlreadyClosed = "The clinic is closed then already.";
     public const string ClosureBackwards = "This can't be before the first day.";
 
     public static readonly string SlotLengthRange = $"Enter {Clinic.MinSlotLengthMinutes} to {Clinic.MaxSlotLengthMinutes} minutes.";

@@ -290,6 +290,8 @@ public static class DependencyInjection
         services.AddScoped<IWorkforceQueries, WorkforceQueryService>();
         services.AddScoped<IClinicDirectoryStore, ClinicDirectoryStore>();
         services.AddScoped<IClinicDirectory, ClinicDirectoryService>();
+        services.AddScoped<IClinicChangeStore, ClinicChangeStore>();
+        services.AddScoped<IClinicChanges, ClinicChangeService>();
         services.AddScoped<IPemeStore, PemeStore>();
         services.AddScoped<IPemeCertificateQueries, PemeCertificateQueryService>();
         services.AddScoped<IRecordUpdateStore, RecordUpdateStore>();

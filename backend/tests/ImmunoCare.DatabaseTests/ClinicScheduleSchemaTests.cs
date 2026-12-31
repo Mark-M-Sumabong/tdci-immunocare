@@ -78,6 +78,29 @@ public sealed class ClinicScheduleSchemaTests(TestDatabase database)
     }
 
     [DatabaseFact]
+    public async Task SeedingAgain_LeavesAClinicAloneThatSomebodyChanged()
+    {
+        var id = await ClinicIdAsync("MetroHealth Diagnostic Center");
+        async Task SetAsync(string values) => Assert.Null(await TestDatabase.TryExecuteAsync(database.OwnerConnectionString, $"""UPDATE "Clinics" SET {values} WHERE "Id" = {id}"""));
+        try
+        {
+            await SetAsync($"\"City\" = 'Las Piñas', \"ModifiedBy\" = {database.DemoUserId}");
+
+            var result = await SeedClinicsAsync();
+
+            Assert.Equal([DemoClinicChange.Unchanged, DemoClinicChange.Unchanged, DemoClinicChange.KeptAsEdited], result.Clinics.Select(c => c.Change));
+            Assert.Equal("Las Piñas", await database.ScalarAsync<string>($"""SELECT "City" FROM "Clinics" WHERE "Id" = {id}"""));
+        }
+        finally
+        {
+            await SetAsync("\"ModifiedBy\" = NULL");
+            await SeedClinicsAsync();
+        }
+
+        Assert.Equal("Parañaque City", await database.ScalarAsync<string>($"""SELECT "City" FROM "Clinics" WHERE "Id" = {id}"""));
+    }
+
+    [DatabaseFact]
     public async Task ADatabaseSeededBeforeStep3_GetsTheSampleClinics_KeepingTheOriginalRows()
     {
         // As a database seeded earlier: the original name back, no details, and an extra closure.

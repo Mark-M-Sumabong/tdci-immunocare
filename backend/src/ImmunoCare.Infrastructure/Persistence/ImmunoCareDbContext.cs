@@ -55,6 +55,9 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
     /// <summary>Why and when a clinic was switched on or off, or accredited.</summary>
     public DbSet<ClinicStatusChange> ClinicStatusChanges => Set<ClinicStatusChange>();
 
+    /// <summary>The Idempotency-Keys of what was added to a clinic.</summary>
+    public DbSet<ClinicChangeKey> ClinicChangeKeys => Set<ClinicChangeKey>();
+
     public DbSet<MedicalRequest> MedicalRequests => Set<MedicalRequest>();
 
     public DbSet<MedicalRequestPurpose> MedicalRequestPurposes => Set<MedicalRequestPurpose>();

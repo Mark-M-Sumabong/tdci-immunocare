@@ -37,20 +37,20 @@ internal sealed class ClinicDirectoryStore(ImmunoCareDbContext db) : IClinicDire
         return new ClinicDirectoryData(
             [.. clinics.Select(c => new ClinicRow(
                 ClinicQueries.ToFacts(c), c.Address, c.Phone, c.Email, c.Accreditations, [.. contracts[c.Id].OrderBy(k => k.StartsOn)]))],
-            await AppointmentsAsync(clinicId, appointmentsFrom, cancellationToken),
+            await AppointmentsAsync(db, clinicId, appointmentsFrom, cancellationToken),
             services,
             pricesOn is { } day ? await PricesOnAsync(clinicId, day, cancellationToken) : null);
     }
 
     /// <summary>Every request of the company that holds a slot (<see cref="MedicalRequest.HoldsSlot"/>), whoever may open it.</summary>
-    private async Task<ILookup<int, ClinicAppointment>> AppointmentsAsync(int? clinicId, DateOnly from, CancellationToken cancellationToken)
+    internal static async Task<ILookup<int, ClinicAppointment>> AppointmentsAsync(ImmunoCareDbContext db, int? clinicId, DateOnly from, CancellationToken cancellationToken)
     {
         if (from == DateOnly.MaxValue)
         {
             return Array.Empty<ClinicAppointment>().ToLookup(_ => 0);
         }
 
-        var holding = Holding(clinicId, from);
+        var holding = Holding(db, clinicId, from);
         var services = (await (
                     from r in holding
                     join s in db.MedicalRequestServices.AsNoTracking() on r.Id equals s.MedicalRequestId
@@ -63,7 +63,7 @@ internal sealed class ClinicDirectoryStore(ImmunoCareDbContext db) : IClinicDire
             .ToLookup(r => r.ClinicId, r => new ClinicAppointment(r.Id, r.Stage, r.Date, r.Time, r.Zone, [.. services[r.Id]]));
     }
 
-    private IQueryable<MedicalRequest> Holding(int? clinicId, DateOnly from) => db.MedicalRequests.AsNoTracking()
+    private static IQueryable<MedicalRequest> Holding(ImmunoCareDbContext db, int? clinicId, DateOnly from) => db.MedicalRequests.AsNoTracking()
         .Where(r => r.ClinicId != null && (clinicId == null || r.ClinicId == clinicId)
             && r.Stage != MedicalRequestStage.Draft && r.Stage != MedicalRequestStage.Rejected && r.Stage != MedicalRequestStage.Cancelled
             && r.AppointmentDate != null && r.AppointmentDate >= from && r.AppointmentStartTime != null && r.AppointmentTimeZoneId != null);
@@ -121,6 +121,12 @@ internal sealed class ClinicDirectoryStore(ImmunoCareDbContext db) : IClinicDire
                 join c in db.CrewMembers on r.CrewMemberId equals c.Id
                 select new { r.Id, Number = r.SubmissionNumber ?? r.RequestNumber, CrewId = c.Id, c.EmployeeNumber, c.FamilyName, c.GivenName })
             .ToDictionaryAsync(r => r.Id, r => new ClinicAppointmentRequest(r.Number, r.CrewId, r.EmployeeNumber, r.FamilyName, r.GivenName), cancellationToken);
+
+    public Task<int> OpenRequestsAsync(int clinicId, CancellationToken cancellationToken) => db.MedicalRequests.AsNoTracking()
+        .CountAsync(
+            r => r.ClinicId == clinicId && r.Stage != MedicalRequestStage.Draft && r.Stage != MedicalRequestStage.Rejected
+                && r.Stage != MedicalRequestStage.Cancelled && r.Stage != MedicalRequestStage.Completed,
+            cancellationToken);
 
     public async Task<ClinicPriceList> PricesAsync(int clinicId, CancellationToken cancellationToken) => new(
         await db.ClinicPriceListItems.AsNoTracking().Include(i => i.CoveredInclusions).Where(i => i.ClinicId == clinicId).ToListAsync(cancellationToken),

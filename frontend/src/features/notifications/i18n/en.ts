@@ -65,6 +65,7 @@ export const notificationsEn = {
     ClearanceDecided: { Rejected: 'Your deployment clearance was rejected', other: 'Your deployment clearance was approved' },
     ClearanceIssued: { Issued: 'A deployment clearance was issued', other: 'A deployment clearance is not valid any more' },
     ClearanceRevoked: 'A deployment clearance was revoked',
+    AppointmentAffected: 'An appointment no longer fits the clinic’s calendar or services',
     Mention: '{{name}} mentioned you',
     ApproverNotified: '{{name}} notified the approvers',
     Broadcast: '{{name}} sent a message to the team',

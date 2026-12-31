@@ -24,6 +24,7 @@ export type InboxKind =
   | 'ClearanceDecided'
   | 'ClearanceIssued'
   | 'ClearanceRevoked'
+  | 'AppointmentAffected'
   | RequestEventKind
 
 /** What happened to a request, from the API's outbox dispatcher. Never says why, nor a medical outcome. */
@@ -51,6 +52,7 @@ const ABOUT_THE_REQUEST: ReadonlySet<InboxKind> = new Set<InboxKind>([
   'RequestEdited',
   'RequestResultsUpdated',
   'RequestCompleted',
+  'AppointmentAffected',
 ])
 
 /** A notice about a crew member's medical record: the crew ID, never the name. `status` is where the update request stands now. */

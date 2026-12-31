@@ -43,6 +43,13 @@ it('a shared medical summary says who shared it, never about whom, and leads to 
   expect(inboxPath(shared)).toBe('/crew-medical-records/summaries/4')
 })
 
+it('an appointment that no longer fits its clinic leads to the request, where it can be rescheduled', () => {
+  const affected = item(1, { kind: 'AppointmentAffected', changeKind: null, changeStatus: null, awaitsYou: false })
+  expect(inboxText(affected)).toBe('An appointment no longer fits the clinic’s calendar or services')
+  expect(inboxPath(affected)).toBe('/medical-requests/7')
+  expect(inboxNumber(affected)).toBe('IMC-REQ-2026-000007')
+})
+
 describe('inboxText', () => {
   it('says whether an approval still waits for the user', () => {
     expect(inboxText(item(1))).toBe('Cancellation Request needs your decision')

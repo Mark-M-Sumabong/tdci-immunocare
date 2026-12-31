@@ -139,18 +139,39 @@ public sealed class ClinicsController(IClinicDirectory clinics, IAccessLog acces
         int id, [FromQuery] bool? affected, [FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken cancellationToken)
     {
         var answer = await clinics.AppointmentsAsync(id, affected ?? false, page, pageSize, cancellationToken);
-        if (answer.View is { Items.Count: > 0 } view)
+        await LogNamesAsync(id, $"page {answer.View?.Page}", answer.View?.Items, cancellationToken);
+        return Answer(answer);
+    }
+
+    /// <summary>
+    /// What a change of hours, services, closures or status would do, before making it. Saves nothing. Names only who the
+    /// viewer may open. Needs <c>clinics.manage</c> too.
+    /// </summary>
+    [HttpPost("{id:int}/impact")]
+    [RequirePermission(Permissions.ClinicsManage)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ClinicImpactView>> Impact(int id, ClinicImpactInput? input, CancellationToken cancellationToken)
+    {
+        var answer = await clinics.ImpactAsync(id, input ?? new(), cancellationToken);
+        await LogNamesAsync(id, "a change's impact", answer.View?.Items, cancellationToken);
+        return Answer(answer);
+    }
+
+    private async Task LogNamesAsync(int id, string part, IReadOnlyList<ClinicAppointmentView>? named, CancellationToken cancellationToken)
+    {
+        if (named is { Count: > 0 })
         {
             await accessLog.RecordAsync(
                 new AccessEntry(
                     AccessEvents.ClinicAppointmentsListed,
                     SubjectType: SubjectTypes.CrewMember,
-                    SubjectIds: [.. view.Items.Select(i => i.CrewId).Distinct().Order()],
-                    Detail: string.Create(CultureInfo.InvariantCulture, $"{Clinic(id)}, page {view.Page}: {view.Items.Count} appointments")),
+                    SubjectIds: [.. named.Select(i => i.CrewId).Distinct().Order()],
+                    Detail: string.Create(CultureInfo.InvariantCulture, $"{Clinic(id)}, {part}: {named.Count} appointments")),
                 cancellationToken);
         }
-
-        return Answer(answer);
     }
 
     /// <summary>The price list with every version. Needs <c>medical-requests.view-cost</c> too.</summary>

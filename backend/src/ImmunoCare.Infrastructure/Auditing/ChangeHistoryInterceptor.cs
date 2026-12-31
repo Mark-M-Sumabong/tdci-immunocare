@@ -63,10 +63,10 @@ internal sealed class ChangeHistoryInterceptor(
     };
 
     /// <summary>
-    /// Not recorded: worked out from rows that are recorded themselves, and it would repeat the medical status that is
-    /// masked there.
+    /// Not recorded: worked out from rows that are recorded themselves. A profile would also repeat the medical status that
+    /// is masked there; a clinic's change key only remembers that a command ran.
     /// </summary>
-    private static readonly HashSet<Type> Derived = [typeof(CrewMedicalProfile)];
+    private static readonly HashSet<Type> Derived = [typeof(CrewMedicalProfile), typeof(Domain.Clinics.ClinicChangeKey)];
 
     /// <summary>Kept in the row itself (OccurredAt, UserId), so not repeated in Changes.</summary>
     private static readonly HashSet<string> Bookkeeping =

@@ -55,3 +55,16 @@ internal sealed class ClinicStatusChangeConfiguration : IEntityTypeConfiguration
         });
     }
 }
+
+internal sealed class ClinicChangeKeyConfiguration : IEntityTypeConfiguration<ClinicChangeKey>
+{
+    public void Configure(EntityTypeBuilder<ClinicChangeKey> builder)
+    {
+        builder.HasOne<Clinic>().WithMany()
+            .HasForeignKey(k => new { k.ClientId, k.ClinicId })
+            .HasPrincipalKey(c => new { c.ClientId, c.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(k => new { k.ClientId, k.Key }).IsUnique();
+        builder.Property(k => k.Fingerprint).HasMaxLength(ClinicChangeKey.FingerprintLength);
+    }
+}

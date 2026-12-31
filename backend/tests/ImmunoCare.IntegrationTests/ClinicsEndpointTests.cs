@@ -127,6 +127,28 @@ public sealed class ClinicsEndpointTests(ApiFactory factory) : IClassFixture<Api
         Assert.Single(Log(host).Entries);
     }
 
+    [Fact]
+    public async Task TheImpactOfAChange_NamesOnlyWhoTheViewerMayOpen_AndIsLogged()
+    {
+        await using var host = Host();
+        // Open on Mondays until 09:00 only, so 09:00 on the 30th is no slot any more; the 23rd was closed before.
+        var change = new { schedule = new { hours = new[] { new { day = "Monday", opensAt = "08:00", closesAt = "09:00" } }, slotLengthMinutes = 60, capacityPerSlot = 1 }, status = new { active = false, accredited = true } };
+        var viewer = Viewer(host, Permissions.ClinicsManage, Permissions.MedicalRequestsView);
+
+        Assert.Equal("""{"affected":1,"items":[],"hidden":1,"overbookedSlots":0,"openRequests":4}""", (await Body(await viewer.PostAsJsonAsync($"{Base}/5/impact", change))).GetRawText());
+        Assert.Empty(Log(host).Entries);
+
+        world.Openable = 102;
+        var body = await Body(await viewer.PostAsJsonAsync($"{Base}/5/impact", change));
+        Assert.Equal(("Aquino, Alvin", "not-a-slot", 0), (body.GetProperty("items")[0].GetProperty("name").GetString(), body.GetProperty("items")[0].GetProperty("problem").GetString(), body.GetProperty("hidden").GetInt32()));
+        Assert.Equal("clinic 5, a change's impact: 1 appointments", Assert.Single(Log(host).Entries).Detail);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await Viewer(host, Permissions.MedicalRequestsView).PostAsJsonAsync($"{Base}/5/impact", change)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await viewer.PostAsJsonAsync($"{Base}/5/impact", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await viewer.PostAsJsonAsync($"{Base}/5/impact", new { closure = new { from = "2031-06-15" } })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await viewer.PostAsJsonAsync($"{Base}/6/impact", change)).StatusCode);
+    }
+
     [Theory]
     [InlineData("/5")]
     [InlineData("/5/appointments")]
@@ -206,6 +228,9 @@ public sealed class ClinicsEndpointTests(ApiFactory factory) : IClassFixture<Api
 
         public int Reads { get; private set; }
 
+        /// <summary>The request the viewer may open.</summary>
+        public int Openable { get; set; } = 101;
+
         public bool PricesRead { get; private set; }
 
         public Task<ClinicDirectoryData> LoadAsync(int? clinicId, DateOnly appointmentsFrom, DateOnly? pricesOn, CancellationToken cancellationToken)
@@ -239,7 +264,7 @@ public sealed class ClinicsEndpointTests(ApiFactory factory) : IClassFixture<Api
 
         public Task<IReadOnlyDictionary<int, ClinicAppointmentRequest>> OpenableAsync(int clinicId, DateOnly firstDay, RequestScopeViewer viewer, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyDictionary<int, ClinicAppointmentRequest>>(
-                new Dictionary<int, ClinicAppointmentRequest> { [101] = new("IMC-REQ-2031-000101", 8, "CRW-00008", "Aquino", "Alvin") });
+                new Dictionary<int, ClinicAppointmentRequest> { [Openable] = new("IMC-REQ-2031-000101", 8, "CRW-00008", "Aquino", "Alvin") });
 
         public Task<ClinicPriceList> PricesAsync(int clinicId, CancellationToken cancellationToken) => Task.FromResult(new ClinicPriceList(
             Items(),
@@ -251,6 +276,8 @@ public sealed class ClinicsEndpointTests(ApiFactory factory) : IClassFixture<Api
                 },
                 new MedicalPackage { Id = 31, ClientId = 1, Code = "EXE", Name = "Executive" },
             ]));
+
+        public Task<int> OpenRequestsAsync(int clinicId, CancellationToken cancellationToken) => Task.FromResult(4);
 
         public Task<WorkingCalendar> GetAsync(CancellationToken cancellationToken) =>
             Task.FromResult(new WorkingCalendar(TimeZoneInfo.FindSystemTimeZoneById("Asia/Manila"), new HashSet<DateOnly>()));

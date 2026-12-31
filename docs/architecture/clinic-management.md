@@ -1,6 +1,6 @@
 # Clinic Management: the clinics, their calendars, prices and contracts
 
-**Status:** approved 2027-01-01, with every recommendation (Q1 to Q10) and the changes L-1 to L-4. Modules A1 and A2 are built: sections [12](#12-module-a1-as-built) and [13](#13-module-a2-as-built).
+**Status:** approved 2027-01-01, with every recommendation (Q1 to Q10) and the changes L-1 to L-4. Modules A1, A2 and B1 are built: sections [12](#12-module-a1-as-built), [13](#13-module-a2-as-built) and [14](#14-module-b1-as-built).
 
 ## 1. Goal
 
@@ -155,7 +155,7 @@ Base address `/api/clinics`. All need `clinics.view`; changes also need `clinics
 | `POST /{id}/prices`, `POST /{id}/prices/{itemId}/versions`, `…/end`, `…/withdraw` | |
 | `GET`, `POST /{id}/contracts`, `POST /{id}/contracts/{contractId}/end` | |
 
-**409 codes:** `stale-version`, `name-taken`, `appointments-affected` (with the number), `has-appointments` (time zone), `price-overlap`, `price-started`, `contract-overlap`.
+**409 codes:** `stale-version`, `name-taken`, `appointments-affected` (with the number), `has-appointments` (time zone), `price-overlap`, `price-started`, `contract-overlap`, `contract-over` (it has ended or is in its last day) and `idempotency-key-reused`.
 
 The lookups of Create Medical Request stay as they are, with their own permissions.
 
@@ -169,6 +169,7 @@ Migration `ClinicManagement`; it only adds.
 | `ClinicAccreditations` | `Number`, `ExpiresOn`, both optional |
 | `ClinicStatusChanges` | New: from, to, reason, by, at |
 | `ClinicContracts` | New |
+| `ClinicChangeKeys` | New, in its own migration (Module B1): the `Idempotency-Key` of each command that added something |
 
 **Speed:** the list and tiles with 200 clinics and 20,000 requests answer in under 500 ms on the test database.
 
@@ -275,3 +276,31 @@ There is no page yet, so users see no change.
 - **Nothing hides a past closure in the calendar**; the clinic's page lists those from today on.
 
 **Speed:** with 200 clinics and 20,000 upcoming appointments, the list answers in 150 to 220 ms on the test database (target 500 ms).
+
+## 14. Module B1 as built
+
+| Where | What |
+|---|---|
+| `Application/Clinics/ClinicChanges.cs`, `ClinicChangeService.cs` | Every change of section 6, its input and its answer |
+| `Application/Clinics/ClinicProposals.cs` | The clinic as it would be. Looking at a change and saving it both use it |
+| `Infrastructure/Clinics/ClinicChangeStore.cs` | One transaction per change, with the clinic locked |
+| `Api/Controllers/ClinicChangesController.cs`; `POST /{id}/impact` in `ClinicsController.cs` | The endpoints |
+| `NotificationKind.AppointmentAffected` | The notice (L-2), written with the change |
+| `DemoClinicSeeder`, `SystemRoles` | L-3 and L-4 |
+| Migration `ClinicChangeKeys`, `docs/operations/sql/clinic-change-keys.sql` | One new table |
+
+There is no page yet. Users see only the notice, and the Clinic Coordinator's two new permissions.
+
+**Details settled while building**
+
+- **One version for the whole clinic.** Changing a contact or a price also needs the clinic's version and gives a new one. Changes of one clinic wait for each other, so of two people saving at once, the second gets `stale-version`. Booking an appointment never waits for them.
+- **Sending the same key again answers as before and adds nothing**, also when both arrive at once. The key belongs to the user, the clinic and what was sent; anything else with it is refused.
+- **`PATCH` takes the whole card.** A field that is left out is emptied, or refused when it is required.
+- **Every status change needs a reason**, switching a clinic on as well.
+- **The tick:** the change sends `affectedAppointments` with the number the user agreed to. A different number is refused with the new one. When nothing is affected any more, it saves.
+- **The notice goes to the requester**, as in the other notices of a request. Whoever makes the change isn't told about their own requests. It reads "An appointment no longer fits the clinic's calendar or services", because a removed service counts too.
+- **Overbooked slots and open requests are only shown**, not asked about.
+- **A closed day that has passed can't be opened again**; it stays in the history.
+- **A service that is no longer active** can stay at a clinic that offers it, but can't be added.
+- **An end date for a price is the first day without it**, like the start of a new price.
+- **The demo seed** recognises an edited clinic by who last saved it. It finds clinics by name, so it adds a sample clinic again after somebody renamed it.
