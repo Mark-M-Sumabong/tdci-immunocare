@@ -33,6 +33,7 @@ type RecordPreviewPanelProps = {
   onRequestRenewal: (crewId: number) => void
   onCloseUpdate: (close: CloseUpdate) => void
   onSummary: (crew: CrewRecordRow) => void
+  onSetReview: (crew: CrewRecordRow, review: RecordPreview['nextReview']) => void
 }
 
 /** The side preview (section 4), beside the table on wide screens and a drawer on small ones. */
@@ -42,12 +43,14 @@ export function RecordPreviewPanel(props: RecordPreviewPanelProps) {
   return <Preview key={props.crewId} {...props} tab={tab} onTab={setTab} />
 }
 
-function Preview({ crewId, row, rights, service, version, onClose, onRequestUpdate, onRequestRenewal, onCloseUpdate, onSummary, tab, onTab }: RecordPreviewPanelProps & { tab: RecordPreviewTab; onTab: (tab: RecordPreviewTab) => void }) {
+function Preview({ crewId, row, rights, service, version, onClose, onRequestUpdate, onRequestRenewal, onCloseUpdate, onSummary, onSetReview, tab, onTab }: RecordPreviewPanelProps & { tab: RecordPreviewTab; onTab: (tab: RecordPreviewTab) => void }) {
   const { value, busy, error, retry } = useKept(`${tab}-${version}`, (signal) => service.get(crewId, tab, signal))
   const files = useRecordFileViewer(crewId, service)
   const crew = value?.crew ?? row
   const update = value?.updateRequest ?? null
-  const updatePath = appPaths.crewRecordNew({ mode: 'update', crewId })
+  const review = value?.nextReview ?? null
+  // Who may not prepare record updates keeps the wizard's update mode.
+  const updatePath = rights.startUpdate ? appPaths.crewRecordUpdateNew({ crewId }) : appPaths.crewRecordNew({ mode: 'update', crewId })
   return (
     <DetailPanel
       title={crew?.name ?? ht('preview.title')}
@@ -60,8 +63,8 @@ function Preview({ crewId, row, rights, service, version, onClose, onRequestUpda
             <ExternalLink size={16} aria-hidden="true" />
             {ht('preview.openFull')}
           </a>
-          {rights.create && crew ? (
-            crew.medicalStatus === 'no-record' ? (
+          {(rights.startUpdate || rights.create) && crew ? (
+            crew.medicalStatus === 'no-record' && !rights.startUpdate ? (
               <LaterButton why={ht('actions.noRecord')}>{ht('preview.updateRecord')}</LaterButton>
             ) : (
               <a className="button" href={updatePath} onClick={(event) => followLink(event, updatePath)}>
@@ -74,11 +77,12 @@ function Preview({ crewId, row, rights, service, version, onClose, onRequestUpda
               {ht('preview.requestRenewal')}
             </button>
           ) : null}
-          {crew && (rights.requestUpdate || rights.export) ? (
+          {crew && ((rights.requestUpdate && !rights.startUpdate) || rights.export) ? (
             <details className="records__more">
               <summary className="button">{ht('preview.more')}</summary>
               <div className="records__more-list">
-                {rights.requestUpdate ? (
+                {/* Update Record opens the same page for those who prepare updates. */}
+                {rights.requestUpdate && !rights.startUpdate ? (
                   crew.updateRequested ? (
                     <LaterButton why={ht('actions.alreadyRequested')}>{ht('actions.requestUpdate')}</LaterButton>
                   ) : (
@@ -115,6 +119,18 @@ function Preview({ crewId, row, rights, service, version, onClose, onRequestUpda
             </span>
           </div>
         </section>
+      ) : null}
+      {crew?.updatePending ? <p className="hub__muted">{ht('preview.updatePending')}</p> : null}
+      {value && crew && (review?.date || rights.edit) ? (
+        <p className="records__review">
+          {review?.date ? ht('preview.nextReview', { date: formatDate(review.date) }) : ht('preview.noNextReview')}{' '}
+          {review?.due ? <StatusBadge label={ht('table.reviewDue')} tone="warning" /> : null}
+          {rights.edit ? (
+            <button type="button" className="button button--small" onClick={() => onSetReview(crew, review)}>
+              {rt('actions.update.complete.setReview')}
+            </button>
+          ) : null}
+        </p>
       ) : null}
       {update ? <UpdateNotice update={update} canFulfil={rights.edit} onClose={onCloseUpdate} /> : null}
       <FilterTabs

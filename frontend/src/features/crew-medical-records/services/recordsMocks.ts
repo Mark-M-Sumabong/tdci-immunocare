@@ -34,7 +34,8 @@ const PRESETS: Record<NonNullable<RecordFilters['preset']>, (row: CrewRecordRow)
   'valid-clearances': (row) => VALID.includes(row.medicalStatus),
   'fit-to-work': (row) => VALID.includes(row.medicalStatus),
   'expiring-soon': (row) => row.compliance === 'action-required',
-  'pending-updates': (row) => row.updateRequested,
+  'pending-updates': (row) => row.updateRequested || row.updatePending,
+  'review-due': (row) => row.reviewDue,
 }
 
 function matching(filters: RecordFilters): CrewRecordRow[] {
@@ -90,6 +91,7 @@ export function samplePreview(row: CrewRecordRow, tab: RecordPreviewTab, clinica
   const base = {
     crew: row,
     clinical,
+    nextReview: null,
     updateRequest: row.updateRequested
       ? {
           id: 7,
@@ -234,5 +236,6 @@ export function mockCrewRecordServices({ clinical = false } = {}): CrewRecordSer
       selected: () => csv('crew-medical-records-2026-12-29.csv'),
       complianceReport: () => csv('medical-record-compliance-2026-11-30-to-2026-12-29.csv'),
     },
+    reviews: { setNextReview: async (_crewId, date, version) => ({ date, due: false, version: (version ?? 0) + 1 }) },
   }
 }

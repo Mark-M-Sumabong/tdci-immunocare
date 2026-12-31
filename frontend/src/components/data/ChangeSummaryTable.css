@@ -1,0 +1,16 @@
+.change-summary td,
+.change-summary th {
+  overflow-wrap: anywhere;
+}
+
+.change-summary__row--changed > * {
+  background: var(--blue-100);
+}
+
+.change-summary__row--changed > :first-child {
+  box-shadow: inset 3px 0 0 var(--blue-600);
+}
+
+.change-summary__row--changed .change-summary__updated {
+  font-weight: 600;
+}

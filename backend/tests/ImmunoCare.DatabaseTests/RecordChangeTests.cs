@@ -332,6 +332,25 @@ public sealed class RecordChangeTests(TestDatabase database) : IAsyncLifetime
     }
 
     [DatabaseFact]
+    public async Task ARecordWithoutCoverage_LikeAFinalizedRequests_CanBeCorrected()
+    {
+        Assert.Null(await TestDatabase.TryExecuteAsync(database.OwnerConnectionString,
+            $"""UPDATE "MedicalRecordEntries" SET "Coverage" = ARRAY[]::text[] WHERE "Id" = {examId}"""));
+
+        var update = Done(await DoAsync(c => c.StartAsync(crewId, new RecordChangeStartInput("correct", null, examId, "information-outdated"), default), Applier));
+        update = await RequestStepAsync(update);
+        var values = new RecordChangeValues
+        {
+            ExamDate = Today.AddDays(-340), ExternalProvider = "Harbor Test Clinic", FitnessOutcome = "FitToWork", PhysicianName = "Dr. New",
+        };
+        update = Done(await SaveAsync(update, RecordChangeSteps.Information, values, Applier));
+
+        Assert.Empty(Failures(update.Validation!));
+        Assert.Equal("applied", (await SubmitAsync(update, Applier)).Status);
+        Assert.Equal("Superseded FitToWork", await ExamAsync(examId));
+    }
+
+    [DatabaseFact]
     public async Task WhenTheRecordChangedMeanwhile_ItCanOnlyBeRejected_OrWithdrawn()
     {
         var update = await RenewalAsync(Done(await DoAsync(c => c.StartAsync(crewId, new RecordChangeStartInput("update", certificateId, null, "certificate-expiring"), default))));

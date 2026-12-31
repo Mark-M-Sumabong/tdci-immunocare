@@ -9,7 +9,7 @@ import { ht } from './recordsText.ts'
 export type ViewableFile = RecordFileRef & { name: string }
 
 /** Opens a record's file in a dialog. The object URL lives as long as the dialog. */
-export function useRecordFileViewer(crewId: number, service: RecordPreviewService): { view: (file: ViewableFile) => void; dialog: ReactNode; error: string | null } {
+export function useRecordFileViewer(crewId: number, service: Pick<RecordPreviewService, 'file'>): { view: (file: ViewableFile) => void; dialog: ReactNode; error: string | null } {
   const [open, setOpen] = useState<{ file: ViewableFile; type: string; state: FilePreviewState } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const request = useRef<AbortController | null>(null)

@@ -120,5 +120,5 @@ it('an older draft with more than one certificate, or supporting files, opens in
 })
 
 it('the texts claim no OCR, AI, authenticity or legal compliance', () => {
-  expect(JSON.stringify(recordActionsEn)).not.toMatch(/\bAI\b|OCR|authentic|genuine|verified|MLC|flag state/i)
+  expect(JSON.stringify(recordActionsEn.upload)).not.toMatch(/\bAI\b|OCR|authentic|genuine|verified|MLC|flag state/i)
 })

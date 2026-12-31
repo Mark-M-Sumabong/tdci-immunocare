@@ -4,9 +4,10 @@ import { hasLeaveGuard, requestLeave } from './leaveGuard.ts'
 
 /**
  * Approvals' views (medical-request-actions.md): `changes` holds the changes waiting for the user (section 16),
- * `clarifications` the questions asked about new requests (Part 3).
+ * `clarifications` the questions asked about new requests (Part 3), `crew-records` the updates of crew medical records
+ * (crew-medical-records.md, C-9).
  */
-export const APPROVAL_VIEWS = ['approvals', 'changes', 'clarifications'] as const
+export const APPROVAL_VIEWS = ['approvals', 'changes', 'clarifications', 'crew-records'] as const
 
 export type ApprovalView = (typeof APPROVAL_VIEWS)[number]
 
@@ -15,7 +16,7 @@ export type ApprovalView = (typeof APPROVAL_VIEWS)[number]
  * detail address as `?from=`, so the breadcrumb and Back to List lead back to it, also after a reload. `team` is the
  * Team Requests hub (medical-request-tracking.md, T-8).
  */
-export const REQUEST_ORIGINS = [...APPROVAL_VIEWS, 'team'] as const
+export const REQUEST_ORIGINS = ['approvals', 'changes', 'clarifications', 'team'] as const
 
 export type RequestOrigin = (typeof REQUEST_ORIGINS)[number]
 
@@ -68,6 +69,10 @@ export type AppRoute =
    * with `?mode=certificates` it is the Upload Certificate dialog, for the crew member or for one to choose.
    */
   | { kind: 'crew-record-new'; draft: boolean; upload: { crewId: number | null } | null }
+  /** `/crew-medical-records/updates/{id}`: a record update. `id` is null for `updates/new`, whose query says for whom. */
+  | { kind: 'crew-record-update'; id: number | null }
+  /** `/medical-requests/approvals/crew-records`: the record updates that wait for the user. */
+  | { kind: 'crew-record-approvals' }
   /** `/crew-medical-records/{crewId}`: the full record, not built yet. */
   | { kind: 'crew-record'; crewId: number }
   /** `/workforce-readiness`: who can join, who can't, and why (workforce-readiness.md). */
@@ -114,6 +119,11 @@ export const appPaths = {
     }
     return `/crew-medical-records/new${params.size > 0 ? `?${params.toString()}` : ''}`
   },
+  crewRecordUpdate: (id: number) => `/crew-medical-records/updates/${id}`,
+  /** A new update for a crew member; with `fromId` it starts from their rejected or withdrawn one. */
+  crewRecordUpdateNew: (start: { crewId: number; fromId?: number }) =>
+    `/crew-medical-records/updates/new?crew=${start.crewId}${start.fromId ? `&from=${start.fromId}` : ''}`,
+  crewRecordApprovals: '/medical-requests/approvals/crew-records',
   crewRecord: (crewId: number) => `/crew-medical-records/${crewId}`,
   workforce: '/workforce-readiness',
   peme: '/peme-certificates',
@@ -135,6 +145,8 @@ const TRACK_REQUEST = new RegExp(`^/medical-requests/track/${ID}(?:/(details|act
 const CREW_RECORDS = /^\/crew-medical-records\/?$/
 const CREW_RECORD_NEW = /^\/crew-medical-records\/new\/?$/
 const CREW_RECORD = new RegExp(`^/crew-medical-records/${ID}/?$`)
+const CREW_RECORD_UPDATE = new RegExp(`^/crew-medical-records/updates/(?:new|${ID})/?$`)
+const CREW_RECORD_APPROVALS = /^\/medical-requests\/approvals\/crew-records\/?$/
 const WORKFORCE = /^\/workforce-readiness\/?$/
 const PEME = /^\/peme-certificates(?:\/(peme|rules))?\/?$/
 
@@ -183,6 +195,13 @@ export function readRoute(pathname: string = window.location.pathname, search: s
     const [draft, crewId] = [query.has('draft'), Number(query.get('crew'))]
     const upload = !draft && query.get('mode') === 'certificates' ? { crewId: Number.isInteger(crewId) && crewId > 0 ? crewId : null } : null
     return { kind: 'crew-record-new', draft, upload }
+  }
+  const update = CREW_RECORD_UPDATE.exec(pathname)
+  if (update) {
+    return { kind: 'crew-record-update', id: update[1] ? Number(update[1]) : null }
+  }
+  if (CREW_RECORD_APPROVALS.test(pathname)) {
+    return { kind: 'crew-record-approvals' }
   }
   const record = CREW_RECORD.exec(pathname)
   if (record) {

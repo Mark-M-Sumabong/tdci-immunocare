@@ -45,7 +45,8 @@ export function QuickAccessBar({ rights, crew, selected, total, busy, onUpload, 
           </button>
         ) : null}
         {rights.requestUpdate ? (
-          crew && !crew.updateRequested ? (
+          // A record update can answer the open request, so it doesn't stop one.
+          crew && (rights.startUpdate || !crew.updateRequested) ? (
             <button type="button" className="button" onClick={() => onRequestUpdate(crew)}>
               <ClipboardPlus size={16} aria-hidden="true" />
               {ht('actions.requestUpdate')}

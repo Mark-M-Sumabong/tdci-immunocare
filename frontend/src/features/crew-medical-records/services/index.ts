@@ -5,6 +5,7 @@ import { apiRecordsService, type RecordsService } from './records.ts'
 import { apiRecordsDashboardService, type RecordsDashboardService } from './recordsDashboard.ts'
 import { apiRecordsExportService, type RecordsExportService } from './recordsExport.ts'
 import { apiRecordUpdateRequestService, type RecordUpdateRequestService } from './recordUpdateRequests.ts'
+import { apiRecordUpdatesService, type RecordUpdatesService } from './recordUpdates.ts'
 import { apiRecordValidationService, type RecordValidationService } from './recordValidation.ts'
 
 /** Everything the hub loads, so a test or a demo can swap the API for mocks in one place. */
@@ -14,6 +15,7 @@ export type CrewRecordServices = {
   preview: RecordPreviewService
   updates: RecordUpdateRequestService
   exports: RecordsExportService
+  reviews: Pick<RecordUpdatesService, 'setNextReview'>
 }
 
 export const apiCrewRecordServices: CrewRecordServices = {
@@ -22,6 +24,7 @@ export const apiCrewRecordServices: CrewRecordServices = {
   preview: apiRecordPreviewService,
   updates: apiRecordUpdateRequestService,
   exports: apiRecordsExportService,
+  reviews: apiRecordUpdatesService,
 }
 
 /** Everything the wizard loads and saves. */
@@ -39,3 +42,12 @@ export const apiRecordWizardServices: RecordWizardServices = {
   validation: apiRecordValidationService,
   preview: apiRecordPreviewService,
 }
+
+/** Everything the record update pages load and save. */
+export type RecordUpdateServices = {
+  updates: RecordUpdatesService
+  /** For the crew member's medical status before there is a draft. */
+  preview: RecordPreviewService
+}
+
+export const apiRecordUpdateServices: RecordUpdateServices = { updates: apiRecordUpdatesService, preview: apiRecordPreviewService }

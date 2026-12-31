@@ -4,7 +4,7 @@ import { clarificationsEn } from './clarifications.en.ts'
 /** The approvals queue (docs/architecture/medical-request-approvals.md), under `medicalRequests.approvals.*`. */
 export const approvalsEn = {
   title: 'Approvals',
-  views: { label: 'What to approve', approvals: 'New requests', queue: 'Approvals queue', changes: 'Changes', clarifications: 'Clarifications' },
+  views: { label: 'What to approve', approvals: 'New requests', queue: 'Approvals queue', changes: 'Changes', clarifications: 'Clarifications', 'crew-records': 'Crew records' },
   changes: {
     subtitle: 'Changes and escalations waiting for you, the earliest due first. Open one to decide.',
     showLabel: 'Show',

@@ -152,6 +152,8 @@ export const crewMedicalRecordsEn = {
       selectRow: 'Select {{id}}',
       open: 'Open the record of {{id}}',
       updateRequested: 'Update requested',
+      updatePending: 'Update waiting for approval',
+      reviewDue: 'Review due',
       columns: {
         crewId: 'Crew ID',
         name: 'Name',
@@ -183,6 +185,9 @@ export const crewMedicalRecordsEn = {
       openFull: 'View Full Record',
       updateRecord: 'Update Record',
       requestRenewal: 'Request Renewal',
+      updatePending: 'An update of this record waits for approval.',
+      nextReview: 'Next review {{date}}',
+      noNextReview: 'No next review set',
       more: 'More Actions',
       certificate: 'Certificate / Record',
       status: 'Status',

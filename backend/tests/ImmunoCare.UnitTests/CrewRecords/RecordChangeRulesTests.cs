@@ -132,6 +132,23 @@ public sealed class RecordChangeRulesTests
     }
 
     [Fact]
+    public void ARecordOfAFinalizedRequest_WithoutCoverage_CanBeCorrected()
+    {
+        var exam = Active(exam: Today.AddDays(-30));
+        var draft = Draft(exam: Today.AddDays(-30));
+        (draft.MedicalRequestId, draft.PhysicianName) = (77, "Dr. New");
+        (draft.Coverage, draft.SupersedesEntryId) = ([], exam.Id);
+
+        Assert.Contains(RecordDraftSteps.Crew, RecordDraftRules.UnfinishedSteps(draft));
+        Assert.Empty(Failures(State(RecordChangeType.Correct, exam: exam, draft: draft)));
+
+        // What the update can change still has to be complete.
+        draft.PhysicianName = null;
+        draft.PhysicianLicense = "PRC-1";
+        Assert.Equal(["completeness.step-unfinished"], Failures(State(RecordChangeType.Correct, exam: exam, draft: draft)));
+    }
+
+    [Fact]
     public void WhatCanBeEdited_DependsOnTheUpdate_AndARequestKeepsItsOwnFacts()
     {
         var held = Held();

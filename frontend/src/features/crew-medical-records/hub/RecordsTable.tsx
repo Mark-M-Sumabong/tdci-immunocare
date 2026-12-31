@@ -93,6 +93,8 @@ function columns(openId: number | null, onOpen: (crew: CrewRecordRow) => void): 
         <span className="hub__stack">
           <StatusBadge label={codeText('medicalStatus', crew.medicalStatus)} tone={MEDICAL_STATUS_TONES[crew.medicalStatus] ?? 'neutral'} />
           {crew.updateRequested ? <span className="hub__muted">{ht('table.updateRequested')}</span> : null}
+          {crew.updatePending ? <span className="hub__muted">{ht('table.updatePending')}</span> : null}
+          {crew.reviewDue ? <span className="hub__muted">{ht('table.reviewDue')}</span> : null}
         </span>
       ),
     },

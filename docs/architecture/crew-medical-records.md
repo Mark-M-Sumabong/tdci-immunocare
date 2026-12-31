@@ -960,3 +960,30 @@ The document rules are marked `TODO(medical-review)`.
 - **Pending Updates** counts a crew member once, with an open request, a waiting update or both. The list says which: `updateRequested`, `updatePending`.
 - **"Review due"** is `reviewDue` on the list and the preset `review-due`. It changes neither compliance nor readiness.
 - **Not built yet:** notices to approvers and requesters.
+
+### Module B2: record updates, the pages
+
+| Where | What |
+|---|---|
+| `actions/recordUpdate/RecordUpdateWizard.tsx` | `/crew-medical-records/updates/new?crew=…` and `/updates/{id}`: the wizard for the author's draft, the result for everybody else who may read it |
+| `RequestDetailsStep`, `UpdateInformationStep`, `AttachDocumentsStep`, `ReviewSubmitStep`, `CompleteStep` | The five steps. `CompleteStep` also shows a waiting, rejected or withdrawn update, and is where an approver decides |
+| `RecordApprovalsPage` | `/medical-requests/approvals/crew-records`: what waits for the user, and the last 50 they decided. Nothing is decided from the list |
+| `NextReviewDialog`, `DecisionDialog` | Set or clear the next review; approve, reject or withdraw |
+| `components/data/ChangeSummaryTable` | Field, current and updated value, with changed rows highlighted. Step 2 puts its inputs in the last column |
+| `updateForm.ts`, `updateText.ts`, `updateProblem.ts` | The forms, checks and wording, without rendering |
+| `services/recordUpdates.ts`, `recordUpdatesMocks.ts` | The API, and a stand-in for tests |
+
+**What changed on existing pages** (C-9 to C-11)
+
+- **Request Record Update** and **Update Record** open the new pages for users who hold `request-update` and `view-clinical`. Without clinical access, Request Record Update still asks a colleague. Without `request-update`, Update Record still opens the wizard's update mode.
+- **Approvals** has a fourth view, Crew records, for users with clinical access.
+- **The records list** marks "Update waiting for approval" and "Review due", and has a Review due filter. The preview shows the next review, which `edit` can change.
+
+**Details settled while building**
+
+- **The type and the record can't be changed once the draft exists.** To change another record, the draft is discarded.
+- **Nothing is saved until the first Next or Save as Draft**, so opening the page leaves nothing behind.
+- **A new examination isn't an update**: "Add new record" links to Create Medical Record.
+- **The documents read** "Waits for verification", then "Verified by {officer}" after an approval, or "Not separately verified" after a direct change.
+- **Print / Download Summary** prints the page. A summary document comes with Part C.
+- **Records made from a finalized medical request can be corrected.** The wizard's check of what a record covers no longer applies to updates: these records cover nothing, and an update can't change that.

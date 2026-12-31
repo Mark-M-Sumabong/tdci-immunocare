@@ -9,9 +9,10 @@ import { saveBlob } from '../../../utils/saveBlob.ts'
 import { describeProblem } from '../../medical-requests/services/http.ts'
 import { localToday } from '../../medical-requests/tracking/hub/hubQuery.ts'
 import { useKept } from '../../medical-requests/tracking/hub/useKept.ts'
+import { NextReviewDialog } from '../actions/recordUpdate/NextReviewDialog.tsx'
 import { apiCrewRecordServices, type CrewRecordServices } from '../services/index.ts'
 import type { ExportedFile } from '../services/recordsExport.ts'
-import { MAX_SELECTED, type CrewRecordRow, type MedicalSummary } from '../types.ts'
+import { MAX_SELECTED, type CrewRecordRow, type MedicalSummary, type RecordPreview } from '../types.ts'
 import { CertificateStatusBarsCard } from './CertificateStatusBarsCard.tsx'
 import { CloseUpdateDialog, type CloseUpdate } from './CloseUpdateDialog.tsx'
 import { ComplianceDonutCard } from './ComplianceDonutCard.tsx'
@@ -39,7 +40,10 @@ const UploadCertificateDialog = lazy(() =>
 type Selection = RowSelection<number, CrewRecordRow>
 /** What the last export, report, summary or update request did. */
 type Message = { kind: 'working' | 'done' | 'failed'; text: string } | null
-type OpenDialog = { kind: 'request'; crew: CrewRecordRow } | { kind: 'upload'; crewId: number | null } | { kind: 'close'; close: CloseUpdate } | null
+type OpenDialog =
+  | { kind: 'request'; crew: CrewRecordRow }
+  | { kind: 'review'; crew: CrewRecordRow; review: RecordPreview['nextReview'] }
+  | { kind: 'upload'; crewId: number | null } | { kind: 'close'; close: CloseUpdate } | null
 
 const NOTHING_SELECTED: Selection = new Map()
 
@@ -157,7 +161,9 @@ export function CrewMedicalRecordsPage({ onOpenHistory, onRequestRenewal, startU
     setMessage({ kind: 'done', text })
     setVersion((current) => current + 1)
   }
-  const requestUpdate = (crew: CrewRecordRow) => setDialog({ kind: 'request', crew })
+  // With clinical access the update is prepared; without it a colleague is asked (C-10).
+  const requestUpdate = (crew: CrewRecordRow) =>
+    rights.startUpdate ? navigate(appPaths.crewRecordUpdateNew({ crewId: crew.crewId })) : setDialog({ kind: 'request', crew })
   const empty = ht(hasFilters(query) ? 'table.emptyFiltered.title' : 'table.empty.title')
   const emptyText = ht(hasFilters(query) ? 'table.emptyFiltered.text' : 'table.empty.text')
 
@@ -269,6 +275,7 @@ export function CrewMedicalRecordsPage({ onOpenHistory, onRequestRenewal, startU
               onRequestRenewal={onRequestRenewal}
               onCloseUpdate={(close) => setDialog({ kind: 'close', close })}
               onSummary={summarize}
+              onSetReview={(crew, review) => setDialog({ kind: 'review', crew, review })}
             />
           ) : null}
         </div>
@@ -298,6 +305,15 @@ export function CrewMedicalRecordsPage({ onOpenHistory, onRequestRenewal, startU
             }}
           />
         </Suspense>
+      ) : null}
+      {dialog?.kind === 'review' ? (
+        <NextReviewDialog
+          crew={dialog.crew}
+          review={dialog.review}
+          service={services.reviews}
+          onClose={() => setDialog(null)}
+          onSaved={(_review, text) => recordChanged(text)}
+        />
       ) : null}
       {dialog?.kind === 'close' ? (
         <CloseUpdateDialog

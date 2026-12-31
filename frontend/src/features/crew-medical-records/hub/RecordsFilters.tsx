@@ -1,4 +1,4 @@
-import { RotateCcw, X } from 'lucide-react'
+import { CalendarCheck, RotateCcw, X } from 'lucide-react'
 import { useCallback, useId } from 'react'
 import '../../../components/form/form.css'
 import '../../../components/data/FilterBar.css'
@@ -22,6 +22,7 @@ const PRESET_NAMES: Record<RecordPreset, string> = {
   'expiring-soon': 'tiles.expiringSoon',
   'pending-updates': 'tiles.pendingUpdates',
   'fit-to-work': 'tiles.fitToWork',
+  'review-due': 'table.reviewDue',
 }
 
 export function RecordsFilters({ query, options, optionsError, onChange, onReset }: RecordsFiltersProps) {
@@ -70,6 +71,10 @@ export function RecordsFilters({ query, options, optionsError, onChange, onReset
         options={COMPLIANCE_RESULTS.map((value) => ({ value, label: rt(`compliance.${value}`) }))}
         onChange={(compliance) => onChange({ compliance })}
       />
+      <button type="button" className="button" aria-pressed={query.preset === 'review-due'} onClick={() => onChange({ preset: query.preset === 'review-due' ? '' : 'review-due' })}>
+        <CalendarCheck size={15} aria-hidden="true" />
+        {ht('table.reviewDue')}
+      </button>
       <button type="button" className="button" disabled={!hasFilters(query)} onClick={onReset}>
         <RotateCcw size={15} aria-hidden="true" />
         {ht('filters.reset')}

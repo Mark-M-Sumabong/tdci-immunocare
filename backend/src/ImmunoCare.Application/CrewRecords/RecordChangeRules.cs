@@ -140,8 +140,15 @@ public static class RecordChangeRules
     public static RecordValidationResult Validate(RecordChangeState state, DateOnly today)
     {
         var result = RecordDraftRules.Validate(state.Record, today);
-        return result with { Checks = [.. result.Checks, .. Checks(state)] };
+        return result with { Checks = [.. result.Checks.Where(c => !IsAboutTheCrewStep(c)), .. Checks(state)] };
     }
+
+    /// <summary>
+    /// The wizard's first step asks what the record covers. A record update can't set it, and a record made from a finalized
+    /// medical request covers nothing, so it could never be corrected.
+    /// </summary>
+    private static bool IsAboutTheCrewStep(RecordCheck check) =>
+        check is { Rule: RecordRules.Completeness, Message: "step-unfinished" } && check.Params.GetValueOrDefault("step") == RecordDraftSteps.Crew;
 
     private static List<RecordCheck> Checks(RecordChangeState state)
     {

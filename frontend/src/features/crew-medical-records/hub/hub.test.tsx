@@ -58,6 +58,7 @@ describe('the tiles and cards', () => {
       'expiring-soon': sampleDashboard.expiringSoon.count,
       'pending-updates': sampleDashboard.pendingUpdates.count,
       'fit-to-work': sampleDashboard.fitToWork.count,
+      'review-due': 0,
     }
     for (const preset of RECORD_PRESETS) {
       expect((await records.list({ preset, sort: 'name', page: 1, pageSize: 10 })).total).toBe(counts[preset])

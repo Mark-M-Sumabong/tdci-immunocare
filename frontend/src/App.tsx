@@ -54,6 +54,12 @@ const CrewMedicalRecordsPage = lazy(() =>
 const CreateMedicalRecordWizard = lazy(() =>
   import('./features/crew-medical-records/create/CreateMedicalRecordWizard.tsx').then((module) => ({ default: module.CreateMedicalRecordWizard })),
 )
+const RecordUpdateWizard = lazy(() =>
+  import('./features/crew-medical-records/actions/recordUpdate/RecordUpdateWizard.tsx').then((module) => ({ default: module.RecordUpdateWizard })),
+)
+const RecordApprovalsPage = lazy(() =>
+  import('./features/crew-medical-records/actions/recordUpdate/RecordApprovalsPage.tsx').then((module) => ({ default: module.RecordApprovalsPage })),
+)
 const WorkforceReadinessPage = lazy(() =>
   import('./features/workforce-readiness/WorkforceReadinessPage.tsx').then((module) => ({ default: module.WorkforceReadinessPage })),
 )
@@ -262,6 +268,16 @@ export default function App() {
         <ComingSoonPage title={t('crewMedicalRecords.fullRecord')} />
       )
     }
+    if (route.kind === 'crew-record-update' || route.kind === 'crew-record-approvals') {
+      // Both show clinical values, so status-level access isn't enough. Who may prepare or decide is the server's answer.
+      const { clinical } = recordRights(user.permissions)
+      const approvals = route.kind === 'crew-record-approvals'
+      return clinical && canOpen(user.permissions, approvals ? APPROVALS : CREW_RECORDS) ? (
+        approvals ? <RecordApprovalsPage /> : <RecordUpdateWizard />
+      ) : (
+        <NoAccessPage title={approvals ? findNavLabel(APPROVALS) : t('crewMedicalRecords.actions.update.title')} hasAnyPage={startPage(user.permissions) !== null} />
+      )
+    }
     if (route.kind === 'workforce') {
       return canOpen(user.permissions, WORKFORCE) ? (
         <WorkforceReadinessPage onRequestMedical={(crewId) => startRequest({ kind: 'for', crewId })} />
@@ -320,6 +336,7 @@ export default function App() {
       case 'approvals':
       case 'approval-changes':
       case 'clarifications':
+      case 'crew-record-approvals':
         return APPROVALS
       case 'team-requests':
       case 'track':
@@ -328,6 +345,7 @@ export default function App() {
       case 'crew-records':
       case 'crew-record':
       case 'crew-record-new':
+      case 'crew-record-update':
         return CREW_RECORDS
       case 'workforce':
         return WORKFORCE

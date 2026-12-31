@@ -1,0 +1,51 @@
+/* Record updates. The form, cards and checks are the medical record wizard's. */
+.record-update__columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+.record-update__form .data-table__table {
+  table-layout: fixed;
+}
+
+.record-update__form td,
+.record-update__form th {
+  vertical-align: top;
+}
+
+.record-update__form .field + .field {
+  margin-top: 8px;
+}
+
+.record-update__result {
+  display: grid;
+  gap: 16px;
+}
+
+.record-update__outcome:focus {
+  outline: none;
+}
+
+.record-update__outcome:empty {
+  display: none;
+}
+
+.record-update__recent {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+@media (max-width: 900px) {
+  .record-update__columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.record-update__columns .record-wizard__heading,
+.record-update__documents .record-wizard__heading {
+  margin-bottom: 10px;
+}

@@ -9,6 +9,10 @@ export type RecordRights = {
   /** Files certificates: the same clinical details, with the right to edit or only to upload. */
   upload: boolean
   requestUpdate: boolean
+  /** Sees clinical details: the certificates' numbers, results and files. */
+  clinical: boolean
+  /** Prepares record updates: they show the current clinical values. Without this, Request Record Update asks a colleague. */
+  startUpdate: boolean
   export: boolean
   viewRequests: boolean
   createRequest: boolean
@@ -17,11 +21,14 @@ export type RecordRights = {
 export function recordRights(permissions: readonly string[]): RecordRights {
   const edit = hasPermission(permissions, Permission.CrewRecordsEdit)
   const clinical = hasPermission(permissions, Permission.CrewRecordsViewClinical)
+  const requestUpdate = hasPermission(permissions, Permission.CrewRecordsRequestUpdate)
   return {
     edit,
     create: edit && clinical,
     upload: clinical && (edit || hasPermission(permissions, Permission.CrewRecordsUploadCertificate)),
-    requestUpdate: hasPermission(permissions, Permission.CrewRecordsRequestUpdate),
+    requestUpdate,
+    clinical,
+    startUpdate: clinical && requestUpdate,
     export: hasPermission(permissions, Permission.CrewRecordsExport),
     viewRequests: hasPermission(permissions, Permission.MedicalRequestsView),
     createRequest: hasPermission(permissions, Permission.MedicalRequestsCreate),

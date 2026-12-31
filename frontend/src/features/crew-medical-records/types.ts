@@ -6,8 +6,8 @@ export const MEDICAL_STATUSES = ['fit-to-work', 'fit-with-restrictions', 'unfit'
 export const COMPLIANCE_RESULTS = ['compliant', 'action-required', 'non-compliant'] as const
 export const CERTIFICATE_STATUSES = ['valid', 'expiring', 'expired', 'missing'] as const
 export const EXPIRY_CHOICES = ['expired', '30', '60', '90'] as const
-/** The tiles that filter the table. */
-export const RECORD_PRESETS = ['valid-clearances', 'expiring-soon', 'pending-updates', 'fit-to-work'] as const
+/** The tiles that filter the table, and the reviews that are due. */
+export const RECORD_PRESETS = ['valid-clearances', 'expiring-soon', 'pending-updates', 'fit-to-work', 'review-due'] as const
 
 export type MedicalStatus = (typeof MEDICAL_STATUSES)[number]
 export type ComplianceResult = (typeof COMPLIANCE_RESULTS)[number]
@@ -46,6 +46,7 @@ export type RecordPreview = {
   crew: CrewRecordRow
   clinical: boolean
   updateRequest: OpenRecordUpdate | null
+  nextReview: ApiSchemas['NextReviewView'] | null
   certificates?: CertificateLine[]
   history?: ClinicalTab<RecordHistoryItem>
   examinations?: ClinicalTab<RecordExamination>
