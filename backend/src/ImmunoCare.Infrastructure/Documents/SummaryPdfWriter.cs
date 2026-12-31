@@ -21,7 +21,7 @@ internal sealed class SummaryPdfWriter : ISummaryPdfWriter
     private static readonly Color HeaderFill = new(243, 244, 246);
 
     /// <summary>PDFsharp keeps shared font state, so one file is made at a time.</summary>
-    private static readonly Lock Rendering = new();
+    internal static readonly Lock Rendering = new();
 
     public byte[] Write(SummaryDocument document)
     {

@@ -1,5 +1,6 @@
-import { ArrowLeft, Download, FileHeart, Printer, Share2 } from 'lucide-react'
+import { ArrowLeft, Download, FileBadge, FileHeart, Printer, Share2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSession } from '../../../../auth/sessionContext.ts'
 import { InfoCallout } from '../../../../components/feedback/InfoCallout.tsx'
 import { SuccessBanner } from '../../../../components/feedback/SuccessBanner.tsx'
 import { KeyValueCard } from '../../../../components/layout/KeyValueCard.tsx'
@@ -9,6 +10,7 @@ import { appPaths, navigate } from '../../../../routes/appRoute.ts'
 import { saveBlob } from '../../../../utils/saveBlob.ts'
 import { formatMoment } from '../../../medical-requests/create/format.ts'
 import { useKept } from '../../../medical-requests/tracking/hub/useKept.ts'
+import { recordRights } from '../../hub/recordRights.ts'
 import { ht, rt } from '../../hub/recordsText.ts'
 import { apiMedicalSummaryServices, type MedicalSummaryServices } from '../../services/index.ts'
 import { ShareSummaryDialog } from './ShareSummaryDialog.tsx'
@@ -69,6 +71,9 @@ type SummaryResultProps = { summary: MedicalSummary; made: SummaryFormat | null;
 
 export function SummaryResult({ summary, made, services, onShared }: SummaryResultProps) {
   const { id, number, content } = summary
+  // Only when the summary says ready. The clearance looks at the record as it is now, not at the summary.
+  const readiness = content.fitness?.readiness
+  const canClear = recordRights(useSession().user.permissions).createClearance && (readiness === 'ready-for-onboarding' || readiness === 'ready-with-restrictions')
   const [sharing, setSharing] = useState(made === 'share' && summary.canShare)
   const [busy, setBusy] = useState(made === 'pdf')
   const [message, setMessage] = useState<Message>(null)
@@ -155,6 +160,12 @@ export function SummaryResult({ summary, made, services, onShared }: SummaryResu
           <button type="button" className="button" onClick={() => setSharing(true)}>
             <Share2 size={16} aria-hidden="true" />
             {st('share.title')}
+          </button>
+        ) : null}
+        {canClear ? (
+          <button type="button" className="button" onClick={() => navigate(appPaths.crewClearanceNew(content.crew.crewId))}>
+            <FileBadge size={16} aria-hidden="true" />
+            {ht('actions.clearance')}
           </button>
         ) : null}
         {summary.canDownload ? (

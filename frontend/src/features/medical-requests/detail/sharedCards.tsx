@@ -1,4 +1,4 @@
-import { CalendarCheck, Check, FileCheck, FilePlus, ListChecks, Route, Send, Sparkles, UserCheck, X } from 'lucide-react'
+import { CalendarCheck, Check, FileBadge, FileCheck, FilePlus, ListChecks, Route, Send, Sparkles, UserCheck, X } from 'lucide-react'
 import { Panel } from '../../../components/Panel.tsx'
 import { StatusBadge } from '../../../components/feedback/StatusBadge.tsx'
 import { VerticalTimeline, type TimelineState, type VerticalTimelineItem } from '../../../components/feedback/VerticalTimeline.tsx'
@@ -63,13 +63,15 @@ type NextActionCardProps = {
   onAction: (action: RequestAction) => void
   /** Opens Create Medical Request, for a follow-up (R12); left out where the wizard can't be opened. */
   onCreateRequest?: () => void
+  /** Starts a deployment clearance, once the crew member is medically cleared (crew-medical-records.md, E7). */
+  onCreateClearance?: () => void
 }
 
 /**
  * What happens next. An approver who may decide gets Approve and Reject here (A6), and someone who may schedule gets
  * Confirm Schedule (S12), as in the page header.
  */
-export function NextActionCard({ nextAction, actions, onAction, onCreateRequest }: NextActionCardProps) {
+export function NextActionCard({ nextAction, actions, onAction, onCreateRequest, onCreateClearance }: NextActionCardProps) {
   const { key, params } = nextAction
   const item = (part: 'heading' | 'description' | 'link', options?: Record<string, unknown>) => dt(`overview.nextAction.items.${key}.${part}`, options)
   const scheduled = params.appointmentDate && params.clinicName ? { date: formatDate(params.appointmentDate), clinic: params.clinicName } : null
@@ -120,6 +122,14 @@ export function NextActionCard({ nextAction, actions, onAction, onCreateRequest 
         {item('link')}
       </button>
     ) : null
+  // Beside the handoff, never in its place.
+  const clearance =
+    (key === 'onboarding-deployment' || key === 'onboarding-with-restrictions') && onCreateClearance ? (
+      <button type="button" className="button print-hidden" onClick={onCreateClearance}>
+        <FileBadge size={16} aria-hidden="true" />
+        {dt('overview.nextAction.createClearance')}
+      </button>
+    ) : null
 
   return (
     <ActionCard
@@ -134,9 +144,10 @@ export function NextActionCard({ nextAction, actions, onAction, onCreateRequest 
       }
       tone={tone}
       actions={
-        shown.length > 0 || followUp ? (
+        shown.length > 0 || followUp || clearance ? (
           <>
             {followUp}
+            {clearance}
             {shown.map((action) => {
               const Icon = NEXT_ACTION_ICONS[action] ?? CalendarCheck
               return (

@@ -18,7 +18,8 @@ vi.hoisted(() => vi.stubGlobal('window', { location: { origin: 'http://localhost
 const TODAY = '2026-12-31'
 const nothing = () => undefined
 const words = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
-const say = (element: ReactElement) => words(renderToStaticMarkup(element))
+const session = (permissions: string[]): Session => ({ user: { permissions, displayName: 'Robin Example' } }) as unknown as Session
+const say = (element: ReactElement, permissions: string[] = []) => words(renderToStaticMarkup(<SessionContext.Provider value={session(permissions)}>{element}</SessionContext.Provider>))
 /** Left untranslated, or with an unfilled value. */
 const BROKEN = /crewMedicalRecords\.|\{\{|undefined|NaN/
 const CLINICAL = /Sample restriction|Sample Clinic|SAMPLE-1|Dr\. Example|Vision Test|Hearing|Laboratory Results|Aug 1, 2026|CMR-/
@@ -64,7 +65,6 @@ describe('the setup’s choices', () => {
   })
 })
 
-const session = (permissions: string[]): Session => ({ user: { permissions, displayName: 'Robin Example' } }) as unknown as Session
 const as = (permissions: string[], element: ReactElement) => renderToStaticMarkup(<SessionContext.Provider value={session(permissions)}>{element}</SessionContext.Provider>)
 
 describe('the setup page', () => {
@@ -157,6 +157,19 @@ describe('the saved summary’s page', () => {
     expect(all).toContain('Not shared with anyone yet.')
     const reader = page(false, { canDownload: false })
     expect(reader).not.toMatch(/Share Internally|Download PDF|Shared With| Notes (?!Compliance)/)
+  })
+
+  it('leads to a clearance only when it says ready, for those who may prepare one', () => {
+    const { CrewRecordsCreateClearance, CrewRecordsViewClinical } = Permission
+    const shown = (readiness: string, permissions: string[] = [CrewRecordsCreateClearance, CrewRecordsViewClinical]) => {
+      const summary = sampleSummary(true)
+      const content = { ...summary.content, fitness: { ...summary.content.fitness!, readiness } }
+      return say(<SummaryResult summary={{ ...summary, content }} made={null} services={mockMedicalSummaryServices({ clinical: true })} onShared={nothing} />, permissions)
+    }
+    expect(shown('ready-for-onboarding')).toContain('Create Deployment Clearance')
+    expect(shown('ready-with-restrictions')).toContain('Create Deployment Clearance')
+    expect(shown('not-ready')).not.toContain('Create Deployment Clearance')
+    expect(shown('ready-for-onboarding', [CrewRecordsCreateClearance])).not.toContain('Create Deployment Clearance')
   })
 
   it('claims nothing about the verification code', () => {

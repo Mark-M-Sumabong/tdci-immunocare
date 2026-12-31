@@ -20,8 +20,8 @@ import { recordKey, recordsFor, subjectName, upt, type Choice, type RequestForm 
 
 type Crew = UpdateOptions['crew']
 
-/** Who the update is about, with the medical status as it is now. */
-export function UpdateCrewCard({ crew, status }: { crew: Crew; status: string | null }) {
+/** Who the update is about, with the medical status as it is now; left out where that says nothing. */
+export function UpdateCrewCard({ crew, status }: { crew: Crew; status?: string | null }) {
   return (
     <section className="record-wizard__crew" aria-label={ct('crew.details')}>
       <InitialsAvatar initials={crewInitials(crew.name)} size={52} />
@@ -31,11 +31,15 @@ export function UpdateCrewCard({ crew, status }: { crew: Crew; status: string | 
           { id: 'id', label: ct('crew.id'), value: crew.employeeNumber },
           { id: 'vessel', label: ct('crew.vessel'), value: vesselText(crew.vessel) },
           { id: 'rank', label: ct('crew.rank'), value: crew.rank },
-          {
-            id: 'status',
-            label: upt('crew.medicalStatus'),
-            value: status ? <StatusBadge label={codeText('medicalStatus', status)} tone={MEDICAL_STATUS_TONES[status as MedicalStatus] ?? 'neutral'} /> : null,
-          },
+          ...(status === undefined
+            ? []
+            : [
+                {
+                  id: 'status',
+                  label: upt('crew.medicalStatus'),
+                  value: status ? <StatusBadge label={codeText('medicalStatus', status)} tone={MEDICAL_STATUS_TONES[status as MedicalStatus] ?? 'neutral'} /> : null,
+                },
+              ]),
         ]}
       />
     </section>

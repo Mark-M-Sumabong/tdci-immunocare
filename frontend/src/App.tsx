@@ -66,6 +66,12 @@ const SummarySetupPage = lazy(() =>
 const SummaryResultPage = lazy(() =>
   import('./features/crew-medical-records/actions/medicalSummary/SummaryResultPage.tsx').then((module) => ({ default: module.SummaryResultPage })),
 )
+const DeploymentClearanceWizard = lazy(() =>
+  import('./features/crew-medical-records/actions/deploymentClearance/DeploymentClearanceWizard.tsx').then((module) => ({ default: module.DeploymentClearanceWizard })),
+)
+const ClearanceVerificationPage = lazy(() =>
+  import('./features/crew-medical-records/actions/deploymentClearance/verify/ClearanceVerificationPage.tsx').then((module) => ({ default: module.ClearanceVerificationPage })),
+)
 const WorkforceReadinessPage = lazy(() =>
   import('./features/workforce-readiness/WorkforceReadinessPage.tsx').then((module) => ({ default: module.WorkforceReadinessPage })),
 )
@@ -82,6 +88,7 @@ const AuditPage = lazy(() => import('./pages/AuditPage.tsx').then((module) => ({
 const CREATE_REQUEST = 'medical-requests/create'
 const MY_REQUESTS = 'medical-requests/mine'
 const APPROVALS = 'medical-requests/approvals'
+const CREW_VERIFY = 'crew-records/verify'
 const TEAM_REQUESTS = 'medical-requests/team'
 const CREW_RECORDS = 'crew-records/all'
 const WORKFORCE = 'workforce'
@@ -136,6 +143,10 @@ export default function App() {
     // And the crew medical records (crew-medical-records.md).
     if (key === CREW_RECORDS) {
       navigateTo(appPaths.crewRecords)
+      return
+    }
+    if (key === CREW_VERIFY) {
+      navigateTo(appPaths.crewVerify())
       return
     }
     // And Workforce Readiness (workforce-readiness.md, W-1).
@@ -205,6 +216,7 @@ export default function App() {
           onOpenDraft={openDraft}
           // TODO(follow-up-prefill): opens an empty request; the wizard can't start as a Follow-up yet (R12).
           onCreateRequest={canOpen(user.permissions, CREATE_REQUEST) ? () => navigate(CREATE_REQUEST) : undefined}
+          onCreateClearance={canOpen(user.permissions, CREW_RECORDS) && recordRights(user.permissions).createClearance ? (crewId) => navigateTo(appPaths.crewClearanceNew(crewId)) : undefined}
         />
       )
     }
@@ -291,6 +303,22 @@ export default function App() {
       }
       return setup ? <SummarySetupPage key={route.crewId} crewId={route.crewId} /> : <SummaryResultPage key={route.id} id={route.id} />
     }
+    if (route.kind === 'crew-clearance-new' || route.kind === 'crew-clearance') {
+      const starting = route.kind === 'crew-clearance-new'
+      // The page follows the address itself: a draft's address changes once it is saved.
+      return canOpen(user.permissions, CREW_RECORDS) && (!starting || recordRights(user.permissions).createClearance) ? (
+        <DeploymentClearanceWizard />
+      ) : (
+        <NoAccessPage title={t(`crewMedicalRecords.actions.clearance.${starting ? 'title' : 'oneTitle'}`)} hasAnyPage={startPage(user.permissions) !== null} />
+      )
+    }
+    if (route.kind === 'crew-verify') {
+      return canOpen(user.permissions, CREW_VERIFY) ? (
+        <ClearanceVerificationPage key={route.clearanceId} clearanceId={route.clearanceId} />
+      ) : (
+        <NoAccessPage title={findNavLabel(CREW_VERIFY)} hasAnyPage={startPage(user.permissions) !== null} />
+      )
+    }
     if (route.kind === 'workforce') {
       return canOpen(user.permissions, WORKFORCE) ? (
         <WorkforceReadinessPage onRequestMedical={(crewId) => startRequest({ kind: 'for', crewId })} />
@@ -361,7 +389,11 @@ export default function App() {
       case 'crew-record-update':
       case 'crew-summary-new':
       case 'crew-summary':
+      case 'crew-clearance-new':
+      case 'crew-clearance':
         return CREW_RECORDS
+      case 'crew-verify':
+        return CREW_VERIFY
       case 'workforce':
         return WORKFORCE
       case 'peme':

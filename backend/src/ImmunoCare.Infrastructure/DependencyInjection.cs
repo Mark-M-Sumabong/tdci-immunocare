@@ -298,6 +298,9 @@ public static class DependencyInjection
         services.AddScoped<IMedicalSummaryStore, MedicalSummaryStore>();
         services.AddScoped<IMedicalSummaries, MedicalSummaryService>();
         services.AddSingleton<ISummaryPdfWriter, SummaryPdfWriter>();
+        services.AddScoped<IDeploymentClearanceStore, DeploymentClearanceStore>();
+        services.AddScoped<IDeploymentClearances, DeploymentClearanceService>();
+        services.AddSingleton<IClearancePdfWriter, ClearancePdfWriter>();
 
         // The approval decision (section 9.3). TODO(clinic-integration) delivers MedicalRequestApproved to the clinic; the
         // outbox dispatcher tells the requester about either decision.

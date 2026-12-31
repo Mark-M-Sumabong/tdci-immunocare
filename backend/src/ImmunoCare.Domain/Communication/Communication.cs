@@ -109,6 +109,24 @@ public enum NotificationKind
 
     /// <summary>A medical summary was shared with this user (crew-medical-records.md, E4).</summary>
     MedicalSummaryShared,
+
+    /// <summary>A record update waits for this user's decision (crew-medical-records.md, E2).</summary>
+    RecordChangeSubmitted,
+
+    /// <summary>This user's record update was applied or rejected.</summary>
+    RecordChangeDecided,
+
+    /// <summary>A deployment clearance waits for this officer's decision (crew-medical-records.md, E6).</summary>
+    ClearanceSubmitted,
+
+    /// <summary>This user's clearance was approved or rejected.</summary>
+    ClearanceDecided,
+
+    /// <summary>"Notify Planning &amp; Deployment": a clearance was issued. For everyone who may verify clearances.</summary>
+    ClearanceIssued,
+
+    /// <summary>A clearance this user asked for, or was told about, was revoked.</summary>
+    ClearanceRevoked,
 }
 
 /// <summary>A conversation about one request (table <c>CommunicationThreads</c>).</summary>
@@ -423,6 +441,12 @@ public sealed class InAppNotification : AuditableEntity, IClientOwned
 
     /// <summary>For <see cref="NotificationKind.MedicalSummaryShared"/>, instead of a request.</summary>
     public int? MedicalSummaryId { get; set; }
+
+    /// <summary>For the record change kinds, instead of a request: a <see cref="CrewRecords.RecordUpdate"/>.</summary>
+    public int? RecordUpdateId { get; set; }
+
+    /// <summary>For the clearance kinds, instead of a request.</summary>
+    public int? DeploymentClearanceId { get; set; }
 
     public int? ThreadId { get; set; }
 

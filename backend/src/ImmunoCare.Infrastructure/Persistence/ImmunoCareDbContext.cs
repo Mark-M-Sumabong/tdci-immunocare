@@ -276,6 +276,8 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
 
     public DbSet<CrewGeneratedDocument> CrewGeneratedDocuments => Set<CrewGeneratedDocument>();
 
+    public DbSet<DeploymentClearance> DeploymentClearances => Set<DeploymentClearance>();
+
     public DbSet<CrewMedicalReview> CrewMedicalReviews => Set<CrewMedicalReview>();
 
     public DbSet<RecordUpdateReason> RecordUpdateReasons => Set<RecordUpdateReason>();

@@ -216,7 +216,7 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
                 SELECT count(*) FROM "Roles" WHERE "ClientId" = {client} AND "IsSystem"
                   AND "Code" IN ('HR-MANAGER', 'MANNING-MANAGER', 'TEAM-LEAD', 'OPERATIONS-HEAD', 'CLINIC-COORDINATOR')
                 """));
-            Assert.Equal(5L, await CountAsync($"""SELECT count(*) FROM "ApprovalPolicies" WHERE "ClientId" = {client} AND "NeedsBusinessReview" """));
+            Assert.Equal(6L, await CountAsync($"""SELECT count(*) FROM "ApprovalPolicies" WHERE "ClientId" = {client} AND "NeedsBusinessReview" """));
             Assert.Equal("HR-MANAGER/Approve/8,MANNING-MANAGER/Approve/8,CLINIC-COORDINATOR/Acknowledge/8", await database.ScalarAsync<string>($"""
                 SELECT string_agg(s."ApproverRoleCode" || '/' || s."Kind" || '/' || s."DueWorkingHours", ',' ORDER BY s."Level")
                 FROM "ApprovalPolicySteps" s JOIN "ApprovalPolicies" p ON p."Id" = s."PolicyId"
@@ -230,14 +230,14 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
         }
 
         // The new roles see the requests they are routed and discuss them (IM-232), and an escalation's recipients may resolve it.
-        // The Manning Manager also sees workforce readiness (workforce-readiness.md, Q6).
+        // The Manning Manager also sees workforce readiness (workforce-readiness.md, Q6), and verifies deployment clearances (crew-medical-records.md, E6).
         Assert.Equal(
             "dashboard.view,medical-requests.assign,medical-requests.export,medical-requests.manage-note-items,medical-requests.post-message,medical-requests.resolve-escalation,medical-requests.respond-clarification,"
             + "medical-requests.view,medical-requests.view-all,medical-requests.view-approvals-queue,medical-requests.view-audit-trail,medical-requests.view-communication,"
             + "medical-requests.view-cost,medical-requests.view-sla-analytics,medical-requests.view-team",
             await PermissionsOfAsync("HR-MANAGER"));
         Assert.Equal(
-            "dashboard.view,medical-requests.post-message,medical-requests.view,medical-requests.view-approvals-queue,medical-requests.view-communication,medical-requests.view-team,workforce.view", await PermissionsOfAsync("MANNING-MANAGER"));
+            "crew-records.verify-clearance,dashboard.view,medical-requests.post-message,medical-requests.view,medical-requests.view-approvals-queue,medical-requests.view-communication,medical-requests.view-team,workforce.view", await PermissionsOfAsync("MANNING-MANAGER"));
 
         Task<string> PermissionsOfAsync(string role) => database.ScalarAsync<string>($"""
             SELECT string_agg(p."Permission", ',' ORDER BY p."Permission") FROM "RolePermissions" p JOIN "Roles" r ON r."Id" = p."RoleId"
@@ -254,7 +254,7 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
             await scope.ServiceProvider.GetRequiredService<IStandardLookupSync>().SyncAllClientsAsync(CancellationToken.None);
         }
 
-        Assert.Equal(5L, await CountAsync($"""SELECT count(*) FROM "ApprovalPolicies" WHERE "ClientId" = {database.NewClientId}"""));
+        Assert.Equal(6L, await CountAsync($"""SELECT count(*) FROM "ApprovalPolicies" WHERE "ClientId" = {database.NewClientId}"""));
         Assert.Equal("Edited by the client", await database.ScalarAsync<string>(
             $"""SELECT "Name" FROM "ApprovalPolicies" WHERE "ClientId" = {database.NewClientId} AND "ActionType" = 'Reopen'"""));
     }
@@ -508,7 +508,7 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
         Assert.Equal(before, await database.ScalarAsync<string>(existing));
         Assert.All(tables, table => Assert.True(database.ScalarAsync<bool>($"""SELECT to_regclass('"{table}"') IS NOT NULL""").Result));
         Assert.Equal(1L, await CountAsync("""SELECT count(*) FROM pg_trigger WHERE tgname = 'TR_ApprovalStepDecisions_AppendOnly'"""));
-        Assert.Equal(5L, await CountAsync($"""SELECT count(*) FROM "ApprovalPolicies" WHERE "ClientId" = {database.DemoClientId}"""));
+        Assert.Equal(6L, await CountAsync($"""SELECT count(*) FROM "ApprovalPolicies" WHERE "ClientId" = {database.DemoClientId}"""));
 
         // And the tables work again for the runtime account.
         var id = await ApprovedRequestAsync(8);

@@ -27,6 +27,11 @@ export const Permission = {
   /** Medical summaries (crew-medical-records.md, E10). */
   CrewRecordsGenerateSummary: 'crew-records.generate-summary',
   CrewRecordsShareSummary: 'crew-records.share-summary',
+  /** Deployment clearances (crew-medical-records.md, E6). */
+  CrewRecordsCreateClearance: 'crew-records.create-clearance',
+  CrewRecordsApproveClearance: 'crew-records.approve-clearance',
+  CrewRecordsRevokeClearance: 'crew-records.revoke-clearance',
+  CrewRecordsVerifyClearance: 'crew-records.verify-clearance',
   ClinicsView: 'clinics.view',
   ClinicsManage: 'clinics.manage',
   PemeView: 'peme.view',

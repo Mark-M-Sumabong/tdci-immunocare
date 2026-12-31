@@ -17,6 +17,11 @@ export type RecordRights = {
   /** Generates medical summaries; what is in them follows the viewer's access. */
   summary: boolean
   shareSummary: boolean
+  /** Prepares deployment clearances: they show the restrictions, so it also needs clinical access. */
+  createClearance: boolean
+  /** Decides clearances as the chosen officer. */
+  approveClearance: boolean
+  verifyClearance: boolean
   viewRequests: boolean
   createRequest: boolean
 }
@@ -35,6 +40,9 @@ export function recordRights(permissions: readonly string[]): RecordRights {
     export: hasPermission(permissions, Permission.CrewRecordsExport),
     summary: hasPermission(permissions, Permission.CrewRecordsGenerateSummary),
     shareSummary: hasPermission(permissions, Permission.CrewRecordsShareSummary),
+    createClearance: clinical && hasPermission(permissions, Permission.CrewRecordsCreateClearance),
+    approveClearance: clinical && hasPermission(permissions, Permission.CrewRecordsApproveClearance),
+    verifyClearance: hasPermission(permissions, Permission.CrewRecordsVerifyClearance),
     viewRequests: hasPermission(permissions, Permission.MedicalRequestsView),
     createRequest: hasPermission(permissions, Permission.MedicalRequestsCreate),
   }

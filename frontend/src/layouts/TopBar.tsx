@@ -64,8 +64,8 @@ export function TopBar({ sidebarOpen, onToggleSidebar, health, onRecheckHealth }
           <span className="api-status__label">{healthLabel[health.kind]}</span>
         </button>
 
-        {/* Every notice is about a medical request. */}
-        {hasPermission(user.permissions, Permission.MedicalRequestsView) ? <NotificationBell /> : null}
+        {/* Every notice is about a medical request, a crew record or a clearance. */}
+        {[Permission.MedicalRequestsView, Permission.CrewRecordsView, Permission.CrewRecordsVerifyClearance].some((permission) => hasPermission(user.permissions, permission)) ? <NotificationBell /> : null}
 
         <UserMenu />
       </div>

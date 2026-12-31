@@ -1,5 +1,6 @@
 import { BadgeCheck } from 'lucide-react'
 import { useState } from 'react'
+import { useSession } from '../../../../auth/sessionContext.ts'
 import { DataTable, type DataColumn } from '../../../../components/data/DataTable.tsx'
 import { InfoCallout } from '../../../../components/feedback/InfoCallout.tsx'
 import { StatusBadge } from '../../../../components/feedback/StatusBadge.tsx'
@@ -12,23 +13,31 @@ import { formatMoment } from '../../../medical-requests/create/format.ts'
 import { ApprovalsViews } from '../../../medical-requests/list/ApprovalsViews.tsx'
 import { followLink } from '../../../medical-requests/list/followLink.ts'
 import { useKept } from '../../../medical-requests/tracking/hub/useKept.ts'
+import { recordRights } from '../../hub/recordRights.ts'
 import { codeText, rt } from '../../hub/recordsText.ts'
+import { apiDeploymentClearancesService, type DeploymentClearancesService } from '../../services/deploymentClearances.ts'
 import { apiRecordUpdateServices, type RecordUpdateServices } from '../../services/index.ts'
+import { ClearanceApprovals } from '../deploymentClearance/ClearanceApprovals.tsx'
+import { clt } from '../deploymentClearance/clearanceText.ts'
 import type { UpdateApprovalItem, UpdateStatus } from './types.ts'
 import { upt } from './updateForm.ts'
 import { UPDATE_STATUS_TONES } from './updateText.ts'
 import '../../../medical-requests/list/MyRequestsPage.css'
+import '../../create/CreateMedicalRecordWizard.css'
 
 const SHOWN = ['pending', 'decided'] as const
 type Shown = (typeof SHOWN)[number]
 
 /**
- * `/medical-requests/approvals/crew-records` (C-9): the record updates that wait for the user, and the last 50 they
- * decided. Deciding happens on the update's own page, never from the list.
+ * `/medical-requests/approvals/crew-records` (C-9): the record updates and the deployment clearances that wait for the
+ * user, and the last 50 of each they decided. Deciding happens on each one's own page, never from the list.
  */
-export function RecordApprovalsPage({ services = apiRecordUpdateServices }: { services?: RecordUpdateServices }) {
+export function RecordApprovalsPage({ services = apiRecordUpdateServices, clearances = apiDeploymentClearancesService }: { services?: RecordUpdateServices; clearances?: DeploymentClearancesService }) {
+  const decides = recordRights(useSession().user.permissions).approveClearance
   const [shown, setShown] = useState<Shown>('pending')
   const { value, busy, error, retry } = useKept(shown, (signal) => services.updates.approvals(shown, signal).then((list) => ({ shown, list })))
+  const officer = useKept(`${shown}-${decides}`, (signal) => (decides ? clearances.approvals(shown, signal).then((answer) => ({ shown, list: answer })) : Promise.resolve(null)))
+  const waiting = value && (!decides || officer.value) ? value.list.pending + (officer.value?.list.pending ?? 0) : undefined
   // Only the answer to what is shown now: the two lists have different columns.
   const list = value?.shown === shown && !busy ? value.list : null
   return (
@@ -37,12 +46,18 @@ export function RecordApprovalsPage({ services = apiRecordUpdateServices }: { se
       <ApprovalsViews active="crew-records" />
       <FilterTabs
         className="my-requests__tabs"
-        tabs={SHOWN.map((id) => ({ id, label: upt(`approvals.show.${id}`), count: id === 'pending' ? value?.list.pending : undefined }))}
+        tabs={SHOWN.map((id) => ({ id, label: upt(`approvals.show.${id}`), count: id === 'pending' ? waiting : undefined }))}
         activeId={shown}
         onChange={setShown}
         label={upt('approvals.showLabel')}
-        countText={(count) => upt('approvals.count', { count })}
+        countText={(count) => upt('approvals.waiting', { count })}
       />
+      {decides ? (
+        <>
+          <ClearanceApprovals shown={shown} list={officer.value?.shown === shown && !officer.busy ? officer.value.list : null} error={officer.error} onRetry={officer.retry} />
+          <h2 className="record-wizard__heading">{clt('approvals.updatesTitle')}</h2>
+        </>
+      ) : null}
       {error ? (
         <InfoCallout tone="danger" title={upt('approvals.loadFailed')}>
           <p>{error}</p>

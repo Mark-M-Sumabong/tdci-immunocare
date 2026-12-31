@@ -61,6 +61,7 @@ builder.Services.AddInfrastructure(builder.Configuration);
 // What the viewer may do on a request (detail page): read from the access token's permission claims.
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentPermissions, AccessTokenPermissions>();
+builder.Services.AddSingleton<ImmunoCare.Api.Hosting.VerifyAttempts>();
 builder.Services.AddImmunoCareHealthChecks();
 // Roles, the OIDC client, standard lookups and the SLA backfill: in the background, one instance at a time (StartupTasks.cs).
 builder.Services.AddImmunoCareStartupTasks();

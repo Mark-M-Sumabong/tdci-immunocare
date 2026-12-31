@@ -165,6 +165,15 @@ public sealed class AuthorizationTests(ApiFactory factory) : IClassFixture<ApiFa
         Assert.Empty(sessions.Revoked);
     }
 
+    [Fact]
+    public async Task ATitle_IsSetByAnAdministrator_AndNotTooLong()
+    {
+        Assert.Equal(HttpStatusCode.NoContent, (await Administrator().PutAsJsonAsync($"/api/users/{OtherUserId}/title", new { title = "Company Medical Officer" })).StatusCode);
+        Assert.Equal((OtherUserId, "Company Medical Officer"), (administration.LastUserId, administration.LastTitle));
+        Assert.Equal(HttpStatusCode.BadRequest, (await Administrator().PutAsJsonAsync($"/api/users/{OtherUserId}/title", new { title = new string('x', 101) })).StatusCode);
+        Assert.Equal(1, administration.Calls);
+    }
+
     /// <summary>
     /// Every API endpoint needs a permission, except this reviewed list (each still needs a signed-in user).
     /// A new endpoint without [RequirePermission] fails this test until it gets one or is added here on purpose.
@@ -178,6 +187,8 @@ public sealed class AuthorizationTests(ApiFactory factory) : IClassFixture<ApiFa
             .Where(endpoint => endpoint.RoutePattern.RawText!.TrimStart('/').StartsWith("api/", StringComparison.Ordinal))
             .Where(endpoint => endpoint.Metadata.GetMetadata<IAllowAnonymous>() is null)
             .Where(endpoint => !endpoint.Metadata.OfType<RequirePermissionAttribute>().Any())
+            // Or one of several, where each of them opens a part of it (the header bell).
+            .Where(endpoint => !endpoint.Metadata.OfType<RequireAnyPermissionAttribute>().Any(any => any.Permissions.Count > 0))
             .Select(endpoint => endpoint.RoutePattern.RawText!.TrimStart('/'))
             .Distinct()
             .Order()
@@ -196,6 +207,8 @@ public sealed class AuthorizationTests(ApiFactory factory) : IClassFixture<ApiFa
         public int? LastUserId { get; private set; }
 
         public int[]? LastRoleIds { get; private set; }
+
+        public string? LastTitle { get; private set; }
 
         public Task<IReadOnlyList<UserSummary>> ListUsersAsync(CancellationToken cancellationToken)
         {
@@ -223,6 +236,13 @@ public sealed class AuthorizationTests(ApiFactory factory) : IClassFixture<ApiFa
         {
             Calls++;
             LastUserId = userId;
+            return Task.FromResult(Outcome);
+        }
+
+        public Task<UserChangeOutcome> SetTitleAsync(int userId, string? title, CancellationToken cancellationToken)
+        {
+            Calls++;
+            (LastUserId, LastTitle) = (userId, title);
             return Task.FromResult(Outcome);
         }
 

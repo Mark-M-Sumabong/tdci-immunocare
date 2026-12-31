@@ -42,6 +42,12 @@ public sealed class Client : AuditableEntity
     /// </summary>
     public int ReadinessMarginDays { get; set; }
 
+    public const int DefaultClearanceMaxMonths = 12;
+    public const int ClearanceMaxMonthsLimit = 24;
+
+    /// <summary>The longest a deployment clearance may run (crew-medical-records.md, Q21). TODO(product-review): marked for review.</summary>
+    public int ClearanceMaxMonths { get; set; } = DefaultClearanceMaxMonths;
+
     /// <summary>An inactive client's data is kept, but nobody can work in it.</summary>
     public bool IsActive { get; set; } = true;
 }

@@ -71,7 +71,10 @@ internal sealed class CrewGeneratedDocumentConfiguration : IEntityTypeConfigurat
     public void Configure(EntityTypeBuilder<CrewGeneratedDocument> builder)
     {
         builder.ReferencesSummary(d => new { d.ClientId, d.MedicalSummaryId });
+        builder.ReferencesClearance(d => new { d.ClientId, d.DeploymentClearanceId });
         builder.HasIndex(d => new { d.ClientId, d.MedicalSummaryId, d.Level }).IsUnique();
+        builder.HasIndex(d => new { d.ClientId, d.DeploymentClearanceId }).IsUnique();
+        builder.ToTable(t => t.HasCheckConstraint("CK_CrewGeneratedDocuments_Subject", "num_nonnulls(\"MedicalSummaryId\", \"DeploymentClearanceId\") = 1"));
         builder.HasIndex(d => d.StorageKey).IsUnique();
         builder.Property(d => d.StorageKey).HasMaxLength(MedicalRequestAttachment.StorageKeyMaxLength);
         builder.Property(d => d.Sha256).HasMaxLength(MedicalRequestAttachment.Sha256Length).IsFixedLength();

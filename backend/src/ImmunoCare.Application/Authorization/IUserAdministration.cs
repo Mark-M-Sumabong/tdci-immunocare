@@ -3,6 +3,7 @@ namespace ImmunoCare.Application.Authorization;
 public sealed record RoleReference(int Id, string Code, string Name);
 
 /// <summary>A user of the current client, as administrators see them (no password data).</summary>
+/// <param name="Title">The job title printed under their approvals; needed to approve deployment clearances.</param>
 public sealed record UserSummary(
     int Id,
     string Email,
@@ -10,7 +11,8 @@ public sealed record UserSummary(
     bool IsActive,
     bool IsLockedOut,
     DateTimeOffset? LastLoginAt,
-    IReadOnlyList<RoleReference> Roles);
+    IReadOnlyList<RoleReference> Roles,
+    string? Title = null);
 
 public sealed record RoleSummary(int Id, string Code, string Name, string Description, bool IsSystem, IReadOnlyList<string> Permissions);
 
@@ -47,6 +49,9 @@ public interface IUserAdministration
 
     /// <summary>Deactivates or reactivates a user. A deactivated user cannot sign in or refresh tokens.</summary>
     Task<UserChangeOutcome> SetActiveAsync(int userId, bool isActive, CancellationToken cancellationToken);
+
+    /// <summary>Sets the user's job title, or clears it with null. Documents already issued keep the title they were approved with.</summary>
+    Task<UserChangeOutcome> SetTitleAsync(int userId, string? title, CancellationToken cancellationToken);
 
     /// <summary>Ends a lockout after too many wrong passwords, before the 15 minutes are over.</summary>
     Task<UserChangeOutcome> UnlockAsync(int userId, CancellationToken cancellationToken);

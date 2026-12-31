@@ -516,6 +516,12 @@ public interface IRecordChangeSession : IRecordDraftSession
 
     Task<IReadOnlyList<ApprovalPolicy>> PoliciesAsync(CancellationToken cancellationToken);
 
+    /// <summary>Tells everyone the approval's waiting step fits, except the update's author, that it waits for them.</summary>
+    Task NotifyApproversAsync(RecordUpdate update, ApprovalInstance approval, CancellationToken cancellationToken);
+
+    /// <summary>Tells the update's author that it was decided.</summary>
+    void NotifyAuthor(RecordUpdate update);
+
     /// <summary>The next update number, in this transaction.</summary>
     Task<string> NextChangeNumberAsync(int year, CancellationToken cancellationToken);
 

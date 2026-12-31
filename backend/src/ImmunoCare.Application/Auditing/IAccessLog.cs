@@ -165,6 +165,21 @@ public static class AccessEvents
 
     public const string MedicalSummaryShared = "medical-summary.shared";
 
+    /// <summary>
+    /// A deployment clearance was opened, issued, saved as PDF or verified (crew-medical-records.md, E6). Detail has its id,
+    /// and for a verification the answer; the file's entry is written before it is sent.
+    /// </summary>
+    public const string DeploymentClearanceViewed = "deployment-clearance.viewed";
+
+    public const string DeploymentClearanceIssued = "deployment-clearance.issued";
+
+    public const string DeploymentClearanceDownloaded = "deployment-clearance.downloaded";
+
+    public const string DeploymentClearanceVerified = "deployment-clearance.verified";
+
+    /// <summary>A number and code that don't match anything, or one try too many. Neither is logged.</summary>
+    public const string DeploymentClearanceVerifyFailed = "deployment-clearance.verify-failed";
+
     /// <summary>A crew record command was refused; Detail names the route and the missing permission.</summary>
     public const string CrewRecordRefused = "crew-record.refused";
 

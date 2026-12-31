@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appendInbox, inboxPath, inboxText, markInbox, refreshInbox, type Inbox, type InboxItem } from './inbox.ts'
+import { appendInbox, inboxNumber, inboxPath, inboxText, markInbox, refreshInbox, type Inbox, type InboxItem } from './inbox.ts'
 
 const item = (id: number, changes: Partial<InboxItem> = {}): InboxItem => ({
   id,
@@ -73,6 +73,25 @@ describe('inboxText', () => {
   it.each(REQUEST_EVENTS)('%s says no outcome and no reason', (kind) => {
     const said = inboxText(item(1, { kind, changeKind: null, changeStatus: null }))
     expect(said).not.toMatch(/cleared|unfit|\bfit\b|restrict|correct|because|reason|positive|abnormal/i)
+  })
+})
+
+describe('a notice about a record update or a clearance', () => {
+  const about = (kind: InboxItem['kind'], changes: Partial<InboxItem>) => item(1, { kind, requestId: null, requestNumber: null, changeKind: null, changeStatus: null, awaitsYou: false, ...changes })
+  const clearance = (status: NonNullable<InboxItem['clearance']>['status'], number: string | null = null) => ({ clearance: { id: 12, number, employeeNumber: 'CRW-00815', status } })
+  const change = (status: NonNullable<InboxItem['recordChange']>['status']) => ({ recordChange: { id: 9, number: 'MRU-2026-000009', employeeNumber: 'CRW-00815', status } })
+
+  it.each([
+    ['a waiting update', about('RecordChangeSubmitted', { ...change('PendingApproval'), awaitsYou: true }), 'A crew record update needs your decision', '/crew-medical-records/updates/9', 'MRU-2026-000009'],
+    ['a decided update', about('RecordChangeDecided', change('Rejected')), 'Your crew record update was rejected', '/crew-medical-records/updates/9', 'MRU-2026-000009'],
+    ['a waiting clearance', about('ClearanceSubmitted', { ...clearance('PendingApproval'), awaitsYou: true }), 'A deployment clearance needs your decision', '/crew-medical-records/clearances/12', 'CRW-00815'],
+    ['a clearance somebody withdrew', about('ClearanceSubmitted', clearance('Withdrawn')), 'A deployment clearance no longer needs you', '/crew-medical-records/clearances/12', 'CRW-00815'],
+    ['an approved clearance', about('ClearanceDecided', clearance('Issued', 'DCL-2026-000012')), 'Your deployment clearance was approved', '/crew-medical-records/clearances/12', 'DCL-2026-000012'],
+    ['an issued clearance', about('ClearanceIssued', clearance('Issued', 'DCL-2026-000012')), 'A deployment clearance was issued', '/crew-medical-records/verify?clearance=12', 'DCL-2026-000012'],
+    ['an issued one that was revoked since', about('ClearanceIssued', clearance('Revoked', 'DCL-2026-000012')), 'A deployment clearance is not valid any more', '/crew-medical-records/verify?clearance=12', 'DCL-2026-000012'],
+    ['a revoked clearance', about('ClearanceRevoked', clearance('Revoked', 'DCL-2026-000012')), 'A deployment clearance was revoked', '/crew-medical-records/verify?clearance=12', 'DCL-2026-000012'],
+  ])('%s', (_, value, said, path, number) => {
+    expect([inboxText(value), inboxPath(value), inboxNumber(value)]).toEqual([said, path, number])
   })
 })
 

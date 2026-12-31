@@ -73,6 +73,8 @@ type RequestDetailPageProps = {
   onOpenDraft: (draftId: number) => void
   /** Opens Create Medical Request, for a follow-up after Pending Further Evaluation (R12). */
   onCreateRequest?: () => void
+  /** Starts a deployment clearance for a cleared crew member; left out for those who can't. */
+  onCreateClearance?: (crewId: number) => void
   /** Defaults to the real API. */
   service?: RequestDetailService
   /** The Process Tracking tab's data; defaults to the real API. */
@@ -99,6 +101,7 @@ export function RequestDetailPage({
   from = null,
   onOpenDraft,
   onCreateRequest,
+  onCreateClearance,
   service = apiRequestDetailService,
   processTrackingService = apiProcessTrackingService,
   slaService = apiSlaService,
@@ -359,6 +362,7 @@ export function RequestDetailPage({
                 actions={detail.allowedActions}
                 onAction={selectAction}
                 onCreateRequest={onCreateRequest}
+                onCreateClearance={onCreateClearance ? () => onCreateClearance(detail.crew.id) : undefined}
                 onOpenCancellation={() => navigate(appPaths.requestAction(id, 'cancel', from))}
               />
             ) : activeTab === 'request-details' ? (

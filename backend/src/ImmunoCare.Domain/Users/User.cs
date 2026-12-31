@@ -24,6 +24,14 @@ public sealed class User : AuditableEntity, IClientOwned
 
     public required string DisplayName { get; set; }
 
+    public const int TitleMaxLength = 100;
+
+    /// <summary>
+    /// The job title printed under an approval, e.g. "Company Medical Officer" (crew-medical-records.md, E6). Set by an
+    /// administrator, never by the user.
+    /// </summary>
+    public string? Title { get; set; }
+
     /// <summary>
     /// Salted, slow hash (PBKDF2); never the password itself. Null for a user who signs in only
     /// through an external identity provider (later: Microsoft Entra ID or Amazon Cognito).

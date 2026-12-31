@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using ImmunoCare.Application.Authorization;
 using ImmunoCare.Domain.Communication;
 using static ImmunoCare.IntegrationTests.ChangeRequestWorld;
 
@@ -136,5 +137,16 @@ public sealed partial class ChangeRequestEndpointTests
         await using var host = Start();
         var client = host.App.CreateClient().SignedInAs(Requester, Client, []);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(Inbox)).StatusCode);
+    }
+
+    /// <summary>Notices are about requests, crew records and clearances, so each of their permissions opens the bell.</summary>
+    [Theory]
+    [InlineData(Permissions.CrewRecordsView)]
+    [InlineData(Permissions.CrewRecordsVerifyClearance)]
+    public async Task TheInbox_AlsoOpensForCrewRecords(string permission)
+    {
+        await using var host = Start();
+        var client = host.App.CreateClient().SignedInAs(Requester, Client, [permission]);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(Inbox)).StatusCode);
     }
 }

@@ -59,6 +59,7 @@ internal sealed class ChangeHistoryInterceptor(
         [
             nameof(MedicalSummary.Notes), nameof(MedicalSummary.StatusSnapshot), nameof(MedicalSummary.ClinicalSnapshot), nameof(MedicalSummary.VerificationCode),
         ],
+        [typeof(DeploymentClearance)] = [nameof(DeploymentClearance.Restrictions), nameof(DeploymentClearance.RevokeNote), nameof(DeploymentClearance.VerificationCode)],
     };
 
     /// <summary>

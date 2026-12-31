@@ -5,6 +5,8 @@ export type UserSummary = {
   id: number
   email: string
   displayName: string
+  /** The job title printed under their approvals; null when none is set. */
+  title: string | null
   isActive: boolean
   isLockedOut: boolean
   /** ISO timestamp, or null if the user has never signed in. */
@@ -99,6 +101,9 @@ export const setUserRoles = (userId: number, roleIds: number[]) => send(`/api/us
 
 /** Deactivating also ends every session of the user. */
 export const setUserActive = (userId: number, isActive: boolean) => send(`/api/users/${userId}/active`, 'PUT', { isActive })
+
+/** Null or empty clears it. Documents that were already issued keep the title they had. */
+export const setUserTitle = (userId: number, title: string | null) => send(`/api/users/${userId}/title`, 'PUT', { title })
 
 export const unlockUser = (userId: number) => send(`/api/users/${userId}/unlock`, 'POST')
 

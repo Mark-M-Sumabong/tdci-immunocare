@@ -14,6 +14,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         // Deliberately global, not per client: the email alone identifies the user (and so the client) at sign-in.
         builder.HasIndex(u => u.NormalizedEmail).IsUnique();
         builder.Property(u => u.DisplayName).HasMaxLength(150);
+        builder.Property(u => u.Title).HasMaxLength(User.TitleMaxLength);
         builder.Property(u => u.PasswordHash).HasMaxLength(512);
         builder.Property(u => u.FailedLoginCount).HasDefaultValue(0);
         builder.Property(u => u.ExternalIssuer).HasMaxLength(200);

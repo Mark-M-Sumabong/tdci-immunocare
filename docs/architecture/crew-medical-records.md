@@ -724,7 +724,7 @@ Files are made once, stored with their hash and served as stored. A summary has 
 - **Valid until** is never later than the earliest expiry of the required certificates, nor than 12 months after Valid from (a company setting, marked for review). It warns when it ends before the deployment does.
 - **The checks run again** when it is submitted, approved and issued.
 - **Restrictions** are required for Fit with Restrictions. They show on screen with clinical access. **The document says only "Cleared with restrictions"**, because it leaves the app's control.
-- **An issued clearance stops being valid when the crew member stops being ready**, for example after an Unfit exam. The verification page then shows "Not valid: medical readiness changed". It is worked out on read, so finalizing a request doesn't change.
+- **An issued clearance stops being valid when the crew member stops being ready**, for example after an Unfit exam. The verification page then says it is not valid any more, without the reason, which is about the crew member's health. It is worked out on read, so finalizing a request doesn't change.
 - **Reissuing** makes a new clearance and revokes the old one, with the reason `reissued`. One draft or pending clearance per crew member.
 
 **The approver** is the chosen user, who needs `approve-clearance`, `view-clinical` and a title, and isn't the requester. If they leave or lose access, the requester withdraws and chooses someone else.
@@ -760,16 +760,16 @@ Files are made once, stored with their hash and served as stored. A summary has 
 
 | Task name | Code | Proposed for |
 |---|---|---|
-| UploadCertificate | `crew-records.upload-certificate` | Medical Officer |
-| ApplyRecordUpdate | `crew-records.apply-update` | Medical Officer |
+| UploadCertificate | `crew-records.upload-certificate` | Medical Officer (granted 2026-12-31) |
+| ApplyRecordUpdate | `crew-records.apply-update` | Medical Officer: **not granted**. Their updates go to a second officer |
 | GenerateMedicalSummary | `crew-records.generate-summary` | Medical Officer (granted 2026-12-31) |
 | ShareMedicalSummary | `crew-records.share-summary` | Medical Officer (granted 2026-12-31) |
-| CreateDeploymentClearance | `crew-records.create-clearance` | Medical Officer |
-| ApproveDeploymentClearance | `crew-records.approve-clearance` | Medical Officer |
-| RevokeDeploymentClearance | `crew-records.revoke-clearance` | Medical Officer |
-| VerifyClearance | `crew-records.verify-clearance` | Medical Officer, Crewing Officer, Manning Manager, Operations Head |
+| CreateDeploymentClearance | `crew-records.create-clearance` | Medical Officer (granted 2026-12-31) |
+| ApproveDeploymentClearance | `crew-records.approve-clearance` | Medical Officer (granted 2026-12-31) |
+| RevokeDeploymentClearance | `crew-records.revoke-clearance` | Medical Officer (granted 2026-12-31) |
+| VerifyClearance | `crew-records.verify-clearance` | Medical Officer, Crewing Officer, Manning Manager, Operations Head (granted 2026-12-31) |
 
-- **These 11 grants need your approval.** Each part asks for its own at its end, when you can see what they open. Until then only the Administrator has them.
+- **Ten of the 11 proposed grants are made.** `apply-update` stays with the Administrator, because it skips the second officer. A company can give it to a role.
 - All but `verify-clearance` also need `crew-records.view`. Creating a clearance also needs `view-clinical`, because of the restrictions.
 - `verify-clearance` alone opens the verification page and nothing else.
 - The task lets the approver revoke as well. One permission decides it: `revoke-clearance`.
@@ -836,22 +836,25 @@ Base address `/api/crew-medical-records`, with the rules of section 4: `crew-rec
 | `GET /{crewId}/clearance-readiness` | `create-clearance` | Status, checks, deployment, latest Valid until, possible approvers |
 | `POST /{crewId}/deployment-clearances` | `create-clearance` | Draft |
 | `GET`, `PATCH /deployment-clearances/{id}` | creator edits; `view` reads | |
-| `POST …/{id}/submit`, `…/withdraw` | creator | Submit runs every check |
+| `POST …/{id}/submit`, `…/withdraw` | creator; a user with `revoke-clearance` may withdraw too | Submit runs every check |
 | `POST …/{id}/approve`, `…/reject` | the chosen officer | |
 | `POST …/{id}/issue` | creator or the officer | After approval: number, code, file |
 | `POST …/{id}/revoke` | `revoke-clearance` | Reason code |
 | `GET …/{id}.pdf` | `create-`, `approve-` or `revoke-clearance` | Issued ones only |
 | `POST …/{id}/notify` | creator | Once per clearance |
+| `GET /deployment-clearances/approvals?view=pending\|decided` | `approve-clearance` | What waits for the user, or the last 50 they decided |
+| `GET /deployment-clearances/reasons` | `approve-` or `revoke-clearance` | Rejection and revocation reasons |
+| `PUT /api/users/{id}/title` | `users.manage` | C-13: `{ title \| null }`, at most 100 characters |
 | `POST /verify` | `verify-clearance` | `{ number, code }`; the only endpoint, with the next, that doesn't need `view` |
 | `GET /deployment-clearances/{id}/verification` | `verify-clearance` | The same answer, from a notice |
 
-**New 409 codes:** `update-pending`, `clearance-open`, `not-ready`, `valid-until-too-late`, `not-approved`, `already-issued`, `approver-not-available`. **403:** `not-approver`, `own-request`.
+**New 409 codes:** `update-pending`, `clearance-open`, `not-ready`, `valid-until-too-late`, `not-approved`, `already-issued`, `already-notified`, `not-valid`, `clearance-closed`, `approver-not-available`. **403:** `not-approver`, `not-yours`, `own-request`.
 
 **Access events:** `record-update.viewed`, `medical-summary.previewed`, `.generated`, `.viewed`, `.downloaded`, `.shared`, `deployment-clearance.viewed`, `.issued`, `.downloaded`, `.verified`, `.verify-failed`. Changes are in the change history. Masked there: the changes' values, notes, restrictions, snapshot contents, verification codes and storage keys.
 
 **New tables:** `RecordUpdates`, `CrewMedicalReviews` (B); `MedicalSummaries`, `MedicalSummaryShares`, `SummaryTemplates`, `CrewGeneratedDocuments` (C); `DeploymentClearances` (D).
 
-**Browser addresses:** `/crew-medical-records/{crewId}/summary/new`, `/crew-medical-records/summaries/{id}`, `/crew-medical-records/updates/{id}`, `/crew-medical-records/clearances/{id}`, `/crew-medical-records/verify`, `/medical-requests/approvals/crew-records`.
+**Browser addresses:** `/crew-medical-records/{crewId}/summary/new`, `/crew-medical-records/summaries/{id}`, `/crew-medical-records/updates/{id}`, `/crew-medical-records/{crewId}/clearance/new`, `/crew-medical-records/clearances/{id}`, `/crew-medical-records/verify`, `/medical-requests/approvals/crew-records`.
 
 ## 13. Quick Access actions: questions for approval
 
@@ -958,7 +961,7 @@ The document rules are marked `TODO(medical-review)`.
 - **Notes on these approvals are masked in the change history**, because they can be clinical. Notes on request approvals are recorded as before.
 - **Pending Updates** counts a crew member once, with an open request, a waiting update or both. The list says which: `updateRequested`, `updatePending`.
 - **"Review due"** is `reviewDue` on the list and the preset `review-due`. It changes neither compliance nor readiness.
-- **Not built yet:** notices to approvers and requesters.
+- **Notices** (added with Part D): the officers who may decide are told when an update is submitted, and the requester when it is decided. They carry the `MRU` number and the crew ID only.
 
 ### Module B2: record updates, the pages
 
@@ -1022,7 +1025,7 @@ The document rules are marked `TODO(medical-review)`.
 - **Insights** name what is missing, expired or due within 90 days. A certificate with a problem reads as such only to clinical readers.
 - **Anyone who can view records can open a summary by its address**, at their own level. Its PDF needs `generate-summary`, or that the summary was shared with them.
 - **Sharing twice changes nothing** and sends no second notice. A template's name can be used once. Neither needs an `Idempotency-Key`.
-- **The verification code identifies a summary.** Nothing checks it yet, and the PDF makes no claim about it.
+- **The verification code identifies a summary.** Verify a Document (Module D2) checks it, and says only that the summary was generated here and when.
 - **`System.Security.Cryptography.Pkcs` is raised to 10.0.16.** PDFsharp asks for 8.0.1, which has known vulnerabilities, and CI refuses those.
 - **The `DCL` counter comes with Part D**, which uses it.
 
@@ -1040,8 +1043,108 @@ The document rules are marked `TODO(medical-review)`.
 - **One read per period.** The preview answers every section the viewer may read, and the page shows the chosen ones. Ticking a section sends nothing, so the access log isn't filled with previews.
 - **The output format is what happens first** on the result page: the PDF downloads, the print window opens, or the share dialog opens. The address then loses `?made=`, so a reload does nothing again.
 - **There is no Save Summary button:** generating saves it, and the page says so.
-- **Create Deployment Clearance isn't shown** until Part D builds it.
+- **Create Deployment Clearance** is shown when the summary says ready (Module D2).
 - **Share Internally** says for each colleague whether they will see the clinical details.
 - **Required sections can't be unticked**, and locked ones say why.
-- **The bell** opens a shared summary. It shows the summary's number, never the crew member's name. The bell itself needs `medical-requests.view`, so somebody with record access only gets no visible notice; changing that waits for approval.
+- **The bell** opens a shared summary. It shows the summary's number, never the crew member's name. Since Part D the bell also shows to users with `crew-records.view` or `crew-records.verify-clearance` only.
 - **The page and the PDF use the same words:** "Ready with Restrictions", and "To be confirmed" for a certificate whose need is not settled.
+
+### Module D1: deployment clearances, backend
+
+| Where | What |
+|---|---|
+| `Domain/CrewRecords/DeploymentClearance.cs`, `ClearanceNumber.cs` | The clearance and its states, the deployment types and the revocation reasons |
+| `DeploymentClearanceRules`, `DeploymentClearanceService` | Readiness, the latest Valid until, validity as it is now; every command |
+| `Infrastructure/CrewRecords/DeploymentClearanceStore`, `Documents/ClearancePdfWriter` | Storage and the PDF |
+| `DeploymentClearancesController`, `Hosting/VerifyAttempts` | The endpoints of section 12; at most 10 verifications a minute per user |
+| Migration `DeploymentClearances`, `docs/operations/sql/deployment-clearances.sql` | The table, `Users.Title`, `Clients.ClearanceMaxMonths` (12), the approval subject and policy, the notices' subjects, the `DCL` counter. It can be run twice |
+| `Permissions`, `SystemRoles` | The four codes of E10 and their grants, and `upload-certificate` for the Medical Officer |
+
+**States**
+
+| From | Command | Who | To |
+|---|---|---|---|
+| Draft | submit | creator | Pending Approval |
+| Pending Approval | approve, reject | the chosen officer | Approved, Rejected |
+| Approved | issue | creator or the officer | Issued |
+| Draft, Pending Approval, Approved | withdraw | creator, or `revoke-clearance` | Withdrawn |
+| Issued | revoke | `revoke-clearance` | Revoked |
+| Issued | a replacement is issued | the system | Revoked, reason `reissued` |
+
+"Expired", "not valid yet" and "not valid any more" are worked out when a clearance is read. Nothing changes on its own.
+
+**Who reads what**
+
+| Access | Sees |
+|---|---|
+| `view` | Status, dates, deployment, officer, and each required certificate's status and expiry |
+| and `view-clinical` | Restrictions and the decision's and revocation's notes. The others' answers leave them out |
+| `create-`, `approve-` or `revoke-clearance` | The verification code and the PDF of an issued clearance |
+| `verify-clearance` only | The verification result: number, crew ID, name, vessel, dates, state. Never a reason |
+
+- **A draft is its creator's.** Others see that somebody is preparing one, not what is in it.
+- **An approver needs a job title**, set by an administrator. Without at least two officers, one of them with a title, a company can't issue a clearance, because nobody approves their own.
+- **The file is written once**, when the clearance is issued. A file that is missing or changed in storage isn't served.
+- **Outbox event** `DeploymentClearanceIssued`: the ids of the company, crew member and clearance, for a later Planning & Deployment integration.
+
+### Module D2: deployment clearances, pages
+
+| Where | What |
+|---|---|
+| `actions/deploymentClearance/DeploymentClearanceWizard` | The five steps on one page. Steps 1 to 3 edit the draft; after that it shows the clearance where it stands |
+| `actions/deploymentClearance/ClearancePreview` | The document's contents beside the form, marked "DRAFT — not valid until approved", "NOT ISSUED YET" or "NOT VALID" |
+| `actions/deploymentClearance/verify/ClearanceVerificationPage` | **Verify a Document**, with its own menu item |
+| `actions/deploymentClearance/ClearanceApprovals` | The clearances on Approvals > Crew records, above the record updates |
+| `services/deploymentClearances` | The API of section 12, with mocks |
+| `pages/UsersPage` | Job title (C-13) |
+
+- **Create Deployment Clearance** is on the hub's Quick Access, the preview panel, a summary that says ready, and a finalized request (C-14), there beside the handoff.
+- **Next saves the draft**, because the checks are the server's. The address becomes the clearance's, so a reload opens it again.
+- **Someone who can't be cleared** gets the reason, a link to the record, and no preview: "Cleared for deployment" is never on the screen for them.
+- **Only the creator can notify Planning & Deployment**, once. Everybody else reads who that is.
+- **A notice of an issued clearance** changes its words once the clearance stops being valid.
+- **A user with `verify-clearance` only** sees Crew Medical Records in the menu with that one page.
+
+## 15. Quick Access actions: verification
+
+Checked 2026-12-31. "Browser" means a private copy of the application with its own database and made-up users.
+
+| Check | Result | How |
+|---|---|---|
+| Upload a valid certificate | Filed; compliance updates | Browser |
+| Upload an expired one, or a duplicate | The right result | Tests |
+| A record update: sent, approved by another officer, the old certificate kept as history | Works | Browser (Part B) and tests |
+| A record update by somebody with `apply-update` | Applied at once | Tests |
+| Review due | Shows from its date on | Tests |
+| A full summary as a Medical Officer, shared; a template saved and used | Works | Browser (Part C) and tests |
+| A summary for a status-level reader, on screen and in the PDF | Readiness and validity only | Tests. HR has no access to crew records, so there is no such role to sign in with |
+| The record changes after a summary was generated | The summary doesn't | Tests |
+| A clearance with an expired certificate | Blocked until both expired certificates were renewed | Browser |
+| Valid until | Not later than the first expiry | Browser and tests |
+| Approval | Only the chosen officer; not the creator | Browser and tests |
+| Issue | The PDF has the number, code, officer, title and time | Browser; the PDF was read |
+| Notify, then revoke | The Manning Manager got both notices, and the page said revoked | Browser |
+| Verification with a wrong code, and too many tries | "No document matches"; then refused for a minute | Browser |
+| A user without access opens a clearance's address | No access | Browser |
+| Every view, download, issue and verification is in the access log | Yes | Browser, then the log |
+| Another company's data | Not found | Tests |
+| Wording about authenticity, clinics or the law | None in the new flows | Search and tests |
+
+The older record wizard still says "OCR auto-fill (coming soon)".
+
+### Needs review before go-live
+
+| Who | What |
+|---|---|
+| Business | The approval policies for updates and clearances, the 12-month limit, the deployment types, the revocation reasons, who may verify |
+| Medical | What "ready" means for a clearance, the medical recommendation sentences, the document rules of record updates, which summary sections are clinical |
+| Data Protection Officer | The section access map; that a clearance names the crew member and says "Cleared with restrictions"; that the PDF leaves the application's control; how long summaries, clearances and rejected or withdrawn updates are kept |
+| Legal | Whether a typed electronic approval is enough for the company's use of the document |
+
+### Left for later
+
+- `TODO(ocr)`, and `TODO(pdf)` for the medical request's own reports, which still print.
+- Sharing outside the company.
+- A Planning & Deployment integration that reads the outbox event.
+- Reminders for expiring certificates, clearances and due reviews.
+- Non-medical certificates (E3).

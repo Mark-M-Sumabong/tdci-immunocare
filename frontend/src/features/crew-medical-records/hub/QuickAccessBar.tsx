@@ -1,4 +1,4 @@
-import { ClipboardPlus, Download, FileBarChart, FileHeart, FilePlus2, FileUp, History, Zap } from 'lucide-react'
+import { ClipboardPlus, Download, FileBadge, FileBarChart, FileHeart, FilePlus2, FileUp, History, Zap } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { appPaths } from '../../../routes/appRoute.ts'
 import { followLink } from '../../medical-requests/list/followLink.ts'
@@ -66,6 +66,18 @@ export function QuickAccessBar({ rights, crew, selected, total, busy, onUpload, 
             <LaterButton why={ht('actions.chooseCrew')}>
               <FileHeart size={16} aria-hidden="true" />
               {ht('actions.summary')}
+            </LaterButton>
+          )
+        ) : null}
+        {rights.createClearance ? (
+          crew ? (
+            <WizardLink path={appPaths.crewClearanceNew(crew.crewId)} icon={<FileBadge size={16} aria-hidden="true" />}>
+              {ht('actions.clearance')}
+            </WizardLink>
+          ) : (
+            <LaterButton why={ht('actions.chooseCrew')}>
+              <FileBadge size={16} aria-hidden="true" />
+              {ht('actions.clearance')}
             </LaterButton>
           )
         ) : null}

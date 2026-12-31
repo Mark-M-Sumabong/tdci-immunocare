@@ -187,7 +187,7 @@ public static class Permissions
 
     /// <summary>
     /// Upload Certificate without <see cref="CrewRecordsEdit"/> (crew-medical-records.md, E1 and E10): file new certificates,
-    /// nothing else. Also needs view and view-clinical. Administrator only until its grant is approved.
+    /// nothing else. Also needs view and view-clinical.
     /// </summary>
     public const string CrewRecordsUploadCertificate = "crew-records.upload-certificate";
 
@@ -206,6 +206,27 @@ public static class Permissions
 
     /// <summary>Share a medical summary with other users who can view records. Also needs view.</summary>
     public const string CrewRecordsShareSummary = "crew-records.share-summary";
+
+    /// <summary>
+    /// Prepare, submit, issue and announce a deployment clearance (crew-medical-records.md, E6 and E10). Also needs view and
+    /// view-clinical, because of the restrictions.
+    /// </summary>
+    public const string CrewRecordsCreateClearance = "crew-records.create-clearance";
+
+    /// <summary>
+    /// Be chosen to approve a deployment clearance, and decide those one was chosen for. Also needs view and view-clinical,
+    /// and a title.
+    /// </summary>
+    public const string CrewRecordsApproveClearance = "crew-records.approve-clearance";
+
+    /// <summary>Revoke an issued deployment clearance. Also needs view.</summary>
+    public const string CrewRecordsRevokeClearance = "crew-records.revoke-clearance";
+
+    /// <summary>
+    /// Check a clearance or summary by its number and code, and hear about issued clearances. Needs nothing else, and opens
+    /// nothing else.
+    /// </summary>
+    public const string CrewRecordsVerifyClearance = "crew-records.verify-clearance";
 
     public const string ClinicsView = "clinics.view";
     public const string ClinicsManage = "clinics.manage";
@@ -282,6 +303,10 @@ public static class Permissions
         new(CrewRecordsApplyUpdate, "Crew Medical Records", "Apply crew medical record updates without an approval"),
         new(CrewRecordsGenerateSummary, "Crew Medical Records", "Generate medical summaries"),
         new(CrewRecordsShareSummary, "Crew Medical Records", "Share medical summaries with other users"),
+        new(CrewRecordsCreateClearance, "Crew Medical Records", "Create and issue deployment clearances"),
+        new(CrewRecordsApproveClearance, "Crew Medical Records", "Approve deployment clearances"),
+        new(CrewRecordsRevokeClearance, "Crew Medical Records", "Revoke deployment clearances"),
+        new(CrewRecordsVerifyClearance, "Crew Medical Records", "Verify deployment clearances and medical summaries"),
         new(ClinicsView, "Clinic Management", "View clinics and contracts"),
         new(ClinicsManage, "Clinic Management", "Add and edit clinics and contracts"),
         new(PemeView, "PEME & Certificates", "View PEME progress and certificates"),

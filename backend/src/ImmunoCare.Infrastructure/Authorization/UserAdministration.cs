@@ -27,6 +27,7 @@ internal sealed class UserAdministration(ImmunoCareDbContext db, ICurrentUser cu
                 u.IsActive,
                 u.LockoutEndsAt,
                 u.LastLoginAt,
+                u.Title,
                 Roles = u.Roles.OrderBy(ur => ur.Role!.Name)
                     .Select(ur => new RoleReference(ur.Role!.Id, ur.Role.Code, ur.Role.Name))
                     .ToList(),
@@ -34,7 +35,7 @@ internal sealed class UserAdministration(ImmunoCareDbContext db, ICurrentUser cu
             .ToListAsync(cancellationToken);
 
         return users
-            .Select(u => new UserSummary(u.Id, u.Email, u.DisplayName, u.IsActive, u.LockoutEndsAt > now, u.LastLoginAt, u.Roles))
+            .Select(u => new UserSummary(u.Id, u.Email, u.DisplayName, u.IsActive, u.LockoutEndsAt > now, u.LastLoginAt, u.Roles, u.Title))
             .ToList();
     }
 
@@ -94,6 +95,19 @@ internal sealed class UserAdministration(ImmunoCareDbContext db, ICurrentUser cu
             user.Roles.Add(new UserRole { ClientId = user.ClientId, RoleId = added });
         }
 
+        await db.SaveChangesAsync(cancellationToken);
+        return UserChangeOutcome.Done;
+    }
+
+    public async Task<UserChangeOutcome> SetTitleAsync(int userId, string? title, CancellationToken cancellationToken)
+    {
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Id == userId, cancellationToken);
+        if (user is null)
+        {
+            return UserChangeOutcome.UserNotFound;
+        }
+
+        user.Title = string.IsNullOrWhiteSpace(title) ? null : title.Trim();
         await db.SaveChangesAsync(cancellationToken);
         return UserChangeOutcome.Done;
     }

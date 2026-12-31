@@ -130,13 +130,17 @@ public sealed partial class SystemRolesTests
     }
 
     [Fact]
-    public void MedicalSummaries_AreGeneratedAndSharedByTheMedicalOfficer()
+    public void CrewRecordActions_AreTheMedicalOfficers_AndPlanningVerifiesClearances()
     {
-        // The 2 grants approved 2026-12-31 (crew-medical-records.md, E10). The other two of E10 still wait.
+        // The grants of crew-medical-records.md, E10. Applying an update without approval stays the Administrator's.
         AssertHolders(Permissions.CrewRecordsGenerateSummary, SystemRoles.MedicalOfficer);
         AssertHolders(Permissions.CrewRecordsShareSummary, SystemRoles.MedicalOfficer);
-        AssertHolders(Permissions.CrewRecordsUploadCertificate);
+        AssertHolders(Permissions.CrewRecordsUploadCertificate, SystemRoles.MedicalOfficer);
         AssertHolders(Permissions.CrewRecordsApplyUpdate);
+        AssertHolders(Permissions.CrewRecordsCreateClearance, SystemRoles.MedicalOfficer);
+        AssertHolders(Permissions.CrewRecordsApproveClearance, SystemRoles.MedicalOfficer);
+        AssertHolders(Permissions.CrewRecordsRevokeClearance, SystemRoles.MedicalOfficer);
+        AssertHolders(Permissions.CrewRecordsVerifyClearance, SystemRoles.MedicalOfficer, SystemRoles.CrewingOfficer, SystemRoles.ManningManager, SystemRoles.OperationsHead);
     }
 
     [Fact]

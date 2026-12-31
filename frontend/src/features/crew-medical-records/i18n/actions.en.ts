@@ -1,8 +1,10 @@
+import { deploymentClearanceEn } from './clearance.en.ts'
 import { medicalSummaryEn } from './summary.en.ts'
 
 /** English texts of the Quick Access actions, under `crewMedicalRecords.actions.*`. */
 export const recordActionsEn = {
   summary: medicalSummaryEn,
+  clearance: deploymentClearanceEn,
   upload: {
     title: 'Upload Certificate',
     stepper: 'Upload steps',
@@ -342,9 +344,11 @@ export const recordActionsEn = {
       reload: 'Reload',
     },
     approvals: {
-      subtitle: 'Changes to crew medical records that wait for a decision.',
+      subtitle: 'Changes to crew medical records and deployment clearances that wait for a decision.',
       showLabel: 'Which updates',
       show: { pending: 'Waiting for me', decided: 'Decided by me' },
+      waiting_one: '{{count}} item',
+      waiting_other: '{{count}} items',
       count_one: '{{count}} update',
       count_other: '{{count}} updates',
       loading: 'Loading the record updates…',

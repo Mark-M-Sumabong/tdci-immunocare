@@ -54,6 +54,9 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.Property<int>("CurrentLevel")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("DeploymentClearanceId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTimeOffset?>("FinishedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -106,6 +109,9 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.HasIndex("ClientId", "ChangeRequestId")
                         .IsUnique();
 
+                    b.HasIndex("ClientId", "DeploymentClearanceId")
+                        .IsUnique();
+
                     b.HasIndex("ClientId", "MedicalRequestId");
 
                     b.HasIndex("ClientId", "PolicyId");
@@ -121,7 +127,7 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_ApprovalInstances_Level", "\"CurrentLevel\" > 0");
 
-                            t.HasCheckConstraint("CK_ApprovalInstances_Subject", "(\"ChangeRequestId\" IS NULL) = (\"MedicalRequestId\" IS NULL) AND (\"ChangeRequestId\" IS NULL) <> (\"RecordUpdateId\" IS NULL)");
+                            t.HasCheckConstraint("CK_ApprovalInstances_Subject", "(\"ChangeRequestId\" IS NULL) = (\"MedicalRequestId\" IS NULL) AND num_nonnulls(\"ChangeRequestId\", \"RecordUpdateId\", \"DeploymentClearanceId\") = 1");
                         });
                 });
 
@@ -1256,6 +1262,11 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int>("ClearanceMaxMonths")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(12);
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -1312,6 +1323,8 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Clients", t =>
                         {
+                            t.HasCheckConstraint("CK_Clients_ClearanceMaxMonths", "\"ClearanceMaxMonths\" BETWEEN 1 AND 24");
+
                             t.HasCheckConstraint("CK_Clients_Code", "\"Code\" ~ '^[A-Z0-9-]{2,20}$'");
 
                             t.HasCheckConstraint("CK_Clients_ReadinessMarginDays", "\"ReadinessMarginDays\" BETWEEN 0 AND 730");
@@ -2207,6 +2220,9 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.Property<int?>("CreatedBy")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("DeploymentClearanceId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -2233,6 +2249,9 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("ReadAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("RecordUpdateId")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("RecordUpdateRequestId")
                         .HasColumnType("integer");
 
@@ -2246,11 +2265,15 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ClientId", "ChangeRequestId");
 
+                    b.HasIndex("ClientId", "DeploymentClearanceId");
+
                     b.HasIndex("ClientId", "MedicalRequestId");
 
                     b.HasIndex("ClientId", "MedicalSummaryId");
 
                     b.HasIndex("ClientId", "MessageId");
+
+                    b.HasIndex("ClientId", "RecordUpdateId");
 
                     b.HasIndex("ClientId", "RecordUpdateRequestId");
 
@@ -2268,7 +2291,7 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
 
                     b.ToTable("InAppNotifications", t =>
                         {
-                            t.HasCheckConstraint("CK_InAppNotifications_Subject", "num_nonnulls(\"MedicalRequestId\", \"RecordUpdateRequestId\", \"MedicalSummaryId\") = 1");
+                            t.HasCheckConstraint("CK_InAppNotifications_Subject", "num_nonnulls(\"MedicalRequestId\", \"RecordUpdateRequestId\", \"MedicalSummaryId\", \"RecordUpdateId\", \"DeploymentClearanceId\") = 1");
                         });
                 });
 
@@ -2635,12 +2658,15 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.Property<int?>("CreatedBy")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("DeploymentClearanceId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Level")
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
-                    b.Property<int>("MedicalSummaryId")
+                    b.Property<int?>("MedicalSummaryId")
                         .HasColumnType("integer");
 
                     b.Property<DateTimeOffset?>("ModifiedAt")
@@ -2668,10 +2694,16 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.HasIndex("StorageKey")
                         .IsUnique();
 
+                    b.HasIndex("ClientId", "DeploymentClearanceId")
+                        .IsUnique();
+
                     b.HasIndex("ClientId", "MedicalSummaryId", "Level")
                         .IsUnique();
 
-                    b.ToTable("CrewGeneratedDocuments");
+                    b.ToTable("CrewGeneratedDocuments", t =>
+                        {
+                            t.HasCheckConstraint("CK_CrewGeneratedDocuments_Subject", "num_nonnulls(\"MedicalSummaryId\", \"DeploymentClearanceId\") = 1");
+                        });
                 });
 
             modelBuilder.Entity("ImmunoCare.Domain.CrewRecords.CrewMedicalProfile", b =>
@@ -2884,6 +2916,163 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_CrewRecordAttachments_Deleted", "(\"DeletedAt\" IS NULL) = (\"DeletedBy\" IS NULL)");
 
                             t.HasCheckConstraint("CK_CrewRecordAttachments_Size", "\"SizeBytes\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("ImmunoCare.Domain.CrewRecords.DeploymentClearance", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ApproverId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ApproverName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("ApproverTitle")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ClosedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CrewMemberId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("DeploymentId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("DeploymentType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset?>("IssuedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("IssuedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("JoinDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("NotifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Number")
+                        .HasMaxLength(21)
+                        .HasColumnType("character varying(21)");
+
+                    b.Property<string>("Position")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int?>("ReplacesId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Restrictions")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("RevokeNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("RevokeReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("ValidFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ValidUntil")
+                        .HasColumnType("date");
+
+                    b.Property<string>("VerificationCode")
+                        .HasMaxLength(16)
+                        .HasColumnType("character(16)")
+                        .IsFixedLength();
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Vessel")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<bool>("WithRestrictions")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId", "ApproverId");
+
+                    b.HasIndex("ClientId", "ClosedBy");
+
+                    b.HasIndex("ClientId", "DeploymentId");
+
+                    b.HasIndex("ClientId", "IssuedBy");
+
+                    b.HasIndex("ClientId", "Number")
+                        .IsUnique();
+
+                    b.HasIndex("ClientId", "ReplacesId");
+
+                    b.HasIndex("ClientId", "CrewMemberId", "IssuedAt");
+
+                    b.HasIndex(new[] { "ClientId", "CrewMemberId" }, "IX_DeploymentClearances_Open")
+                        .IsUnique()
+                        .HasFilter("\"Status\" IN ('Draft', 'PendingApproval', 'Approved')");
+
+                    b.ToTable("DeploymentClearances", t =>
+                        {
+                            t.HasCheckConstraint("CK_DeploymentClearances_Approver", "\"ApprovedAt\" IS NULL OR \"ApproverId\" <> \"CreatedBy\"");
+
+                            t.HasCheckConstraint("CK_DeploymentClearances_Issued", "\"Status\" NOT IN ('Issued', 'Revoked') OR (\"ApprovedAt\" IS NOT NULL AND \"ApproverName\" IS NOT NULL AND \"ApproverTitle\" IS NOT NULL AND \"Number\" IS NOT NULL AND \"VerificationCode\" IS NOT NULL AND \"IssuedAt\" IS NOT NULL AND \"ValidFrom\" IS NOT NULL AND \"ValidUntil\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_DeploymentClearances_Revoked", "(\"Status\" = 'Revoked') = (\"RevokeReasonCode\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_DeploymentClearances_Validity", "\"Status\" = 'Draft' OR \"ValidFrom\" <= \"ValidUntil\"");
                         });
                 });
 
@@ -7332,6 +7521,10 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         .HasMaxLength(512)
                         .HasColumnType("character varying(512)");
 
+                    b.Property<string>("Title")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("NormalizedEmail")
@@ -7437,7 +7630,7 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_RequestNumberCounters_LastNumber", "\"LastNumber\" >= 1");
 
-                            t.HasCheckConstraint("CK_RequestNumberCounters_Series", "\"Series\" IN ('MR', 'IMC-REQ', 'CMR', 'MRU', 'MSU')");
+                            t.HasCheckConstraint("CK_RequestNumberCounters_Series", "\"Series\" IN ('MR', 'IMC-REQ', 'CMR', 'MRU', 'MSU', 'DCL')");
                         });
                 });
 
@@ -7687,6 +7880,12 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.HasOne("ImmunoCare.Domain.Approvals.ChangeRequest", null)
                         .WithMany()
                         .HasForeignKey("ClientId", "ChangeRequestId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ImmunoCare.Domain.CrewRecords.DeploymentClearance", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "DeploymentClearanceId")
                         .HasPrincipalKey("ClientId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 
@@ -8235,6 +8434,12 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("ClientId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("ImmunoCare.Domain.CrewRecords.DeploymentClearance", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "DeploymentClearanceId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ImmunoCare.Domain.Medical.MedicalRequest", null)
                         .WithMany()
                         .HasForeignKey("ClientId", "MedicalRequestId")
@@ -8256,6 +8461,12 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.HasOne("ImmunoCare.Domain.Messaging.OutboxMessage", null)
                         .WithMany()
                         .HasForeignKey("ClientId", "OutboxMessageId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ImmunoCare.Domain.CrewRecords.RecordUpdate", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "RecordUpdateId")
                         .HasPrincipalKey("ClientId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 
@@ -8402,12 +8613,17 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("ImmunoCare.Domain.CrewRecords.DeploymentClearance", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "DeploymentClearanceId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ImmunoCare.Domain.CrewRecords.MedicalSummary", null)
                         .WithMany()
                         .HasForeignKey("ClientId", "MedicalSummaryId")
                         .HasPrincipalKey("ClientId", "Id")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("ImmunoCare.Domain.CrewRecords.CrewMedicalProfile", b =>
@@ -8477,6 +8693,52 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Entry");
+                });
+
+            modelBuilder.Entity("ImmunoCare.Domain.CrewRecords.DeploymentClearance", b =>
+                {
+                    b.HasOne("ImmunoCare.Domain.Clients.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ImmunoCare.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "ApproverId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ImmunoCare.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "ClosedBy")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ImmunoCare.Domain.Crew.CrewMember", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "CrewMemberId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ImmunoCare.Domain.Deployments.CrewDeployment", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "DeploymentId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ImmunoCare.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "IssuedBy")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ImmunoCare.Domain.CrewRecords.DeploymentClearance", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "ReplacesId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("ImmunoCare.Domain.CrewRecords.MedicalRecordEntry", b =>

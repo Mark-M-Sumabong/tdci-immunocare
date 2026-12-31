@@ -36,16 +36,41 @@ internal sealed class NotificationInboxStore(ImmunoCareDbContext db) : INotifica
                     Summary = db.MedicalSummaries.Where(s => s.Id == n.MedicalSummaryId)
                         .Select(s => new InboxMedicalSummary(s.Id, s.Number, db.CrewMembers.Where(c => c.Id == s.CrewMemberId).Select(c => c.EmployeeNumber).First()))
                         .FirstOrDefault(),
+                    RecordChange = db.RecordUpdates.Where(u => u.Id == n.RecordUpdateId)
+                        .Select(u => new
+                        {
+                            u.Id,
+                            u.Number,
+                            Crew = db.CrewMembers.Where(c => c.Id == u.CrewMemberId).Select(c => c.EmployeeNumber).First(),
+                            u.Status,
+                            u.CreatedBy,
+                        })
+                        .FirstOrDefault(),
+                    Clearance = db.DeploymentClearances.Where(d => d.Id == n.DeploymentClearanceId)
+                        .Select(d => new
+                        {
+                            d.Id,
+                            d.Number,
+                            Crew = db.CrewMembers.Where(c => c.Id == d.CrewMemberId).Select(c => c.EmployeeNumber).First(),
+                            d.Status,
+                            d.CreatedBy,
+                        })
+                        .FirstOrDefault(),
                     ChangeRequest = db.ChangeRequests.AsNoTracking().FirstOrDefault(c => c.Id == n.ChangeRequestId),
                     Approval = db.ApprovalInstances.AsNoTracking()
-                        .FirstOrDefault(i => db.ChangeRequests.Any(c => c.Id == n.ChangeRequestId && c.ApprovalInstanceId == i.Id)),
+                        .FirstOrDefault(i => db.ChangeRequests.Any(c => c.Id == n.ChangeRequestId && c.ApprovalInstanceId == i.Id)
+                            || (n.RecordUpdateId != null && i.RecordUpdateId == n.RecordUpdateId)
+                            || (n.DeploymentClearanceId != null && i.DeploymentClearanceId == n.DeploymentClearanceId)),
                     ByName = db.Users.Where(u => u.Id == n.CreatedBy).Select(u => u.DisplayName).FirstOrDefault(),
                 })
             .Take(limit)
             .ToListAsync(cancellationToken);
         return [.. rows.Select(r => new InboxFact(
             r.Notification, r.Number, r.ChangeRequest, r.Approval, r.ByName,
-            r.CrewRecord is { } crew ? new InboxCrewRecord(crew.CrewMemberId, crew.Number, crew.Status) : null, r.Summary))];
+            r.CrewRecord is { } crew ? new InboxCrewRecord(crew.CrewMemberId, crew.Number, crew.Status) : null, r.Summary,
+            r.RecordChange is { } change ? new InboxRecordChange(change.Id, change.Number ?? "", change.Crew, change.Status) : null,
+            r.Clearance is { } clearance ? new InboxClearance(clearance.Id, clearance.Number, clearance.Crew, clearance.Status) : null,
+            r.RecordChange?.CreatedBy ?? r.Clearance?.CreatedBy))];
     }
 
     public async Task<int> UnreadAsync(InboxViewer viewer, CancellationToken cancellationToken) =>
@@ -80,11 +105,13 @@ internal sealed class NotificationInboxStore(ImmunoCareDbContext db) : INotifica
     private async Task<IQueryable<InAppNotification>> VisibleAsync(InboxViewer viewer, CancellationToken cancellationToken)
     {
         var (userId, clinical, crewRecords) = (viewer.UserId, viewer.CanViewClinical, viewer.CanViewCrewRecords);
+        var verifies = viewer.CanVerifyClearances;
         var requests = await RequestScopeReads.ReadableAsync(db, viewer.Requests, cancellationToken);
         var notices = db.InAppNotifications.AsNoTracking()
             .Where(n => n.UserId == userId
-                && (requests.Any(r => r.Id == n.MedicalRequestId) || (crewRecords && (n.RecordUpdateRequestId != null
-                    || db.MedicalSummaries.Any(s => s.Id == n.MedicalSummaryId && db.CrewMembers.Any(c => c.Id == s.CrewMemberId && c.IsActive)))))
+                && (requests.Any(r => r.Id == n.MedicalRequestId) || (crewRecords && (n.RecordUpdateRequestId != null || n.RecordUpdateId != null || n.DeploymentClearanceId != null
+                    || db.MedicalSummaries.Any(s => s.Id == n.MedicalSummaryId && db.CrewMembers.Any(c => c.Id == s.CrewMemberId && c.IsActive))))
+                    || (verifies && (n.Kind == NotificationKind.ClearanceIssued || n.Kind == NotificationKind.ClearanceRevoked)))
                 && (n.Kind != NotificationKind.EscalationUpdated || !db.InAppNotifications.Any(
                     later => later.UserId == userId && later.Kind == n.Kind && later.ChangeRequestId == n.ChangeRequestId && later.Id > n.Id)));
         return viewer.CanViewCommunication

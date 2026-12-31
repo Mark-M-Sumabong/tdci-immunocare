@@ -18,6 +18,12 @@ export type InboxKind =
   | 'ClarificationWithdrawn'
   | 'RecordUpdateRequested'
   | 'MedicalSummaryShared'
+  | 'RecordChangeSubmitted'
+  | 'RecordChangeDecided'
+  | 'ClearanceSubmitted'
+  | 'ClearanceDecided'
+  | 'ClearanceIssued'
+  | 'ClearanceRevoked'
   | RequestEventKind
 
 /** What happened to a request, from the API's outbox dispatcher. Never says why, nor a medical outcome. */
@@ -53,6 +59,17 @@ export type InboxCrewRecord = { crewId: number; employeeNumber: string; status: 
 /** A notice about a shared medical summary: numbers only. */
 export type InboxSummary = { id: number; number: string; employeeNumber: string }
 
+/** A notice about a record update: numbers only. `status` is where it stands now. */
+export type InboxRecordChange = { id: number; number: string; employeeNumber: string; status: 'Draft' | 'PendingApproval' | 'Applied' | 'Rejected' | 'Withdrawn' }
+
+/** A notice about a deployment clearance; it has a number once it is issued. */
+export type InboxClearance = {
+  id: number
+  number: string | null
+  employeeNumber: string
+  status: 'Draft' | 'PendingApproval' | 'Approved' | 'Issued' | 'Rejected' | 'Withdrawn' | 'Revoked'
+}
+
 /** One notice in the header bell. The API sends codes, the request's number (or the crew ID) and, for a message, who wrote it. */
 export type InboxItem = {
   id: number
@@ -72,6 +89,10 @@ export type InboxItem = {
   crewRecord?: InboxCrewRecord
   /** For MedicalSummaryShared; left out otherwise. */
   summary?: InboxSummary
+  /** For the record update kinds; left out otherwise. */
+  recordChange?: InboxRecordChange
+  /** For the clearance kinds; left out otherwise. */
+  clearance?: InboxClearance
 }
 
 /** `unread` counts every unread notice, not only these; `nextBefore` leads to older ones, null on the last page. */
@@ -95,6 +116,18 @@ export function inboxText(item: InboxItem): string {
       )
     case 'RecordUpdateRequested':
       return text(`texts.RecordUpdateRequested.${item.crewRecord?.status === 'Open' ? 'open' : 'closed'}`)
+    case 'RecordChangeSubmitted':
+    case 'ClearanceSubmitted':
+      return text(`texts.${item.kind}.${item.awaitsYou ? 'waiting' : 'closed'}`)
+    case 'RecordChangeDecided': {
+      const status = item.recordChange?.status
+      return text(`texts.RecordChangeDecided.${status === 'Applied' || status === 'Rejected' ? status : 'other'}`)
+    }
+    case 'ClearanceDecided':
+      return text(`texts.ClearanceDecided.${item.clearance?.status === 'Rejected' ? 'Rejected' : 'other'}`)
+    case 'ClearanceIssued':
+      // Whoever was told that they can rely on it reads here too that they can't any more.
+      return text(`texts.ClearanceIssued.${item.clearance?.status === 'Issued' ? 'Issued' : 'other'}`)
     default:
       return text(`texts.${item.kind}`, { name: item.byName ?? text('someone') })
   }
@@ -103,11 +136,19 @@ export function inboxText(item: InboxItem): string {
 /**
  * Where a notice leads: an assignment or a request's event to the request, a message or a clarification to the Notes & Communication tab, a change to its action page. An edit or a reschedule
  * that is applied, and any withdrawn change, has nothing left there, so it leads to the request. A crew record's
- * notice opens the crew member's preview on the hub, and a shared summary's opens the summary.
+ * notice opens the crew member's preview on the hub, and a shared summary's opens the summary. A clearance's opens the
+ * clearance for those who work on it, and its verification for those who were told to rely on it.
  */
 export function inboxPath(item: InboxItem): string | null {
   if (item.summary) {
     return appPaths.crewSummary(item.summary.id)
+  }
+  if (item.recordChange) {
+    return appPaths.crewRecordUpdate(item.recordChange.id)
+  }
+  if (item.clearance) {
+    const { id } = item.clearance
+    return item.kind === 'ClearanceIssued' || item.kind === 'ClearanceRevoked' ? appPaths.crewVerify(id) : appPaths.crewClearance(id)
   }
   if (item.requestId === null) {
     return item.crewRecord ? appPaths.crewRecordPreview(item.crewRecord.crewId) : null
@@ -144,4 +185,16 @@ export function appendInbox(current: Inbox, next: Inbox): Inbox {
 export function markInbox(current: Inbox, which: { id: number } | { upTo: number }, unread: number): Inbox {
   const marked = (item: InboxItem) => ('id' in which ? item.id === which.id : item.id <= which.upTo)
   return { ...current, unread, items: current.items.map((item) => (marked(item) && !item.read ? { ...item, read: true } : item)) }
+}
+
+/** The number under a notice: what it is about, or the crew ID; never a name. */
+export function inboxNumber(item: InboxItem): string | undefined {
+  return (
+    item.requestNumber ??
+    item.summary?.number ??
+    item.recordChange?.number ??
+    item.clearance?.number ??
+    item.clearance?.employeeNumber ??
+    item.crewRecord?.employeeNumber
+  )
 }

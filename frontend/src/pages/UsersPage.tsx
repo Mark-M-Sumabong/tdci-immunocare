@@ -8,6 +8,7 @@ import {
   setUserActive,
   setUserRequestingUnits,
   setUserRoles,
+  setUserTitle,
   unlockUser,
   type PermissionInfo,
   type RequestingUnit,
@@ -16,6 +17,8 @@ import {
 } from '../api/administration.ts'
 import { useSession } from '../auth/sessionContext.ts'
 import { Dialog } from '../components/Dialog.tsx'
+import { TextField } from '../components/form/TextField.tsx'
+import { FormDialog } from '../components/FormDialog.tsx'
 import { Panel } from '../components/Panel.tsx'
 import { useAdministration } from '../features/administration/useAdministration.ts'
 import './UsersPage.css'
@@ -31,6 +34,7 @@ const signInFormat = new Intl.DateTimeFormat('en-US', {
 type Pending =
   | { kind: 'roles'; user: UserSummary }
   | { kind: 'teams'; user: UserSummary }
+  | { kind: 'title'; user: UserSummary }
   | { kind: 'deactivate'; user: UserSummary }
 
 type Message = { kind: 'success' | 'error'; text: string }
@@ -162,6 +166,7 @@ export function UsersPage() {
                             {user.displayName}
                             {isMe && <span className="admin-table__you"> (you)</span>}
                           </span>
+                          {user.title && <span className="admin-table__email">{user.title}</span>}
                           <span className="admin-table__email">{user.email}</span>
                         </td>
                         <td>
@@ -200,6 +205,14 @@ export function UsersPage() {
                               aria-label={`Change teams of ${user.displayName}`}
                             >
                               Teams
+                            </button>
+                            <button
+                              type="button"
+                              className="button button--small"
+                              onClick={() => setPending({ kind: 'title', user })}
+                              aria-label={`Change job title of ${user.displayName}`}
+                            >
+                              Job title
                             </button>
                             {user.isActive && user.isLockedOut && (
                               <button
@@ -274,6 +287,15 @@ export function UsersPage() {
           onSave={(unitIds) =>
             void change(() => setUserRequestingUnits(pending.user.id, unitIds), `Teams of ${pending.user.displayName} saved.`)
           }
+        />
+      )}
+
+      {pending?.kind === 'title' && (
+        <TitleDialog
+          user={pending.user}
+          saving={saving}
+          onCancel={() => setPending(null)}
+          onSave={(title) => void change(() => setUserTitle(pending.user.id, title), `Job title of ${pending.user.displayName} saved.`)}
         />
       )}
 
@@ -365,6 +387,31 @@ function RolesDialog({ user, roles, saving, onCancel, onSave }: RolesDialogProps
         ))}
       </fieldset>
     </Dialog>
+  )
+}
+
+type TitleDialogProps = {
+  user: UserSummary
+  saving: boolean
+  onCancel: () => void
+  onSave: (title: string | null) => void
+}
+
+/** Printed under the user's approvals on official documents (crew-medical-records.md, E6). */
+function TitleDialog({ user, saving, onCancel, onSave }: TitleDialogProps) {
+  const [title, setTitle] = useState(user.title ?? '')
+  return (
+    <FormDialog
+      title={`Job title of ${user.displayName}`}
+      description="Printed under their approval on deployment clearances. Without one, they can’t be chosen to approve them. Documents already issued keep the title they had."
+      submitLabel="Save job title"
+      cancelLabel="Cancel"
+      busy={saving}
+      onClose={onCancel}
+      onSubmit={() => onSave(title.trim() || null)}
+    >
+      <TextField id="jobTitle" label="Job title" maxLength={100} placeholder="Company Medical Officer" disabled={saving} value={title} onChange={setTitle} />
+    </FormDialog>
   )
 }
 

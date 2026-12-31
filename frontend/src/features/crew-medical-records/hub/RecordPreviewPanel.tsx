@@ -76,7 +76,7 @@ function Preview({ crewId, row, rights, service, version, onClose, onRequestUpda
               {ht('preview.requestRenewal')}
             </button>
           ) : null}
-          {crew && ((rights.requestUpdate && !rights.startUpdate) || rights.summary) ? (
+          {crew && ((rights.requestUpdate && !rights.startUpdate) || rights.summary || rights.createClearance) ? (
             <details className="records__more">
               <summary className="button">{ht('preview.more')}</summary>
               <div className="records__more-list">
@@ -93,6 +93,11 @@ function Preview({ crewId, row, rights, service, version, onClose, onRequestUpda
                 {rights.summary ? (
                   <a className="button" href={appPaths.crewSummaryNew(crewId)} onClick={(event) => followLink(event, appPaths.crewSummaryNew(crewId))}>
                     {ht('actions.summary')}
+                  </a>
+                ) : null}
+                {rights.createClearance ? (
+                  <a className="button" href={appPaths.crewClearanceNew(crewId)} onClick={(event) => followLink(event, appPaths.crewClearanceNew(crewId))}>
+                    {ht('actions.clearance')}
                   </a>
                 ) : null}
               </div>

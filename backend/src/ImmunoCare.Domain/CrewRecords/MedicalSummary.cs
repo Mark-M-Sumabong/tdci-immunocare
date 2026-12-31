@@ -141,12 +141,18 @@ public sealed class SummaryTemplate : AuditableEntity, IClientOwned
     public SummaryFormat Format { get; set; }
 }
 
-/// <summary>A PDF made by the system (table <c>CrewGeneratedDocuments</c>, E5): made once and served as stored.</summary>
+/// <summary>
+/// A PDF made by the system (table <c>CrewGeneratedDocuments</c>, E5): made once and served as stored. Of a medical summary,
+/// which can have one for each level, or of a deployment clearance, which has one.
+/// </summary>
 public sealed class CrewGeneratedDocument : AuditableEntity, IClientOwned
 {
     public int ClientId { get; set; }
 
-    public int MedicalSummaryId { get; set; }
+    public int? MedicalSummaryId { get; set; }
+
+    /// <summary>Instead of a summary.</summary>
+    public int? DeploymentClearanceId { get; set; }
 
     public SummaryLevel Level { get; set; }
 

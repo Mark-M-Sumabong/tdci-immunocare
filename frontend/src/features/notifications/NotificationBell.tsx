@@ -3,7 +3,7 @@ import { Bell } from 'lucide-react'
 import { t } from '../../i18n/i18n.ts'
 import { navigate } from '../../routes/appRoute.ts'
 import { formatMoment } from '../medical-requests/create/format.ts'
-import { inboxPath, inboxText, type InboxItem } from './inbox.ts'
+import { inboxNumber, inboxPath, inboxText, type InboxItem } from './inbox.ts'
 import { apiInboxService, type InboxService } from './inboxService.ts'
 import { useInbox } from './useInbox.ts'
 import './notifications.css'
@@ -124,7 +124,7 @@ export function NotificationBell({ service = apiInboxService }: { service?: Inbo
                     {item.read ? null : <span className="visually-hidden">{text('unread')}</span>}
                     <span className="notifications__text">{inboxText(item)}</span>
                     <span className="notifications__meta">
-                      <span>{item.requestNumber ?? item.summary?.number ?? item.crewRecord?.employeeNumber}</span>
+                      <span>{inboxNumber(item)}</span>
                       <time dateTime={item.createdAt}>{formatMoment(item.createdAt)}</time>
                     </span>
                   </button>

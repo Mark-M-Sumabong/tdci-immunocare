@@ -1,0 +1,92 @@
+/* Deployment clearances. The form, cards and checks are the medical record wizard's. */
+.clearance__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  align-items: start;
+  gap: 16px;
+}
+
+.clearance__layout > :only-child {
+  grid-column: 1 / -1;
+}
+
+.clearance__preview {
+  position: sticky;
+  top: 12px;
+}
+
+.clearance__paper {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.clearance__paper p {
+  margin: 0;
+}
+
+.clearance__paper-title {
+  margin: 0;
+  color: var(--navy-800);
+  font-size: 16px;
+}
+
+.clearance__paper-status {
+  padding: 8px;
+  background: var(--bg);
+  font-weight: 700;
+  text-align: center;
+}
+
+/* On the approvals tab, above the record updates. */
+.clearance__approvals {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+/* Always readable, and never over the text it warns about. */
+.clearance__watermark {
+  padding: 8px;
+  border: 2px dashed currentcolor;
+  color: #b42318;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.clearance__recent {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.verify__form {
+  display: grid;
+  gap: 14px;
+  max-width: 520px;
+}
+
+.verify__result {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.verify__form .button {
+  justify-self: start;
+}
+
+@media (max-width: 1200px) {
+  .clearance__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .clearance__preview {
+    position: static;
+  }
+}

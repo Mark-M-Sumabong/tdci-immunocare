@@ -236,6 +236,8 @@ export const crewMedicalRecordsEn = {
       upload: 'Upload Certificate',
       requestUpdate: 'Request Record Update',
       summary: 'Generate Medical Summary',
+      clearance: 'Create Deployment Clearance',
+      verify: 'Verify a Document',
       export: 'Export Records',
       exportSelected_one: 'Export Selected ({{count}})',
       exportSelected_other: 'Export Selected ({{count}})',

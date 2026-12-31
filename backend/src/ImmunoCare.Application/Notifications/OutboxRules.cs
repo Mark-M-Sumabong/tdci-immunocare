@@ -59,6 +59,7 @@ public static class OutboxRules
         new(ClarificationAnsweredEvent.Type, OutboxAudience.Nobody, null, ClarificationAnsweredEvent.PayloadVersion),
         new(ClarificationWithdrawnEvent.Type, OutboxAudience.Nobody, null, ClarificationWithdrawnEvent.PayloadVersion),
         new(CrewRecordUpdateRequestedEvent.Type, OutboxAudience.Nobody, null, CrewRecordUpdateRequestedEvent.PayloadVersion),
+        new(DeploymentClearanceIssuedEvent.Type, OutboxAudience.Nobody, null, DeploymentClearanceIssuedEvent.PayloadVersion),
 
         new(CrewUpdateRequestedEvent.Type, OutboxAudience.CrewMember, null, CrewUpdateRequestedEvent.PayloadVersion),
         new(CrewReminderRequestedEvent.Type, OutboxAudience.CrewMember, null, CrewReminderRequestedEvent.PayloadVersion),

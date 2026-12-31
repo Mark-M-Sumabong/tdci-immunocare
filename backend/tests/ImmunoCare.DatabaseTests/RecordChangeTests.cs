@@ -3,6 +3,7 @@ using System.Text;
 using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Authentication;
 using ImmunoCare.Application.Authorization;
+using ImmunoCare.Application.Communication;
 using ImmunoCare.Application.CrewRecords;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Application.Storage;
@@ -246,6 +247,13 @@ public sealed class RecordChangeTests(TestDatabase database) : IAsyncLifetime
         Assert.Equal(RecordDraftOutcome.NotAuthor, (await DoAsync(c => c.GetAsync(update.Id, default), Approver, clerkId)).Outcome);
         Assert.Equal(RecordDraftOutcome.NotAuthor, (await DoAsync(c => c.WithdrawAsync(update.Id, new RecordChangeVersionInput(pending.Version), default), Officer, approverId)).Outcome);
 
+        // Its approver is told, not its author, nor the clerk, whose role doesn't approve.
+        var notice = Assert.Single(await InboxAsync(approverId));
+        Assert.Equal(("RecordChangeSubmitted", true, "MRU-2031-000001", RecordChangeStatus.PendingApproval),
+            (notice.Kind.ToString(), notice.AwaitsYou, notice.RecordChange!.Number, notice.RecordChange.Status));
+        Assert.Empty(await InboxAsync(authorId));
+        Assert.Empty(await InboxAsync(clerkId));
+
         // It is on the approver's list, with a due time in office hours and no values.
         var list = (await ApprovalsAsync(decided: false))!;
         var item = Assert.Single(list.Items);
@@ -270,6 +278,11 @@ public sealed class RecordChangeTests(TestDatabase database) : IAsyncLifetime
         Assert.Equal("Medical Certificate MC-NEW Current,Medical Certificate MC-OLD Replaced", await CertificatesAsync("MEDICAL_CERTIFICATE"));
         Assert.Equal(RecordChangeCodes.Closed, (await DoAsync(c => c.ApproveAsync(update.Id, decision, Key(), default), Approver, approverId)).Code);
         Assert.Equal(RecordChangeCodes.Closed, (await DoAsync(c => c.WithdrawAsync(update.Id, new RecordChangeVersionInput(first.View.Version), default))).Code);
+
+        // Its author is told once, and nothing waits for the approver any more.
+        var decided = Assert.Single(await InboxAsync(authorId));
+        Assert.Equal(("RecordChangeDecided", false, RecordChangeStatus.Applied), (decided.Kind.ToString(), decided.AwaitsYou, decided.RecordChange!.Status));
+        Assert.False(Assert.Single(await InboxAsync(approverId)).AwaitsYou);
 
         // The record is its author's, and the open request stays: the update didn't say that it answers it.
         Assert.Equal($"{authorId} Active", await database.ScalarAsync<string>($"""SELECT "ConfirmedBy" || ' ' || "Status" FROM "MedicalRecordEntries" WHERE "RecordUpdateId" = {update.Id}"""));
@@ -540,6 +553,16 @@ public sealed class RecordChangeTests(TestDatabase database) : IAsyncLifetime
         Assert.True(result.Outcome == RecordDraftOutcome.Done,
             $"{result.Outcome} {result.Code} {result.MissingPermission} {string.Join("; ", (result.Errors ?? new Dictionary<string, string[]>()).Select(e => $"{e.Key}: {string.Join(' ', e.Value)}"))}");
         return result.View!;
+    }
+
+    private async Task<IReadOnlyList<InboxItemView>> InboxAsync(int userId)
+    {
+        await using var scope = Request(userId);
+        var provider = scope.ServiceProvider;
+        var inbox = new NotificationInboxService(
+            provider.GetRequiredService<INotificationInboxStore>(), provider.GetRequiredService<ICurrentClient>(), provider.GetRequiredService<ICurrentUser>(),
+            new Granted(Permissions.CrewRecordsView), new FixedClock());
+        return (await inbox.ReadAsync(null, default))!.Items;
     }
 
     private async Task<RecordChangeView> GetAsync(int id) => Done(await DoAsync(c => c.GetAsync(id, default)));

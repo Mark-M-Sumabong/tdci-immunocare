@@ -16,6 +16,12 @@ public enum ApprovalActionType
 
     /// <summary>A change to a crew member's medical record (crew-medical-records.md, C-8). Not about a medical request.</summary>
     RecordUpdate,
+
+    /// <summary>
+    /// A deployment clearance (crew-medical-records.md, E6 and C-8). Only the policy's due time is used: its one step names
+    /// the officer chosen for the clearance, not the policy's role.
+    /// </summary>
+    DeploymentClearance,
 }
 
 /// <summary>Who decides a step.</summary>
@@ -134,21 +140,24 @@ public sealed class ApprovalPolicyStep : AuditableEntity, IClientOwned
 }
 
 /// <summary>
-/// One running (or finished) approval of a change request, or of a crew record's update (table <c>ApprovalInstances</c>).
-/// Exactly one of the two is set. <see cref="Steps"/> is a copy of the policy's steps taken at submission, so a later
+/// One running (or finished) approval of a change request, a crew record's update or a deployment clearance (table
+/// <c>ApprovalInstances</c>). Exactly one of the three is set. <see cref="Steps"/> is a copy of the policy's steps taken at submission, so a later
 /// policy change doesn't move it.
 /// </summary>
 public sealed class ApprovalInstance : AuditableEntity, IClientOwned
 {
     public int ClientId { get; set; }
 
-    /// <summary>The change request's medical request; null for a crew record's update.</summary>
+    /// <summary>The change request's medical request; null for the other two.</summary>
     public int? MedicalRequestId { get; set; }
 
     public int? ChangeRequestId { get; set; }
 
     /// <summary>The crew record's update (<see cref="CrewRecords.RecordUpdate"/>), instead of a change request.</summary>
     public int? RecordUpdateId { get; set; }
+
+    /// <summary>The deployment clearance (<see cref="CrewRecords.DeploymentClearance"/>), instead of either.</summary>
+    public int? DeploymentClearanceId { get; set; }
 
     public int PolicyId { get; set; }
 
@@ -196,6 +205,14 @@ public sealed class ApprovalInstance : AuditableEntity, IClientOwned
     {
         var instance = Start(clientId, policyId, steps, at);
         instance.RecordUpdateId = recordUpdateId;
+        return instance;
+    }
+
+    /// <summary>The same for a deployment clearance: one step, for the officer chosen for it.</summary>
+    public static ApprovalInstance StartForClearance(int clientId, int clearanceId, int policyId, int approverId, int dueWorkingHours, DateTimeOffset at)
+    {
+        var instance = Start(clientId, policyId, [new ApprovalStepSpec(1, ApproverKind.User, null, approverId, ApprovalStepMode.AnyOne, ApprovalStepKind.Approve, dueWorkingHours)], at);
+        instance.DeploymentClearanceId = clearanceId;
         return instance;
     }
 

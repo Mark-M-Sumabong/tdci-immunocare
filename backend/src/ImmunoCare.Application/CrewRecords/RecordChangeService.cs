@@ -766,7 +766,9 @@ public sealed class RecordChangeService(
         }
         else
         {
-            session.Add(ApprovalInstance.StartForRecordUpdate(update.ClientId, update.Id, policy!.Id, [.. policy.Steps.Select(s => s.ToSpec())], now));
+            var approval = ApprovalInstance.StartForRecordUpdate(update.ClientId, update.Id, policy!.Id, [.. policy.Steps.Select(s => s.ToSpec())], now);
+            session.Add(approval);
+            await session.NotifyApproversAsync(update, approval, cancellationToken);
         }
 
         return await session.CommitChangeAsync(update, recalculate: direct, cancellationToken)
@@ -978,6 +980,15 @@ public sealed class RecordChangeService(
         else if (finished)
         {
             update.Reject(approver.UserId, now);
+        }
+
+        if (finished)
+        {
+            session.NotifyAuthor(update);
+        }
+        else
+        {
+            await session.NotifyApproversAsync(update, approval, cancellationToken);
         }
 
         return await session.CommitChangeAsync(update, recalculate: applies, cancellationToken) ? null : RecordChangeResult.Conflict(RecordChangeCodes.StaleVersion, crewId);

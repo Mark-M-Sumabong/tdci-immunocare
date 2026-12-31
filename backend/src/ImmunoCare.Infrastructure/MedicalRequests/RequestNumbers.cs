@@ -35,6 +35,10 @@ internal static class RequestNumbers
     public static async Task<string> NextSummaryAsync(ImmunoCareDbContext db, int clientId, int year, CancellationToken cancellationToken) =>
         SummaryNumber.Format(year, await NextInSeriesAsync(db, clientId, SummaryNumber.Series, year, cancellationToken));
 
+    /// <summary>The next deployment clearance number (<c>DCL-…</c>). Must run inside the transaction that issues the clearance.</summary>
+    public static async Task<string> NextClearanceAsync(ImmunoCareDbContext db, int clientId, int year, CancellationToken cancellationToken) =>
+        ClearanceNumber.Format(year, await NextInSeriesAsync(db, clientId, ClearanceNumber.Series, year, cancellationToken));
+
     private static async Task<long> NextInSeriesAsync(ImmunoCareDbContext db, int clientId, string series, int year, CancellationToken cancellationToken)
     {
         if (db.Database.CurrentTransaction is null)

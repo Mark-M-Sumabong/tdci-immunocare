@@ -1,7 +1,9 @@
 using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Approvals;
 using ImmunoCare.Application.CrewRecords;
+using ImmunoCare.Application.Authorization;
 using ImmunoCare.Domain.Approvals;
+using ImmunoCare.Domain.Communication;
 using ImmunoCare.Domain.CrewRecords;
 using ImmunoCare.Domain.Deployments;
 using ImmunoCare.Infrastructure.Approvals;
@@ -237,6 +239,34 @@ internal sealed class RecordChangeSession(ImmunoCareDbContext context, IDbContex
 
     public async Task<IReadOnlyList<ApprovalPolicy>> PoliciesAsync(CancellationToken cancellationToken) =>
         await Db.ApprovalPolicies.AsNoTracking().Include(p => p.Steps).Where(p => p.ActionType == ApprovalActionType.RecordUpdate).ToListAsync(cancellationToken);
+
+    public async Task NotifyApproversAsync(RecordUpdate update, ApprovalInstance approval, CancellationToken cancellationToken)
+    {
+        if (approval.Current is not { } step)
+        {
+            return;
+        }
+
+        var (author, named, role) = (update.CreatedBy, step.UserId, step.RoleCode);
+        var users = await Db.Users.AsNoTracking()
+            .Where(u => u.IsActive && u.Id != author && (named != null ? u.Id == named : u.Roles.Any(ur => ur.Role!.Code == role))
+                && u.Roles.Any(ur => ur.Role!.Permissions.Any(p => p.Permission == Permissions.CrewRecordsView))
+                && u.Roles.Any(ur => ur.Role!.Permissions.Any(p => p.Permission == Permissions.CrewRecordsViewClinical)))
+            .Select(u => u.Id)
+            .ToListAsync(cancellationToken);
+        users.ForEach(u => Notify(NotificationKind.RecordChangeSubmitted, u, update.Id));
+    }
+
+    public void NotifyAuthor(RecordUpdate update)
+    {
+        if (update.CreatedBy is { } author)
+        {
+            Notify(NotificationKind.RecordChangeDecided, author, update.Id);
+        }
+    }
+
+    private void Notify(NotificationKind kind, int userId, int updateId) =>
+        Db.InAppNotifications.Add(new InAppNotification { ClientId = ClientId, UserId = userId, Kind = kind, RecordUpdateId = updateId });
 
     public Task<string> NextChangeNumberAsync(int year, CancellationToken cancellationToken) => RequestNumbers.NextRecordChangeAsync(Db, ClientId, year, cancellationToken);
 

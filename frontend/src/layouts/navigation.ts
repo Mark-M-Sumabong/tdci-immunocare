@@ -54,12 +54,13 @@ export const navigation: NavItem[] = [
     key: 'crew-records',
     label: 'Crew Medical Records',
     icon: FolderHeart,
-    permission: Permission.CrewRecordsView,
+    // Planning verifies documents, also without access to the records.
     children: [
       { key: 'crew-records/all', label: 'All Records', permission: Permission.CrewRecordsView },
       { key: 'crew-records/history', label: 'Medical History', permission: Permission.CrewRecordsView },
       { key: 'crew-records/certificates', label: 'Certificates & Clearances', permission: Permission.CrewRecordsView },
       { key: 'crew-records/requests', label: 'Record Requests', permission: Permission.CrewRecordsView },
+      { key: 'crew-records/verify', label: 'Verify a Document', permission: Permission.CrewRecordsVerifyClearance },
     ],
   },
   { key: 'peme', label: 'PEME & Certificates', icon: BadgeCheck, permission: Permission.PemeView },

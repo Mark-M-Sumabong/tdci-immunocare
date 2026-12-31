@@ -32,6 +32,8 @@ type OverviewTabProps = {
   onAction: (action: RequestAction) => void
   /** Opens Create Medical Request, for a follow-up (R12); left out where the wizard can't be opened. */
   onCreateRequest?: () => void
+  /** Starts a deployment clearance for the crew member; left out for those who can't. */
+  onCreateClearance?: () => void
   /** Opens the Cancel page, which keeps a cancelled request's summary. */
   onOpenCancellation?: () => void
 }
@@ -40,7 +42,7 @@ type OverviewTabProps = {
  * The Overview tab (medical-request-detail.md, sections 3.2 and 9): the status's layout, one card per section, in
  * the API's order, everything as the API worked it out.
  */
-export function OverviewTab({ requestId, state, onRetry, service, actions, onAction, onCreateRequest, onOpenCancellation }: OverviewTabProps) {
+export function OverviewTab({ requestId, state, onRetry, service, actions, onAction, onCreateRequest, onCreateClearance, onOpenCancellation }: OverviewTabProps) {
   if (state.kind === 'loading') {
     return (
       <p className="request-detail__status" role="status">
@@ -87,6 +89,7 @@ export function OverviewTab({ requestId, state, onRetry, service, actions, onAct
           actions={actions}
           onAction={onAction}
           onCreateRequest={onCreateRequest}
+          onCreateClearance={onCreateClearance}
           onOpenCancellation={onOpenCancellation}
         />
       ))}
@@ -94,13 +97,13 @@ export function OverviewTab({ requestId, state, onRetry, service, actions, onAct
   )
 }
 
-type SectionCardProps = Pick<OverviewTabProps, 'requestId' | 'service' | 'actions' | 'onAction' | 'onCreateRequest' | 'onOpenCancellation'> & {
+type SectionCardProps = Pick<OverviewTabProps, 'requestId' | 'service' | 'actions' | 'onAction' | 'onCreateRequest' | 'onCreateClearance' | 'onOpenCancellation'> & {
   section: OverviewSection
   documents: ReadableStageDocument[]
 }
 
 /** The section registry: each section type and its card. */
-function SectionCard({ section, documents, requestId, service, actions, onAction, onCreateRequest, onOpenCancellation }: SectionCardProps) {
+function SectionCard({ section, documents, requestId, service, actions, onAction, onCreateRequest, onCreateClearance, onOpenCancellation }: SectionCardProps) {
   switch (section.type) {
     case 'creationDetails':
       return <CreationDetailsCard creation={section.data} />
@@ -121,7 +124,7 @@ function SectionCard({ section, documents, requestId, service, actions, onAction
         />
       )
     case 'nextAction':
-      return <NextActionCard nextAction={section.data} actions={actions} onAction={onAction} onCreateRequest={onCreateRequest} />
+      return <NextActionCard nextAction={section.data} actions={actions} onAction={onAction} onCreateRequest={onCreateRequest} onCreateClearance={onCreateClearance} />
     case 'approvalDetails':
       return <ApprovalDetailsCard approval={section.data} />
     case 'requestedSchedule':

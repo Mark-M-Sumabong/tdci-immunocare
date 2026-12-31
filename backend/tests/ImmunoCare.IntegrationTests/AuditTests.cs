@@ -222,6 +222,8 @@ public sealed class AuditTests(ApiFactory factory) : IClassFixture<ApiFactory>
             throw new NotSupportedException();
 
         public Task<UserChangeOutcome> UnlockAsync(int userId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<UserChangeOutcome> SetTitleAsync(int userId, string? title, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed class FakeAuditQueries : IAuditQueries

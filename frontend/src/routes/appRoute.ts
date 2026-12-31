@@ -77,6 +77,12 @@ export type AppRoute =
   | { kind: 'crew-summary-new'; crewId: number }
   /** `/crew-medical-records/summaries/{id}`: a saved medical summary. */
   | { kind: 'crew-summary'; id: number }
+  /** `/crew-medical-records/{crewId}/clearance/new`: a new deployment clearance. */
+  | { kind: 'crew-clearance-new'; crewId: number }
+  /** `/crew-medical-records/clearances/{id}`: a deployment clearance, from draft to revoked. */
+  | { kind: 'crew-clearance'; id: number }
+  /** `/crew-medical-records/verify`: checks a document's number and code; `?clearance=` is a notice's clearance. */
+  | { kind: 'crew-verify'; clearanceId: number | null }
   /** `/crew-medical-records/{crewId}`: the full record, not built yet. */
   | { kind: 'crew-record'; crewId: number }
   /** `/workforce-readiness`: who can join, who can't, and why (workforce-readiness.md). */
@@ -131,6 +137,10 @@ export const appPaths = {
   crewSummaryNew: (crewId: number) => `/crew-medical-records/${crewId}/summary/new`,
   /** `made`: it was just generated, and this output was asked for. */
   crewSummary: (id: number, made?: 'pdf' | 'print' | 'share') => `/crew-medical-records/summaries/${id}${made ? `?made=${made}` : ''}`,
+  /** `replacesId`: the issued clearance it takes the place of. */
+  crewClearanceNew: (crewId: number, replacesId?: number) => `/crew-medical-records/${crewId}/clearance/new${replacesId ? `?replaces=${replacesId}` : ''}`,
+  crewClearance: (id: number) => `/crew-medical-records/clearances/${id}`,
+  crewVerify: (clearanceId?: number) => `/crew-medical-records/verify${clearanceId ? `?clearance=${clearanceId}` : ''}`,
   crewRecord: (crewId: number) => `/crew-medical-records/${crewId}`,
   workforce: '/workforce-readiness',
   peme: '/peme-certificates',
@@ -154,6 +164,9 @@ const CREW_RECORD_NEW = /^\/crew-medical-records\/new\/?$/
 const CREW_RECORD = new RegExp(`^/crew-medical-records/${ID}/?$`)
 const CREW_SUMMARY_NEW = new RegExp(`^/crew-medical-records/${ID}/summary/new/?$`)
 const CREW_SUMMARY = new RegExp(`^/crew-medical-records/summaries/${ID}/?$`)
+const CREW_CLEARANCE_NEW = new RegExp(`^/crew-medical-records/${ID}/clearance/new/?$`)
+const CREW_CLEARANCE = new RegExp(`^/crew-medical-records/clearances/${ID}/?$`)
+const CREW_VERIFY = /^\/crew-medical-records\/verify\/?$/
 const CREW_RECORD_UPDATE = new RegExp(`^/crew-medical-records/updates/(?:new|${ID})/?$`)
 const CREW_RECORD_APPROVALS = /^\/medical-requests\/approvals\/crew-records\/?$/
 const WORKFORCE = /^\/workforce-readiness\/?$/
@@ -219,6 +232,18 @@ export function readRoute(pathname: string = window.location.pathname, search: s
   const summary = CREW_SUMMARY.exec(pathname)
   if (summary) {
     return { kind: 'crew-summary', id: Number(summary[1]) }
+  }
+  const clearanceFor = CREW_CLEARANCE_NEW.exec(pathname)
+  if (clearanceFor) {
+    return { kind: 'crew-clearance-new', crewId: Number(clearanceFor[1]) }
+  }
+  const clearance = CREW_CLEARANCE.exec(pathname)
+  if (clearance) {
+    return { kind: 'crew-clearance', id: Number(clearance[1]) }
+  }
+  if (CREW_VERIFY.test(pathname)) {
+    const id = Number(new URLSearchParams(search).get('clearance'))
+    return { kind: 'crew-verify', clearanceId: Number.isInteger(id) && id > 0 ? id : null }
   }
   const record = CREW_RECORD.exec(pathname)
   if (record) {

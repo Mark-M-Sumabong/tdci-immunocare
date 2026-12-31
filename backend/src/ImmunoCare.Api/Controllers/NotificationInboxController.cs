@@ -7,11 +7,11 @@ namespace ImmunoCare.Api.Controllers;
 
 /// <summary>
 /// The header bell (medical-request-actions.md, Part 2, Module F1): the signed-in user's own notices across every request
-/// they can still open. Codes and request numbers only, so reading it is not logged.
+/// and crew record they can still open. Codes and request numbers only, so reading it is not logged.
 /// </summary>
 [ApiController]
 [Route("api/me/notifications/inbox")]
-[RequirePermission(Permissions.MedicalRequestsView)]
+[RequireAnyPermission(Permissions.MedicalRequestsView, Permissions.CrewRecordsView, Permissions.CrewRecordsVerifyClearance)]
 public sealed class NotificationInboxController(INotificationInbox inbox) : ControllerBase
 {
     /// <summary>The unread count and 20 notices, newest first. <c>before</c> is the last answer's <c>nextBefore</c>.</summary>

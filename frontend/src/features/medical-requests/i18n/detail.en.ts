@@ -188,6 +188,7 @@ export const requestDetailEn = {
     },
     nextAction: {
       title: 'Next Action',
+      createClearance: 'Create Deployment Clearance',
       items: {
         'approval-required': { heading: 'Approval required', description: 'Waiting for approval by {{approvers}}.' },
         'awaiting-clinic-scheduling': {

@@ -70,14 +70,16 @@ internal sealed class ApprovalInstanceConfiguration : IEntityTypeConfiguration<A
             .HasForeignKey(i => new { i.ClientId, i.RecordUpdateId })
             .HasPrincipalKey(u => new { u.ClientId, u.Id })
             .OnDelete(DeleteBehavior.Restrict);
+        builder.ReferencesClearance(i => new { i.ClientId, i.DeploymentClearanceId });
         builder.HasOne<ApprovalPolicy>().WithMany()
             .HasForeignKey(i => new { i.ClientId, i.PolicyId })
             .HasPrincipalKey(p => new { p.ClientId, p.Id })
             .OnDelete(DeleteBehavior.Restrict);
 
-        // One approval per change request or record update; the queue reads the pending ones.
+        // One approval per change request, record update or clearance; the queue reads the pending ones.
         builder.HasIndex(i => new { i.ClientId, i.ChangeRequestId }).IsUnique();
         builder.HasIndex(i => new { i.ClientId, i.RecordUpdateId }).IsUnique();
+        builder.HasIndex(i => new { i.ClientId, i.DeploymentClearanceId }).IsUnique();
         builder.HasIndex(i => new { i.ClientId, i.Status });
         builder.HasIndex(i => new { i.ClientId, i.MedicalRequestId });
 
@@ -101,7 +103,7 @@ internal sealed class ApprovalInstanceConfiguration : IEntityTypeConfiguration<A
             t.HasCheckConstraint("CK_ApprovalInstances_Finished", "(\"Status\" = 'Pending') = (\"FinishedAt\" IS NULL)");
             t.HasCheckConstraint(
                 "CK_ApprovalInstances_Subject",
-                "(\"ChangeRequestId\" IS NULL) = (\"MedicalRequestId\" IS NULL) AND (\"ChangeRequestId\" IS NULL) <> (\"RecordUpdateId\" IS NULL)");
+                "(\"ChangeRequestId\" IS NULL) = (\"MedicalRequestId\" IS NULL) AND num_nonnulls(\"ChangeRequestId\", \"RecordUpdateId\", \"DeploymentClearanceId\") = 1");
         });
     }
 }

@@ -60,6 +60,17 @@ public sealed class UsersController(IUserAdministration administration, IAccessL
         return Answer(outcome);
     }
 
+    /// <summary>
+    /// Sets the job title that is printed under the user's approvals, e.g. on a deployment clearance. Only somebody who
+    /// manages users can, so nobody gives themselves one with their own profile.
+    /// </summary>
+    [HttpPut("{userId:int}/title")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SetTitle(int userId, SetUserTitleRequest request, CancellationToken cancellationToken) =>
+        Answer(await administration.SetTitleAsync(userId, request.Title, cancellationToken));
+
     /// <summary>Ends a lockout (after 5 wrong passwords) before its 15 minutes are over.</summary>
     [HttpPost("{userId:int}/unlock")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
