@@ -1438,6 +1438,12 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ClientId", "Name")
@@ -1480,6 +1486,9 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.Property<int?>("CreatedBy")
                         .HasColumnType("integer");
 
+                    b.Property<DateOnly?>("ExpiresOn")
+                        .HasColumnType("date");
+
                     b.Property<DateTimeOffset?>("ModifiedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -1490,6 +1499,10 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Number")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
 
                     b.HasKey("Id");
 
@@ -1606,6 +1619,71 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ImmunoCare.Domain.Clinics.ClinicContract", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ClinicId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("EndReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateOnly?>("EndedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("EndsOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateOnly>("StartsOn")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId", "ClinicId", "Reference")
+                        .IsUnique();
+
+                    b.HasIndex("ClientId", "ClinicId", "StartsOn");
+
+                    b.ToTable("ClinicContracts", t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicContracts_Dates", "\"StartsOn\" <= \"EndsOn\"");
+
+                            t.HasCheckConstraint("CK_ClinicContracts_Ended", "(\"EndedOn\" IS NULL) = (\"EndReason\" IS NULL) AND (\"EndedOn\" IS NULL OR (\"EndedOn\" >= \"StartsOn\" - 1 AND \"EndedOn\" < \"EndsOn\"))");
+
+                            t.HasCheckConstraint("CK_ClinicContracts_Reference", "length(btrim(\"Reference\")) > 0");
+                        });
+                });
+
             modelBuilder.Entity("ImmunoCare.Domain.Clinics.ClinicOperatingHours", b =>
                 {
                     b.Property<int>("Id")
@@ -1693,6 +1771,61 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("ClinicServiceTypes");
+                });
+
+            modelBuilder.Entity("ImmunoCare.Domain.Clinics.ClinicStatusChange", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ClinicId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsAccredited")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<bool>("WasAccredited")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("WasActive")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId", "ClinicId", "CreatedAt");
+
+                    b.ToTable("ClinicStatusChanges", t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicStatusChanges_Changed", "\"WasActive\" <> \"IsActive\" OR \"WasAccredited\" <> \"IsAccredited\"");
+
+                            t.HasCheckConstraint("CK_ClinicStatusChanges_Reason", "length(btrim(\"Reason\")) > 0");
+                        });
                 });
 
             modelBuilder.Entity("ImmunoCare.Domain.Communication.CommunicationMention", b =>
@@ -8193,6 +8326,22 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ImmunoCare.Domain.Clinics.ClinicContract", b =>
+                {
+                    b.HasOne("ImmunoCare.Domain.Clients.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ImmunoCare.Domain.Clinics.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "ClinicId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ImmunoCare.Domain.Clinics.ClinicOperatingHours", b =>
                 {
                     b.HasOne("ImmunoCare.Domain.Clients.Client", null)
@@ -8227,6 +8376,22 @@ namespace ImmunoCare.Infrastructure.Persistence.Migrations
                     b.HasOne("ImmunoCare.Domain.Medical.MedicalServiceType", null)
                         .WithMany()
                         .HasForeignKey("ClientId", "ServiceTypeId")
+                        .HasPrincipalKey("ClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ImmunoCare.Domain.Clinics.ClinicStatusChange", b =>
+                {
+                    b.HasOne("ImmunoCare.Domain.Clients.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ImmunoCare.Domain.Clinics.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId", "ClinicId")
                         .HasPrincipalKey("ClientId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();

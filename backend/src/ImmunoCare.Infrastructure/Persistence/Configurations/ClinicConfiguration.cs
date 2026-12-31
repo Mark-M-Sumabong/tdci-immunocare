@@ -21,6 +21,7 @@ internal sealed class ClinicConfiguration : IEntityTypeConfiguration<Clinic>
         builder.Property(c => c.Phone).HasMaxLength(Clinic.PhoneMaxLength);
         builder.Property(c => c.Email).HasMaxLength(Clinic.EmailMaxLength);
         builder.Property(c => c.TimeZoneId).HasMaxLength(Clinic.TimeZoneIdMaxLength);
+        builder.Property(c => c.Version).IsRowVersion();
 
         // The clinics Step 3 offers: active and accredited, per client.
         builder.HasIndex(c => new { c.ClientId, c.IsActive, c.IsAccredited });
@@ -61,6 +62,7 @@ internal sealed class ClinicAccreditationConfiguration : IEntityTypeConfiguratio
     {
         builder.Property(a => a.Code).HasMaxLength(ClinicAccreditation.CodeMaxLength);
         builder.Property(a => a.Name).HasMaxLength(ClinicAccreditation.NameMaxLength);
+        builder.Property(a => a.Number).HasMaxLength(ClinicAccreditation.NumberMaxLength);
         builder.HasIndex(a => new { a.ClientId, a.ClinicId, a.Code }).IsUnique();
         // The accreditation filter lists a client's codes.
         builder.HasIndex(a => new { a.ClientId, a.Code });

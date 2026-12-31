@@ -49,6 +49,12 @@ public sealed class Clinic : AuditableEntity, IClientOwned
     /// <summary>An inactive clinic is no longer offered; requests that already have it keep it.</summary>
     public bool IsActive { get; set; } = true;
 
+    /// <summary>
+    /// Changes with every save of this row, so an older version never overwrites a newer one (clinic-management.md,
+    /// section 2). A change of its lists alone must touch the row too.
+    /// </summary>
+    public uint Version { get; set; }
+
     public List<ClinicAccreditation> Accreditations { get; set; } = [];
 
     public List<ClinicServiceType> ServiceTypes { get; set; } = [];
@@ -70,6 +76,7 @@ public sealed class ClinicAccreditation : AuditableEntity, IClientOwned
 {
     public const int CodeMaxLength = 40;
     public const int NameMaxLength = 100;
+    public const int NumberMaxLength = 60;
 
     public int ClientId { get; set; }
 
@@ -79,6 +86,12 @@ public sealed class ClinicAccreditation : AuditableEntity, IClientOwned
     public required string Code { get; set; }
 
     public required string Name { get; set; }
+
+    /// <summary>The accreditation's own number, when known.</summary>
+    public string? Number { get; set; }
+
+    /// <summary>The last day it is valid; null when it doesn't expire or isn't known. It warns and never blocks.</summary>
+    public DateOnly? ExpiresOn { get; set; }
 }
 
 /// <summary>A medical service type (Step 2) the clinic can deliver.</summary>

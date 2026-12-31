@@ -49,6 +49,12 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
 
     public DbSet<ClinicClosure> ClinicClosures => Set<ClinicClosure>();
 
+    // Clinic Management (clinic-management.md, section 7).
+    public DbSet<ClinicContract> ClinicContracts => Set<ClinicContract>();
+
+    /// <summary>Why and when a clinic was switched on or off, or accredited.</summary>
+    public DbSet<ClinicStatusChange> ClinicStatusChanges => Set<ClinicStatusChange>();
+
     public DbSet<MedicalRequest> MedicalRequests => Set<MedicalRequest>();
 
     public DbSet<MedicalRequestPurpose> MedicalRequestPurposes => Set<MedicalRequestPurpose>();
