@@ -3638,6 +3638,569 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/clinics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    city?: string;
+                    service?: number;
+                    accreditation?: string;
+                    status?: string;
+                    attention?: string;
+                    preset?: string;
+                    sort?: string;
+                    page?: number;
+                    pageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ClinicListView"];
+                        "application/json": components["schemas"]["ClinicListView"];
+                        "text/json": components["schemas"]["ClinicListView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clinics/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ClinicTilesView"];
+                        "application/json": components["schemas"]["ClinicTilesView"];
+                        "text/json": components["schemas"]["ClinicTilesView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clinics/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ClinicFilterOptionsView"];
+                        "application/json": components["schemas"]["ClinicFilterOptionsView"];
+                        "text/json": components["schemas"]["ClinicFilterOptionsView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clinics/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    city?: string;
+                    service?: number;
+                    accreditation?: string;
+                    status?: string;
+                    attention?: string;
+                    preset?: string;
+                    sort?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clinics/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ClinicDetailView"];
+                        "application/json": components["schemas"]["ClinicDetailView"];
+                        "text/json": components["schemas"]["ClinicDetailView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clinics/{id}/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    month?: string;
+                };
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ClinicCalendarView"];
+                        "application/json": components["schemas"]["ClinicCalendarView"];
+                        "text/json": components["schemas"]["ClinicCalendarView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clinics/{id}/appointments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    affected?: boolean;
+                    page?: number;
+                    pageSize?: number;
+                };
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ClinicAppointmentsView"];
+                        "application/json": components["schemas"]["ClinicAppointmentsView"];
+                        "text/json": components["schemas"]["ClinicAppointmentsView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clinics/{id}/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ClinicPricesView"];
+                        "application/json": components["schemas"]["ClinicPricesView"];
+                        "text/json": components["schemas"]["ClinicPricesView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clinics/{id}/contracts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ClinicContractsView"];
+                        "application/json": components["schemas"]["ClinicContractsView"];
+                        "text/json": components["schemas"]["ClinicContractsView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/medical-requests/{id}/threads": {
         parameters: {
             query?: never;
@@ -17599,6 +18162,14 @@ export interface components {
             /** Format: uint32 */
             version: null | number;
         };
+        ClinicAccreditationView: {
+            code: string;
+            name: string;
+            number: null | string;
+            /** Format: date */
+            expiresOn: null | string;
+            status: null | string;
+        };
         ClinicalTabViewOfRecordExaminationView: {
             restricted: boolean;
             items: null | components["schemas"]["RecordExaminationView"][];
@@ -17610,6 +18181,77 @@ export interface components {
         ClinicalTabViewOfRecordHistoryItemView: {
             restricted: boolean;
             items: null | components["schemas"]["RecordHistoryItemView"][];
+        };
+        ClinicAppointmentsView: {
+            items: components["schemas"]["ClinicAppointmentView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            hidden: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
+        ClinicAppointmentView: {
+            /** Format: int32 */
+            requestId: number;
+            requestNumber: string;
+            /** Format: int32 */
+            crewId: number;
+            employeeNumber: string;
+            name: string;
+            stage: components["schemas"]["MedicalRequestStage"];
+            /** Format: date */
+            date: string;
+            startTime: string;
+            timeZoneId: string;
+            problem: null | string;
+        };
+        ClinicCalendarView: {
+            month: string;
+            offered: boolean;
+            /** Format: int32 */
+            capacityPerSlot: number;
+            days: components["schemas"]["ClinicDayView"][];
+        };
+        ClinicClosureView: {
+            /** Format: int32 */
+            id: number;
+            /** Format: date */
+            date: string;
+            reason: null | string;
+        };
+        ClinicContractsView: {
+            items: components["schemas"]["ClinicContractView"][];
+        };
+        ClinicContractView: {
+            /** Format: int32 */
+            id: number;
+            reference: string;
+            /** Format: date */
+            startsOn: string;
+            /** Format: date */
+            endsOn: string;
+            notes: null | string;
+            /** Format: date */
+            endedOn: null | string;
+            endReason: null | string;
+            status: string;
+        };
+        ClinicDayView: {
+            /** Format: date */
+            date: string;
+            status: string;
+            isClosure: boolean;
+            closureReason: null | string;
+            /** Format: int32 */
+            booked: number;
+            /** Format: int32 */
+            capacity: number;
+            /** Format: int32 */
+            affected: number;
+            slots: components["schemas"]["ClinicSlotView"][];
         };
         ClinicDetails: {
             /** Format: int32 */
@@ -17628,9 +18270,70 @@ export interface components {
             serviceTypes: components["schemas"]["ClinicServiceView"][];
             hours: components["schemas"]["OpeningHoursView"][];
         };
+        ClinicDetailView: {
+            clinic: components["schemas"]["ClinicListItemView"];
+            /** Format: uint32 */
+            version: number;
+            address: null | string;
+            phone: null | string;
+            email: null | string;
+            timeZoneId: string;
+            /** Format: date */
+            today: string;
+            /** Format: int32 */
+            slotLengthMinutes: number;
+            /** Format: int32 */
+            capacityPerSlot: number;
+            hours: components["schemas"]["ClinicHoursView"][];
+            closures: components["schemas"]["ClinicClosureView"][];
+            contacts: components["schemas"]["ClinicPersonView"][];
+            /** Format: int32 */
+            upcomingAppointments: number;
+            /** Format: int32 */
+            affectedAppointments: number;
+            statusChanges: components["schemas"]["ClinicStatusChangeView"][];
+        };
         ClinicFilterOptions: {
             cities: string[];
             accreditations: components["schemas"]["ClinicTag"][];
+        };
+        ClinicFilterOptionsView: {
+            cities: string[];
+            services: components["schemas"]["NamedReference"][];
+            accreditations: components["schemas"]["ClinicTag"][];
+            attention: string[];
+        };
+        ClinicHoursView: {
+            day: string;
+            opensAt: string;
+            closesAt: string;
+        };
+        ClinicListItemView: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            city: string;
+            status: string;
+            services: components["schemas"]["NamedReference"][];
+            accreditations: components["schemas"]["ClinicAccreditationView"][];
+            /** Format: date */
+            nextOpenDay: null | string;
+            /** Format: int32 */
+            booked: number;
+            /** Format: double */
+            bookedPercent: null | number;
+            /** Format: date */
+            contractUntil: null | string;
+            attention: string[];
+        };
+        ClinicListView: {
+            items: components["schemas"]["ClinicListItemView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
         };
         ClinicOption: {
             /** Format: int32 */
@@ -17649,6 +18352,41 @@ export interface components {
             pageSize: number;
             hasMore: boolean;
             filters: components["schemas"]["ClinicFilterOptions"];
+        };
+        ClinicPersonView: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            title: null | string;
+            email: null | string;
+            phone: null | string;
+            isActive: boolean;
+        };
+        ClinicPriceItemView: {
+            code: string;
+            name: string;
+            kind: string;
+            package: components["schemas"]["NamedReference"];
+            covers: components["schemas"]["NamedReference"][];
+            status: string;
+            versions: components["schemas"]["ClinicPriceVersionView"][];
+        };
+        ClinicPricesView: {
+            items: components["schemas"]["ClinicPriceItemView"][];
+            unpricedPackages: components["schemas"]["NamedReference"][];
+        };
+        ClinicPriceVersionView: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            version: number;
+            price: string;
+            currency: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            lastDay: null | string;
+            status: string;
         };
         ClinicReference: {
             /** Format: int32 */
@@ -17682,6 +18420,20 @@ export interface components {
             code: string;
             name: string;
         };
+        ClinicSlotView: {
+            startTime: string;
+            status: string;
+            /** Format: int32 */
+            booked: number;
+        };
+        ClinicStatusChangeView: {
+            /** Format: date-time */
+            at: string;
+            by: null | string;
+            from: string;
+            to: string;
+            reason: string;
+        };
         ClinicSummaryView: {
             name: string;
             address: null | string;
@@ -17690,6 +18442,22 @@ export interface components {
         ClinicTag: {
             code: string;
             name: string;
+        };
+        ClinicTilesView: {
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            active: number;
+            /** Format: int32 */
+            booked: number;
+            /** Format: int32 */
+            bookedClinics: number;
+            /** Format: double */
+            bookedPercent: null | number;
+            /** Format: int32 */
+            needsAttention: number;
+            /** Format: int32 */
+            contractsExpiring: number;
         };
         CommunicationChange: {
             /** Format: int32 */

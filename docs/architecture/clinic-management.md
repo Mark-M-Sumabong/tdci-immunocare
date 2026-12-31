@@ -1,6 +1,6 @@
 # Clinic Management: the clinics, their calendars, prices and contracts
 
-**Status:** approved 2027-01-01, with every recommendation (Q1 to Q10) and the changes L-1 to L-4. Module A1 is built: [section 12](#12-module-a1-as-built).
+**Status:** approved 2027-01-01, with every recommendation (Q1 to Q10) and the changes L-1 to L-4. Modules A1 and A2 are built: sections [12](#12-module-a1-as-built) and [13](#13-module-a2-as-built).
 
 ## 1. Goal
 
@@ -109,7 +109,7 @@ An **affected appointment** belongs to a request in Pending Approval, Approved o
 
 - **No health data.** The appointments list shows a crew member's name only when the viewer may open that request. Everybody else sees numbers.
 - **Contacts are personal data of clinic staff.** Only business contact details are kept, and `clinics.view` is needed to see them.
-- Changes to clinics, contacts, prices and contracts go to the change history. Opening a clinic and exporting are in the access log.
+- Changes to clinics, contacts, prices and contracts go to the change history. Opening a clinic, its appointments when they name somebody, and exporting are in the access log.
 - Another company's clinic answers 404.
 
 ## 5. The pages
@@ -141,7 +141,7 @@ Base address `/api/clinics`. All need `clinics.view`; changes also need `clinics
 
 | Endpoint | Notes |
 |---|---|
-| `GET /`, `GET /summary`, `GET /export` | List, tiles, CSV |
+| `GET /`, `GET /summary`, `GET /filters`, `GET /export.csv` | List, tiles, the filters' choices, CSV |
 | `GET /{id}` | The clinic, with the parts the viewer may see |
 | `POST /`, `PATCH /{id}` | Name, city, address, phone, email, time zone |
 | `PUT /{id}/status` | `{ active, accredited, reason }` |
@@ -149,7 +149,7 @@ Base address `/api/clinics`. All need `clinics.view`; changes also need `clinics
 | `PUT /{id}/schedule` | Hours, slot length, capacity |
 | `POST /{id}/closures`, `DELETE /{id}/closures/{closureId}` | One day, or a range up to 60 days |
 | `POST /{id}/impact` | What a change would affect. Saves nothing |
-| `GET /{id}/calendar?month=`, `GET /{id}/appointments` | |
+| `GET /{id}/calendar?month=`, `GET /{id}/appointments?affected=` | This month when left out; only those that don't fit |
 | `POST /{id}/contacts`, `PATCH /{id}/contacts/{contactId}` | Made inactive, never deleted |
 | `GET /{id}/prices` | Also `medical-requests.view-cost`, like every price change |
 | `POST /{id}/prices`, `POST /{id}/prices/{itemId}/versions`, `…/end`, `…/withdraw` | |
@@ -252,3 +252,26 @@ Nothing uses the rules yet, so the application behaves as before.
 - **A single price beside a bundle is allowed.** An estimate uses it only when the bundle doesn't fit the request.
 - **A contract runs at most 20 years.**
 - **Overlaps are checked by the application, not the database,** as for clinic hours: a database rule would need an extension. Module B1 makes the check safe when two people save at once.
+
+## 13. Module A2 as built
+
+| Where | What |
+|---|---|
+| `Application/Clinics/ClinicDirectory.cs` | A clinic's row, the tiles, filters and order |
+| `Application/Clinics/ClinicDirectoryQueries.cs`, `ClinicViews.cs`, `ClinicExport.cs` | The reads, their answers and the CSV file |
+| `Infrastructure/Clinics/ClinicDirectoryStore.cs` | The queries |
+| `Api/Controllers/ClinicsController.cs` | Every `GET` of section 6 |
+
+There is no page yet, so users see no change.
+
+**Details settled while building**
+
+- **The booked share** counts the appointments still to come from today to 29 days ahead, on the clinic's clock, against the slots still to come. It can pass 100% when slots are overbooked. The tile's share uses only clinics on offer, but its number of appointments counts all of them.
+- **The next open day** is looked for up to 90 days ahead, with the calculator of Create Medical Request. A clinic that isn't offered, or has no services, has none.
+- **Without `view-cost`, `no-prices` isn't a known filter value** (400), so it can't be probed.
+- **The tiles are kept for a minute**, separately for viewers with and without costs.
+- **Appointments need `medical-requests.view` too** to name anybody. Without it, the answer only counts.
+- **The export has no contact persons**, only the clinic's own address, phone and email. It needs `clinics.view`, like the list.
+- **Nothing hides a past closure in the calendar**; the clinic's page lists those from today on.
+
+**Speed:** with 200 clinics and 20,000 upcoming appointments, the list answers in 150 to 220 ms on the test database (target 500 ms).

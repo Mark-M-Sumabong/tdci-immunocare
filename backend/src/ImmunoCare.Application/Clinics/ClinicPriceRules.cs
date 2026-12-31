@@ -223,10 +223,15 @@ public static partial class ClinicPriceRules
     /// gives an estimate that says what is missing, so it isn't reported here.
     /// </summary>
     public static bool HasUnpricedPackage(
+        IReadOnlyCollection<int> offeredServiceTypeIds, IEnumerable<PricedPackage> activePackages, IEnumerable<ClinicPriceListItem> items, DateOnly today) =>
+        UnpricedPackages(offeredServiceTypeIds, activePackages, items, today).Any();
+
+    /// <summary>Those packages.</summary>
+    public static IEnumerable<PricedPackage> UnpricedPackages(
         IReadOnlyCollection<int> offeredServiceTypeIds, IEnumerable<PricedPackage> activePackages, IEnumerable<ClinicPriceListItem> items, DateOnly today)
     {
         var priced = items.Where(i => i.IsEffectiveOn(today)).Select(i => i.PackageId).ToHashSet();
-        return activePackages.Any(p => Domain.Clinics.Clinic.OffersAll(offeredServiceTypeIds, p.ServiceTypeIds) && !priced.Contains(p.Id));
+        return activePackages.Where(p => Domain.Clinics.Clinic.OffersAll(offeredServiceTypeIds, p.ServiceTypeIds) && !priced.Contains(p.Id));
     }
 
     private static HashSet<int> Covered(ClinicPriceListItem item) =>

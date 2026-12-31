@@ -217,6 +217,15 @@ public static class AccessEvents
 
     public const string PemesExported = "peme.requests-exported";
 
+    /// <summary>A clinic's page or panel was opened (clinic-management.md, section 4). Detail names the clinic by its id.</summary>
+    public const string ClinicViewed = "clinics.viewed";
+
+    /// <summary>A clinic's upcoming appointments were shown. SubjectIds are the crew members on the page.</summary>
+    public const string ClinicAppointmentsListed = "clinics.appointments-listed";
+
+    /// <summary>The clinic directory was exported; written before the file is sent. Detail names the filters used, never their values.</summary>
+    public const string ClinicsExported = "clinics.exported";
+
     /// <summary>
     /// A Documents tab answer listed clinical or clearance documents the viewer may read (D7); SubjectIds is the crew
     /// member. Logged on every such answer, whatever the view window. Detail names the request and the attachment ids,
