@@ -73,6 +73,7 @@ public sealed class MedicalRequestEndpointTests(ApiFactory factory) : IClassFixt
         { "POST", "/api/medical-requests/drafts" },
         { "PUT", $"/api/medical-requests/drafts/{DraftId}" },
         { "GET", $"/api/medical-requests/drafts/{DraftId}" },
+        { "DELETE", $"/api/medical-requests/drafts/{DraftId}" },
     };
 
     [Theory]
@@ -392,6 +393,26 @@ public sealed class MedicalRequestEndpointTests(ApiFactory factory) : IClassFixt
         Assert.True(problem.TryGetProperty("traceId", out _));
     }
 
+    [Theory]
+    [InlineData(DraftSaveOutcome.Saved, HttpStatusCode.NoContent, null)]
+    [InlineData(DraftSaveOutcome.NotFound, HttpStatusCode.NotFound, null)]
+    [InlineData(DraftSaveOutcome.NotADraft, HttpStatusCode.Conflict, MedicalRequestsControllerCodes.NotADraft)]
+    [InlineData(DraftSaveOutcome.StaleVersion, HttpStatusCode.Conflict, MedicalRequestsControllerCodes.StaleVersion)]
+    public async Task DiscardDraft_AnswersEachOutcome(DraftSaveOutcome outcome, HttpStatusCode status, string? code)
+    {
+        using var host = Host();
+        store.UpdateOutcome = outcome;
+        using var client = Creator(host);
+
+        var response = await client.DeleteAsync($"/api/medical-requests/drafts/{DraftId}");
+
+        Assert.Equal(status, response.StatusCode);
+        if (code is not null)
+        {
+            Assert.Equal(code, (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+        }
+    }
+
     [Fact]
     public async Task UpdateDraft_NotFound_Is404()
     {
@@ -559,6 +580,12 @@ public sealed class MedicalRequestEndpointTests(ApiFactory factory) : IClassFixt
         {
             Calls++;
             return Task.FromResult(id == DraftId ? StoredDraft : null);
+        }
+
+        public Task<DraftDiscardOutcome> DiscardAsync(int id, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return Task.FromResult(new DraftDiscardOutcome(UpdateOutcome, []));
         }
     }
 

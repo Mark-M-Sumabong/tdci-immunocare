@@ -67,7 +67,7 @@ The dashboard (Module 7) already reads this table. Its `Type` column (PEME, Fit-
 
 The demo seeder is updated to match.
 
-**Soft delete:** the repository has none (people are deactivated with `IsActive`), and no delete or discard action is in scope. Discarding a draft becomes the `Cancelled` status later, so no soft-delete column is added now.
+**Soft delete:** the repository has none (people are deactivated with `IsActive`), and no delete or discard action is in scope. No soft-delete column is added. Since 31 December 2026 a discarded draft is deleted for good (14.25).
 
 **The dashboard** must ignore drafts. Its open-request queries change from `Stage != Completed` to `Stage NOT IN (Draft, Completed)`, and an integration test checks that a draft never moves a dashboard figure.
 
@@ -93,7 +93,7 @@ The demo seeder is updated to match.
 | `Draft` | Being prepared; not yet submitted. Not counted anywhere on the dashboard | **Built** |
 | `Requested` | Submitted | Existing (demo data); submission comes later |
 | `Scheduled`, `InProgress`, `ForReview`, `Completed` | The existing workflow | Existing |
-| `Cancelled` | Withdrawn or discarded | Later |
+| `Cancelled` | Withdrawn after submission; a discarded draft is deleted instead (14.25) | Built with the request actions |
 
 The task's `Submitted` is the existing `Requested`. Whether approval is a separate status (`Approved`) is decided with the submission workflow.
 
@@ -347,6 +347,7 @@ All under `/api/medical-requests`, and all requiring `medical-requests.view` **a
 | POST | `drafts` | Create a draft; assigns the request number |
 | PUT | `drafts/{id}` | Update a draft; needs the current `version` (409 `stale-version` or `not-a-draft`) |
 | GET | `drafts/{id}` | Reopen a draft (creator only); logs `medical-request.viewed` |
+| DELETE | `drafts/{id}` | Discard a draft (creator only), for good (14.25) |
 
 ### 8.3 Permissions
 
@@ -435,7 +436,7 @@ The run's two drafts (remark "E2E test draft") were deleted from the developer d
 - **Not guarded:** leaving through the sidebar menu with unsaved changes. Cancel and closing the tab are guarded.
 - **Reopened drafts with inactive references:** an assignment that is no longer Planned or Onboard, or a deactivated purpose or unit, keeps its stored value. Its name doesn't show, and saving again is refused with a field error.
 - **Partial drafts** are not supported (7.1). Drafts are visible only to their creator (7.2).
-- **Discarding a draft** (`Cancelled`) and a "My drafts" list come with My Requests.
+- **Discarding a draft:** since 31 December 2026 (14.25). It deletes the draft instead of marking it `Cancelled`. My Requests lists the drafts.
 - **Other languages:** only English seeds exist, and AI Assist shows the API's English text.
 - **Developer databases seeded before Module 2** have no vessels or assignments, so the assignment list is always empty there. Reseed (drop and recreate the database, then `--seed-demo-data`) to get demo assignments.
 
@@ -2053,3 +2054,22 @@ None of these import from `features/`, and every visible text comes from the cal
 **At the same moment:** submissions for one crew member and purpose are serialised with `pg_advisory_xact_lock`, always after the slot lock, so of two submitted at once the second sees the first.
 
 **Not covered:** changing the crew member or purpose of a submitted request, and requests submitted before this change, have no reason to show. The approver still sees the warning for them.
+
+### 14.25 Discarding a draft (2026-12-31)
+
+**Why:** a draft could not be removed, so mistakes stayed in My Requests, with their files, for good.
+
+**The requester:** Discard Draft is at the top of the wizard once the request is saved as a draft. It asks first, then returns to My Requests. No new permission: it needs `medical-requests.view` and `medical-requests.create`, like saving.
+
+**`DELETE /api/medical-requests/drafts/{id}`**
+- 204 when the draft is deleted; 404 for another user's or an unknown draft; 409 `not-a-draft` for a submitted request, which is cancelled instead; 409 `stale-version` when one of its files changed at the same moment.
+- It takes the same row lock as an upload and a submission, so a request can't be submitted and discarded at once.
+
+**It is a real delete, not a `Cancelled` status.** The draft goes with its services, attachments (also those removed earlier) and its link to a renewed record; the files are deleted from storage afterwards. Crew medical record drafts work the same way. Reasons:
+- The database requires a final number and a submission time for everything past Draft, and a draft has neither.
+- Drafts are private to their creator, and every list and count treats "not a draft" as visible to others.
+- Health data that nobody needs should not be kept.
+
+**What stays:** the change history has a Delete entry with who, when and the old values (file names and storage keys masked, as always). The draft's `MR-` number is not used again.
+
+**A draft made by reopening a cancelled request:** discarding it lets the cancelled request be reopened again.

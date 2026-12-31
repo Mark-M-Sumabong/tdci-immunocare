@@ -9,7 +9,7 @@ import type {
   ServiceCoverageInput,
   ServiceCoverageMode,
 } from '../types/medicalRequest.ts'
-import { requestJson } from './http.ts'
+import { requestJson, requestNoContent } from './http.ts'
 
 /**
  * The signed-in user's own medical request drafts. Failures reject with ApiProblem: 'validation' (field errors),
@@ -41,6 +41,8 @@ export interface DraftService {
   updateReview(id: number, remarks: string | null, mode: ServiceCoverageMode, version: number, signal?: AbortSignal): Promise<ReviewSaved>
   /** The saved draft's submission readiness, worked out now. */
   readiness(id: number, signal?: AbortSignal): Promise<Readiness>
+  /** Deletes the draft for good, with its files. */
+  discard(id: number): Promise<void>
 }
 
 export const apiDraftService: DraftService = {
@@ -55,4 +57,5 @@ export const apiDraftService: DraftService = {
   updateReview: (id, remarks, mode, version, signal) =>
     requestJson<ReviewSaved>(`/drafts/${id}/review`, { method: 'PUT', body: { remarks, mode, version }, signal }),
   readiness: (id, signal) => requestJson<Readiness>(`/drafts/${id}/readiness`, { signal }),
+  discard: (id) => requestNoContent(`/drafts/${id}`, { method: 'DELETE' }),
 }

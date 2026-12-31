@@ -299,6 +299,22 @@ public sealed class RequestExaminationServiceTests
         Assert.Equal([RequestExaminationService.CompletedInFuture], future.Errors!["procedures[0].completedAt"]);
     }
 
+    [Fact]
+    public async Task Progress_ACompletedTime_InTheCheckInsOwnMinute_IsTheCheckIn()
+    {
+        // The form sends no seconds: checked in at 02:05:40, completed "02:05".
+        var arrived = CheckedInAt.AddSeconds(40);
+        var (service, store) = Service(InExamination() with { CheckedInAt = arrived });
+
+        var sameMinute = await service.UpdateProgressAsync(RequestId, Progress(42, Item(PhysicalExam, "Completed", CheckedInAt)), KeyText, CancellationToken.None);
+        var minuteBefore = await service.UpdateProgressAsync(
+            RequestId, Progress(42, Item(PhysicalExam, "Completed", CheckedInAt.AddMinutes(-1))), KeyText, CancellationToken.None);
+
+        Assert.Equal(ExaminationOutcome.Done, sameMinute.Outcome);
+        Assert.Equal(arrived, store.Updated!.Value.Update.Procedures[0].CompletedAt);
+        Assert.Equal([RequestExaminationService.CompletedBeforeCheckIn], minuteBefore.Errors!["procedures[0].completedAt"]);
+    }
+
     [Theory]
     [InlineData("Pending")]
     [InlineData("completed")]

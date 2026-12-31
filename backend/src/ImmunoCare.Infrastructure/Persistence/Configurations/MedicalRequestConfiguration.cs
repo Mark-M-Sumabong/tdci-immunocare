@@ -124,7 +124,7 @@ internal sealed class MedicalRequestConfiguration : IEntityTypeConfiguration<Med
             t.HasCheckConstraint("CK_MedicalRequests_CompletedAt", "(\"Stage\" = 'Completed') = (\"CompletedAt\" IS NOT NULL)");
             t.HasCheckConstraint("CK_MedicalRequests_CompletedAfterRequested", "\"CompletedAt\" IS NULL OR \"CompletedAt\" >= \"RequestedAt\"");
             // C4: who, when and why together, and only on a cancelled request. A Cancelled request without them is
-            // allowed, for a draft discarded later (medical-request-actions.md, section 5).
+            // allowed (medical-request-actions.md, section 5); a discarded draft is deleted, not cancelled (draft.md, 14.25).
             t.HasCheckConstraint(
                 "CK_MedicalRequests_Cancellation",
                 "(\"CancelledAt\" IS NULL) = (\"CancelledBy\" IS NULL) "

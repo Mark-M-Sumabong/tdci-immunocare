@@ -473,6 +473,8 @@ public sealed class SubmitMedicalRequestServiceTests
             throw new NotSupportedException();
 
         public Task<MedicalRequestDraftView?> GetAsync(int id, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<DraftDiscardOutcome> DiscardAsync(int id, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed class FakeUser(int? userId) : ICurrentUser

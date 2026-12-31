@@ -46,7 +46,7 @@ Five arrow-shaped stages, left to right:
 | For Review | HR / Medical | 112 | Purple |
 | Completed | & Cleared | 982 | Green |
 
-- **View Details ›** in the corner doesn't do anything yet. It will open the request list once that page is built.
+- **View Details ›** in the corner opens Team Requests (since 2026-12-31). Users without access to that page don't see it.
 - When the card is narrower than 380px (for example on a phone), the arrows turn into stacked rows, so the text stays readable. This depends on the **card's** width, not the screen's (a CSS container query).
 
 Data type `RequestPipeline` (in `features/dashboard/pipelineCounts.ts`):
@@ -134,6 +134,6 @@ Run the app as in [Module 1, section 8](module-01-app-shell.md#8-how-to-run-and-
 | Limitation | Planned in |
 |---|---|
 | All values and insight sentences are sample data. | Module 7 |
-| "View Details ›" doesn't navigate yet. | When the request list page is built |
+| "View Details ›" doesn't navigate yet. | Done 2026-12-31 |
 | The readiness target is fixed at 95%. | Settings page (later) |
 | Clicking a donut segment or pipeline stage doesn't filter anything. | Not planned yet. Can be added on request. |

@@ -1231,7 +1231,7 @@ The migration adds a reviewed idempotent script. No existing request, grant or s
 
 **M4. Update Progress (stays `InProgress`).**
 - One dialog lists every procedure; each can be set to:
-  - **In Progress** or **Completed** (with a completed time: default now, not in the future, not before check-in);
+  - **In Progress** or **Completed** (with a completed time: default now, not in the future, not before check-in; the field has no seconds, so the check-in's own minute counts as the check-in itself, since 31 December 2026);
   - **Not Required**: conditional procedures only;
   - **Waived**: non-conditional procedures, with a **reason code** (`clinic-unable`, `crew-declined`, `valid-recent-result`, `not-indicated`, `other`; seeded and **marked for review by the medical officer**).
 - **No free text**: no notes, so no medical details can be typed in. Results and findings stay in the uploaded reports.

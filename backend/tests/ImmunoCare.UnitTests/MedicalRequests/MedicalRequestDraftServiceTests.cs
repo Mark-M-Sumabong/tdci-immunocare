@@ -38,6 +38,25 @@ public sealed class MedicalRequestDraftServiceTests
         }
 
         public Task<MedicalRequestDraftView?> GetAsync(int id, CancellationToken cancellationToken) => Task.FromResult<MedicalRequestDraftView?>(null);
+
+        public DraftDiscardOutcome DiscardOutcome { get; set; } = new(DraftSaveOutcome.Saved, []);
+
+        public Task<DraftDiscardOutcome> DiscardAsync(int id, CancellationToken cancellationToken) => Task.FromResult(DiscardOutcome);
+    }
+
+    [Fact]
+    public async Task Discard_RemovesTheDeletedDraftsFiles_AndNothingWhenItIsRefused()
+    {
+        var storage = new AttachmentServiceTests.FakeStorage();
+        var store = new FakeStore { DiscardOutcome = DraftDiscardOutcome.Refused(DraftSaveOutcome.NotADraft) };
+        var service = new MedicalRequestDraftService(store, storage);
+
+        Assert.Equal(DraftSaveOutcome.NotADraft, (await service.DiscardAsync(7, CancellationToken.None)).Outcome);
+        Assert.Empty(storage.Deleted);
+
+        store.DiscardOutcome = new DraftDiscardOutcome(DraftSaveOutcome.Saved, ["1/2026/12/a", "1/2026/12/b"]);
+        Assert.Equal(DraftSaveOutcome.Saved, (await service.DiscardAsync(7, CancellationToken.None)).Outcome);
+        Assert.Equal(["1/2026/12/a", "1/2026/12/b"], storage.Deleted);
     }
 
     [Fact]
@@ -45,7 +64,7 @@ public sealed class MedicalRequestDraftServiceTests
     {
         var store = new FakeStore { Facts = MedicalRequestDraftValidatorTests.AllFound with { PurposeReportingType = MedicalRequestType.SpecialExam } };
 
-        var result = await new MedicalRequestDraftService(store).CreateAsync(MedicalRequestDraftValidatorTests.Valid(), CancellationToken.None);
+        var result = await new MedicalRequestDraftService(store, new AttachmentServiceTests.FakeStorage()).CreateAsync(MedicalRequestDraftValidatorTests.Valid(), CancellationToken.None);
 
         Assert.Equal(DraftSaveOutcome.Saved, result.Outcome);
         Assert.Equal("MR-2026-000007", result.Saved!.RequestNumber);
@@ -57,7 +76,7 @@ public sealed class MedicalRequestDraftServiceTests
     {
         var store = new FakeStore();
 
-        var result = await new MedicalRequestDraftService(store).CreateAsync(
+        var result = await new MedicalRequestDraftService(store, new AttachmentServiceTests.FakeStorage()).CreateAsync(
             MedicalRequestDraftValidatorTests.Valid() with { Priority = null }, CancellationToken.None);
 
         Assert.Equal(DraftSaveOutcome.Invalid, result.Outcome);
@@ -71,7 +90,7 @@ public sealed class MedicalRequestDraftServiceTests
     {
         var store = new FakeStore { Facts = MedicalRequestDraftValidatorTests.AllFound with { CrewMemberAvailable = false } };
 
-        var result = await new MedicalRequestDraftService(store).CreateAsync(MedicalRequestDraftValidatorTests.Valid(), CancellationToken.None);
+        var result = await new MedicalRequestDraftService(store, new AttachmentServiceTests.FakeStorage()).CreateAsync(MedicalRequestDraftValidatorTests.Valid(), CancellationToken.None);
 
         Assert.Equal(DraftSaveOutcome.Invalid, result.Outcome);
         Assert.Equal(MedicalRequestDraftValidator.CrewMemberUnavailable, Assert.Single(result.Errors![MedicalRequestFields.CrewMemberId]));
@@ -83,7 +102,7 @@ public sealed class MedicalRequestDraftServiceTests
     {
         var store = new FakeStore { UpdateOutcome = new DraftUpdateOutcome(DraftSaveOutcome.StaleVersion) };
 
-        var result = await new MedicalRequestDraftService(store).UpdateAsync(
+        var result = await new MedicalRequestDraftService(store, new AttachmentServiceTests.FakeStorage()).UpdateAsync(
             7, MedicalRequestDraftValidatorTests.Valid() with { Version = 884213 }, CancellationToken.None);
 
         Assert.Equal(DraftSaveOutcome.StaleVersion, result.Outcome);
@@ -95,7 +114,7 @@ public sealed class MedicalRequestDraftServiceTests
     {
         var store = new FakeStore();
 
-        var result = await new MedicalRequestDraftService(store).UpdateAsync(7, MedicalRequestDraftValidatorTests.Valid(), CancellationToken.None);
+        var result = await new MedicalRequestDraftService(store, new AttachmentServiceTests.FakeStorage()).UpdateAsync(7, MedicalRequestDraftValidatorTests.Valid(), CancellationToken.None);
 
         Assert.Equal(DraftSaveOutcome.Invalid, result.Outcome);
         Assert.True(result.Errors!.ContainsKey(MedicalRequestFields.Version));

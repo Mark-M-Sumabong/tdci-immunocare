@@ -279,6 +279,7 @@ export default function App() {
           <DashboardPage
             onNavigate={navigate}
             onViewAttention={canOpen(user.permissions, WORKFORCE) ? () => navigateTo(`${appPaths.workforce}?preset=needs-attention`) : undefined}
+            onViewRequests={canOpen(user.permissions, TEAM_REQUESTS) ? () => navigate(TEAM_REQUESTS) : undefined}
             onViewCertificates={canOpen(user.permissions, PEME) ? () => navigate(PEME) : undefined}
             quickAccessRequest={quickAccessRequest}
           />

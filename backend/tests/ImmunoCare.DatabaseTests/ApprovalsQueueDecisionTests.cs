@@ -150,6 +150,7 @@ public sealed partial class RequestActionApprovalTests
     [DatabaseFact]
     public async Task TwoApproversAtOnce_MakeOneDecision()
     {
+        await UseFreeCrewMemberAsync();
         var id = await ReadyRequestAsync(26);
         var version = await VersionAsync(id);
         granted.Set([Permissions.MedicalRequestsView, Permissions.MedicalRequestsApprove]);

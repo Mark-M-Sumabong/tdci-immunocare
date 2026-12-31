@@ -37,7 +37,7 @@ Module 1 builds the frame that every ImmunoCare screen sits inside: the top bar,
 | Menu button (☰ / ✕) | Shown only on screens narrower than 960px. Opens and closes the sidebar. |
 | SYNAPSE mark | Platform logo, drawn as inline SVG. |
 | ImmunoCare® name and tagline | "Medical Management & Workforce Readiness Intelligence". The tagline is hidden below 1280px. |
-| Search box | Visual only for now. Placeholder: "Search crew, request, medical record…". |
+| Search box | Removed 2026-12-31: it did nothing. Each list has its own search. |
 | API status pill | Calls `GET /api/health` when the page loads. It shows **Checking API…** (orange), **API online** (green) or **API offline** (red). Click it to check again. When the API is offline, hover over the pill to see the reason. |
 | Notifications bell | The user's unread notices and a panel with them (since 2026-12-24, [Module F1](../architecture/medical-request-actions.md)). Hidden without `medical-requests.view`. |
 | Messages button | Removed 2026-12-24: it did nothing, and the bell already leads to messages. |
@@ -50,10 +50,10 @@ Module 1 builds the frame that every ImmunoCare screen sits inside: the top bar,
 | Dashboard | `dashboard` | — |
 | Medical Requests | `medical-requests` | Create Request, My Requests, Team Requests, Approvals |
 | Crew Medical Records | `crew-records` | — |
-| Clinic Management | `clinics` | — |
+| Clinic Management | `clinics` | Hidden since 2026-12-31, until it is built |
 | PEME & Certificates | `peme` | — |
 | Workforce Readiness | `workforce` | — |
-| Reports & Analytics | `reports` | — |
+| Reports & Analytics | `reports` | Hidden since 2026-12-31, until it is built |
 | Settings & Administration | `settings` | — |
 
 - **Medical Requests** expands and collapses its sub-items. It starts expanded.
@@ -63,7 +63,7 @@ Module 1 builds the frame that every ImmunoCare screen sits inside: the top bar,
 
 ### 2.3 Dashboard page
 
-- **Header:** the title "ImmunoCare Dashboard", the subtitle, a date-range button ("Jan 1, 2026 – Jun 25, 2026"), and refresh and filter buttons. All three buttons are visual only for now.
+- **Header:** the title "ImmunoCare Dashboard", the subtitle, a date-range button ("Jan 1, 2026 – Jun 25, 2026"), and refresh and filter buttons. Since 2026-12-31 the period is plain text and the filter button is gone, because neither did anything; refresh works (Module 7c).
 - **Grid:** 12 columns, with one placeholder card per future widget:
 
 | Row | Widget | Width (of 12) | Built in |

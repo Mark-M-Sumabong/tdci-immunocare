@@ -356,6 +356,8 @@ public sealed class RequestExaminationService(
             return new ExaminationResult(ExaminationOutcome.ProcedureNotOnRequest, Code: ExaminationCodes.ProcedureNotOnRequest);
         }
 
+        items = [.. items.Select(i => (i.Index, i.Progress with { CompletedAt = i.Progress.CompletedAt is { } at ? CheckInMinute.Adjust(at, checkedInAt) : null }))];
+
         var reasons = new Dictionary<string, bool>(StringComparer.Ordinal);
         var changed = new List<ProcedureProgressEvent>();
         foreach (var (index, progress) in items)

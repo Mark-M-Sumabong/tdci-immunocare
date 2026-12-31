@@ -424,6 +424,13 @@ public sealed class CrewRecordDraftTests(TestDatabase database) : IAsyncLifetime
         Assert.Equal($"{saved.Id}>{record.EntryId}", await LinksAsync());
         Assert.Equal(DraftSaveOutcome.Saved, (await SaveAsync(services, d => d.UpdateAsync(saved.Id, Input(otherCrewId, null, saved.Version), default))).Outcome);
         Assert.Equal("-", await LinksAsync());
+
+        // Discarding a linked draft ends its link and leaves the record.
+        var discarded = (await SaveAsync(viewers, d => d.CreateAsync(Input(crewId, record.EntryId), default))).Saved!;
+        Assert.Equal($"{discarded.Id}>{record.EntryId}", await LinksAsync());
+        Assert.Equal(DraftSaveOutcome.Saved, (await SaveAsync(services, d => d.DiscardAsync(discarded.Id, default))).Outcome);
+        Assert.Equal("-", await LinksAsync());
+        Assert.Equal(1L, await database.ScalarAsync<long>($"""SELECT count(*) FROM "MedicalRecordEntries" WHERE "Id" = {record.EntryId}"""));
     }
 
     private async Task<RecordRenewalView?> PrefillAsync(int crew)

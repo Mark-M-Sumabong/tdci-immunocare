@@ -1,4 +1,4 @@
-import { CalendarDays, CircleAlert, LoaderCircle, RefreshCw, SlidersHorizontal } from 'lucide-react'
+import { CalendarDays, CircleAlert, LoaderCircle, RefreshCw } from 'lucide-react'
 import type { DashboardData } from '../api/dashboard.ts'
 import { AiInsights } from '../features/dashboard/AiInsights.tsx'
 import { ComplianceBars } from '../features/dashboard/ComplianceBars.tsx'
@@ -20,22 +20,24 @@ type DashboardPageProps = {
   onNavigate: (key: string) => void
   /** Opens Workforce Readiness at Needs Attention; missing without access to it. */
   onViewAttention?: () => void
+  /** Opens Team Requests; missing without access to it. */
+  onViewRequests?: () => void
   /** Opens PEME & Certificates; missing without access to it. */
   onViewCertificates?: () => void
   /** See QuickAccess: asks the Quick Access bar to scroll into view. */
   quickAccessRequest: number
 }
 
-type DashboardWidgetsProps = { data: DashboardData } & Pick<DashboardPageProps, 'onViewAttention' | 'onViewCertificates'>
+type DashboardWidgetsProps = { data: DashboardData } & Pick<DashboardPageProps, 'onViewAttention' | 'onViewRequests' | 'onViewCertificates'>
 
 /** The widgets, all fed from one API response. */
-function DashboardWidgets({ data, onViewAttention, onViewCertificates }: DashboardWidgetsProps) {
+function DashboardWidgets({ data, onViewAttention, onViewRequests, onViewCertificates }: DashboardWidgetsProps) {
   return (
     <>
       <KpiCards summary={data.summary} className="area-kpis" />
 
       <ReadinessDonut summary={data.summary} className="area-readiness" />
-      <RequestPipeline pipeline={data.pipeline} className="area-pipeline" />
+      <RequestPipeline pipeline={data.pipeline} onViewDetails={onViewRequests} className="area-pipeline" />
       <AiInsights insights={data.insights} className="area-insights" />
 
       <UpcomingAppointments day={data.appointments} className="area-appointments" />
@@ -49,7 +51,7 @@ function DashboardWidgets({ data, onViewAttention, onViewCertificates }: Dashboa
   )
 }
 
-export function DashboardPage({ onNavigate, onViewAttention, onViewCertificates, quickAccessRequest }: DashboardPageProps) {
+export function DashboardPage({ onNavigate, onViewAttention, onViewRequests, onViewCertificates, quickAccessRequest }: DashboardPageProps) {
   const { state, refresh } = useDashboard()
   const data = state.kind === 'ready' ? state.data : null
   const busy = state.kind === 'loading' || (state.kind === 'ready' && state.refreshing)
@@ -69,10 +71,10 @@ export function DashboardPage({ onNavigate, onViewAttention, onViewCertificates,
               Updated {formatTimestampTime(data.generatedAt)}
             </span>
           )}
-          <button type="button" className="date-range" title="Choosing another date range is not available yet">
+          <span className="date-range" title="The period these figures cover">
             <CalendarDays size={16} aria-hidden="true" />
             {data ? `${formatDate(data.period.from)} – ${formatDate(data.period.to)}` : 'Year to date'}
-          </button>
+          </span>
           <button
             type="button"
             className="tool-button"
@@ -82,9 +84,6 @@ export function DashboardPage({ onNavigate, onViewAttention, onViewCertificates,
             disabled={busy}
           >
             <RefreshCw size={16} className={busy ? 'spin' : undefined} aria-hidden="true" />
-          </button>
-          <button type="button" className="tool-button" aria-label="Filter dashboard" title="Filters are not available yet">
-            <SlidersHorizontal size={16} aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -122,7 +121,9 @@ export function DashboardPage({ onNavigate, onViewAttention, onViewCertificates,
           </div>
         )}
 
-        {data && <DashboardWidgets data={data} onViewAttention={onViewAttention} onViewCertificates={onViewCertificates} />}
+        {data && (
+          <DashboardWidgets data={data} onViewAttention={onViewAttention} onViewRequests={onViewRequests} onViewCertificates={onViewCertificates} />
+        )}
 
         <QuickAccess onNavigate={onNavigate} focusRequest={quickAccessRequest} className="area-quick" />
       </div>

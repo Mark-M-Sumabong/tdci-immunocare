@@ -1,9 +1,7 @@
 import {
   BadgeCheck,
-  ChartColumn,
   ClipboardList,
   FolderHeart,
-  Hospital,
   LayoutDashboard,
   Settings,
   UsersRound,
@@ -33,7 +31,10 @@ export type NavItem = {
 /** The PEME tab of PEME & Certificates: not a menu item, but the dashboard has a shortcut to it. */
 export const PEME_REQUESTS = 'peme/requests'
 
-/** Sidebar structure: Menu (level 1) items with optional sub-pages, each with the permission it needs. */
+/**
+ * Sidebar structure: Menu (level 1) items with optional sub-pages, each with the permission it needs. Clinic Management
+ * (clinics.view) and Reports & Analytics (reports.view) are added here when they are built.
+ */
 export const navigation: NavItem[] = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, permission: Permission.DashboardView },
   {
@@ -61,10 +62,8 @@ export const navigation: NavItem[] = [
       { key: 'crew-records/requests', label: 'Record Requests', permission: Permission.CrewRecordsView },
     ],
   },
-  { key: 'clinics', label: 'Clinic Management', icon: Hospital, permission: Permission.ClinicsView },
   { key: 'peme', label: 'PEME & Certificates', icon: BadgeCheck, permission: Permission.PemeView },
   { key: 'workforce', label: 'Workforce Readiness', icon: UsersRound, permission: Permission.WorkforceView },
-  { key: 'reports', label: 'Reports & Analytics', icon: ChartColumn, permission: Permission.ReportsView },
   {
     key: 'settings',
     label: 'Settings & Administration',

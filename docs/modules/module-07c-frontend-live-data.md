@@ -40,7 +40,7 @@ Modules 1–6 showed sample numbers stored in the frontend. From 7c on, **every 
 | Active Medical Cases | The red badge is now the number of **open cases** from the API. |
 | Upcoming Appointments | Shows **today's** real slots (4 with the dummy data, including the 3:00 PM vaccination). |
 | Readiness trend | The last six months up to today (Jul–Dec). |
-| Page header | Real period and "Updated" time. Refresh works. The date and filter buttons say on hover that they are not available yet. |
+| Page header | Real period and "Updated" time. Refresh works. Since 2026-12-31 the period is plain text and the filter button is gone, because neither did anything. |
 
 ## 4. Files
 
@@ -83,7 +83,7 @@ The dummy data is built around the day it was seeded. On later days "today" has 
 | Limitation | Planned in |
 |---|---|
 | The figures don't update by themselves; click ↻ or reload. | Auto-refresh can be added on request |
-| The date range and filter buttons don't work yet. | When a date picker or filters are requested |
+| The dashboard has no date picker or filters. | When they are requested |
 | "View All", "View Details" and "View Full Schedule" lead nowhere yet. | The modules for those pages |
 | No login. | Authentication module (before real data) |
 | No automated frontend tests. The states are checked by hand and with screenshots. | When a frontend test setup is added |

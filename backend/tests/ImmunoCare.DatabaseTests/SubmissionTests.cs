@@ -284,6 +284,7 @@ public sealed class SubmissionTests(TestDatabase database) : IAsyncLifetime
         await using var scope = Demo();
         var provider = scope.ServiceProvider;
         var version = first.Submitted.Version;
+        Assert.Equal(DraftSaveOutcome.NotADraft, (await provider.GetRequiredService<IMedicalRequestDrafts>().DiscardAsync(draft.Id, CancellationToken.None)).Outcome);
         Assert.Equal(DraftSaveOutcome.NotADraft, (await provider.GetRequiredService<IReviewDrafts>()
             .UpdateAsync(draft.Id, new ReviewInput(version, "draft", "Too late"), CancellationToken.None)).Result.Outcome);
         Assert.Equal(DraftSaveOutcome.NotADraft, (await provider.GetRequiredService<IClinicScheduleDrafts>()

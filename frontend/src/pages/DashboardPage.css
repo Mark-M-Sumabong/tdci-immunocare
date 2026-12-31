@@ -27,8 +27,8 @@
   gap: 8px;
 }
 
-.date-range,
-.tool-button {
+.tool-button,
+.date-range {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -40,8 +40,11 @@
   box-shadow: var(--shadow);
 }
 
+/* Plain text, not a control: another period can't be chosen yet. */
 .date-range {
-  padding: 0 12px;
+  border: 0;
+  background: none;
+  box-shadow: none;
   white-space: nowrap;
 }
 
@@ -50,7 +53,6 @@
   width: 36px;
 }
 
-.date-range:hover,
 .tool-button:hover:not(:disabled) {
   border-color: var(--blue-500);
 }

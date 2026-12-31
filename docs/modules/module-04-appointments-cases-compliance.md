@@ -39,7 +39,7 @@ Sample rows:
 - **Date in the header:** shows the schedule's date. "Today, " is added only when that date really is today on your computer. The sample date is Jun 25, 2026 (the end of the dashboard's date range), so it currently shows just "Jun 25, 2026".
 - **Times** are stored in 24-hour form ("13:30") and shown as "01:30 PM".
 - **Long text** wraps instead of being cut off.
-- **"View Full Schedule ›"** and the row arrows don't do anything yet.
+- **"View Full Schedule ›"** and the row arrows were removed on 2026-12-31: there is no schedule page to open yet.
 - With no appointments, the card says "No appointments scheduled."
 
 Data type `AppointmentDay` (`features/dashboard/appointmentSchedule.ts`):

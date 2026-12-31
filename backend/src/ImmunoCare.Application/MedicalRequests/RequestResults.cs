@@ -429,7 +429,7 @@ public sealed class RequestResultsService(
             return new ResultsCommandResult(ResultsOutcome.TestsUnfinished, Code: ResultsCodes.TestsUnfinished);
         }
 
-        var record = new Draft(outcome!.Value.Result, outcome.Value.Clearance, input.RestrictionSummary, InCheckInMinute(releasedAt!.Value, checkedInAt), input.ValidUntil, results, documentIds);
+        var record = new Draft(outcome!.Value.Result, outcome.Value.Clearance, input.RestrictionSummary, CheckInMinute.Adjust(releasedAt!.Value, checkedInAt), input.ValidUntil, results, documentIds);
         if (await CheckAsync(session, state, record, checkedInAt, errors, cancellationToken) is { } conflict)
         {
             return conflict;
@@ -522,7 +522,7 @@ public sealed class RequestResultsService(
             .Where(p => results.All(r => r.Result.ProcedureId != p.Result.ProcedureId))
             .Concat(results)
             .ToList();
-        var released = releasedAt is { } sent ? InCheckInMinute(sent, state.CheckedInAt) : recorded.ReleasedAt;
+        var released = releasedAt is { } sent ? CheckInMinute.Adjust(sent, state.CheckedInAt) : recorded.ReleasedAt;
         var record = new Draft(newResult, newClearance, summary, released, validUntil, merged, documentIds ?? recorded.DocumentIds);
 
         var unchanged = newResult == recorded.MedicalResult && newClearance == recorded.Clearance
@@ -803,15 +803,6 @@ public sealed class RequestResultsService(
 
         return at;
     }
-
-    /// <summary>
-    /// The form's time has no seconds, but a check-in does: a release in the check-in's own minute, but before its
-    /// seconds, is taken as the check-in itself. Earlier minutes stay as they are, and are refused.
-    /// </summary>
-    private static DateTimeOffset InCheckInMinute(DateTimeOffset releasedAt, DateTimeOffset? checkedInAt) =>
-        checkedInAt is { } arrived && releasedAt < arrived && releasedAt.UtcTicks / TimeSpan.TicksPerMinute == arrived.UtcTicks / TimeSpan.TicksPerMinute
-            ? arrived
-            : releasedAt;
 
     private static List<(int Index, ProcedureResult Result)> ParseResults(IReadOnlyList<ProcedureResultInput> input, FieldErrors errors)
     {

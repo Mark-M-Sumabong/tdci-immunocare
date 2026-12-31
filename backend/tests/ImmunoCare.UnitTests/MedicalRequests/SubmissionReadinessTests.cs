@@ -164,6 +164,8 @@ public sealed class SubmissionReadinessTests
             throw new NotSupportedException();
 
         public Task<MedicalRequestDraftView?> GetAsync(int id, CancellationToken cancellationToken) => Task.FromResult(View);
+
+        public Task<DraftDiscardOutcome> DiscardAsync(int id, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed class FakeCoverage : IServiceCoverageStore

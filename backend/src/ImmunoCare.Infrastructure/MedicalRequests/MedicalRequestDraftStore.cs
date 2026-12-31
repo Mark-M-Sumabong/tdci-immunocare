@@ -177,6 +177,54 @@ internal sealed class MedicalRequestDraftStore(
         };
     }
 
+    public async Task<DraftDiscardOutcome> DiscardAsync(int id, CancellationToken cancellationToken)
+    {
+        if (currentClient.ClientId is not { } clientId || currentUser.UserId is not { } userId)
+        {
+            return DraftDiscardOutcome.Refused(DraftSaveOutcome.NotFound);
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        // The same lock as an upload and a submission: neither can happen between this check and the delete.
+        var stage = await db.Database
+            .SqlQuery<string>($"""
+                SELECT "Stage" AS "Value" FROM "MedicalRequests"
+                WHERE "Id" = {id} AND "ClientId" = {clientId} AND "CreatedBy" = {userId}
+                FOR UPDATE
+                """)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (stage is null)
+        {
+            return DraftDiscardOutcome.Refused(DraftSaveOutcome.NotFound);
+        }
+
+        if (stage != nameof(MedicalRequestStage.Draft))
+        {
+            return DraftDiscardOutcome.Refused(DraftSaveOutcome.NotADraft);
+        }
+
+        // Tracked deletes, so the change history keeps who discarded what (file names and keys stay masked there).
+        var request = await db.MedicalRequests.Include(r => r.Services).SingleAsync(r => r.Id == id, cancellationToken);
+        var attachments = await db.MedicalRequestAttachments.Where(a => a.MedicalRequestId == id).ToListAsync(cancellationToken);
+        db.MedicalRequestRenewals.RemoveRange(await db.MedicalRequestRenewals.Where(r => r.MedicalRequestId == id).ToListAsync(cancellationToken));
+        db.MedicalRequestAttachments.RemoveRange(attachments);
+        db.MedicalRequestServices.RemoveRange(request.Services);
+        db.MedicalRequests.Remove(request);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // One of its files was changed or removed in between, in another tab.
+            return DraftDiscardOutcome.Refused(DraftSaveOutcome.StaleVersion);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return new DraftDiscardOutcome(DraftSaveOutcome.Saved, [.. attachments.Select(a => a.StorageKey)]);
+    }
+
     /// <summary>The current user's requests (none without a signed-in user).</summary>
     private IQueryable<MedicalRequest> OwnRequests()
     {

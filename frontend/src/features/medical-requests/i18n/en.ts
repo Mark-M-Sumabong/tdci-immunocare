@@ -60,6 +60,13 @@ export const medicalRequestsEn = {
       loading: 'Loading the draft…',
       unsaved: 'Unsaved changes',
     },
+    discardDraft: {
+      button: 'Discard Draft',
+      title: 'Discard this draft?',
+      text: 'Draft {{number}}, with its attached files, is deleted. This can’t be undone.',
+      keep: 'Keep the draft',
+      discarding: 'Discarding…',
+    },
     leave: {
       title: 'Leave without saving?',
       body: 'Your changes to this request have not been saved. If you leave now, they will be lost.',

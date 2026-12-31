@@ -1,9 +1,7 @@
 import {
-  ChartColumn,
   ChevronRight,
   FilePlus,
   FolderHeart,
-  Hospital,
   Plane,
   ShieldCheck,
   Stethoscope,
@@ -30,11 +28,9 @@ type Shortcut = {
 const shortcuts: Shortcut[] = [
   { label: 'Create Medical Request', target: 'medical-requests/create', icon: FilePlus },
   { label: 'Crew Medical Records', target: 'crew-records/all', icon: FolderHeart },
-  { label: 'Clinic Directory & Contracts', target: 'clinics', icon: Hospital },
   { label: 'PEME Management', target: 'peme', part: PEME_REQUESTS, permission: Permission.MedicalRequestsView, icon: Stethoscope },
   { label: 'Medical Compliance', target: 'peme', icon: ShieldCheck },
   { label: 'Deployment Readiness', target: 'workforce', icon: Plane },
-  { label: 'Reports & Analytics', target: 'reports', icon: ChartColumn },
 ]
 
 type QuickAccessProps = {

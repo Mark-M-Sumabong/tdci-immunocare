@@ -711,5 +711,7 @@ public sealed class SubmissionEndpointTests(ApiFactory factory) : IClassFixture<
             throw new NotSupportedException();
 
         public Task<MedicalRequestDraftView?> GetAsync(int id, CancellationToken cancellationToken) => Task.FromResult<MedicalRequestDraftView?>(null);
+
+        public Task<DraftDiscardOutcome> DiscardAsync(int id, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }

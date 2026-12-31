@@ -188,6 +188,15 @@ public sealed partial class RequestActionApprovalTests
         Assert.Equal((ChangeRequestOutcome.Conflict, ChangeRequestCodes.AlreadyReopened), (again.Outcome, again.Code));
         Assert.Equal(UniqueViolation, await TestDatabase.TryExecuteAsync(database.OwnerConnectionString,
             $"""UPDATE "MedicalRequests" SET "ReopenedFromId" = {id} WHERE "Id" = (SELECT max("Id") FROM "MedicalRequests" WHERE "ClientId" = {database.DemoClientId} AND "Id" NOT IN ({id}, {copy}))"""));
+
+        // The requester discards the copy: the cancelled request can be reopened again.
+        await using (var scope = Demo(database.DemoUserId, Permissions.MedicalRequestsCreate))
+        {
+            Assert.Equal(DraftSaveOutcome.Saved, (await scope.ServiceProvider.GetRequiredService<IMedicalRequestDrafts>().DiscardAsync(copy, CancellationToken.None)).Outcome);
+        }
+
+        Assert.Null((await DataAsync(id, database.DemoUserId)).ReopenedAs);
+        Assert.Equal(ChangeRequestOutcome.Done, (await ReopenAsync(id)).Outcome);
     }
 
     [DatabaseFact]

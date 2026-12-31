@@ -32,21 +32,25 @@ const stages: Stage[] = [
 
 type RequestPipelineProps = {
   pipeline: RequestPipelineData
+  /** Opens the requests behind the counts; without it (no access to that page) there is no View Details. */
+  onViewDetails?: () => void
   className?: string
 }
 
 /** "Medical Request Pipeline": request counts at each workflow stage, drawn as arrows. */
-export function RequestPipeline({ pipeline, className }: RequestPipelineProps) {
+export function RequestPipeline({ pipeline, onViewDetails, className }: RequestPipelineProps) {
   return (
     <Panel
       title="Medical Request Pipeline"
       icon={<Workflow size={18} aria-hidden="true" />}
       className={`panel--center-body${className ? ` ${className}` : ''}`}
       action={
-        <button type="button" className="panel-link" title="Opens the request list once it is built">
-          View Details
-          <ChevronRight size={14} aria-hidden="true" />
-        </button>
+        onViewDetails ? (
+          <button type="button" className="panel-link" onClick={onViewDetails}>
+            View Details
+            <ChevronRight size={14} aria-hidden="true" />
+          </button>
+        ) : undefined
       }
     >
       <div className="pipeline">

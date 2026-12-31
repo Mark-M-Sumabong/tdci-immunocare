@@ -21,11 +21,11 @@ Unlike the "View Details" links in earlier modules, **these shortcuts really wor
 |---|---|---|
 | Create Medical Request | Medical Requests → Create Request | `medical-requests/create` |
 | Crew Medical Records | Crew Medical Records | `crew-records` |
-| Clinic Directory & Contracts | Clinic Management | `clinics` |
+| Clinic Directory & Contracts | Clinic Management | `clinics`, hidden since 2026-12-31 until it is built |
 | PEME Management | PEME & Certificates | `peme` |
 | Medical Compliance | PEME & Certificates | `peme` |
 | Deployment Readiness | Workforce Readiness | `workforce` |
-| Reports & Analytics | Reports & Analytics | `reports` |
+| Reports & Analytics | Reports & Analytics | `reports`, hidden since 2026-12-31 until it is built |
 
 **Medical Compliance** has no page of its own in the sidebar, so for now it opens **PEME & Certificates**, where certificate compliance belongs. To change where a shortcut goes, edit the `shortcuts` list in `QuickAccess.tsx`.
 

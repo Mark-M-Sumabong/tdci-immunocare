@@ -1,4 +1,4 @@
-import { CalendarClock, ChevronRight, MapPin } from 'lucide-react'
+import { CalendarClock, MapPin } from 'lucide-react'
 import { Panel } from '../../components/Panel.tsx'
 import { formatCount, formatDate, formatTime, isToday } from '../../utils/format.ts'
 import type { AppointmentDay } from './appointmentSchedule.ts'
@@ -39,18 +39,10 @@ export function UpcomingAppointments({ day, className }: UpcomingAppointmentsPro
                   {appointment.clinic}
                 </span>
               </span>
-              <ChevronRight className="appointment__chevron" size={16} aria-hidden="true" />
             </li>
           ))}
         </ul>
       )}
-
-      <div className="panel-footer">
-        <button type="button" className="panel-link" title="Opens the full schedule once it is built">
-          View Full Schedule
-          <ChevronRight size={14} aria-hidden="true" />
-        </button>
-      </div>
     </Panel>
   )
 }

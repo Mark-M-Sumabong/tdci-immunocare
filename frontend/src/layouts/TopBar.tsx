@@ -1,4 +1,4 @@
-import { Menu, Search, ShieldPlus, X } from 'lucide-react'
+import { Menu, ShieldPlus, X } from 'lucide-react'
 import { Permission, hasPermission } from '../auth/permissions.ts'
 import { useSession } from '../auth/sessionContext.ts'
 import { NotificationBell } from '../features/notifications/NotificationBell.tsx'
@@ -54,12 +54,6 @@ export function TopBar({ sidebarOpen, onToggleSidebar, health, onRecheckHealth }
       </div>
 
       <div className="topbar__actions">
-        <label className="search">
-          <Search size={16} aria-hidden="true" />
-          <span className="visually-hidden">Search</span>
-          <input type="search" placeholder="Search crew, request, medical record…" />
-        </label>
-
         <button
           type="button"
           className={`api-status api-status--${health.kind}`}

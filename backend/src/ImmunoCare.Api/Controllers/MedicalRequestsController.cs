@@ -366,6 +366,17 @@ public sealed class MedicalRequestsController(
         return Ok(draft);
     }
 
+    /// <summary>Deletes the caller's own draft for good, with its files. A submitted request answers 409 not-a-draft: it is cancelled instead.</summary>
+    [HttpDelete("drafts/{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DiscardDraft(int id, CancellationToken cancellationToken)
+    {
+        var result = await drafts.DiscardAsync(id, cancellationToken);
+        return result.Outcome == DraftSaveOutcome.Saved ? NoContent() : Answer(result);
+    }
+
     private static readonly MedicalRequestDraftInput EmptyInput = new(null, null, null, null, null, null, null, null, null);
 
     private static readonly ServiceCoverageInput EmptyServiceCoverage = new(null, null, null, null, null, null, null);

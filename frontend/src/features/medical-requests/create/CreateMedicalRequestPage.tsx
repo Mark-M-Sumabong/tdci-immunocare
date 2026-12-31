@@ -3,6 +3,7 @@ import { Permission, hasPermission } from '../../../auth/permissions.ts'
 import { useSession } from '../../../auth/sessionContext.ts'
 import { t } from '../../../i18n/i18n.ts'
 import type { MedicalRequestServices } from '../services/index.ts'
+import { DiscardDraft } from './DiscardDraft.tsx'
 import { readDraftIdFromUrl } from './draftUrl.ts'
 import { RequestSummaryPanel } from './panels/RequestSummaryPanel.tsx'
 import { RenewalNotice } from './RenewalNotice.tsx'
@@ -43,6 +44,11 @@ export function CreateMedicalRequestPage({ onCancel, services }: CreateMedicalRe
             <h1 className="page-header__title">{t('medicalRequests.create.title')}</h1>
             <p className="page-header__subtitle">{t('medicalRequests.create.subtitle')}</p>
           </div>
+          {canSave ? (
+            <div className="page-header__tools">
+              <DiscardDraft onDiscarded={onCancel} />
+            </div>
+          ) : null}
         </div>
         {start ? <RenewalNotice from={start} /> : null}
         <div className="create-request__layout">

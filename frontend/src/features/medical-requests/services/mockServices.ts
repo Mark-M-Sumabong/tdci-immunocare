@@ -396,6 +396,11 @@ export function mockServices(options: { delayMs?: number; crew?: CrewOption[] } 
           return { ...saved, readiness: check }
         }, signal),
       readiness: (id, signal) => wait(() => readiness(id, stored(id).input.remarks), signal),
+      discard: (id) =>
+        wait(() => {
+          stored(id)
+          drafts.delete(id)
+        }),
     },
     attachments: {
       list: (draftId, signal) => wait(() => stored(draftId).attachments.map((a) => a.view), signal),

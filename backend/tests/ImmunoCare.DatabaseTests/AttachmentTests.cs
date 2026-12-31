@@ -92,6 +92,44 @@ public sealed class AttachmentTests(TestDatabase database) : IAsyncLifetime
 
     private InMemoryFileStorage Files => (InMemoryFileStorage)services.GetRequiredService<IFileStorage>();
 
+    /// <summary>Section 14.25: the draft goes with everything that belongs to it, and only for its creator.</summary>
+    [DatabaseFact]
+    public async Task ADiscardedDraft_IsGone_WithItsServicesAndFiles_AndTheChangeHistoryKeepsWhoDidIt()
+    {
+        var draft = await CreateDraftAsync();
+        var kept = await CreateDraftAsync();
+        await UploadAsync(draft.Id, Pdf("discarded"), StandardDocumentTypes.ValidIdPassportCode);
+        var removed = await UploadAsync(draft.Id, Pdf("removed before"), StandardDocumentTypes.CrewInformationSheetCode);
+        await WithAttachmentsAsync(a => a.DeleteAsync(draft.Id, removed.Attachment!.Id, CancellationToken.None));
+        await UploadAsync(kept.Id, Pdf("kept"), StandardDocumentTypes.ValidIdPassportCode);
+        Task<string> KeysAsync(int id) => database.ScalarAsync<string>(
+            $"""SELECT COALESCE(string_agg("StorageKey", ','), '') FROM "MedicalRequestAttachments" WHERE "MedicalRequestId" = {id}""");
+        var files = (await KeysAsync(draft.Id)).Split(',');
+        Assert.Equal(2, files.Length);
+        async Task<DraftSaveOutcome> DiscardAsync(int? userId = null)
+        {
+            await using var scope = Demo(userId);
+            return (await scope.ServiceProvider.GetRequiredService<IMedicalRequestDrafts>().DiscardAsync(draft.Id, CancellationToken.None)).Outcome;
+        }
+
+        Assert.Equal(DraftSaveOutcome.NotFound, await DiscardAsync(otherUserId));
+        Assert.All(files, key => Assert.Contains(key, Files.Keys));
+
+        Assert.Equal(DraftSaveOutcome.Saved, await DiscardAsync());
+
+        Assert.Equal(0L, await database.ScalarAsync<long>($"""
+            SELECT (SELECT count(*) FROM "MedicalRequests" WHERE "Id" = {draft.Id})
+                 + (SELECT count(*) FROM "MedicalRequestServices" WHERE "MedicalRequestId" = {draft.Id})
+                 + (SELECT count(*) FROM "MedicalRequestAttachments" WHERE "MedicalRequestId" = {draft.Id})
+            """));
+        Assert.All(files, key => Assert.DoesNotContain(key, Files.Keys));
+        Assert.Contains(await KeysAsync(kept.Id), Files.Keys);
+        Assert.Equal((long)database.DemoUserId, await database.ScalarAsync<long>($"""
+            SELECT "UserId"::bigint FROM "AuditLogs" WHERE "EntityType" = 'MedicalRequests' AND "EntityId" = {draft.Id} AND "Action" = 'Delete'
+            """));
+        Assert.Equal(DraftSaveOutcome.NotFound, await DiscardAsync());
+    }
+
     // The standard rows.
 
     [DatabaseFact]

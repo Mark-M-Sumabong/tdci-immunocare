@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using ImmunoCare.Application.Storage;
 using ImmunoCare.Domain.Deployments;
 using ImmunoCare.Domain.Medical;
 
@@ -35,6 +36,13 @@ public sealed record DraftSaveResult(DraftSaveOutcome Outcome, DraftSaved? Saved
 
 /// <summary>What a store update reports (the store knows nothing about validation).</summary>
 public sealed record DraftUpdateOutcome(DraftSaveOutcome Outcome, DraftSaved? Saved = null);
+
+/// <summary>What discarding a draft did: Saved (it is gone), NotFound, NotADraft, or StaleVersion when one of its files changed meanwhile.</summary>
+/// <param name="StorageKeys">The deleted attachments' files, for the caller to remove.</param>
+public sealed record DraftDiscardOutcome(DraftSaveOutcome Outcome, IReadOnlyList<string> StorageKeys)
+{
+    public static DraftDiscardOutcome Refused(DraftSaveOutcome outcome) => new(outcome, []);
+}
 
 /// <summary>A reference with the name to show (GET .../drafts/{id}).</summary>
 public sealed record NamedReference(int Id, string Name);
@@ -155,6 +163,9 @@ public interface IMedicalRequestDrafts
 
     /// <summary>The draft, or null when it doesn't exist in the client or belongs to another user.</summary>
     Task<MedicalRequestDraftView?> GetAsync(int id, CancellationToken cancellationToken);
+
+    /// <summary>Deletes the user's own draft for good, with its files (section 14.25). A submitted request is never deleted.</summary>
+    Task<DraftSaveResult> DiscardAsync(int id, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -178,10 +189,13 @@ public interface IMedicalRequestDraftStore
     Task<DraftUpdateOutcome> UpdateAsync(int id, uint version, MedicalRequestDraftDetails details, DateOnly clientToday, CancellationToken cancellationToken);
 
     Task<MedicalRequestDraftView?> GetAsync(int id, CancellationToken cancellationToken);
+
+    /// <summary>Deletes the draft and everything that belongs to it, in one transaction. The files are left to the caller.</summary>
+    Task<DraftDiscardOutcome> DiscardAsync(int id, CancellationToken cancellationToken);
 }
 
 /// <summary>Runs the Step 1 rules, then hands valid drafts to the store.</summary>
-public sealed class MedicalRequestDraftService(IMedicalRequestDraftStore store) : IMedicalRequestDrafts
+public sealed class MedicalRequestDraftService(IMedicalRequestDraftStore store, IFileStorage storage) : IMedicalRequestDrafts
 {
     public async Task<DraftSaveResult> CreateAsync(MedicalRequestDraftInput input, CancellationToken cancellationToken)
     {
@@ -207,6 +221,19 @@ public sealed class MedicalRequestDraftService(IMedicalRequestDraftStore store) 
     }
 
     public Task<MedicalRequestDraftView?> GetAsync(int id, CancellationToken cancellationToken) => store.GetAsync(id, cancellationToken);
+
+    public async Task<DraftSaveResult> DiscardAsync(int id, CancellationToken cancellationToken)
+    {
+        var discarded = await store.DiscardAsync(id, cancellationToken);
+
+        // Only after the rows are gone for good; a file that can't be deleted is logged with its key.
+        foreach (var key in discarded.StorageKeys)
+        {
+            await storage.TryDeleteAsync(key, CancellationToken.None);
+        }
+
+        return new DraftSaveResult(discarded.Outcome);
+    }
 
     private async Task<(MedicalRequestDraftDetails? Details, DateOnly Today, FieldErrors Errors)> ValidateAsync(
         MedicalRequestDraftInput input,
