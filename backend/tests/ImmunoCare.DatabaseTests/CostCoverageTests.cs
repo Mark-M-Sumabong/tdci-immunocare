@@ -272,12 +272,13 @@ public sealed class CostCoverageTests(TestDatabase database) : IAsyncLifetime
         }
         finally
         {
-            // The other tests share this price list.
+            // The other tests share this clinic, and the demo seeder leaves one alone that a person changed.
             await database.ScalarAsync<long>($"""
                 WITH gone AS (DELETE FROM "ClinicPriceListItems" WHERE "ClinicId" = {healthFirstId} AND "ItemCode" = 'DRUG-ALCOHOL' AND "Id" <> {item} RETURNING 1)
                 SELECT count(*) FROM gone
                 """);
             await database.ScalarAsync<int>($"""UPDATE "ClinicPriceListItems" SET "EffectiveTo" = NULL WHERE "Id" = {item} RETURNING "Id" """);
+            await database.ScalarAsync<int>($"""UPDATE "Clinics" SET "ModifiedBy" = NULL WHERE "Id" = {healthFirstId} RETURNING "Id" """);
         }
     }
 
