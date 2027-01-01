@@ -7,7 +7,7 @@ import { appPaths } from '../../../routes/appRoute.ts'
 import { formatDate } from '../../../utils/format.ts'
 import { formatMoment } from '../../medical-requests/create/format.ts'
 import { followLink } from '../../medical-requests/list/followLink.ts'
-import type { CertificateLine, ClinicalTab, RecordExamination, RecordFile, RecordHistoryItem } from '../types.ts'
+import type { CertificateLine, ClinicalTab, RecordExamination, RecordFile, RecordHistoryItem, RecordPreview } from '../types.ts'
 import { CERTIFICATE_TONES, codeText, ht, purposeText, rt } from './recordsText.ts'
 import type { ViewableFile } from './useRecordFileViewer.tsx'
 
@@ -208,4 +208,12 @@ export function AttachmentsList({ tab, onView }: { tab: ClinicalTab<RecordFile>;
       )}
     </Clinical>
   )
+}
+
+/** The answer holds only the asked tab. */
+export function RecordSection({ preview, requestLinks, onView }: { preview: RecordPreview; requestLinks: boolean; onView: (file: ViewableFile) => void }) {
+  if (preview.certificates) return <CertificatesList certificates={preview.certificates} onView={onView} />
+  if (preview.history) return <HistoryList tab={preview.history} />
+  if (preview.examinations) return <ExaminationsList tab={preview.examinations} requestLinks={requestLinks} />
+  return preview.attachments ? <AttachmentsList tab={preview.attachments} onView={onView} /> : null
 }

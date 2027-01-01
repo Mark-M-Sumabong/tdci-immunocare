@@ -6,16 +6,15 @@ import { StatusBadge } from '../../../components/feedback/StatusBadge.tsx'
 import { InitialsAvatar } from '../../../components/layout/EntitySummaryStrip.tsx'
 import { FilterTabs } from '../../../components/navigation/FilterTabs.tsx'
 import { appPaths } from '../../../routes/appRoute.ts'
-import { formatDate } from '../../../utils/format.ts'
-import { formatMoment } from '../../medical-requests/create/format.ts'
 import { followLink } from '../../medical-requests/list/followLink.ts'
 import { crewInitials } from '../../medical-requests/tracking/hub/hubQuery.ts'
 import { useKept } from '../../medical-requests/tracking/hub/useKept.ts'
 import type { RecordPreviewService } from '../services/recordPreview.ts'
-import { PREVIEW_TABS, type CrewRecordRow, type OpenRecordUpdate, type RecordPreview, type RecordPreviewTab } from '../types.ts'
+import { PREVIEW_TABS, type CrewRecordRow, type RecordPreview, type RecordPreviewTab } from '../types.ts'
 import type { CloseUpdate } from './CloseUpdateDialog.tsx'
-import { LaterButton } from './LaterButton.tsx'
-import { AttachmentsList, CertificatesList, ExaminationsList, HistoryList } from './RecordPreviewSections.tsx'
+import { RecordActions } from './RecordActions.tsx'
+import { RecordNotices } from './RecordNotices.tsx'
+import { RecordSection } from './RecordPreviewSections.tsx'
 import type { RecordRights } from './recordRights.ts'
 import { codeText, COMPLIANCE_TONES, ht, MEDICAL_STATUS_TONES, rt, vesselText } from './recordsText.ts'
 import { useRecordFileViewer } from './useRecordFileViewer.tsx'
@@ -46,10 +45,6 @@ function Preview({ crewId, row, rights, service, version, onClose, onRequestUpda
   const { value, busy, error, retry } = useKept(`${tab}-${version}`, (signal) => service.get(crewId, tab, signal))
   const files = useRecordFileViewer(crewId, service)
   const crew = value?.crew ?? row
-  const update = value?.updateRequest ?? null
-  const review = value?.nextReview ?? null
-  // Who may not prepare record updates keeps the wizard's update mode.
-  const updatePath = rights.startUpdate ? appPaths.crewRecordUpdateNew({ crewId }) : appPaths.crewRecordNew({ mode: 'update', crewId })
   return (
     <DetailPanel
       title={crew?.name ?? ht('preview.title')}
@@ -62,47 +57,7 @@ function Preview({ crewId, row, rights, service, version, onClose, onRequestUpda
             <ExternalLink size={16} aria-hidden="true" />
             {ht('preview.openFull')}
           </a>
-          {(rights.startUpdate || rights.create) && crew ? (
-            crew.medicalStatus === 'no-record' && !rights.startUpdate ? (
-              <LaterButton why={ht('actions.noRecord')}>{ht('preview.updateRecord')}</LaterButton>
-            ) : (
-              <a className="button" href={updatePath} onClick={(event) => followLink(event, updatePath)}>
-                {ht('preview.updateRecord')}
-              </a>
-            )
-          ) : null}
-          {rights.createRequest ? (
-            <button type="button" className="button" onClick={() => onRequestRenewal(crewId)}>
-              {ht('preview.requestRenewal')}
-            </button>
-          ) : null}
-          {crew && ((rights.requestUpdate && !rights.startUpdate) || rights.summary || rights.createClearance) ? (
-            <details className="records__more">
-              <summary className="button">{ht('preview.more')}</summary>
-              <div className="records__more-list">
-                {/* Update Record opens the same page for those who prepare updates. */}
-                {rights.requestUpdate && !rights.startUpdate ? (
-                  crew.updateRequested ? (
-                    <LaterButton why={ht('actions.alreadyRequested')}>{ht('actions.requestUpdate')}</LaterButton>
-                  ) : (
-                    <button type="button" className="button" onClick={() => onRequestUpdate(crew)}>
-                      {ht('actions.requestUpdate')}
-                    </button>
-                  )
-                ) : null}
-                {rights.summary ? (
-                  <a className="button" href={appPaths.crewSummaryNew(crewId)} onClick={(event) => followLink(event, appPaths.crewSummaryNew(crewId))}>
-                    {ht('actions.summary')}
-                  </a>
-                ) : null}
-                {rights.createClearance ? (
-                  <a className="button" href={appPaths.crewClearanceNew(crewId)} onClick={(event) => followLink(event, appPaths.crewClearanceNew(crewId))}>
-                    {ht('actions.clearance')}
-                  </a>
-                ) : null}
-              </div>
-            </details>
-          ) : null}
+          <RecordActions crewId={crewId} crew={crew} rights={rights} onRequestUpdate={onRequestUpdate} onRequestRenewal={onRequestRenewal} />
         </>
       }
     >
@@ -124,19 +79,7 @@ function Preview({ crewId, row, rights, service, version, onClose, onRequestUpda
           </div>
         </section>
       ) : null}
-      {crew?.updatePending ? <p className="hub__muted">{ht('preview.updatePending')}</p> : null}
-      {value && crew && (review?.date || rights.edit) ? (
-        <p className="records__review">
-          {review?.date ? ht('preview.nextReview', { date: formatDate(review.date) }) : ht('preview.noNextReview')}{' '}
-          {review?.due ? <StatusBadge label={ht('table.reviewDue')} tone="warning" /> : null}
-          {rights.edit ? (
-            <button type="button" className="button button--small" onClick={() => onSetReview(crew, review)}>
-              {rt('actions.update.complete.setReview')}
-            </button>
-          ) : null}
-        </p>
-      ) : null}
-      {update ? <UpdateNotice update={update} canFulfil={rights.edit} onClose={onCloseUpdate} /> : null}
+      <RecordNotices crew={crew} value={value} rights={rights} onCloseUpdate={onCloseUpdate} onSetReview={onSetReview} />
       <FilterTabs
         className="hub__preview-tabs"
         label={ht('preview.tabsLabel')}
@@ -155,7 +98,7 @@ function Preview({ crewId, row, rights, service, version, onClose, onRequestUpda
         ) : busy || !value ? (
           <p role="status">{ht('preview.loading')}</p>
         ) : (
-          <Section preview={value} requestLinks={rights.viewRequests} onView={files.view} />
+          <RecordSection preview={value} requestLinks={rights.viewRequests} onView={files.view} />
         )}
         {files.error ? (
           <p className="hub__problem" role="alert">
@@ -165,38 +108,5 @@ function Preview({ crewId, row, rights, service, version, onClose, onRequestUpda
       </div>
       {files.dialog}
     </DetailPanel>
-  )
-}
-
-/** The answer holds only the asked tab. */
-function Section({ preview, requestLinks, onView }: { preview: RecordPreview; requestLinks: boolean; onView: ReturnType<typeof useRecordFileViewer>['view'] }) {
-  if (preview.certificates) return <CertificatesList certificates={preview.certificates} onView={onView} />
-  if (preview.history) return <HistoryList tab={preview.history} />
-  if (preview.examinations) return <ExaminationsList tab={preview.examinations} requestLinks={requestLinks} />
-  return preview.attachments ? <AttachmentsList tab={preview.attachments} onView={onView} /> : null
-}
-
-function UpdateNotice({ update, canFulfil, onClose }: { update: OpenRecordUpdate; canFulfil: boolean; onClose: (close: CloseUpdate) => void }) {
-  return (
-    <InfoCallout tone="info" title={ht('update.open')}>
-      <p>
-        {ht('update.openText', { reason: update.reasonName, assignee: update.assigneeName, by: update.requestedByName, date: formatMoment(update.requestedAt) })}
-        {update.dueDate ? ` ${ht('update.due', { date: formatDate(update.dueDate) })}` : null}
-      </p>
-      {canFulfil || update.canCancel ? (
-        <div className="records__badges">
-          {canFulfil ? (
-            <button type="button" className="button button--small" onClick={() => onClose({ how: 'fulfil', id: update.id, version: update.version })}>
-              {ht('update.fulfil')}
-            </button>
-          ) : null}
-          {update.canCancel ? (
-            <button type="button" className="button button--small" onClick={() => onClose({ how: 'cancel', id: update.id, version: update.version })}>
-              {ht('update.cancelRequest')}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-    </InfoCallout>
   )
 }

@@ -88,6 +88,9 @@ const PemeRequestsPage = lazy(() =>
   import('./features/peme-certificates/PemeRequestsPage.tsx').then((module) => ({ default: module.PemeRequestsPage })),
 )
 const PemeRulesPage = lazy(() => import('./features/peme-certificates/PemeRulesPage.tsx').then((module) => ({ default: module.PemeRulesPage })))
+const CrewRecordPage = lazy(() =>
+  import('./features/crew-medical-records/record/CrewRecordPage.tsx').then((module) => ({ default: module.CrewRecordPage })),
+)
 const ClinicsPage = lazy(() => import('./features/clinic-management/ClinicsPage.tsx').then((module) => ({ default: module.ClinicsPage })))
 const ClinicPage = lazy(() => import('./features/clinic-management/detail/ClinicPage.tsx').then((module) => ({ default: module.ClinicPage })))
 const UsersPage = lazy(() => import('./pages/UsersPage.tsx').then((module) => ({ default: module.UsersPage })))
@@ -303,7 +306,7 @@ export default function App() {
       return route.kind === 'crew-records' ? (
         hub(null)
       ) : (
-        <ComingSoonPage title={t('crewMedicalRecords.fullRecord')} />
+        <CrewRecordPage key={route.crewId} crewId={route.crewId} onRequestRenewal={(crewId) => startRequest({ kind: 'renew', crewId })} />
       )
     }
     if (route.kind === 'crew-requests') {

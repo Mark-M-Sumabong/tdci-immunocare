@@ -367,7 +367,7 @@ The base address is `/api/crew-medical-records`. Every endpoint needs `crew-reco
 
 **Access events:** `crew-records.listed`, `crew-record.viewed`, `crew-record.clinical-viewed`, `crew-record.file-viewed`, `crew-record.file-downloaded`, `crew-records.exported`, `crew-records.report-exported`, `crew-record.refused`.
 
-**Browser addresses:** `/crew-medical-records`, `/crew-medical-records/new`, `/crew-medical-records/new?draft={id}`, `/crew-medical-records/{crewId}` ("Coming soon").
+**Browser addresses:** `/crew-medical-records`, `/crew-medical-records/new`, `/crew-medical-records/new?draft={id}`, `/crew-medical-records/{crewId}?tab=` ([section 21](#21-full-crew-record-what-is-built)).
 
 ## 5. How the modules use this
 
@@ -587,7 +587,7 @@ Checked 2026-12-29 and 2026-12-30. "Browser" means the running application, sign
 - `TODO(ocr)`: certificates are typed in; nothing reads the files.
 - `TODO(pdf)` is done for the medical summary (Module C1).
 - `TODO(photo)`: initials until the crew data has photos.
-- The View Full Record, Medical History, Certificates & Clearances and Record Requests pages are placeholders.
+- The Medical History page is a placeholder. View Full Record is built: [section 21](#21-full-crew-record-what-is-built). Certificates & Clearances opens PEME & Certificates for who may see it, and Record Requests has [its own document](record-requests.md).
 - Expiry reminders: expiry is worked out when read, and nobody is told.
 
 ## 9. Quick Access actions: Module 0
@@ -1433,3 +1433,19 @@ The Administrator and the Medical Officer have the three new permissions. The Me
 The browser check ran on a private copy of the app with its own database and made-up users, 1,248 fictional crew.
 
 Not checked: the page on real paper, and a screen reader.
+
+## 21. Full crew record: what is built
+
+`/crew-medical-records/{crewId}`, opened by View Full Record. Before, it said "coming soon". The page is in `frontend/src/features/crew-medical-records/record/`, with its texts in `i18n/record.en.ts`. There is no new endpoint, permission, table or dependency.
+
+- **At the top:** name, crew ID, rank, assignment, medical status, compliance and next expiry. All of it is status level.
+- **Actions:** the preview's own, by the same permissions, plus Upload Certificate and a link to the crew member's open record requests. The preview and the page share `RecordActions`, `RecordNotices` and `RecordSection`, so they can't drift apart.
+- **Sections:** Certificates & Clearances, Medical History, Examinations and Attachments. `?tab=` names the open one, so a link can point at it.
+- **It asks for one section at a time**, from `GET /{crewId}/preview?tab=`. The server leaves clinical parts out without `view-clinical`, and the access log says which section was read. The log's text starts with "preview:" for both the panel and this page.
+- **An unknown, inactive or other company's crew member** gets "This record is not available" and a way back.
+
+Medical History here is the list of examinations and filings that the preview already showed. Conditions, medication, allergies and the rest of clinical history still wait for the approval of [section 18](#18-clinical-history-for-dpo-and-medical-approval).
+
+**Not built:** a list of a crew member's medical summaries and deployment clearances. Today they open from notices, approvals and links only. It needs a new endpoint and a decision on who sees which ones.
+
+**Checked** in the browser on a private copy with made-up data: every section, setting the next review, the upload form opening for the right crew member, an unknown crew member, a 375-pixel screen, and a role without clinical access, which saw "Restricted" in the three clinical sections.

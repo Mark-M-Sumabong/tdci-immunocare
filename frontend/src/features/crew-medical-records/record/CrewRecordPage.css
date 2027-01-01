@@ -1,0 +1,75 @@
+/* The full crew record (crew-medical-records.md, section 21). The sections are the preview's, with more room. */
+.crew-record__who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.crew-record__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.crew-record__actions .button {
+  text-decoration: none;
+}
+
+/* Beside the other buttons, and last; in the narrow preview it has a row of its own. */
+.crew-record__actions .records__more {
+  flex: 0 1 auto;
+  order: 1;
+}
+
+.crew-record__notices {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.crew-record__notices:empty {
+  display: none;
+}
+
+.crew-record [role='status'] .hub__note {
+  margin-bottom: 10px;
+}
+
+.crew-record__section {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.crew-record__section .records__certificates {
+  font-size: 13px;
+}
+
+/* Name and value side by side, close together: the page is wide. */
+.crew-record__section .hub__preview-facts {
+  grid-template-columns: 140px minmax(0, 1fr);
+}
+
+.crew-record__section .records__tests {
+  max-width: 640px;
+}
+
+@media (max-width: 480px) {
+  .crew-record__section {
+    padding: 12px 10px;
+  }
+
+  .crew-record__section .records__certificates {
+    font-size: 12px;
+  }
+
+  .crew-record__section .hub__preview-facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}

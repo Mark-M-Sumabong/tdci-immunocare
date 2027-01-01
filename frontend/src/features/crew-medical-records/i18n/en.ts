@@ -1,6 +1,7 @@
 import { recordActionsEn } from './actions.en.ts'
 import { complianceReportEn } from './compliance.en.ts'
 import { recordValidationEn, recordWizardEn } from './create.en.ts'
+import { crewRecordEn } from './record.en.ts'
 import { recordRequestsEn } from './recordRequests.en.ts'
 
 /** English texts of Crew Medical Records, under `crewMedicalRecords.*`. */
@@ -45,6 +46,7 @@ export const crewMedicalRecordsEn = {
   create: recordWizardEn,
   actions: recordActionsEn,
   validation: recordValidationEn,
+  record: crewRecordEn,
   requests: recordRequestsEn,
   hub: {
     title: 'Crew Medical Records',

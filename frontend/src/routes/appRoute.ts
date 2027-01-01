@@ -92,7 +92,7 @@ export type AppRoute =
   | { kind: 'crew-clearance'; id: number }
   /** `/crew-medical-records/verify`: checks a document's number and code; `?clearance=` is a notice's clearance. */
   | { kind: 'crew-verify'; clearanceId: number | null }
-  /** `/crew-medical-records/{crewId}`: the full record, not built yet. */
+  /** `/crew-medical-records/{crewId}`: one crew member's full record; `?tab=` opens a section. */
   | { kind: 'crew-record'; crewId: number }
   /** `/workforce-readiness`: who can join, who can't, and why (workforce-readiness.md). */
   | { kind: 'workforce' }
@@ -131,6 +131,8 @@ export const appPaths = {
   /** The view that holds an update request, showing only its crew member, with the request marked. */
   crewRequest: (id: number, view: 'mine' | 'open' | 'closed', employeeNumber: string) =>
     `/crew-medical-records/requests?${new URLSearchParams({ ...(view === 'mine' ? {} : { view }), q: employeeNumber, request: String(id) }).toString()}`,
+  /** One crew member's open requests. */
+  crewRequestsOf: (employeeNumber: string) => `/crew-medical-records/requests?${new URLSearchParams({ view: 'open', q: employeeNumber }).toString()}`,
   /** The report with the filters somebody shared. */
   crewComplianceShared: (id: number) => `/crew-medical-records/compliance?shared=${id}`,
   /** The hub with a crew member's preview open. */
