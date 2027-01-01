@@ -1291,7 +1291,7 @@ The latest completed review is stored on the profile and becomes an input of `Cr
 | ManageFollowUps | `crew-records.manage-follow-ups` | D | Medical Officer |
 | EscalateReviewCase | `crew-records.escalate-review` | D | Medical Officer |
 
-- **No role gets any of them without a separate yes.** Until then only the Administrator holds the three of Part A.
+- **No role gets any of them without a separate yes.** The Medical Officer got the three of Part A on 2027-01-02. The six of Parts B to D are still only proposed.
 - **The six of Parts B to D are left out of the Administrator role** (finding 3). An administrator who gives themselves a medical role can be seen in the change history.
 - All need `crew-records.view`. Those of Parts B to D also need `view-clinical`.
 
@@ -1401,7 +1401,7 @@ Part A, built 2027-01-01. Parts B to D are not started.
 | `Api/Controllers/ComplianceReportController.cs` | The endpoints of section 19, part A |
 | Migration `ComplianceReviews`, `docs/operations/sql/compliance-reviews.sql` | Two new tables, and two columns on `InAppNotifications` |
 
-The Administrator has the three new permissions. No other role has them yet (H10).
+The Administrator and the Medical Officer have the three new permissions. The Medical Officer got them on 2027-01-02 (H10). No other role has them.
 
 ### Module A2: page
 

@@ -65,6 +65,7 @@ public static class SystemRoles
                 CrewRecordsView, CrewRecordsEdit, CrewRecordsViewClinical, CrewRecordsRequestUpdate, CrewRecordsExport,
                 CrewRecordsUploadCertificate, CrewRecordsGenerateSummary, CrewRecordsShareSummary,
                 CrewRecordsCreateClearance, CrewRecordsApproveClearance, CrewRecordsRevokeClearance, CrewRecordsVerifyClearance,
+                CrewRecordsViewCompliance, CrewRecordsExportCompliance, CrewRecordsScheduleReview,
                 ClinicsView,
                 PemeView, PemeManage, PemeExport,
                 WorkforceView, WorkforceExport,

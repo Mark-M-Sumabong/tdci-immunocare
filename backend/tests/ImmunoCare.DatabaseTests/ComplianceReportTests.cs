@@ -36,6 +36,7 @@ public sealed class ComplianceReportTests(TestDatabase database) : IAsyncLifetim
     private int reviewerId;
     private int thirdId;
     private int officerId;
+    private int outsiderId;
     private int aurora;
     private int clinicId;
 
@@ -53,8 +54,9 @@ public sealed class ComplianceReportTests(TestDatabase database) : IAsyncLifetim
 
         await MaintainAsync();
         (plannerId, reviewerId, thirdId) = (await UserAsync(SystemRoles.Administrator), await UserAsync(SystemRoles.Administrator), await UserAsync(SystemRoles.Administrator));
-        // No role but the Administrator's has the report's permissions yet.
         officerId = await UserAsync(SystemRoles.MedicalOfficer);
+        // Only the Administrator and the Medical Officer may open the report.
+        outsiderId = await UserAsync(SystemRoles.HrManager);
         await using (var scope = Request(plannerId))
         {
             var db = scope.ServiceProvider.GetRequiredService<ImmunoCareDbContext>();
@@ -196,14 +198,14 @@ public sealed class ComplianceReportTests(TestDatabase database) : IAsyncLifetim
 
         Assert.Equal(["dueOn"], await Wrong(right with { DueOn = Today.AddDays(-1) }));
         Assert.Equal(["type"], await Wrong(right with { Type = "medical-history" }));
-        Assert.Equal(["reviewerIds"], await Wrong(right with { ReviewerIds = [officerId] }));
+        Assert.Equal(["reviewerIds"], await Wrong(right with { ReviewerIds = [outsiderId] }));
         Assert.Equal(["reviewerIds"], await Wrong(right with { ReviewerIds = [database.DemoUserId] }));
         Assert.Equal(["reviewerIds"], await Wrong(right with { ReviewerIds = [.. Enumerable.Range(1, 11)] }));
         Assert.Equal(["notes", "vessel"], await Wrong(right with { Notes = new string('x', 501), Scope = new ComplianceScope(Vessel: "x") }));
         Assert.Equal(["idempotencyKey"], await Wrong(right, "not-a-key"));
         Assert.Empty((await ListAsync(plannerId)).Items);
         await using var scope = Request(plannerId);
-        Assert.Equal(new[] { plannerId, reviewerId, thirdId }.Order(), (await Reviews(scope).ReviewersAsync(default)).Users.Select(u => u.Id).Order());
+        Assert.Equal(new[] { plannerId, reviewerId, thirdId, officerId }.Order(), (await Reviews(scope).ReviewersAsync(default)).Users.Select(u => u.Id).Order());
         Assert.DoesNotContain((await Reviews(scope).RecipientsAsync(default)).Users, u => u.Id == plannerId);
     }
 
@@ -222,7 +224,7 @@ public sealed class ComplianceReportTests(TestDatabase database) : IAsyncLifetim
         }
 
         Assert.Equal(("non-compliant", "non-compliant", null, null), (await ReadAsync(reviewerId), await ReadAsync(plannerId), await ReadAsync(thirdId), await ReadAsync(database.DemoUserId, database.DemoClientId)));
-        foreach (var users in new int[][] { [], [plannerId], [officerId], [database.DemoUserId] })
+        foreach (var users in new int[][] { [], [plannerId], [outsiderId], [database.DemoUserId] })
         {
             Assert.Equal(["userIds"], (await Reviews(scope).ShareAsync(new ComplianceShareInput(users, null), default)).Errors!.Keys);
         }
