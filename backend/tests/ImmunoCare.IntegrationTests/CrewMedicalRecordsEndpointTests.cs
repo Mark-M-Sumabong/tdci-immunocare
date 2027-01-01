@@ -75,6 +75,7 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
     [InlineData("POST", "/8/update-requests")]
     [InlineData("POST", "/update-requests/1/cancel")]
     [InlineData("POST", "/update-requests/1/fulfil")]
+    [InlineData("POST", "/update-requests/1/reassign")]
     public async Task EveryEndpoint_NeedsASignIn_AndCrewRecordsView(string method, string path)
     {
         await using var host = Host();
@@ -264,6 +265,7 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
         await Body(await Viewer(host, Permissions.CrewRecordsRequestUpdate).SendAsync(Ask(World.Crew)));
         await Refusal(await other.PostAsJsonAsync($"{Base}/update-requests/1/cancel", new { version = 0 }));
         await Refusal(await other.PostAsJsonAsync($"{Base}/update-requests/1/fulfil", new { version = 0 }));
+        await Refusal(await other.PostAsJsonAsync($"{Base}/update-requests/1/reassign", new { assigneeUserId = World.Officer, version = 0 }));
         Assert.Empty(Log(host).Entries);
         Assert.Equal(HttpStatusCode.BadRequest, (await other.GetAsync($"{Base}/8/preview?tab=incidents")).StatusCode);
     }
@@ -383,6 +385,25 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
         await Body(await requester.SendAsync(Ask(World.Crew)));
         await Body(await officer.PostAsJsonAsync($"{Base}/update-requests/2/fulfil", new { version = 0 }));
         Assert.Equal([RecordUpdateStatus.Cancelled, RecordUpdateStatus.Fulfilled], world.Updates.Select(u => u.Status));
+    }
+
+    [Fact]
+    public async Task AnOpenRequest_IsReassigned_ByItsRequesterOrAnEditor()
+    {
+        await using var host = Host();
+        var requester = Viewer(host, Permissions.CrewRecordsRequestUpdate);
+        await Body(await requester.SendAsync(Ask(World.Crew)));
+        const string path = $"{Base}/update-requests/1/reassign";
+
+        var stranger = host.CreateClient().SignedInAs(99, 1, Permissions.CrewRecordsView);
+        await Body(await stranger.PostAsJsonAsync(path, new { assigneeUserId = World.Officer, version = 0 }), HttpStatusCode.Forbidden);
+        Assert.Equal((AccessEvents.CrewRecordRefused, World.Crew), (Log(host).Entries.Last().Event, Assert.Single(Log(host).Entries.Last().SubjectIds!)));
+        var empty = await Body(await requester.PostAsJsonAsync(path, new { }), HttpStatusCode.BadRequest);
+        Assert.Equal(["assigneeUserId"], empty.GetProperty("errors").EnumerateObject().Select(e => e.Name));
+        Assert.Equal("stale-version", (await Body(await requester.PostAsJsonAsync(path, new { assigneeUserId = World.Officer, version = 3 }), HttpStatusCode.Conflict)).GetProperty("code").GetString());
+
+        Assert.Equal(1, (await Body(await requester.PostAsJsonAsync(path, new { assigneeUserId = World.Officer, dueDate = "2099-01-15", version = 0 }))).GetProperty("id").GetInt32());
+        Assert.Equal((World.Officer, (DateOnly?)new DateOnly(2099, 1, 15)), (world.Updates[0].AssigneeUserId, world.Updates[0].DueDate));
     }
 
     [Fact]
@@ -559,7 +580,7 @@ public sealed class CrewMedicalRecordsEndpointTests(ApiFactory factory) : IClass
             return Task.CompletedTask;
         }
 
-        public Task NotifyAsync(RecordUpdateRequest request, OutboxEvent outbox, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task NotifyAsync(RecordUpdateRequest request, OutboxEvent outbox, int by, DateTimeOffset at, CancellationToken cancellationToken) => Task.CompletedTask;
 
         public Task<bool> CommitAsync(CancellationToken cancellationToken) => Task.FromResult(true);
 

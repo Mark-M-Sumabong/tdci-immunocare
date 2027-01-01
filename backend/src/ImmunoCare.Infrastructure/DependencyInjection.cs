@@ -296,6 +296,8 @@ public static class DependencyInjection
         services.AddScoped<IPemeCertificateQueries, PemeCertificateQueryService>();
         services.AddScoped<IRecordUpdateStore, RecordUpdateStore>();
         services.AddScoped<IRecordUpdateCommands, RecordUpdateService>();
+        services.AddScoped<IRecordRequestStore, RecordRequestStore>();
+        services.AddScoped<IRecordRequestQueries, RecordRequestQueryService>();
         services.AddScoped<ICrewRecordMaintenance, CrewRecordMaintenance>();
         services.AddScoped<IRecordDraftStore, RecordDraftStore>();
         services.AddScoped<IRecordDrafts, RecordDraftService>();

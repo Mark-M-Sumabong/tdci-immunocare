@@ -47,6 +47,18 @@ public sealed class RecordUpdateRequest : AuditableEntity, IClientOwned
 
     public void Cancel(int by, DateTimeOffset at) => Close(RecordUpdateStatus.Cancelled, by, at);
 
+    /// <summary>Gives it to someone else, or changes when it is needed (record-requests.md, D5). Who asked doesn't change.</summary>
+    public void Reassign(int assigneeUserId, DateOnly? dueDate)
+    {
+        if (!IsOpen)
+        {
+            throw new InvalidOperationException($"The update request is already {Status}.");
+        }
+
+        AssigneeUserId = assigneeUserId;
+        DueDate = dueDate;
+    }
+
     private void Close(RecordUpdateStatus status, int by, DateTimeOffset at)
     {
         if (!IsOpen)

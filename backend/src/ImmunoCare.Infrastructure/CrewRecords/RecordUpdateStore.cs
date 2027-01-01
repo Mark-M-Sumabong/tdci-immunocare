@@ -68,7 +68,7 @@ internal sealed class RecordUpdateSession(ImmunoCareDbContext db, IDbContextTran
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    public Task NotifyAsync(RecordUpdateRequest request, OutboxEvent outbox, CancellationToken cancellationToken)
+    public Task NotifyAsync(RecordUpdateRequest request, OutboxEvent outbox, int by, DateTimeOffset at, CancellationToken cancellationToken)
     {
         db.OutboxMessages.Add(new OutboxMessage
         {
@@ -76,11 +76,11 @@ internal sealed class RecordUpdateSession(ImmunoCareDbContext db, IDbContextTran
             Type = outbox.Type,
             PayloadVersion = outbox.PayloadVersion,
             Payload = outbox.Payload,
-            OccurredAt = request.RequestedAt,
+            OccurredAt = at,
         });
 
-        // Whoever asks themselves needs no notice.
-        if (request.AssigneeUserId != request.RequestedBy)
+        // Whoever asks themselves, or takes it over, needs no notice.
+        if (request.AssigneeUserId != by)
         {
             db.InAppNotifications.Add(new InAppNotification
             {

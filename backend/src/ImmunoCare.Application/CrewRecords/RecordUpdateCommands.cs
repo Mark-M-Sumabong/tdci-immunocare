@@ -11,6 +11,10 @@ namespace ImmunoCare.Application.CrewRecords;
 /// <summary>POST /api/crew-medical-records/{crewId}/update-requests. The idempotency key is a header.</summary>
 public sealed record RecordUpdateInput(string? ReasonCode, DateOnly? DueDate, int? AssigneeUserId);
 
+/// <summary>POST /api/crew-medical-records/update-requests/{id}/reassign. Both values as they should be; no date clears it.</summary>
+/// <param name="Version">The version of the update request the user is looking at.</param>
+public sealed record RecordUpdateReassignInput(int? AssigneeUserId, DateOnly? DueDate, uint? Version);
+
 public static class RecordUpdateFields
 {
     public const string ReasonCode = "reasonCode";
@@ -104,7 +108,8 @@ public interface IRecordUpdateSession : IAsyncDisposable
     Task AddAsync(RecordUpdateRequest request, CancellationToken cancellationToken);
 
     /// <summary>The outbox message and the assignee's notice, in this transaction.</summary>
-    Task NotifyAsync(RecordUpdateRequest request, OutboxEvent outbox, CancellationToken cancellationToken);
+    /// <param name="by">Who asks or reassigns: nobody gets a notice of their own doing.</param>
+    Task NotifyAsync(RecordUpdateRequest request, OutboxEvent outbox, int by, DateTimeOffset at, CancellationToken cancellationToken);
 
     /// <returns>False when the row changed after it was read.</returns>
     Task<bool> CommitAsync(CancellationToken cancellationToken);
@@ -118,6 +123,9 @@ public interface IRecordUpdateCommands
     Task<RecordUpdateResult> CancelAsync(int id, uint? version, CancellationToken cancellationToken);
 
     Task<RecordUpdateResult> FulfilAsync(int id, uint? version, CancellationToken cancellationToken);
+
+    /// <summary>By the requester, or anyone who can edit records.</summary>
+    Task<RecordUpdateResult> ReassignAsync(int id, RecordUpdateReassignInput input, CancellationToken cancellationToken);
 }
 
 public sealed class RecordUpdateService(
@@ -217,20 +225,68 @@ public sealed class RecordUpdateService(
             IdempotencyKey = key,
         };
         await session.AddAsync(request, cancellationToken);
-        await session.NotifyAsync(request, new CrewRecordUpdateRequestedEvent(clientId, crewMemberId, request.Id, assignee).ToOutbox(), cancellationToken);
+        await session.NotifyAsync(request, new CrewRecordUpdateRequestedEvent(clientId, crewMemberId, request.Id, assignee).ToOutbox(), userId, now, cancellationToken);
         return await session.CommitAsync(cancellationToken)
             ? new RecordUpdateResult(RecordUpdateOutcome.Done, request.Id, crewMemberId)
             : RecordUpdateResult.Conflict(RecordUpdateCodes.StaleVersion, crewMemberId);
     }
 
     public Task<RecordUpdateResult> CancelAsync(int id, uint? version, CancellationToken cancellationToken) =>
-        CloseAsync(id, version, requesterMay: true, (request, by, at) => request.Cancel(by, at), cancellationToken);
+        ChangeAsync(id, version, requesterMay: true, Closing((request, by, at) => request.Cancel(by, at)), cancellationToken);
 
     public Task<RecordUpdateResult> FulfilAsync(int id, uint? version, CancellationToken cancellationToken) =>
-        CloseAsync(id, version, requesterMay: false, (request, by, at) => request.Fulfil(by, at), cancellationToken);
+        ChangeAsync(id, version, requesterMay: false, Closing((request, by, at) => request.Fulfil(by, at)), cancellationToken);
 
-    private async Task<RecordUpdateResult> CloseAsync(
-        int id, uint? version, bool requesterMay, Action<RecordUpdateRequest, int, DateTimeOffset> close, CancellationToken cancellationToken)
+    public Task<RecordUpdateResult> ReassignAsync(int id, RecordUpdateReassignInput input, CancellationToken cancellationToken)
+    {
+        if (input.AssigneeUserId is not { } assignee)
+        {
+            var errors = new FieldErrors();
+            errors.Add(RecordUpdateFields.Assignee, NotAssignable);
+            return Task.FromResult(Missing(Permissions.CrewRecordsView) ?? Invalid(errors));
+        }
+
+        return ChangeAsync(id, input.Version, requesterMay: true, async (session, request, by, at) =>
+        {
+            // What stays as it was isn't checked again: the date may have passed, and only a new assignee must be able to do it.
+            var errors = new FieldErrors();
+            var handedOver = assignee != request.AssigneeUserId;
+            if (input.DueDate != request.DueDate && input.DueDate < (await calendars.GetAsync(cancellationToken)).DateOf(at))
+            {
+                errors.Add(RecordUpdateFields.DueDate, DueDatePassed);
+            }
+
+            if (handedOver && !await session.AssignableAsync(assignee, cancellationToken))
+            {
+                errors.Add(RecordUpdateFields.Assignee, NotAssignable);
+            }
+
+            if (!errors.IsEmpty)
+            {
+                return Invalid(errors);
+            }
+
+            request.Reassign(assignee, input.DueDate);
+            if (handedOver)
+            {
+                await session.NotifyAsync(
+                    request, new CrewRecordUpdateRequestedEvent(request.ClientId, request.CrewMemberId, request.Id, assignee).ToOutbox(), by, at, cancellationToken);
+            }
+
+            return null;
+        }, cancellationToken);
+    }
+
+    /// <summary>Changes the locked request, or answers why it can't.</summary>
+    private delegate Task<RecordUpdateResult?> Change(IRecordUpdateSession session, RecordUpdateRequest request, int by, DateTimeOffset at);
+
+    private static Change Closing(Action<RecordUpdateRequest, int, DateTimeOffset> close) => (_, request, by, at) =>
+    {
+        close(request, by, at);
+        return Task.FromResult<RecordUpdateResult?>(null);
+    };
+
+    private async Task<RecordUpdateResult> ChangeAsync(int id, uint? version, bool requesterMay, Change change, CancellationToken cancellationToken)
     {
         if (Missing(Permissions.CrewRecordsView) is { } missing)
         {
@@ -266,7 +322,11 @@ public sealed class RecordUpdateService(
             return RecordUpdateResult.Conflict(RecordUpdateCodes.StaleVersion, request.CrewMemberId);
         }
 
-        close(request, userId, clock.GetUtcNow());
+        if (await change(session, request, userId, clock.GetUtcNow()) is { } failure)
+        {
+            return failure;
+        }
+
         return await session.CommitAsync(cancellationToken)
             ? new RecordUpdateResult(RecordUpdateOutcome.Done, id, request.CrewMemberId)
             : RecordUpdateResult.Conflict(RecordUpdateCodes.StaleVersion, request.CrewMemberId);

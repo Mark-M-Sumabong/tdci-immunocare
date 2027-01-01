@@ -72,10 +72,14 @@ public sealed record InboxClearance(
 
 /// <param name="EmployeeNumber">The crew ID; never the name.</param>
 /// <param name="Status">Where the update request stands now, not when the notice was written.</param>
+/// <param name="UpdateRequestId">The update request.</param>
+/// <param name="ForYou">False once it was given to someone else.</param>
 public sealed record InboxCrewRecord(
     int CrewId,
     string EmployeeNumber,
-    [property: JsonConverter(typeof(JsonStringEnumConverter<RecordUpdateStatus>))] RecordUpdateStatus Status);
+    [property: JsonConverter(typeof(JsonStringEnumConverter<RecordUpdateStatus>))] RecordUpdateStatus Status,
+    int UpdateRequestId,
+    bool ForYou);
 
 /// <param name="Unread">All of the user's unread notices, not only this page's.</param>
 /// <param name="NextBefore">Pass as <c>before</c> for older notices; null on the last page.</param>

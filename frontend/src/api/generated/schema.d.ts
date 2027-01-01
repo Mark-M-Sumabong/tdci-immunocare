@@ -8986,6 +8986,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crew-medical-records/update-requests/{id}/reassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["RecordUpdateReassignInput"];
+                    "text/json": null | components["schemas"]["RecordUpdateReassignInput"];
+                    "application/*+json": null | components["schemas"]["RecordUpdateReassignInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RecordUpdateChange"];
+                        "application/json": components["schemas"]["RecordUpdateChange"];
+                        "text/json": components["schemas"]["RecordUpdateChange"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crew-medical-records/wizard-options": {
         parameters: {
             query?: never;
@@ -15816,6 +15905,123 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crew-medical-records/record-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    View?: string;
+                    Kind?: string;
+                    Reason?: string;
+                    Assignee?: number;
+                    Vessel?: string;
+                    Overdue?: boolean;
+                    Q?: string;
+                    Page?: number;
+                    PageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RecordRequestListView"];
+                        "application/json": components["schemas"]["RecordRequestListView"];
+                        "text/json": components["schemas"]["RecordRequestListView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/record-requests/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RecordRequestOptionsView"];
+                        "application/json": components["schemas"]["RecordRequestOptionsView"];
+                        "text/json": components["schemas"]["RecordRequestOptionsView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/medical-requests/{id}/cancel-reasons": {
         parameters: {
             query?: never;
@@ -22050,6 +22256,9 @@ export interface components {
             crewId: number;
             employeeNumber: string;
             status: components["schemas"]["RecordUpdateStatus"];
+            /** Format: int32 */
+            updateRequestId: number;
+            forYou: boolean;
         };
         InboxItemView: {
             /** Format: int32 */
@@ -23319,6 +23528,68 @@ export interface components {
             /** Format: int32 */
             recordId: null | number;
         };
+        RecordRequestCountsView: {
+            /** Format: int32 */
+            mine: number;
+            /** Format: int32 */
+            open: number;
+            /** Format: int32 */
+            overdue: number;
+        };
+        RecordRequestListView: {
+            items: components["schemas"]["RecordRequestRowView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
+        RecordRequestOptionsView: {
+            counts: components["schemas"]["RecordRequestCountsView"];
+            /** Format: int32 */
+            waitingForMyApproval: number;
+            kinds: string[];
+            reasons: components["schemas"]["RecordUpdateReasonView"][];
+            assignees: components["schemas"]["NamedReference"][];
+            assignable: components["schemas"]["NamedReference"][];
+            vessels: components["schemas"]["NamedReference"][];
+        };
+        RecordRequestRowView: {
+            kind: string;
+            /** Format: int32 */
+            id: number;
+            number: null | string;
+            /** Format: int32 */
+            crewId: number;
+            employeeNumber: string;
+            crewName: string;
+            crewActive: boolean;
+            vesselName: null | string;
+            about: null | string;
+            subject: null | string;
+            changeType: null | string;
+            reasonName: string;
+            priority: null | string;
+            status: string;
+            overdue: boolean;
+            /** Format: date */
+            dueOn: null | string;
+            requestedByName: null | string;
+            /** Format: date-time */
+            requestedAt: string;
+            assignee: null | components["schemas"]["NamedReference"];
+            closedByName: null | string;
+            /** Format: date-time */
+            closedAt: null | string;
+            /** Format: uint32 */
+            version: number;
+            canStart: boolean;
+            canOpen: boolean;
+            canComplete: boolean;
+            canCancel: boolean;
+            canReassign: boolean;
+        };
         RecordTestView: {
             name: string;
             kind: components["schemas"]["ProcedureKind"];
@@ -23348,6 +23619,14 @@ export interface components {
         RecordUpdateReasonView: {
             code: string;
             name: string;
+        };
+        RecordUpdateReassignInput: {
+            /** Format: int32 */
+            assigneeUserId: null | number;
+            /** Format: date */
+            dueDate: null | string;
+            /** Format: uint32 */
+            version: null | number;
         };
         /** @enum {unknown} */
         RecordUpdateStatus: "Open" | "Fulfilled" | "Cancelled";

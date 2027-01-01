@@ -14,6 +14,7 @@ public sealed class RecordUpdateServiceTests
     private const int Colleague = 9;
     private const int Ana = 21;
     private const int NotAssignable = 22;
+    private const int Ben = 23;
     private static readonly DateOnly Today = new(2026, 12, 29);
 
     private static RecordUpdateInput Input(string? reason = "certificate-expiring", DateOnly? due = null, int? assignee = Ana) => new(reason, due, assignee);
@@ -136,6 +137,58 @@ public sealed class RecordUpdateServiceTests
         Assert.Throws<InvalidOperationException>(() => world.Requests[0].Fulfil(Me, DateTimeOffset.UnixEpoch, 5));
     }
 
+    [Fact]
+    public async Task Reassign_GivesItToSomeoneElse_AndTellsOnlyThem()
+    {
+        var world = new World();
+        var id = (await world.Create(Input(due: Today))).Id!.Value;
+        var mine = world.Service(Me, Permissions.CrewRecordsView);
+
+        Assert.Equal(RecordUpdateOutcome.Done, (await mine.ReassignAsync(id, new RecordUpdateReassignInput(Ben, Today.AddDays(3), 1), CancellationToken.None)).Outcome);
+
+        var request = world.Requests[0];
+        Assert.Equal((Ben, (DateOnly?)Today.AddDays(3), Me, RecordUpdateStatus.Open), (request.AssigneeUserId, request.DueDate, request.RequestedBy, request.Status));
+        Assert.Equal([Ana, Ben], world.Notified.Select(n => n.Assignee));
+
+        // Only the date: nobody is told. No date clears it.
+        Assert.Equal(RecordUpdateOutcome.Done, (await mine.ReassignAsync(id, new RecordUpdateReassignInput(Ben, null, 1), CancellationToken.None)).Outcome);
+        Assert.Null(request.DueDate);
+        Assert.Equal(2, world.Notified.Count);
+    }
+
+    [Fact]
+    public async Task Reassign_ChecksWhatChanges_AndNothingElse()
+    {
+        var world = new World();
+        var id = (await world.Create(Input())).Id!.Value;
+        var request = world.Requests[0];
+        // A date that has passed since, and an assignee who has lost the role since.
+        request.Reassign(NotAssignable, Today.AddDays(-4));
+        var editor = world.Service(Colleague, Permissions.CrewRecordsView, Permissions.CrewRecordsEdit);
+        async Task<string> Refused(int? assignee, DateOnly? due, uint? version = 1)
+        {
+            var result = await editor.ReassignAsync(id, new RecordUpdateReassignInput(assignee, due, version), CancellationToken.None);
+            return result.Errors is { } errors ? string.Join(",", errors.Keys.Order()) : $"{result.Outcome} {result.Code}".Trim();
+        }
+
+        Assert.Equal("assigneeUserId", await Refused(null, Today));
+        Assert.Equal("version", await Refused(Ana, Today, version: null));
+        Assert.Equal("assigneeUserId,dueDate", await Refused(Colleague, Today.AddDays(-1)));
+        Assert.Equal("Conflict stale-version", await Refused(Ana, Today, version: 2));
+        Assert.Equal((NotAssignable, (DateOnly?)Today.AddDays(-4)), (request.AssigneeUserId, request.DueDate));
+
+        Assert.Equal("Done", await Refused(Ana, Today.AddDays(-4)));
+        request.Reassign(NotAssignable, null);
+        Assert.Equal("Done", await Refused(NotAssignable, Today));
+
+        var stranger = await world.Service(Colleague, Permissions.CrewRecordsView).ReassignAsync(id, new RecordUpdateReassignInput(Ana, null, 1), CancellationToken.None);
+        Assert.Equal((RecordUpdateOutcome.Refused, Permissions.CrewRecordsEdit), (stranger.Outcome, stranger.MissingPermission));
+        Assert.Equal(RecordUpdateOutcome.NotFound, (await editor.ReassignAsync(4040, new RecordUpdateReassignInput(Ana, null, 1), CancellationToken.None)).Outcome);
+        await editor.CancelAsync(id, 1, CancellationToken.None);
+        Assert.Equal("Conflict update-request-closed", await Refused(Ana, Today));
+        Assert.Throws<InvalidOperationException>(() => request.Reassign(Ana, null));
+    }
+
     private sealed class World : IRecordUpdateStore, IRecordUpdateSession, IWorkingCalendars
     {
         public List<RecordUpdateRequest> Requests { get; } = [];
@@ -175,7 +228,7 @@ public sealed class RecordUpdateServiceTests
         public Task<bool> IsActiveReasonAsync(string code, CancellationToken cancellationToken) =>
             Task.FromResult(StandardCrewRecords.UpdateReasons.Any(r => r.Code == code));
 
-        public Task<bool> AssignableAsync(int userId, CancellationToken cancellationToken) => Task.FromResult(userId == Ana);
+        public Task<bool> AssignableAsync(int userId, CancellationToken cancellationToken) => Task.FromResult(userId is Ana or Ben);
 
         public Task AddAsync(RecordUpdateRequest request, CancellationToken cancellationToken)
         {
@@ -185,7 +238,7 @@ public sealed class RecordUpdateServiceTests
             return Task.CompletedTask;
         }
 
-        public Task NotifyAsync(RecordUpdateRequest request, OutboxEvent outbox, CancellationToken cancellationToken)
+        public Task NotifyAsync(RecordUpdateRequest request, OutboxEvent outbox, int by, DateTimeOffset at, CancellationToken cancellationToken)
         {
             Notified.Add((request.AssigneeUserId, outbox));
             return Task.CompletedTask;

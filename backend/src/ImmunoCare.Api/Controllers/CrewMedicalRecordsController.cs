@@ -300,6 +300,19 @@ public sealed class CrewMedicalRecordsController(
     public async Task<ActionResult<RecordUpdateChange>> FulfilUpdate(int id, RecordUpdateCloseInput? input, CancellationToken cancellationToken) =>
         await AnswerAsync(await updates.FulfilAsync(id, input?.Version, cancellationToken), cancellationToken);
 
+    /// <summary>
+    /// Gives an open request to someone else, or changes its due date; without a date it has none. By the person who asked, or
+    /// anyone with <c>crew-records.edit</c>. A new assignee is told. 409 <c>update-request-closed</c>, <c>stale-version</c>.
+    /// </summary>
+    [HttpPost("update-requests/{id:int}/reassign")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<RecordUpdateChange>> ReassignUpdate(int id, RecordUpdateReassignInput? input, CancellationToken cancellationToken) =>
+        await AnswerAsync(await updates.ReassignAsync(id, input ?? new RecordUpdateReassignInput(null, null, null), cancellationToken), cancellationToken);
+
     // ---- Files ----
 
     private async Task<IActionResult> SendFileAsync(int crewId, RecordFileSource source, int id, string? disposition, CancellationToken cancellationToken)

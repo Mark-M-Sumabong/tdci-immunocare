@@ -409,7 +409,7 @@ public sealed class CrewRecordTests(TestDatabase database) : IAsyncLifetime
             $"""SELECT "Payload"::text FROM "OutboxMessages" WHERE "ClientId" = {clientId} AND "Type" = 'CrewRecordUpdateRequested'""");
         Assert.DoesNotContain("certificate", payload, StringComparison.Ordinal);
         var notice = Assert.Single((await InboxAsync(Permissions.CrewRecordsView)).Items);
-        Assert.Equal((NotificationKindName, (int?)null, new InboxCrewRecord(crew["Alpha"], $"{code}-A", RecordUpdateStatus.Open)),
+        Assert.Equal((NotificationKindName, (int?)null, new InboxCrewRecord(crew["Alpha"], $"{code}-A", RecordUpdateStatus.Open, asked.Id!.Value, true)),
             (notice.Kind.ToString(), notice.RequestId, notice.CrewRecord));
         Assert.Equal(1, (await InboxAsync(Permissions.CrewRecordsView)).Unread);
         var hidden = await InboxAsync();

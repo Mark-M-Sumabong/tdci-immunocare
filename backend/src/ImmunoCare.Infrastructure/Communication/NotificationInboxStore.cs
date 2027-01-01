@@ -28,7 +28,9 @@ internal sealed class NotificationInboxStore(ImmunoCareDbContext db) : INotifica
                     CrewRecord = db.RecordUpdateRequests.Where(u => u.Id == n.RecordUpdateRequestId)
                         .Select(u => new
                         {
+                            u.Id,
                             u.CrewMemberId,
+                            u.AssigneeUserId,
                             Number = db.CrewMembers.Where(c => c.Id == u.CrewMemberId).Select(c => c.EmployeeNumber).First(),
                             u.Status,
                         })
@@ -68,7 +70,7 @@ internal sealed class NotificationInboxStore(ImmunoCareDbContext db) : INotifica
             .ToListAsync(cancellationToken);
         return [.. rows.Select(r => new InboxFact(
             r.Notification, r.Number, r.ChangeRequest, r.Approval, r.ByName,
-            r.CrewRecord is { } crew ? new InboxCrewRecord(crew.CrewMemberId, crew.Number, crew.Status) : null, r.Summary,
+            r.CrewRecord is { } crew ? new InboxCrewRecord(crew.CrewMemberId, crew.Number, crew.Status, crew.Id, crew.AssigneeUserId == viewer.UserId) : null, r.Summary,
             r.RecordChange is { } change ? new InboxRecordChange(change.Id, change.Number ?? "", change.Crew, change.Status) : null,
             r.Clearance is { } clearance ? new InboxClearance(clearance.Id, clearance.Number, clearance.Crew, clearance.Status) : null,
             r.RecordChange?.CreatedBy ?? r.Clearance?.CreatedBy, r.Review))];
