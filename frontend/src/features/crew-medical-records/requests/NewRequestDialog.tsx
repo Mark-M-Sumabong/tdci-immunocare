@@ -6,26 +6,31 @@ import type { RecordsService } from '../services/records.ts'
 import type { CrewRecordRow } from '../types.ts'
 import { qt } from './requestText.ts'
 
+/** `self`: the user prepares the update now. `colleague`: somebody is asked to. */
+export type UpdateBy = 'self' | 'colleague'
+
 type NewRequestDialogProps = {
   records: RecordsService
-  /** The user prepares updates, which can answer an open request; otherwise a second request isn't possible. */
+  /** The user can prepare updates, and so chooses who does; otherwise a colleague is asked. */
   preparesUpdates: boolean
   onClose: () => void
-  onChosen: (crew: CrewRecordRow) => void
+  onChosen: (crew: CrewRecordRow, by: UpdateBy) => void
 }
 
 const PAGE = 10
 
-/** Who the request is for. What follows is the same as from Quick Access on the records hub. */
+/** Who the request is for, and who prepares the update. */
 export function NewRequestDialog({ records, preparesUpdates, onClose, onChosen }: NewRequestDialogProps) {
   const [crew, setCrew] = useState<CrewRecordRow | null>(null)
   const [missing, setMissing] = useState(false)
-  const requested = crew !== null && crew.updateRequested && !preparesUpdates
+  const [by, setBy] = useState<UpdateBy>(preparesUpdates ? 'self' : 'colleague')
+  // Preparing the update answers an open request; asking a second time isn't possible.
+  const requested = crew !== null && crew.updateRequested && by === 'colleague'
   return (
     <FormDialog
       title={qt('create.title')}
       description={qt('create.text')}
-      onSubmit={() => (crew ? onChosen(crew) : setMissing(true))}
+      onSubmit={() => (crew ? onChosen(crew, by) : setMissing(true))}
       onClose={onClose}
       submitLabel={qt('create.submit')}
       cancelLabel={qt('create.cancel')}
@@ -52,6 +57,17 @@ export function NewRequestDialog({ records, preparesUpdates, onClose, onChosen }
           getLabel={(item) => `${item.name} (${item.employeeNumber})`}
           error={missing ? qt('create.missing') : requested ? ht('actions.alreadyRequested') : undefined}
         />
+        {preparesUpdates ? (
+          <fieldset className="hub__export-choices">
+            <legend className="field__label">{qt('create.by')}</legend>
+            {(['self', 'colleague'] as const).map((option) => (
+              <label key={option}>
+                <input type="radio" name="update-by" value={option} checked={by === option} onChange={() => setBy(option)} />
+                {qt(`create.${option}`)}
+              </label>
+            ))}
+          </fieldset>
+        ) : null}
       </div>
     </FormDialog>
   )

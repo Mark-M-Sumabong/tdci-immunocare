@@ -53,5 +53,12 @@
 }
 
 .record-requests__choose {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   min-height: 330px;
+}
+
+.record-requests__choose legend {
+  margin-bottom: 8px;
 }

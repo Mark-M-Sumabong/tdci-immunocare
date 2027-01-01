@@ -15,7 +15,7 @@ import { ht, rt } from '../hub/recordsText.ts'
 import { RequestRecordUpdateDialog } from '../hub/RequestRecordUpdateDialog.tsx'
 import { apiRecordRequestServices, type RecordRequestServices } from '../services/index.ts'
 import type { CrewRecordRow } from '../types.ts'
-import { NewRequestDialog } from './NewRequestDialog.tsx'
+import { NewRequestDialog, type UpdateBy } from './NewRequestDialog.tsx'
 import { ReassignDialog } from './ReassignDialog.tsx'
 import { hasFilters, listParameters, readRequestQuery, showView, writeRequestQuery, type RequestQuery } from './requestQuery.ts'
 import { RequestsFilters } from './RequestsFilters.tsx'
@@ -81,10 +81,9 @@ export function RecordRequestsPage({ services = apiRecordRequestServices }: { se
     setMessage(text)
     setVersion((current) => current + 1)
   }
-  // As on the hub: with clinical access the update is prepared; without it a colleague is asked (C-10).
-  const startFor = (crew: CrewRecordRow) => {
-    setDialog(rights.startUpdate ? null : { kind: 'ask', crew })
-    if (rights.startUpdate) navigate(appPaths.crewRecordUpdateNew({ crewId: crew.crewId }))
+  const startFor = (crew: CrewRecordRow, by: UpdateBy) => {
+    setDialog(by === 'self' ? null : { kind: 'ask', crew })
+    if (by === 'self') navigate(appPaths.crewRecordUpdateNew({ crewId: crew.crewId }))
   }
 
   const waiting = options.value?.waitingForMyApproval ?? 0

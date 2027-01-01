@@ -153,7 +153,7 @@ The base address is `/api/crew-medical-records`. Everything needs `crew-records.
 - Tiles, view tabs, filters, then the list. On a phone the rows become cards.
 - Columns: Crew member (with crew ID and vessel), What, Reason, Status with the overdue mark, Due, Assigned to, Requested by.
 - One main button per row: **Start update**, **Continue** or **Open**. The rest is in the row's menu.
-- **New Request** opens the existing flow: choose a crew member first, then the dialog or the record update, as Quick Access does.
+- **New Request** opens the existing flow: choose a crew member first, then the dialog or the record update, as Quick Access does. Who can do both chooses ([section 11](#11-part-a2-as-built)).
 - Empty "For me": "Nothing waits for you." with a link to Open. Every view has its own loading, empty and error text.
 - Texts go into `i18n/recordRequests.en.ts`. Dates follow the company's calendar.
 
@@ -211,4 +211,4 @@ The page is in `frontend/src/features/crew-medical-records/requests/`, with its 
 - **After a refused change** ("Someone else changed this update request") the list is loaded again when the dialog closes.
 - **Speed:** with 30 open and 5,000 closed requests and 1,248 crew, most of the list’s queries took 1 to 3 ms; the slowest took 26 ms, and the closed list up to 16 ms. No index was added.
 
-**Open point: who can ask a colleague.** Only the Administrator and the Medical Officer have `crew-records.request-update`. Both also have clinical access, so New Request, like Quick Access, lets them prepare the update themselves (C-10). With the standard roles nobody can therefore ask a colleague from a screen, and the list mostly shows record updates.
+**Who prepares the update (added after Part A2).** Only the Administrator and the Medical Officer have `crew-records.request-update`, and both also have clinical access. C-10 sends them straight to preparing the update, so nobody with a standard role could ask a colleague. New Request on this page therefore asks them: **Prepare it myself** (chosen at first) or **Ask a colleague**, which opens the hub's dialog. Somebody without clinical access isn't asked and always asks a colleague. Quick Access on the records hub works as before. The server already allowed both, so no permission changed.

@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { hasText } from '../../../i18n/i18n.ts'
+import { NewRequestDialog } from './NewRequestDialog.tsx'
 import { ReassignDialog } from './ReassignDialog.tsx'
 import { hasFilters, isUnchanged, listParameters, readReassignForm, readRequestQuery, reassignForm, showView, writeRequestQuery } from './requestQuery.ts'
 import { RequestsFilters } from './RequestsFilters.tsx'
@@ -102,6 +103,15 @@ it('the filters offer no kind when there is only one, and no overdue among the c
   expect(filters('', ['request'])).not.toContain('All kinds')
   expect(filters('', ['request'])).toContain('Overdue only')
   expect(filters('view=closed', ['request'])).not.toContain('Overdue only')
+})
+
+it('New Request asks who prepares the update, but only a user who can', () => {
+  vi.stubGlobal('document', { activeElement: null })
+  const dialog = (preparesUpdates: boolean) =>
+    renderToStaticMarkup(<NewRequestDialog records={{ list: vi.fn() } as never} preparesUpdates={preparesUpdates} onClose={nothing} onChosen={nothing} />)
+  expect(words(dialog(true))).toContain('Who prepares the update? Prepare it myself Ask a colleague')
+  expect(dialog(true)).toMatch(/<input[^>]*checked=""[^>]*value="self"|<input[^>]*value="self"[^>]*checked=""/)
+  expect(words(dialog(false))).not.toContain('Who prepares the update?')
 })
 
 describe('changing the assignee or date', () => {
