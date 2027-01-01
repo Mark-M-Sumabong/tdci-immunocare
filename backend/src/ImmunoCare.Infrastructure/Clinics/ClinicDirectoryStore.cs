@@ -42,6 +42,12 @@ internal sealed class ClinicDirectoryStore(ImmunoCareDbContext db) : IClinicDire
             pricesOn is { } day ? await PricesOnAsync(clinicId, day, cancellationToken) : null);
     }
 
+    public async Task<IReadOnlyList<NamedReference>> ActiveServicesAsync(CancellationToken cancellationToken) => await db.MedicalServiceTypes.AsNoTracking()
+        .Where(t => t.IsActive)
+        .OrderBy(t => t.SortOrder).ThenBy(t => t.Name)
+        .Select(t => new NamedReference(t.Id, t.Name))
+        .ToListAsync(cancellationToken);
+
     /// <summary>Every request of the company that holds a slot (<see cref="MedicalRequest.HoldsSlot"/>), whoever may open it.</summary>
     internal static async Task<ILookup<int, ClinicAppointment>> AppointmentsAsync(ImmunoCareDbContext db, int? clinicId, DateOnly from, CancellationToken cancellationToken)
     {

@@ -1,0 +1,112 @@
+/* Clinic Management (clinic-management.md, B2). The layout is the Team Requests hub's; the list is Workforce Readiness's. */
+.clinics__added {
+  margin-bottom: 14px;
+}
+
+.clinics__added p {
+  margin: 0;
+}
+
+.clinics .hub__preview-list .ui-status-badge {
+  justify-self: start;
+}
+
+.clinics .detail-panel__body > .ui-status-badge {
+  align-self: start;
+  width: fit-content;
+  justify-self: start;
+}
+
+.clinics__form-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.clinics__services {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px 14px;
+}
+
+.clinics__services label,
+.week-hours__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- The week's hours ---------- */
+.week-hours {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.week-hours__day {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  align-items: center;
+  min-height: 40px;
+}
+
+.week-hours__periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.week-hours__period {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.week-hours__period .field__control {
+  width: 130px;
+}
+
+.week-hours__button {
+  display: inline-flex;
+  padding: 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--blue-600);
+  cursor: pointer;
+}
+
+.week-hours__button:hover {
+  background: var(--blue-100);
+}
+
+@media (min-width: 761px) {
+  .clinics .hub__tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .clinics__names {
+    min-width: 140px;
+  }
+
+  .clinics__attention {
+    min-width: 150px;
+  }
+}
+
+@media (max-width: 760px) {
+  .clinics__form-row,
+  .week-hours__day {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .week-hours__period .field__control {
+    width: 116px;
+  }
+}
+
+.clinics td .ui-status-badge {
+  white-space: nowrap;
+}

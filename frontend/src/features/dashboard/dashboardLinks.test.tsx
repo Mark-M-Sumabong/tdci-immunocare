@@ -24,9 +24,12 @@ describe('nothing on screen leads nowhere', () => {
   it('the menu leaves out the pages that are not built, whatever the permissions', () => {
     const everything = Object.values(Permission)
     const keys = visibleNavigation(everything).map((item) => item.key)
-    expect(keys).not.toContain('clinics')
     expect(keys).not.toContain('reports')
-    expect(canOpen(everything, 'clinics')).toBe(false)
     expect(canOpen(everything, 'reports')).toBe(false)
+  })
+
+  it('the menu has the clinics for those who may see them', () => {
+    expect(canOpen([Permission.ClinicsView], 'clinics')).toBe(true)
+    expect(canOpen(Object.values(Permission).filter((code) => code !== Permission.ClinicsView), 'clinics')).toBe(false)
   })
 })

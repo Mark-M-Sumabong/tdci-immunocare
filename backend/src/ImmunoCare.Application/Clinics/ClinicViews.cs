@@ -34,9 +34,15 @@ public sealed record ClinicListView(IReadOnlyList<ClinicListItemView> Items, int
 public sealed record ClinicTilesView(
     int Total, int Active, int Booked, int BookedClinics, decimal? BookedPercent, int NeedsAttention, int ContractsExpiring);
 
+/// <param name="Services">Those a clinic offers.</param>
 /// <param name="Attention">The codes this viewer can get.</param>
+/// <param name="AddableServices">Every service a clinic can be given.</param>
 public sealed record ClinicFilterOptionsView(
-    IReadOnlyList<string> Cities, IReadOnlyList<NamedReference> Services, IReadOnlyList<ClinicTag> Accreditations, IReadOnlyList<string> Attention);
+    IReadOnlyList<string> Cities,
+    IReadOnlyList<NamedReference> Services,
+    IReadOnlyList<ClinicTag> Accreditations,
+    IReadOnlyList<string> Attention,
+    IReadOnlyList<NamedReference> AddableServices);
 
 /// <param name="Day"><c>monday</c> … <c>sunday</c>.</param>
 /// <param name="OpensAt">HH:mm on the clinic's clock.</param>

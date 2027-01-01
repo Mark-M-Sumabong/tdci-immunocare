@@ -124,6 +124,9 @@ public interface IClinicDirectoryStore
     /// <param name="pricesOn">Loads the prices of this day; null for a viewer who may not see costs.</param>
     Task<ClinicDirectoryData> LoadAsync(int? clinicId, DateOnly appointmentsFrom, DateOnly? pricesOn, CancellationToken cancellationToken);
 
+    /// <summary>The company's active service types, in their order.</summary>
+    Task<IReadOnlyList<NamedReference>> ActiveServicesAsync(CancellationToken cancellationToken);
+
     /// <summary>Null for a clinic the company doesn't have.</summary>
     Task<ClinicExtras?> ExtrasAsync(int clinicId, DateOnly closuresFrom, DateOnly? closuresTo, CancellationToken cancellationToken);
 
@@ -223,7 +226,8 @@ public sealed class ClinicDirectoryService(
                 .GroupBy(a => a.Code)
                 .OrderBy(g => g.Key, StringComparer.Ordinal)
                 .Select(g => new ClinicTag(g.Key, g.Select(a => a.Name).Min(StringComparer.Ordinal)!))],
-            ClinicListQuery.AttentionCodes(CanSeeCosts));
+            ClinicListQuery.AttentionCodes(CanSeeCosts),
+            await store.ActiveServicesAsync(cancellationToken));
     }
 
     public async Task<CrewRecordFileAnswer> ExportAsync(ClinicListInput input, CancellationToken cancellationToken)

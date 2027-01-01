@@ -82,6 +82,7 @@ const PemeRequestsPage = lazy(() =>
   import('./features/peme-certificates/PemeRequestsPage.tsx').then((module) => ({ default: module.PemeRequestsPage })),
 )
 const PemeRulesPage = lazy(() => import('./features/peme-certificates/PemeRulesPage.tsx').then((module) => ({ default: module.PemeRulesPage })))
+const ClinicsPage = lazy(() => import('./features/clinic-management/ClinicsPage.tsx').then((module) => ({ default: module.ClinicsPage })))
 const UsersPage = lazy(() => import('./pages/UsersPage.tsx').then((module) => ({ default: module.UsersPage })))
 const AuditPage = lazy(() => import('./pages/AuditPage.tsx').then((module) => ({ default: module.AuditPage })))
 
@@ -93,6 +94,7 @@ const TEAM_REQUESTS = 'medical-requests/team'
 const CREW_RECORDS = 'crew-records/all'
 const WORKFORCE = 'workforce'
 const PEME = 'peme'
+const CLINICS = 'clinics'
 const CREW_CERTIFICATES = 'crew-records/certificates'
 
 export default function App() {
@@ -157,6 +159,11 @@ export default function App() {
     // And PEME & Certificates (peme-certificates.md, P-1). Certificates & Clearances is the same list, for those who may see it (P-2).
     if (key === PEME || (key === CREW_CERTIFICATES && canOpen(user.permissions, PEME))) {
       navigateTo(appPaths.peme)
+      return
+    }
+    // And Clinic Management (clinic-management.md, L-1).
+    if (key === CLINICS) {
+      navigateTo(appPaths.clinics)
       return
     }
     if (key === PEME_REQUESTS) {
@@ -338,6 +345,13 @@ export default function App() {
         <CertificatesPage onRequest={(crewId, certificate) => startRequest({ kind: 'for', crewId, certificate })} />
       )
     }
+    if (route.kind === 'clinics') {
+      return canOpen(user.permissions, CLINICS) ? (
+        <ClinicsPage />
+      ) : (
+        <NoAccessPage title={findNavLabel(CLINICS)} hasAnyPage={startPage(user.permissions) !== null} />
+      )
+    }
     // The menu only offers allowed pages; this also covers shortcuts and a user with no access at all.
     if (!canOpen(user.permissions, activeKey)) {
       return <NoAccessPage title={findNavLabel(activeKey)} hasAnyPage={startPage(user.permissions) !== null} />
@@ -398,6 +412,8 @@ export default function App() {
         return WORKFORCE
       case 'peme':
         return PEME
+      case 'clinics':
+        return CLINICS
       case 'request':
       case 'request-action':
         return route.from === null ? MY_REQUESTS : route.from === 'team' ? TEAM_REQUESTS : APPROVALS

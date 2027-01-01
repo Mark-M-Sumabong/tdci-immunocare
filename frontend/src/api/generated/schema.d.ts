@@ -19800,6 +19800,7 @@ export interface components {
             services: components["schemas"]["NamedReference"][];
             accreditations: components["schemas"]["ClinicTag"][];
             attention: string[];
+            addableServices: components["schemas"]["NamedReference"][];
         };
         ClinicHoursView: {
             day: string;

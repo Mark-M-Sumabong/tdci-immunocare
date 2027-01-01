@@ -35338,7 +35338,8 @@
           "cities",
           "services",
           "accreditations",
-          "attention"
+          "attention",
+          "addableServices"
         ],
         "type": "object",
         "properties": {
@@ -35364,6 +35365,12 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "addableServices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NamedReference"
             }
           }
         }

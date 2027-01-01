@@ -91,6 +91,7 @@ describe('appPaths', () => {
     expect(readRoute(appPaths.workforce, '')).toEqual({ kind: 'workforce' })
     expect(readRoute(appPaths.peme, '')).toEqual({ kind: 'peme', tab: 'certificates' })
     expect(readRoute(appPaths.pemeRequests, '')).toEqual({ kind: 'peme', tab: 'requests' })
+    expect(readRoute(appPaths.clinics, '?preset=active')).toEqual({ kind: 'clinics' })
     expect(readRoute(appPaths.pemeRules, '')).toEqual({ kind: 'peme', tab: 'rules' })
     expect(readRoute('/medical-requests/7', '?from=clarifications')).toMatchObject({ from: 'clarifications' })
 

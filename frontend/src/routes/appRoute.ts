@@ -89,6 +89,8 @@ export type AppRoute =
   | { kind: 'workforce' }
   /** `/peme-certificates`, `/peme-certificates/peme` and `/peme-certificates/rules` (peme-certificates.md, section 5). */
   | { kind: 'peme'; tab: PemeTab }
+  /** `/clinics`: the clinic directory (clinic-management.md, section 5.1); `?clinic=` opens a clinic's panel. */
+  | { kind: 'clinics' }
   /** Any other address: the menu decides the page. */
   | { kind: 'menu' }
 
@@ -146,6 +148,7 @@ export const appPaths = {
   peme: '/peme-certificates',
   pemeRequests: '/peme-certificates/peme',
   pemeRules: '/peme-certificates/rules',
+  clinics: '/clinics',
   home: '/',
 } as const
 
@@ -170,6 +173,7 @@ const CREW_VERIFY = /^\/crew-medical-records\/verify\/?$/
 const CREW_RECORD_UPDATE = new RegExp(`^/crew-medical-records/updates/(?:new|${ID})/?$`)
 const CREW_RECORD_APPROVALS = /^\/medical-requests\/approvals\/crew-records\/?$/
 const WORKFORCE = /^\/workforce-readiness\/?$/
+const CLINICS = /^\/clinics\/?$/
 const PEME = /^\/peme-certificates(?:\/(peme|rules))?\/?$/
 
 /** The route of an address (its path, and `?from=` on a request's). */
@@ -255,6 +259,9 @@ export function readRoute(pathname: string = window.location.pathname, search: s
   const peme = PEME.exec(pathname)
   if (peme) {
     return { kind: 'peme', tab: peme[1] === 'peme' ? 'requests' : peme[1] === 'rules' ? 'rules' : 'certificates' }
+  }
+  if (CLINICS.test(pathname)) {
+    return { kind: 'clinics' }
   }
   return { kind: 'menu' }
 }

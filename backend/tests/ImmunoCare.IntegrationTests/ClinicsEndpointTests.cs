@@ -277,6 +277,9 @@ public sealed class ClinicsEndpointTests(ApiFactory factory) : IClassFixture<Api
                 new MedicalPackage { Id = 31, ClientId = 1, Code = "EXE", Name = "Executive" },
             ]));
 
+        public Task<IReadOnlyList<NamedReference>> ActiveServicesAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<NamedReference>>([new(1, "PEME"), new(9, "Dental")]);
+
         public Task<int> OpenRequestsAsync(int clinicId, CancellationToken cancellationToken) => Task.FromResult(4);
 
         public Task<WorkingCalendar> GetAsync(CancellationToken cancellationToken) =>

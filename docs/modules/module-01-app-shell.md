@@ -50,7 +50,7 @@ Module 1 builds the frame that every ImmunoCare screen sits inside: the top bar,
 | Dashboard | `dashboard` | — |
 | Medical Requests | `medical-requests` | Create Request, My Requests, Team Requests, Approvals |
 | Crew Medical Records | `crew-records` | — |
-| Clinic Management | `clinics` | Hidden since 2026-12-31, until it is built |
+| Clinic Management | `clinics` | — |
 | PEME & Certificates | `peme` | — |
 | Workforce Readiness | `workforce` | — |
 | Reports & Analytics | `reports` | Hidden since 2026-12-31, until it is built |

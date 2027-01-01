@@ -21,7 +21,7 @@ Unlike the "View Details" links in earlier modules, **these shortcuts really wor
 |---|---|---|
 | Create Medical Request | Medical Requests → Create Request | `medical-requests/create` |
 | Crew Medical Records | Crew Medical Records | `crew-records` |
-| Clinic Directory & Contracts | Clinic Management | `clinics`, hidden since 2026-12-31 until it is built |
+| Clinic Directory & Contracts | Clinic Management | `clinics` |
 | PEME Management | PEME & Certificates | `peme` |
 | Medical Compliance | PEME & Certificates | `peme` |
 | Deployment Readiness | Workforce Readiness | `workforce` |

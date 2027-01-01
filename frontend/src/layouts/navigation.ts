@@ -2,6 +2,7 @@ import {
   BadgeCheck,
   ClipboardList,
   FolderHeart,
+  Hospital,
   LayoutDashboard,
   Settings,
   UsersRound,
@@ -32,8 +33,8 @@ export type NavItem = {
 export const PEME_REQUESTS = 'peme/requests'
 
 /**
- * Sidebar structure: Menu (level 1) items with optional sub-pages, each with the permission it needs. Clinic Management
- * (clinics.view) and Reports & Analytics (reports.view) are added here when they are built.
+ * Sidebar structure: Menu (level 1) items with optional sub-pages, each with the permission it needs. Reports & Analytics
+ * (reports.view) is added here when it is built.
  */
 export const navigation: NavItem[] = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, permission: Permission.DashboardView },
@@ -63,6 +64,7 @@ export const navigation: NavItem[] = [
       { key: 'crew-records/verify', label: 'Verify a Document', permission: Permission.CrewRecordsVerifyClearance },
     ],
   },
+  { key: 'clinics', label: 'Clinic Management', icon: Hospital, permission: Permission.ClinicsView },
   { key: 'peme', label: 'PEME & Certificates', icon: BadgeCheck, permission: Permission.PemeView },
   { key: 'workforce', label: 'Workforce Readiness', icon: UsersRound, permission: Permission.WorkforceView },
   {

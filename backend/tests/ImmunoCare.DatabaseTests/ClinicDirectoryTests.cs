@@ -165,6 +165,21 @@ public sealed class ClinicDirectoryTests(TestDatabase shared, ITestOutputHelper 
         Assert.True(times.Min() < 1500, $"The list took {times.Min():0} ms at best.");
     }
 
+    [Fact]
+    public async Task ANewClinic_CanBeGivenEveryActiveService_NotOnlyThoseOffered()
+    {
+        await SqlAsync($"""UPDATE "MedicalServiceTypes" SET "IsActive" = FALSE WHERE "ClientId" = {clientId} AND "Id" = (SELECT max("Id") FROM "MedicalServiceTypes" WHERE "ClientId" = {clientId} AND "Id" <> {pemeId})""");
+        await using var scope = TestDatabase.Request(services, clientId, officerId);
+
+        var options = await Directory(scope).FilterOptionsAsync(CancellationToken.None);
+
+        Assert.Equal([pemeId], options.Services.Select(s => s.Id));
+        Assert.Equal(
+            await database.ScalarAsync<long>($"""SELECT count(*) FROM "MedicalServiceTypes" WHERE "ClientId" = {clientId} AND "IsActive" """),
+            options.AddableServices.Count);
+        Assert.Contains(pemeId, options.AddableServices.Select(s => s.Id));
+    }
+
     // ---- Setup ----
 
     private async Task<string[]> ServiceCodesAsync(ClinicListItemView clinic) =>

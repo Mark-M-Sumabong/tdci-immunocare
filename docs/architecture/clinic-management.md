@@ -1,6 +1,6 @@
 # Clinic Management: the clinics, their calendars, prices and contracts
 
-**Status:** approved 2027-01-01, with every recommendation (Q1 to Q10) and the changes L-1 to L-4. Modules A1, A2 and B1 are built: sections [12](#12-module-a1-as-built), [13](#13-module-a2-as-built) and [14](#14-module-b1-as-built).
+**Status:** approved 2027-01-01, with every recommendation (Q1 to Q10) and the changes L-1 to L-4. Modules A1, A2, B1 and B2 are built: sections [12](#12-module-a1-as-built), [13](#13-module-a2-as-built), [14](#14-module-b1-as-built) and [15](#15-module-b2-as-built).
 
 ## 1. Goal
 
@@ -304,3 +304,23 @@ There is no page yet. Users see only the notice, and the Clinic Coordinator's tw
 - **A service that is no longer active** can stay at a clinic that offers it, but can't be added.
 - **An end date for a price is the first day without it**, like the start of a new price.
 - **The demo seed** recognises an edited clinic by who last saved it. It finds clinics by name, so it adds a sample clinic again after somebody renamed it.
+
+## 15. Module B2 as built
+
+| Where | What |
+|---|---|
+| `features/clinic-management/ClinicsPage.tsx` | `/clinics`: the tiles, the filters, the list, the side panel and Add Clinic |
+| `clinicQuery.ts` | The filters, order, page and open clinic, kept in the address |
+| `AddClinicDialog.tsx`, `WeekHoursField.tsx` | Adding a clinic. The week's hours are a field of their own, for C1 to use again |
+| `navigation.ts`, `QuickAccess.tsx` | The menu entry and the shortcut (L-1), for users with `clinics.view` |
+| `GET /filters` | New: `addableServices`, every active service. `services` has only those that some clinic offers |
+
+**Details settled while building**
+
+- **No "Open Clinic" yet.** `/clinics/{id}` comes with C1, and the button with it.
+- **Add Clinic** asks for the name, city, time zone, services and hours. The slot length and capacity start with the usual values. The address, phone, email, contacts and accreditations are added on the clinic's own page (C1).
+- **A day that is ticked starts with the hours of the open day before it**, so a normal week takes a few clicks. A day has at most four periods.
+- **After adding**, the filters are cleared and the new clinic's panel opens. It isn't accredited, so new requests aren't offered it.
+- **When no answer comes, trying again adds the clinic once.** The dialog keeps its key until the server answers.
+- **A tile replaces the other filters**, so its figure equals the rows it opens. Clicking it again removes it. The figures can be a minute behind the list, and the page says so.
+- **"Prices missing"** is a filter and a badge only for users who may see costs.
