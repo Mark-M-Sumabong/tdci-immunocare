@@ -11,6 +11,8 @@ They are built in four parts, with a review after each: A foundation, B hub, C w
 
 The Quick Access actions (certificate dialog, record updates, medical summaries, deployment clearances) are in [sections 9 to 14](#9-quick-access-actions-module-0). Module 0 was approved 2026-12-31; [section 14](#14-quick-access-actions-what-is-built) says what is built.
 
+The Compliance Report and Medical History Review are in [sections 16 to 20](#16-compliance-report-and-medical-history-review-module-0). Part A, the Compliance Report, is built: [section 20](#20-compliance-report-what-is-built). Parts B to D hold clinical history and wait for the DPO's and the medical lead's approval of [section 18](#18-clinical-history-for-dpo-and-medical-approval).
+
 ## 1. Audit of the repository (2026-12-28)
 
 ### 1.1 The task's prerequisites
@@ -1148,3 +1150,285 @@ The older record wizard still says "OCR auto-fill (coming soon)".
 - A Planning & Deployment integration that reads the outbox event.
 - Reminders for expiring certificates, clearances and due reviews.
 - Non-medical certificates (E3).
+
+## 16. Compliance Report and Medical History Review: Module 0
+
+**Status:** decisions taken 2027-01-01, with the recommendations below, under the user's "full permission" to build. **Parts B, C and D don't start before the user confirms that the Data Protection Officer and the medical lead approved [section 18](#18-clinical-history-for-dpo-and-medical-approval).** All three store diagnoses, findings or reasons for a follow-up.
+
+### 16.1 Prerequisites
+
+Everything needed is present. These have another name, or a limit:
+
+| The task asks for | What the repository has | Result |
+|---|---|---|
+| Compliance engine, hub, updates, summaries, clearances, next review | Built (sections 7 and 14) | Reused |
+| Escalation matrix and lifecycle | Built, but **every escalation is a `ChangeRequest` of a medical request**, and `EscalationEvents.MedicalRequestId` is required | H9 |
+| Medical request wizard for "Follow-up / Re-evaluation" | `MedicalRequestKind.FollowUp` exists; the wizard can't start as one (`TODO(follow-up-prefill)`) | H8 |
+| Crew outbox notices | The dispatcher leaves every crew message waiting: crew members have no contact data and nothing sends them | H8 |
+| HR Medical Coordinator | No such role. The Medical Officer is the only medical role | H5 |
+| Field-level encryption | None (P0-5). Data Protection exists, for the sign-in cookie | H4 |
+| Vitals | None anywhere | H4 |
+| `AGENTS.md`, Level 3 evaluator, module availability check | Don't exist | As in section 1.1 |
+
+### 16.2 Findings that shape the decisions
+
+1. **The engine has three results, not four.** Its Action Required contains everybody whose required certificate is only *expiring*.
+2. **The hub, the dashboard and Workforce Readiness already show a compliance percentage**, and W-2 made them agree. A report with another percentage would contradict them.
+3. **The Administrator gets every permission** (`Permissions.All`). Without an exception, an IT administrator could read diagnoses.
+4. **Readiness is used in six places** (hub, its trends, Workforce Readiness, PEME, the dashboard, clearances), all through `CrewCompliance.ReadinessOf`. A review's decision must be one of that rule's inputs, never a second rule.
+5. **The hub already has a "Compliance Report" button**, which downloads a CSV of figures with `crew-records.export`.
+
+## 17. Compliance Report and Medical History Review: decisions
+
+### H1: compliance categories
+
+Exclusive, checked in this order, on the client's date:
+
+| Category | When |
+|---|---|
+| Non-Compliant | A critical requirement is expired or missing (the engine's result, unchanged) |
+| Action Required | Otherwise, a required certificate that isn't critical is expired or missing |
+| Compliant – Expiring Soon | Otherwise, a required certificate expires from today up to and including day 30 |
+| Compliant | Otherwise |
+
+- The hub's Action Required equals this report's Action Required **plus** Expiring Soon. The hub doesn't change.
+- **The compliance rate counts only "Compliant"**, so it equals the hub's and the dashboard's. Expiring Soon is shown beside it.
+- **Expiring in 30 Days** counts crew with a required certificate that is expiring, whatever their category: someone can have one expiring certificate and one missing. It is the hub's tile, so it can be higher than the donut's slice. The tile says so.
+- **The at-risk list** has one row per required certificate that has expired, or expires within 30 days. Expired ones come first. A missing certificate has no date, so it isn't in it.
+- **Everything reads one set of evaluated crew** (`ComplianceBoard`): filters, tiles, donut, bars, list, vessels, insights and files. The rows are kept for a minute per company; filters are applied in memory.
+- **Record Type** keeps crew who need that certificate, and limits the bars and the at-risk list to it. **Clinic** is the clinic of the current examination. **Vessel** is the current assignment.
+- **By vessel** also gets an Action Required column, because the task's three columns wouldn't add up to the total. Crew without a vessel have a row of their own.
+- **Trends** compare the end of the period with the end of the one before, with the same crew, as on the hub.
+
+### H2: files
+
+- **CSV, no Excel library.** ClosedXML is the candidate (MIT, read on nuget.org 2027-01-01). It would bring seven more packages, one of them SixLabors.Fonts, for nothing the CSV can't hold. Excel opens the CSV.
+- **CSV:** one row per crew member: crew ID, name, rank, vessel, category, medical status, certificates valid, certificates required, next expiry, next review. At most 5,000 rows. `CsvWriter` escapes formulas.
+- **PDF** with PDFsharp-MigraDoc 6.2.4, already approved: the figures, certificates, vessels, and the first 200 at-risk rows, saying how many more there are.
+- **Readiness level only, also for medical staff.** Each file is logged before it is sent.
+- Medical History files (Part C): crew ID, name, vessel, review status, risk level, dates. **No diagnosis, medication, allergy, vital or finding in any file.**
+
+### H3: Schedule Review and Share Internally
+
+- `ReviewTask`: type (Compliance or MedicalHistory), the report's filters, due date, 1 to 10 reviewers, notes, status (Open, Done, Cancelled). Overdue is worked out on read. **Nothing runs on its own.**
+- Reviewers must be active users who can open the report. They get an in-app notice when it is scheduled.
+- A reviewer or the person who scheduled it can mark it done or cancel it.
+- The banner shows the earliest open review.
+- **The notes may not hold medical details.** The form says so, and the change history masks them.
+- **Share Internally** stores the filters and period and sends a notice. Each reader sees the report as it is when they open it, and needs their own permission.
+
+### H5: review cases (Part C)
+
+`MedicalHistoryReview`: crew member, type, status, reviewer, date, risk level, key findings, decision, conditions or reason, next review date.
+
+| From | Command | To |
+|---|---|---|
+| Pending Review (worked out on read, or created by hand) | start | Under Review |
+| Under Review | submit | Pending Approval |
+| Pending Approval | approve (last step), reject | Completed, Under Review |
+| Under Review | defer | Deferred |
+| Deferred | resume | Under Review |
+
+- **The queue's Pending Review rows** come from the next review date (from 30 days before it), a MedicalHistory review task, or a record entry newer than the last completed review. No job writes them. One open review per crew member.
+- **Risk level has no default and no suggestion.** It is "Not Set" until the physician chooses.
+- **Key findings are clinical**, and encrypted like section 18.
+- **Approval steps:** the mockup shows four. "Medical Review Completed" is the submission itself and "Finalized" is the result, so two steps remain: Findings Validated, then Approval. **Seed one step, a second Medical Officer.** Two would need three medical officers, because nobody decides twice. A company can add the second step to its policy. HR can't validate findings: HR may not read them.
+- The reviewer never approves their own review. That isn't configurable.
+
+### H6: effect on readiness (Part C)
+
+The latest completed review is stored on the profile and becomes an input of `CrewCompliance.ReadinessOf`:
+
+| Decision | Readiness | Compliance |
+|---|---|---|
+| Approve | By the existing rules | Unchanged |
+| Approve with conditions | Ready with Restrictions, if the rules would say Ready | Unchanged |
+| Defer | **Not Ready**, reason "information pending" | Unchanged |
+| Not approved | **Not Ready**, even with valid certificates | Unchanged |
+
+- **A review can only lower readiness.** Approve never makes someone ready whose certificate has expired.
+- **A newer examination ends the effect** of Defer and Not approved only after another review. Somebody medical must look again.
+- The readiness screens keep their words. "Pending information" is a reason, not a fifth readiness, because six places know four.
+- **An issued clearance is flagged, not revoked.** A clearance already reads "not valid any more" the moment the crew member isn't ready (E6), so this needs no new code. Revoking stays a person's decision with a reason, and nothing has to be reissued if the review is corrected.
+
+### H7: insight rules
+
+| Rule | Data |
+|---|---|
+| Compliance rate and its change | Categories of H1 |
+| Crew with a certificate that expires within 30 days | Certificate dates |
+| The vessel with the lowest compliance | Categories; at least two vessels, and one below 100% |
+| Renew the expiring, resolve the non-compliant, contact clinics | The same counts; "contact clinics" when an expiring certificate's crew has an open request |
+| Reviewer-set risk, or "Risk not set" | What the physician chose |
+| Vitals outside the reference range, as a count | The last reading against the configured range |
+| Follow-up due, certificate renewal due, all required certificates valid | Dates |
+
+**No rule reads a diagnosis, medication or allergy. No rule turns a vital into a risk, a fitness or a decision.**
+
+### H8: follow-ups (Part D)
+
+- `MedicalFollowUp` belongs to a crew member, and to a review when it came from one. Its requirements have type, activity, reason, due date, priority and status. Overdue is worked out on read: after the due date, not on it.
+- Activity, reason and result note are clinical, and encrypted.
+- **"Create medical request"** starts the wizard as Follow-up, with the crew member filled in, and links both. The requirement's text is **not** copied into the request, because people without clinical access read requests. Finalizing the request completes the requirement, in the same transaction.
+- **The crew notice** is an outbox message with ids and the date only. **Nothing delivers crew messages yet**, and the screen must say "will be sent when crew messages are set up" instead of "sent".
+
+### H9: escalating a review case (Part D)
+
+- **A table of its own**, `ReviewEscalations` with events, reusing the matrix, working hours, recipient rules and deadlines (`EscalationRules`, `EscalationAssignment`). Making `ChangeRequests.MedicalRequestId` optional would touch every query of the request actions, for rows they must never show.
+- The matrix's recipients (Team Lead, HR Manager, Operations Head) aren't medical. They read: crew ID, level, priority, deadline, a reason **from a list**, and nothing typed by hand.
+
+### H10: permissions
+
+| Task name | Code | Part | Proposed for |
+|---|---|---|---|
+| ViewComplianceReport | `crew-records.view-compliance` | A | Medical Officer |
+| ExportComplianceReport | `crew-records.export-compliance` | A | Medical Officer |
+| ScheduleReview | `crew-records.schedule-review` | A | Medical Officer |
+| ViewMedicalHistory | `crew-records.view-history` | B | Medical Officer |
+| EditMedicalHistory | `crew-records.edit-history` | B | Medical Officer |
+| ReviewMedicalHistory | `crew-records.review-history` | C | Medical Officer |
+| ApproveMedicalHistoryReview | `crew-records.approve-history-review` | C | Medical Officer |
+| ManageFollowUps | `crew-records.manage-follow-ups` | D | Medical Officer |
+| EscalateReviewCase | `crew-records.escalate-review` | D | Medical Officer |
+
+- **No role gets any of them without a separate yes.** Until then only the Administrator holds the three of Part A.
+- **The six of Parts B to D are left out of the Administrator role** (finding 3). An administrator who gives themselves a medical role can be seen in the change history.
+- All need `crew-records.view`. Those of Parts B to D also need `view-clinical`.
+
+### Changes to existing behaviour
+
+| # | Change | Part |
+|---|---|---|
+| C-16 | Quick Access "Compliance Report" opens the page for users with `view-compliance`. Everyone else keeps today's CSV button | A |
+| C-17 | `InAppNotifications` can be about a review task or a shared report | A |
+| C-18 | The Administrator role no longer means literally every permission | B |
+| C-19 | `ReadinessOf` also reads the latest review decision. Without reviews nothing changes | C |
+| C-20 | The request wizard can start as a Follow-up | D |
+
+## 18. Clinical history: for DPO and medical approval
+
+**Not approved yet. Nothing of it is built.** To confirm: that the company may collect each field, for the purpose stated.
+
+| Record | Field | Purpose | Encrypted |
+|---|---|---|:-:|
+| Condition | Name, optional code | Know what may limit duties on board | ✓ |
+| | Year diagnosed | Tell a long-standing condition from a new one | ✓ |
+| | Status: Active, Controlled, Resolved | Whether it still matters | |
+| | Notes | Context for the next physician | ✓ |
+| Medication | Name, dose, frequency | Supply and safety on board | ✓ |
+| | Purpose | Link it to a condition | ✓ |
+| | From, until | Show only what is taken now | |
+| Allergy | Substance, reaction | Emergency care | ✓ |
+| | Severity: Mild, Moderate, Severe | Emergency care | |
+| Immunization | Vaccine, dose number | Requirements of flag states and ports | ✓ |
+| | Date, next due | When to renew | |
+| | Certificate, if one is filed | Avoid entering it twice | |
+| Vital reading | Type: blood pressure, BMI, fasting blood sugar, total cholesterol | Monitoring between examinations | |
+| | Value, unit | Monitoring | ✓ |
+| | Measured at, source: typed from a clinic report, or measured in-house | Order and reliability | |
+| Examination finding | Text, linked to a record entry | What the physician noticed | ✓ |
+| Every record | Who entered it and when; earlier versions | Accountability | |
+
+- **Source:** typed in by a medical officer. Nothing is copied from medical requests, because their results are coded and hold no values. Date, author and crew member aren't encrypted, so the lists can be read and audited.
+- **Coding:** free text with an optional code. No code list is required.
+- **Left out on purpose:** HIV status (RA 11166), mental health notes, pregnancy, family history, genetic data, social habits. The form warns against typing them. **Medical and DPO to confirm.**
+- **Encryption:** AES-256-GCM from .NET itself, no new package. The key comes from the secret store, never from the database or the repository. Each value stores its key's id, so keys can be rotated, and is bound to its company and row, so a copied value can't be read elsewhere. Data Protection isn't used: it is meant for short-lived data, and its keys sit in the same database.
+- **Consequence:** encrypted text can't be searched or sorted in the database, and **a lost key means lost history**. The key needs its own backup, apart from the database's.
+- **Retention:** `TODO(retention)`. The DPO decides how long after someone leaves.
+- **Reference ranges**, seeded for medical review, adults: systolic 90–129 and diastolic 60–84 mmHg; BMI 18.5–24.9; fasting blood sugar 70–99 mg/dL; total cholesterol under 200 mg/dL. They only label a value "Within range" or "Outside range".
+
+**Questions for the DPO**
+
+1. Is the lawful basis consent or occupational health, and who collects it?
+2. May medical officers ashore read the full history of crew they don't examine?
+3. How long is it kept?
+4. Who holds the encryption key and its backup?
+
+**Questions for the medical lead**
+
+1. Are the fields, the four vitals and the ranges right?
+2. Is one second medical officer enough to approve a review (H5)?
+3. Should Defer make somebody Not Ready (H6)?
+
+## 19. Compliance Report and Medical History Review: contract
+
+Base address `/api/crew-medical-records`, with the rules of section 4.
+
+**Part A.** Every endpoint needs `crew-records.view` and `crew-records.view-compliance`. Filters: `from`, `to`, `vessel` (id, or `none`), `certificateType`, `clinic` (id), `category` (`compliant`, `expiring-soon`, `action-required`, `non-compliant`).
+
+| Endpoint | Also needs | Notes |
+|---|---|---|
+| `GET /compliance` | | Tiles, categories, bars, vessels with their total, insights |
+| `GET /compliance/filters` | | Vessels, certificate types, clinics |
+| `GET /compliance/at-risk?page=&pageSize=` | | Logged with the crew ids shown |
+| `GET /compliance/crew/{crewId}` | | The detail card; logged |
+| `GET /compliance/export.csv`, `/compliance/export.pdf` | `export-compliance` | 400 `export-too-large` |
+| `GET /compliance/share-options`, `POST /compliance/share` | | `{ userIds, scope }`, at most 20 |
+| `GET /compliance/shares/{id}` | shared with the user, or by them | `{ scope }` |
+| `GET /review-tasks?type=compliance` | | Open ones first, by date |
+| `GET /review-tasks/options` | `schedule-review` | Who can be a reviewer |
+| `POST /review-tasks` | `schedule-review` | `{ type, dueOn, reviewerIds, scope, notes? }`; `Idempotency-Key` |
+| `POST /review-tasks/{id}/complete`, `/cancel` | a reviewer or the scheduler | `{ version }` |
+
+Insights are part of `GET /compliance`, not an endpoint of their own: they come from the same rows, and a second request could disagree with the first.
+
+**Parts B to D**, when approved: the task's endpoints, except that review tasks are the ones above, and escalation has its own:
+
+| Endpoint | Needs |
+|---|---|
+| `GET`, `POST`, `PATCH /{crewId}/history/{conditions\|medications\|allergies\|immunizations\|vitals\|findings}`, `GET /{crewId}/history/summary` | `view-history`; to change, `edit-history` |
+| `GET /history-reviews`, `/history-reviews/dashboard`, `/{id}`, `/{id}/insights` | `view-history` |
+| `POST /history-reviews`, `PATCH /{id}`, `POST /{id}/submit`, `/defer`, `/resume` | `review-history` |
+| `POST /history-reviews/{id}/approve`, `/reject` | the step's approver |
+| `GET /follow-ups`, `/follow-ups/insights` | `view-history` |
+| `POST /{crewId}/follow-ups`, `PATCH /follow-ups/{id}`, `POST …/requirements/{reqId}/complete`, `POST /follow-ups/{id}/medical-request` | `manage-follow-ups` |
+| `POST /history-reviews/{id}/escalations`, `POST /review-escalations/{id}/{acknowledge\|resolve\|escalate}` | `escalate-review`; its recipient |
+
+**Browser addresses:** `/crew-medical-records/compliance`, `/crew-medical-records/history-review`.
+
+## 20. Compliance Report: what is built
+
+Part A, built 2027-01-01. Parts B to D are not started.
+
+### Module A1: backend
+
+| Where | What |
+|---|---|
+| `Domain/CrewRecords/ReviewTask.cs` | `ReviewTask` and `ComplianceShare`. Both keep the report's filters, never its figures |
+| `Application/CrewRecords/ComplianceBoard.cs` | Every figure, computed from one set of rows, so the tiles, donut, table and insights can't disagree. No database access: tested against a hand count |
+| `Application/CrewRecords/ComplianceReports.cs`, `ReviewTasks.cs` | The two services. The rows are kept for 60 seconds per company |
+| `Infrastructure/Documents/CompliancePdfWriter.cs` | The PDF. It names at most 200 at-risk rows and says so; the CSV has everyone |
+| `Api/Controllers/ComplianceReportController.cs` | The endpoints of section 19, part A |
+| Migration `ComplianceReviews`, `docs/operations/sql/compliance-reviews.sql` | Two new tables, and two columns on `InAppNotifications` |
+
+The Administrator has the three new permissions. No other role has them yet (H10).
+
+### Module A2: page
+
+`features/crew-medical-records/compliance/`, at `/crew-medical-records/compliance`.
+
+- The filters, the list's page and the chosen crew member are in the address. `?shared=<id>` loads the filters somebody shared and then shows them as an ordinary address.
+- "Date Range" is the period the trends compare, named "Trend period" as on the records hub. The figures are always today's.
+- The list shows expired and expiring certificates. A missing certificate has no date, so it is in the crew member's details, and the intro says so.
+- The detail card stands beside the list and says to choose somebody until somebody is chosen.
+- Print Report prints the page on A4: the filters in words, without buttons.
+- `TODO(reminders)` in `ComplianceInsightsCard.tsx` marks where automated reminders would go. There are no background jobs yet, so nothing on screen promises them.
+- `DataTableCard` takes an optional totals row, as `DataTable` already did.
+
+### Verification
+
+| Check | Result | How |
+|---|---|---|
+| Categories are exclusive and add up; every figure matches a hand count with a fixed clock | The right result | Unit tests |
+| Filters, the 30-day boundary, certificates that aren't medical left out | The right result | Unit and database tests |
+| CSV and PDF hold readiness only; CSV escaping; one audit entry per file, with a count and no names | The right result | Tests and browser |
+| Another company's crew member, review or share | Not found | Database tests |
+| A review is scheduled once per attempt; only a reviewer or its scheduler closes it | The right result | Tests and browser |
+| The shared link opens the report with the same filters for the person it was shared with | The right result | Browser |
+| Somebody without the permission opens the address | "Your role does not include this page" | Browser (HR Manager) |
+| Request Renewal opens the request wizard for that crew member | The right result | Browser |
+| A 375-pixel screen | Cards, nothing wider than the screen | Browser |
+
+The browser check ran on a private copy of the app with its own database and made-up users, 1,248 fictional crew.
+
+Not checked: the page on real paper, and a screen reader.

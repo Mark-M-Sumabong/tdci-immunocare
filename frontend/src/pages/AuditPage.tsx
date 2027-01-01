@@ -52,6 +52,8 @@ const EVENT_LABELS: Record<string, string> = {
   'crew-record.file-downloaded': "Downloaded a crew record's file",
   'crew-records.exported': 'Exported the crew medical records list',
   'crew-records.report-exported': 'Exported the medical record compliance report',
+  'compliance-report.exported': 'Exported the compliance report',
+  'compliance-report.shared': 'Shared the compliance report',
   'crew-record.summary-generated': "Generated a crew member's medical summary",
   'crew-record.refused': 'Was refused a crew record action',
   'record-update.viewed': 'Viewed a crew record update',

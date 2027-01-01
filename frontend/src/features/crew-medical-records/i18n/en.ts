@@ -1,4 +1,5 @@
 import { recordActionsEn } from './actions.en.ts'
+import { complianceReportEn } from './compliance.en.ts'
 import { recordValidationEn, recordWizardEn } from './create.en.ts'
 
 /** English texts of Crew Medical Records, under `crewMedicalRecords.*`. */
@@ -14,7 +15,13 @@ export const crewMedicalRecordsEn = {
     'pending-update': 'Pending Update',
     'no-record': 'No Record',
   },
-  compliance: { compliant: 'Compliant', 'action-required': 'Action Required', 'non-compliant': 'Non-Compliant' },
+  compliance: {
+    compliant: 'Compliant',
+    'expiring-soon': 'Compliant – Expiring Soon',
+    'action-required': 'Action Required',
+    'non-compliant': 'Non-Compliant',
+    report: complianceReportEn,
+  },
   certificateStatus: { valid: 'Valid', expiring: 'Expiring', expired: 'Expired', missing: 'Missing' },
   assignment: { onboard: 'Onboard', joining: 'Joining', none: 'No assignment' },
   outcome: { FitToWork: 'Fit to Work', FitWithRestrictions: 'Fit with Restrictions', Unfit: 'Unfit', Pending: 'Pending' },

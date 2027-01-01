@@ -1,5 +1,6 @@
 import { appPaths } from '../../routes/appRoute.ts'
 import { t } from '../../i18n/i18n.ts'
+import { formatDate } from '../../utils/format.ts'
 import type { ChangeRequestKind, ChangeRequestStatus } from '../medical-requests/detail/actions/types.ts'
 import { pageOfKind } from '../medical-requests/detail/actions/actionPages.ts'
 
@@ -25,6 +26,8 @@ export type InboxKind =
   | 'ClearanceIssued'
   | 'ClearanceRevoked'
   | 'AppointmentAffected'
+  | 'ComplianceReviewScheduled'
+  | 'ComplianceReportShared'
   | RequestEventKind
 
 /** What happened to a request, from the API's outbox dispatcher. Never says why, nor a medical outcome. */
@@ -72,6 +75,9 @@ export type InboxClearance = {
   status: 'Draft' | 'PendingApproval' | 'Approved' | 'Issued' | 'Rejected' | 'Withdrawn' | 'Revoked'
 }
 
+/** A notice about a planned compliance review. `status` is where it stands now. */
+export type InboxReviewTask = { id: number; dueOn: string; status: 'Open' | 'Done' | 'Cancelled' }
+
 /** One notice in the header bell. The API sends codes, the request's number (or the crew ID) and, for a message, who wrote it. */
 export type InboxItem = {
   id: number
@@ -95,6 +101,10 @@ export type InboxItem = {
   recordChange?: InboxRecordChange
   /** For the clearance kinds; left out otherwise. */
   clearance?: InboxClearance
+  /** For ComplianceReviewScheduled; left out otherwise. */
+  reviewTask?: InboxReviewTask
+  /** For ComplianceReportShared; left out otherwise. */
+  complianceShareId?: number
 }
 
 /** `unread` counts every unread notice, not only these; `nextBefore` leads to older ones, null on the last page. */
@@ -130,6 +140,13 @@ export function inboxText(item: InboxItem): string {
     case 'ClearanceIssued':
       // Whoever was told that they can rely on it reads here too that they can't any more.
       return text(`texts.ClearanceIssued.${item.clearance?.status === 'Issued' ? 'Issued' : 'other'}`)
+    case 'ComplianceReviewScheduled': {
+      const open = item.reviewTask?.status === 'Open'
+      return text(`texts.ComplianceReviewScheduled.${open ? 'open' : 'closed'}`, {
+        name: item.byName ?? text('someone'),
+        date: item.reviewTask ? formatDate(item.reviewTask.dueOn) : '',
+      })
+    }
     default:
       return text(`texts.${item.kind}`, { name: item.byName ?? text('someone') })
   }
@@ -151,6 +168,12 @@ export function inboxPath(item: InboxItem): string | null {
   if (item.clearance) {
     const { id } = item.clearance
     return item.kind === 'ClearanceIssued' || item.kind === 'ClearanceRevoked' ? appPaths.crewVerify(id) : appPaths.crewClearance(id)
+  }
+  if (item.reviewTask) {
+    return appPaths.crewCompliance
+  }
+  if (item.complianceShareId) {
+    return appPaths.crewComplianceShared(item.complianceShareId)
   }
   if (item.requestId === null) {
     return item.crewRecord ? appPaths.crewRecordPreview(item.crewRecord.crewId) : null

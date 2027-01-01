@@ -148,6 +148,15 @@ public static class AccessEvents
     /// <summary>The compliance report was made: figures only. Detail has its period.</summary>
     public const string CrewRecordsReportExported = "crew-records.report-exported";
 
+    /// <summary>
+    /// The Compliance Report was saved as a file (crew-medical-records.md, H2); written before it is sent. SubjectIds are
+    /// the crew members named in it. Detail names the filters used, never their values.
+    /// </summary>
+    public const string ComplianceReportExported = "compliance-report.exported";
+
+    /// <summary>The Compliance Report was shared with users; Detail has their ids.</summary>
+    public const string ComplianceReportShared = "compliance-report.shared";
+
     /// <summary>A record update was opened, with its values before and after; Detail has its id.</summary>
     public const string RecordUpdateViewed = "record-update.viewed";
 

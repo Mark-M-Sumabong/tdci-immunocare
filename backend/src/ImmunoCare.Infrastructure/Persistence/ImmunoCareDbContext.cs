@@ -289,6 +289,10 @@ public sealed class ImmunoCareDbContext(DbContextOptions<ImmunoCareDbContext> op
 
     public DbSet<CrewMedicalReview> CrewMedicalReviews => Set<CrewMedicalReview>();
 
+    public DbSet<ReviewTask> ReviewTasks => Set<ReviewTask>();
+
+    public DbSet<ComplianceShare> ComplianceShares => Set<ComplianceShare>();
+
     public DbSet<RecordUpdateReason> RecordUpdateReasons => Set<RecordUpdateReason>();
 
     /// <summary>Read by the query filters each time a query runs.</summary>

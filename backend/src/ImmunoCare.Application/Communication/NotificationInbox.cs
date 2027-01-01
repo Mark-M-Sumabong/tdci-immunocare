@@ -20,10 +20,12 @@ namespace ImmunoCare.Application.Communication;
 /// <param name="AwaitsYou">For <c>ApprovalRequested</c>, <c>RecordChangeSubmitted</c> and <c>ClearanceSubmitted</c>: the step waiting now is still the user's to decide.</param>
 /// <param name="RequestId">Null for a notice about a crew record.</param>
 /// <param name="CrewRecord">For <c>RecordUpdateRequested</c>, left out otherwise.</param>
-/// <param name="ByName">For mentions, approver notices, broadcasts and shared summaries.</param>
+/// <param name="ByName">For mentions, approver notices, broadcasts, shared summaries and reports, and scheduled reviews.</param>
 /// <param name="Summary">For <c>MedicalSummaryShared</c>, left out otherwise.</param>
 /// <param name="RecordChange">For the record change kinds, left out otherwise.</param>
 /// <param name="Clearance">For the clearance kinds, left out otherwise.</param>
+/// <param name="ReviewTask">For <c>ComplianceReviewScheduled</c>, left out otherwise.</param>
+/// <param name="ComplianceShareId">For <c>ComplianceReportShared</c>, left out otherwise.</param>
 public sealed record InboxItemView(
     int Id,
     [property: JsonConverter(typeof(JsonStringEnumConverter<NotificationKind>))] NotificationKind Kind,
@@ -38,7 +40,15 @@ public sealed record InboxItemView(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] InboxCrewRecord? CrewRecord = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] InboxMedicalSummary? Summary = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] InboxRecordChange? RecordChange = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] InboxClearance? Clearance = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] InboxClearance? Clearance = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] InboxReviewTask? ReviewTask = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ComplianceShareId = null);
+
+/// <param name="Status">Where the review stands now, not when the notice was written.</param>
+public sealed record InboxReviewTask(
+    int Id,
+    DateOnly DueOn,
+    [property: JsonConverter(typeof(JsonStringEnumConverter<ReviewTaskStatus>))] ReviewTaskStatus Status);
 
 /// <param name="EmployeeNumber">The crew ID; never the name.</param>
 public sealed record InboxMedicalSummary(int Id, string Number, string EmployeeNumber);
@@ -82,8 +92,10 @@ public sealed record InboxUnreadView(int Unread);
 /// <param name="CanViewClinical">Without it, notices about Clinical threads are left out (B3).</param>
 /// <param name="CanViewCrewRecords">Without it, notices about crew records are left out.</param>
 /// <param name="CanVerifyClearances">Enough for the notices that a clearance was issued or revoked.</param>
+/// <param name="CanViewCompliance">Without it, notices about the Compliance Report are left out.</param>
 public sealed record InboxViewer(
-    Tracking.RequestScopeViewer Requests, bool CanViewCommunication, bool CanViewClinical, bool CanViewCrewRecords, bool CanVerifyClearances = false)
+    Tracking.RequestScopeViewer Requests, bool CanViewCommunication, bool CanViewClinical, bool CanViewCrewRecords, bool CanVerifyClearances = false,
+    bool CanViewCompliance = false)
 {
     public int UserId => Requests.UserId;
 
@@ -95,7 +107,8 @@ public sealed record InboxViewer(
 /// <param name="RequestNumber">Null for a notice about a crew record.</param>
 public sealed record InboxFact(
     InAppNotification Notification, string? RequestNumber, ChangeRequest? ChangeRequest, ApprovalInstance? Approval, string? ByName, InboxCrewRecord? CrewRecord = null,
-    InboxMedicalSummary? Summary = null, InboxRecordChange? RecordChange = null, InboxClearance? Clearance = null, int? AuthorId = null);
+    InboxMedicalSummary? Summary = null, InboxRecordChange? RecordChange = null, InboxClearance? Clearance = null, int? AuthorId = null,
+    InboxReviewTask? ReviewTask = null);
 
 /// <summary>The bell's reads and writes (Infrastructure), for the session's client.</summary>
 public interface INotificationInboxStore
@@ -181,13 +194,15 @@ public sealed class NotificationInboxService(
             fact.ChangeRequest?.Status,
             Asks(notification.Kind) && approver is not null && Awaits(fact, approver),
             notification.Kind is NotificationKind.Mention or NotificationKind.ApproverNotified or NotificationKind.Broadcast
-                or NotificationKind.MedicalSummaryShared ? fact.ByName : null,
+                or NotificationKind.MedicalSummaryShared or NotificationKind.ComplianceReviewScheduled or NotificationKind.ComplianceReportShared ? fact.ByName : null,
             notification.CreatedAt,
             notification.ReadAt is not null,
             fact.CrewRecord,
             fact.Summary,
             fact.RecordChange,
-            fact.Clearance);
+            fact.Clearance,
+            fact.ReviewTask,
+            notification.ComplianceShareId);
     }
 
     /// <summary>The kinds that ask for a decision.</summary>
@@ -208,5 +223,6 @@ public sealed class NotificationInboxService(
                 permissions.Has(Permissions.MedicalRequestsViewCommunication),
                 permissions.Has(Permissions.MedicalRequestsViewClinicalDocuments),
                 permissions.Has(Permissions.CrewRecordsView),
-                permissions.Has(Permissions.CrewRecordsVerifyClearance));
+                permissions.Has(Permissions.CrewRecordsVerifyClearance),
+                permissions.Has(Permissions.CrewRecordsView) && permissions.Has(Permissions.CrewRecordsViewCompliance));
 }

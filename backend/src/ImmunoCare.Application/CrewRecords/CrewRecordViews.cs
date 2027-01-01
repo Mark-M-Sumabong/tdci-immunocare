@@ -121,4 +121,12 @@ public static class CrewRecordCodes
         RecordCompliance.ActionRequired => "action-required",
         _ => "non-compliant",
     };
+
+    public static string Of(ComplianceCategory category) => category switch
+    {
+        ComplianceCategory.Compliant => "compliant",
+        ComplianceCategory.ExpiringSoon => "expiring-soon",
+        ComplianceCategory.ActionRequired => "action-required",
+        _ => "non-compliant",
+    };
 }

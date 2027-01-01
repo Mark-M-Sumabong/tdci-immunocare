@@ -304,6 +304,10 @@ public static class DependencyInjection
         services.AddScoped<IMedicalSummaryStore, MedicalSummaryStore>();
         services.AddScoped<IMedicalSummaries, MedicalSummaryService>();
         services.AddSingleton<ISummaryPdfWriter, SummaryPdfWriter>();
+        services.AddScoped<IComplianceStore, ComplianceStore>();
+        services.AddScoped<IComplianceReports, ComplianceReportService>();
+        services.AddScoped<IReviewTasks, ReviewTaskService>();
+        services.AddSingleton<ICompliancePdfWriter, CompliancePdfWriter>();
         services.AddScoped<IDeploymentClearanceStore, DeploymentClearanceStore>();
         services.AddScoped<IDeploymentClearances, DeploymentClearanceService>();
         services.AddSingleton<IClearancePdfWriter, ClearancePdfWriter>();

@@ -32,6 +32,10 @@ export const Permission = {
   CrewRecordsApproveClearance: 'crew-records.approve-clearance',
   CrewRecordsRevokeClearance: 'crew-records.revoke-clearance',
   CrewRecordsVerifyClearance: 'crew-records.verify-clearance',
+  /** The Compliance Report, its files, and planning its reviews. */
+  CrewRecordsViewCompliance: 'crew-records.view-compliance',
+  CrewRecordsExportCompliance: 'crew-records.export-compliance',
+  CrewRecordsScheduleReview: 'crew-records.schedule-review',
   /** Every amount, and that a clinic has no price. */
   MedicalRequestsViewCost: 'medical-requests.view-cost',
   ClinicsView: 'clinics.view',

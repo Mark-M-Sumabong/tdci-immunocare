@@ -243,9 +243,17 @@ internal sealed class InAppNotificationConfiguration : IEntityTypeConfiguration<
             .HasPrincipalKey(u => new { u.ClientId, u.Id })
             .OnDelete(DeleteBehavior.Restrict);
         builder.ReferencesClearance(n => new { n.ClientId, n.DeploymentClearanceId });
+        builder.HasOne<ReviewTask>().WithMany()
+            .HasForeignKey(n => new { n.ClientId, n.ReviewTaskId })
+            .HasPrincipalKey(t => new { t.ClientId, t.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ComplianceShare>().WithMany()
+            .HasForeignKey(n => new { n.ClientId, n.ComplianceShareId })
+            .HasPrincipalKey(s => new { s.ClientId, s.Id })
+            .OnDelete(DeleteBehavior.Restrict);
         builder.ToTable(t => t.HasCheckConstraint(
             "CK_InAppNotifications_Subject",
-            "num_nonnulls(\"MedicalRequestId\", \"RecordUpdateRequestId\", \"MedicalSummaryId\", \"RecordUpdateId\", \"DeploymentClearanceId\") = 1"));
+            "num_nonnulls(\"MedicalRequestId\", \"RecordUpdateRequestId\", \"MedicalSummaryId\", \"RecordUpdateId\", \"DeploymentClearanceId\", \"ReviewTaskId\", \"ComplianceShareId\") = 1"));
 
         // The dispatcher's notices: from a message of the same client, and one per user and message (outbox-dispatcher.md).
         builder.HasOne<OutboxMessage>().WithMany()

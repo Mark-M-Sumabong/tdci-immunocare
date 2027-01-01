@@ -53,11 +53,26 @@ public sealed record CertificateTypeFigures(CrewCertificateType Type, int Needed
 /// <param name="AverageDays">One decimal; null without renewals.</param>
 public sealed record RenewalGapFigures(decimal? AverageDays, int Renewals);
 
+/// <summary>One crew member on one day.</summary>
+/// <param name="Held">The certificates in use that day, without those whose outcome isn't acceptable.</param>
+public sealed record CrewOnDay(CrewRecordFacts Facts, IReadOnlyList<HeldCertificate> Held, TimelineExam? Exam);
+
 public sealed class CrewRecordTimeline(CrewTimelineData data, WorkingCalendar calendar)
 {
     private readonly ILookup<int, TimelineCertificate> certificates = data.Certificates.ToLookup(c => c.CrewId);
     private readonly ILookup<int, TimelineExam> exams = data.Exams.ToLookup(e => e.CrewId);
     private readonly int? fitToWorkTypeId = data.Types.FirstOrDefault(t => t.Code == StandardCrewRecords.FitToWorkClearanceCode)?.Id;
+
+    /// <summary>What the records say about one crew member on <paramref name="day"/>.</summary>
+    public CrewOnDay Of(TimelineCrew crew, DateOnly day)
+    {
+        var held = UsableOn(crew.CrewId, day);
+        var exam = exams[crew.CrewId]
+            .Where(e => e.ExamDate <= day)
+            .OrderByDescending(e => e.ExamDate).ThenByDescending(e => e.ConfirmedAt).ThenByDescending(e => e.Id)
+            .FirstOrDefault();
+        return new CrewOnDay(CrewCompliance.FactsOf(exam?.Outcome, held, crew.Requirements, fitToWorkTypeId), held, exam);
+    }
 
     /// <summary>The figures as the records tell them for <paramref name="day"/>. For today they equal the tiles.</summary>
     public CrewFigures On(DateOnly day)
@@ -66,12 +81,7 @@ public sealed class CrewRecordTimeline(CrewTimelineData data, WorkingCalendar ca
         var compliance = new Dictionary<RecordCompliance, int>();
         foreach (var crew in data.Crew)
         {
-            var held = UsableOn(crew.CrewId, day);
-            var exam = exams[crew.CrewId]
-                .Where(e => e.ExamDate <= day)
-                .OrderByDescending(e => e.ExamDate).ThenByDescending(e => e.ConfirmedAt).ThenByDescending(e => e.Id)
-                .FirstOrDefault();
-            var facts = CrewCompliance.FactsOf(exam?.Outcome, held, crew.Requirements, fitToWorkTypeId);
+            var (facts, held, exam) = Of(crew, day);
             var cleared = CrewCompliance.HasValidClearance(facts, day);
             withRecord += exam is null ? 0 : 1;
             valid += cleared ? 1 : 0;

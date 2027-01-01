@@ -1,0 +1,124 @@
+/* The Compliance Report (crew-medical-records.md, Module A2). The layout is the records hub's. */
+
+/* States, so the status colours; expiring soon is still compliant, so it isn't one of the warning colours. */
+.compliance__donut .donut-chart {
+  --donut-1: var(--green-600);
+  --donut-2: var(--blue-500);
+  --donut-3: var(--orange-500);
+  --donut-4: var(--red-600);
+}
+
+.compliance .hub__filters,
+.compliance__review,
+.compliance .data-table-card {
+  margin-bottom: 16px;
+}
+
+.compliance [role='status'] > p {
+  margin: 0 0 12px;
+}
+
+.compliance__donut .hub__strong {
+  margin: 0 0 10px;
+}
+
+.compliance__review p {
+  margin: 0 0 6px;
+}
+
+.compliance__subtitle {
+  margin: 14px 0 8px;
+  color: var(--navy-800);
+  font-size: 13px;
+}
+
+.compliance__lists {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  align-items: start;
+  gap: 14px;
+}
+
+.compliance__person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.compliance__person p {
+  margin: 0 0 6px;
+}
+
+.compliance__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0 0;
+  font-size: 13px;
+}
+
+.compliance__facts dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.compliance__facts dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+}
+
+.compliance__certificates {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.compliance__certificates li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.compliance__people.radio-group--cards .radio-group__option {
+  min-height: 0;
+}
+
+.compliance__people .radio-group__options {
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+/* Seven columns beside the details: the action must stay in sight. */
+.compliance__lists .data-table__table :is(thead, tbody) :is(th, td) {
+  padding-inline: 8px;
+}
+
+.compliance__lists td .records__link {
+  text-align: start;
+}
+
+@media (max-width: 1360px) {
+  .compliance__lists {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media print {
+  .compliance .hub__tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .compliance .records__cards,
+  .compliance__lists {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* A long list may continue on the next page. */
+  .compliance__lists .panel {
+    break-inside: auto;
+  }
+}

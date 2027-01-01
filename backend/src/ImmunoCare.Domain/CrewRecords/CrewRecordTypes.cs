@@ -153,3 +153,17 @@ public enum RecordUpdateStatus
     Fulfilled,
     Cancelled,
 }
+
+/// <summary>The Compliance Report's categories (crew-medical-records.md, H1). Exclusive: together they are all active crew.</summary>
+public enum ComplianceCategory
+{
+    Compliant,
+
+    /// <summary>Everything is valid, and a required certificate expires within 30 days.</summary>
+    ExpiringSoon,
+
+    /// <summary>A required certificate that isn't critical has expired or is missing.</summary>
+    ActionRequired,
+
+    NonCompliant,
+}

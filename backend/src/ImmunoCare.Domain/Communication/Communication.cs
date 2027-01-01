@@ -133,6 +133,12 @@ public enum NotificationKind
     /// (clinic-management.md, L-2). For the requester; nothing was moved.
     /// </summary>
     AppointmentAffected,
+
+    /// <summary>This user is a reviewer of a scheduled compliance review (crew-medical-records.md, H3).</summary>
+    ComplianceReviewScheduled,
+
+    /// <summary>The Compliance Report was shared with this user (H3).</summary>
+    ComplianceReportShared,
 }
 
 /// <summary>A conversation about one request (table <c>CommunicationThreads</c>).</summary>
@@ -453,6 +459,12 @@ public sealed class InAppNotification : AuditableEntity, IClientOwned
 
     /// <summary>For the clearance kinds, instead of a request.</summary>
     public int? DeploymentClearanceId { get; set; }
+
+    /// <summary>For <see cref="NotificationKind.ComplianceReviewScheduled"/>, instead of a request.</summary>
+    public int? ReviewTaskId { get; set; }
+
+    /// <summary>For <see cref="NotificationKind.ComplianceReportShared"/>, instead of a request.</summary>
+    public int? ComplianceShareId { get; set; }
 
     public int? ThreadId { get; set; }
 

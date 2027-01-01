@@ -96,6 +96,9 @@ describe('a notice about a record update or a clearance', () => {
     ['an approved clearance', about('ClearanceDecided', clearance('Issued', 'DCL-2026-000012')), 'Your deployment clearance was approved', '/crew-medical-records/clearances/12', 'DCL-2026-000012'],
     ['an issued clearance', about('ClearanceIssued', clearance('Issued', 'DCL-2026-000012')), 'A deployment clearance was issued', '/crew-medical-records/verify?clearance=12', 'DCL-2026-000012'],
     ['an issued one that was revoked since', about('ClearanceIssued', clearance('Revoked', 'DCL-2026-000012')), 'A deployment clearance is not valid any more', '/crew-medical-records/verify?clearance=12', 'DCL-2026-000012'],
+    ['a planned review', about('ComplianceReviewScheduled', { byName: 'Omar', reviewTask: { id: 3, dueOn: '2027-01-15', status: 'Open' } }), 'Omar asked you to review compliance by Jan 15, 2027', '/crew-medical-records/compliance', undefined],
+    ['a closed review', about('ComplianceReviewScheduled', { reviewTask: { id: 3, dueOn: '2027-01-15', status: 'Done' } }), 'A compliance review you were asked for is closed', '/crew-medical-records/compliance', undefined],
+    ['a shared report', about('ComplianceReportShared', { byName: 'Omar', complianceShareId: 4 }), 'Omar shared a compliance report with you', '/crew-medical-records/compliance?shared=4', undefined],
     ['a revoked clearance', about('ClearanceRevoked', clearance('Revoked', 'DCL-2026-000012')), 'A deployment clearance was revoked', '/crew-medical-records/verify?clearance=12', 'DCL-2026-000012'],
   ])('%s', (_, value, said, path, number) => {
     expect([inboxText(value), inboxPath(value), inboxNumber(value)]).toEqual([said, path, number])

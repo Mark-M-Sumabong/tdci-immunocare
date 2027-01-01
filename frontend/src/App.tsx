@@ -72,6 +72,9 @@ const DeploymentClearanceWizard = lazy(() =>
 const ClearanceVerificationPage = lazy(() =>
   import('./features/crew-medical-records/actions/deploymentClearance/verify/ClearanceVerificationPage.tsx').then((module) => ({ default: module.ClearanceVerificationPage })),
 )
+const ComplianceReportPage = lazy(() =>
+  import('./features/crew-medical-records/compliance/ComplianceReportPage.tsx').then((module) => ({ default: module.ComplianceReportPage })),
+)
 const WorkforceReadinessPage = lazy(() =>
   import('./features/workforce-readiness/WorkforceReadinessPage.tsx').then((module) => ({ default: module.WorkforceReadinessPage })),
 )
@@ -294,6 +297,13 @@ export default function App() {
         <ComingSoonPage title={t('crewMedicalRecords.fullRecord')} />
       )
     }
+    if (route.kind === 'crew-compliance') {
+      return canOpen(user.permissions, CREW_RECORDS) && recordRights(user.permissions).viewCompliance ? (
+        <ComplianceReportPage onRequestRenewal={(crewId) => startRequest({ kind: 'renew', crewId })} />
+      ) : (
+        <NoAccessPage title={t('crewMedicalRecords.compliance.report.title')} hasAnyPage={startPage(user.permissions) !== null} />
+      )
+    }
     if (route.kind === 'crew-record-update' || route.kind === 'crew-record-approvals') {
       // Both show clinical values, so status-level access isn't enough. Who may prepare or decide is the server's answer.
       const { clinical } = recordRights(user.permissions)
@@ -399,6 +409,7 @@ export default function App() {
       case 'track-request':
         return TEAM_REQUESTS
       case 'crew-records':
+      case 'crew-compliance':
       case 'crew-record':
       case 'crew-record-new':
       case 'crew-record-update':

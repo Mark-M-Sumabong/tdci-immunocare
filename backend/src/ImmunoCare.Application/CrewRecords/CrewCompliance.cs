@@ -134,6 +134,18 @@ public static class CrewCompliance
             : RecordCompliance.Compliant;
     }
 
+    /// <summary>
+    /// The Compliance Report's four exclusive categories (H1). Compliant and Non-Compliant are the engine's; its Action
+    /// Required is split by whether something is already wrong or only about to expire.
+    /// </summary>
+    public static ComplianceCategory CategoryOf(CrewRecordFacts facts, DateOnly today) => ComplianceOf(facts, today) switch
+    {
+        RecordCompliance.NonCompliant => ComplianceCategory.NonCompliant,
+        RecordCompliance.Compliant => ComplianceCategory.Compliant,
+        _ when facts.NonCriticalMissing || facts.NonCriticalExpiry < today => ComplianceCategory.ActionRequired,
+        _ => ComplianceCategory.ExpiringSoon,
+    };
+
     /// <summary>Deployment readiness, checked in the order of decision 3.</summary>
     public static ClearanceReadiness ReadinessOf(CrewRecordFacts facts, DateOnly today) => facts switch
     {
@@ -186,7 +198,7 @@ public static class CrewCompliance
             : ofType.Where(l => l.Required || l.ToBeConfirmed).Take(1).Select(l => l with { Certificate = null, HasProblem = false }));
 
     /// <summary>The certificate that meets a requirement longest: one without an expiry, else the latest expiry.</summary>
-    private static HeldCertificate? Best(IEnumerable<HeldCertificate> usable, int typeId) => usable
+    public static HeldCertificate? Best(IEnumerable<HeldCertificate> usable, int typeId) => usable
         .Where(c => c.CertificateTypeId == typeId)
         .Select(c => (HeldCertificate?)c)
         .MaxBy(c => c!.Value.ExpiresOn ?? DateOnly.MaxValue);

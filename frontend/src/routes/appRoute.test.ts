@@ -11,6 +11,7 @@ describe('readRoute', () => {
     expect(readRoute('/medical-requests/approvals/changes', '')).toEqual({ kind: 'approval-changes' })
     expect(readRoute(appPaths.teamRequests, '?tab=my')).toEqual({ kind: 'team-requests' })
     expect(readRoute('/crew-medical-records', '?crew=8')).toEqual({ kind: 'crew-records' })
+    expect(readRoute('/crew-medical-records/compliance', '?shared=4')).toEqual({ kind: 'crew-compliance' })
     expect(readRoute(appPaths.crewRecord(8), '')).toEqual({ kind: 'crew-record', crewId: 8 })
     expect(readRoute('/crew-medical-records/new', '?draft=8')).toEqual({ kind: 'crew-record-new', draft: true, upload: null })
     expect(readRoute('/crew-medical-records/new', '?crew=8')).toEqual({ kind: 'crew-record-new', draft: false, upload: null })

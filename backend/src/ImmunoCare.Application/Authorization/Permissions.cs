@@ -228,6 +228,15 @@ public static class Permissions
     /// </summary>
     public const string CrewRecordsVerifyClearance = "crew-records.verify-clearance";
 
+    /// <summary>Open the Compliance Report (crew-medical-records.md, H10). Also needs <see cref="CrewRecordsView"/>, like the next two.</summary>
+    public const string CrewRecordsViewCompliance = "crew-records.view-compliance";
+
+    /// <summary>Save the Compliance Report as a file. Also needs <see cref="CrewRecordsViewCompliance"/>.</summary>
+    public const string CrewRecordsExportCompliance = "crew-records.export-compliance";
+
+    /// <summary>Schedule a review and choose its reviewers.</summary>
+    public const string CrewRecordsScheduleReview = "crew-records.schedule-review";
+
     public const string ClinicsView = "clinics.view";
     public const string ClinicsManage = "clinics.manage";
 
@@ -307,6 +316,9 @@ public static class Permissions
         new(CrewRecordsApproveClearance, "Crew Medical Records", "Approve deployment clearances"),
         new(CrewRecordsRevokeClearance, "Crew Medical Records", "Revoke deployment clearances"),
         new(CrewRecordsVerifyClearance, "Crew Medical Records", "Verify deployment clearances and medical summaries"),
+        new(CrewRecordsViewCompliance, "Crew Medical Records", "View the compliance report"),
+        new(CrewRecordsExportCompliance, "Crew Medical Records", "Export the compliance report"),
+        new(CrewRecordsScheduleReview, "Crew Medical Records", "Schedule compliance reviews"),
         new(ClinicsView, "Clinic Management", "View clinics and contracts"),
         new(ClinicsManage, "Clinic Management", "Add and edit clinics and contracts"),
         new(PemeView, "PEME & Certificates", "View PEME progress and certificates"),

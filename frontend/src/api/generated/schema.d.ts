@@ -7199,6 +7199,896 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crew-medical-records/compliance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    From?: string;
+                    To?: string;
+                    Vessel?: string;
+                    CertificateType?: string;
+                    Clinic?: number;
+                    Category?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ComplianceReportView"];
+                        "application/json": components["schemas"]["ComplianceReportView"];
+                        "text/json": components["schemas"]["ComplianceReportView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/compliance/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ComplianceFilterOptionsView"];
+                        "application/json": components["schemas"]["ComplianceFilterOptionsView"];
+                        "text/json": components["schemas"]["ComplianceFilterOptionsView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/compliance/at-risk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    From?: string;
+                    To?: string;
+                    Vessel?: string;
+                    CertificateType?: string;
+                    Clinic?: number;
+                    Category?: string;
+                    page?: number;
+                    pageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AtRiskListView"];
+                        "application/json": components["schemas"]["AtRiskListView"];
+                        "text/json": components["schemas"]["AtRiskListView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/compliance/crew/{crewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    crewId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CrewComplianceView"];
+                        "application/json": components["schemas"]["CrewComplianceView"];
+                        "text/json": components["schemas"]["CrewComplianceView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/compliance/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    From?: string;
+                    To?: string;
+                    Vessel?: string;
+                    CertificateType?: string;
+                    Clinic?: number;
+                    Category?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/compliance/export.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    From?: string;
+                    To?: string;
+                    Vessel?: string;
+                    CertificateType?: string;
+                    Clinic?: number;
+                    Category?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/compliance/share-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ReviewPeopleView"];
+                        "application/json": components["schemas"]["ReviewPeopleView"];
+                        "text/json": components["schemas"]["ReviewPeopleView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/compliance/share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["ComplianceShareInput"];
+                    "text/json": null | components["schemas"]["ComplianceShareInput"];
+                    "application/*+json": null | components["schemas"]["ComplianceShareInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RecordUpdateChange"];
+                        "application/json": components["schemas"]["RecordUpdateChange"];
+                        "text/json": components["schemas"]["RecordUpdateChange"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/compliance/shares/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ComplianceShareView"];
+                        "application/json": components["schemas"]["ComplianceShareView"];
+                        "text/json": components["schemas"]["ComplianceShareView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/review-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    type?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ReviewTaskListView"];
+                        "application/json": components["schemas"]["ReviewTaskListView"];
+                        "text/json": components["schemas"]["ReviewTaskListView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["ReviewTaskInput"];
+                    "text/json": null | components["schemas"]["ReviewTaskInput"];
+                    "application/*+json": null | components["schemas"]["ReviewTaskInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RecordUpdateChange"];
+                        "application/json": components["schemas"]["RecordUpdateChange"];
+                        "text/json": components["schemas"]["RecordUpdateChange"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/review-tasks/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ReviewPeopleView"];
+                        "application/json": components["schemas"]["ReviewPeopleView"];
+                        "text/json": components["schemas"]["ReviewPeopleView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/review-tasks/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["RecordUpdateCloseInput"];
+                    "text/json": null | components["schemas"]["RecordUpdateCloseInput"];
+                    "application/*+json": null | components["schemas"]["RecordUpdateCloseInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RecordUpdateChange"];
+                        "application/json": components["schemas"]["RecordUpdateChange"];
+                        "text/json": components["schemas"]["RecordUpdateChange"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew-medical-records/review-tasks/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["RecordUpdateCloseInput"];
+                    "text/json": null | components["schemas"]["RecordUpdateCloseInput"];
+                    "application/*+json": null | components["schemas"]["RecordUpdateCloseInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RecordUpdateChange"];
+                        "application/json": components["schemas"]["RecordUpdateChange"];
+                        "text/json": components["schemas"]["RecordUpdateChange"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crew-medical-records": {
         parameters: {
             query?: never;
@@ -18885,6 +19775,30 @@ export interface components {
                 note: null | string;
             }[];
         };
+        AtRiskListView: {
+            items: components["schemas"]["AtRiskRowView"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
+        AtRiskRowView: {
+            /** Format: int32 */
+            crewId: number;
+            employeeNumber: string;
+            name: string;
+            vessel: null | string;
+            typeCode: string;
+            typeName: string;
+            critical: boolean;
+            /** Format: date */
+            expiresOn: string;
+            /** Format: int32 */
+            daysLeft: number;
+            requestOpen: boolean;
+        };
         AttachmentChangeInput: {
             /** Format: uint32 */
             version: null | number;
@@ -20047,6 +20961,37 @@ export interface components {
             /** @default false */
             looksClinical: boolean;
         };
+        ComplianceCategoryView: {
+            category: string;
+            /** Format: int32 */
+            count: number;
+            /** Format: double */
+            percent: null | number;
+        };
+        ComplianceCertificateView: {
+            typeCode: string;
+            typeName: string;
+            critical: boolean;
+            status: string;
+            /** Format: date */
+            expiresOn: null | string;
+        };
+        ComplianceFilterOptionsView: {
+            vessels: components["schemas"]["NamedReference"][];
+            certificateTypes: components["schemas"]["CertificateTypeOption"][];
+            clinics: components["schemas"]["NamedReference"][];
+        };
+        ComplianceInsightView: {
+            code: string;
+            tone: string;
+            /** Format: int32 */
+            count?: null | number;
+            /** Format: double */
+            percent?: null | number;
+            /** Format: double */
+            changePoints?: null | number;
+            vessel?: null | string;
+        };
         ComplianceNotesSection: {
             notes: {
                 key: string;
@@ -20058,6 +21003,69 @@ export interface components {
             label: string;
             /** Format: double */
             percent: number;
+        };
+        ComplianceReportView: {
+            /** Format: date */
+            today: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: date */
+            previousFrom: string;
+            /** Format: date */
+            previousTo: string;
+            /** Format: int32 */
+            totalCrew: number;
+            /** Format: int32 */
+            targetPercent: number;
+            compliant: components["schemas"]["CrewTileView"];
+            validClearances: components["schemas"]["CrewTileView"];
+            expiringSoon: components["schemas"]["CrewTileView"];
+            needsAction: components["schemas"]["CrewTileView"];
+            pendingUpdates: components["schemas"]["CrewTileView"];
+            renewalGap: components["schemas"]["RenewalGapView"];
+            categories: components["schemas"]["ComplianceCategoryView"][];
+            certificates: components["schemas"]["CertificateBarView"][];
+            vessels: components["schemas"]["ComplianceVesselView"][];
+            vesselTotal: components["schemas"]["ComplianceVesselView"];
+            insights: components["schemas"]["ComplianceInsightView"][];
+            recommendations: components["schemas"]["ComplianceInsightView"][];
+        };
+        ComplianceScope: {
+            /** Format: date */
+            from?: null | string;
+            /** Format: date */
+            to?: null | string;
+            vessel?: null | string;
+            certificateType?: null | string;
+            /** Format: int32 */
+            clinic?: null | number;
+            category?: null | string;
+        };
+        ComplianceShareInput: {
+            userIds: null | number[];
+            scope: null | components["schemas"]["ComplianceScope"];
+        };
+        ComplianceShareView: {
+            scope: components["schemas"]["ComplianceScope"];
+        };
+        ComplianceVesselView: {
+            /** Format: int32 */
+            id: null | number;
+            name: null | string;
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            compliant: number;
+            /** Format: int32 */
+            expiringSoon: number;
+            /** Format: int32 */
+            actionRequired: number;
+            /** Format: int32 */
+            nonCompliant: number;
+            /** Format: double */
+            percent: null | number;
         };
         ConfirmScheduleInput: {
             /** Format: uint32 */
@@ -20258,6 +21266,29 @@ export interface components {
             userIds: null | number[];
             contacts: null | components["schemas"]["ContactInput"][];
             body: null | string;
+        };
+        CrewComplianceView: {
+            /** Format: int32 */
+            crewId: number;
+            employeeNumber: string;
+            name: string;
+            rank: string;
+            vessel: null | components["schemas"]["CrewVesselView"];
+            medicalStatus: string;
+            readiness: string;
+            category: string;
+            /** Format: int32 */
+            valid: number;
+            /** Format: int32 */
+            required: number;
+            /** Format: double */
+            percent: null | number;
+            /** Format: date */
+            nextExpiry: null | string;
+            /** Format: date */
+            nextReviewOn: null | string;
+            requestOpen: boolean;
+            certificates: components["schemas"]["ComplianceCertificateView"][];
         };
         CrewDeploymentView: {
             vesselName: string;
@@ -21038,6 +22069,9 @@ export interface components {
             summary?: null | components["schemas"]["InboxMedicalSummary"];
             recordChange?: null | components["schemas"]["InboxRecordChange"];
             clearance?: null | components["schemas"]["InboxClearance"];
+            reviewTask?: null | components["schemas"]["InboxReviewTask"];
+            /** Format: int32 */
+            complianceShareId?: null | number;
         };
         InboxMedicalSummary: {
             /** Format: int32 */
@@ -21056,6 +22090,13 @@ export interface components {
             number: string;
             employeeNumber: string;
             status: components["schemas"]["RecordChangeStatus"];
+        };
+        InboxReviewTask: {
+            /** Format: int32 */
+            id: number;
+            /** Format: date */
+            dueOn: string;
+            status: components["schemas"]["ReviewTaskStatus"];
         };
         InboxUnreadView: {
             /** Format: int32 */
@@ -21475,7 +22516,7 @@ export interface components {
             version: number;
         };
         /** @enum {unknown} */
-        NotificationKind: "Mention" | "ApproverNotified" | "Broadcast" | "ApprovalRequested" | "ApprovalDecided" | "EscalationRaised" | "EscalationUpdated" | "RequestAssigned" | "RequestUnassigned" | "RequestSubmitted" | "RequestApproved" | "RequestRejected" | "RequestScheduled" | "RequestRescheduled" | "RequestCancelled" | "RequestEdited" | "RequestResultsUpdated" | "RequestCompleted" | "ClarificationRequested" | "ClarificationAnswered" | "ClarificationWithdrawn" | "RecordUpdateRequested" | "MedicalSummaryShared" | "RecordChangeSubmitted" | "RecordChangeDecided" | "ClearanceSubmitted" | "ClearanceDecided" | "ClearanceIssued" | "ClearanceRevoked" | "AppointmentAffected";
+        NotificationKind: "Mention" | "ApproverNotified" | "Broadcast" | "ApprovalRequested" | "ApprovalDecided" | "EscalationRaised" | "EscalationUpdated" | "RequestAssigned" | "RequestUnassigned" | "RequestSubmitted" | "RequestApproved" | "RequestRejected" | "RequestScheduled" | "RequestRescheduled" | "RequestCancelled" | "RequestEdited" | "RequestResultsUpdated" | "RequestCompleted" | "ClarificationRequested" | "ClarificationAnswered" | "ClarificationWithdrawn" | "RecordUpdateRequested" | "MedicalSummaryShared" | "RecordChangeSubmitted" | "RecordChangeDecided" | "ClearanceSubmitted" | "ClearanceDecided" | "ClearanceIssued" | "ClearanceRevoked" | "AppointmentAffected" | "ComplianceReviewScheduled" | "ComplianceReportShared";
         NotificationReadChange: {
             /** Format: int32 */
             id: number;
@@ -22794,6 +23835,9 @@ export interface components {
             mode: null | string;
             remarks: null | string;
         };
+        ReviewPeopleView: {
+            users: components["schemas"]["NamedReference"][];
+        };
         ReviewSaved: {
             /** Format: int32 */
             id: number;
@@ -22802,6 +23846,37 @@ export interface components {
             /** Format: uint32 */
             version: number;
             readiness: components["schemas"]["ReadinessResult"];
+        };
+        ReviewTaskInput: {
+            type: null | string;
+            /** Format: date */
+            dueOn: null | string;
+            reviewerIds: null | number[];
+            scope: null | components["schemas"]["ComplianceScope"];
+            notes: null | string;
+        };
+        ReviewTaskListView: {
+            items: components["schemas"]["ReviewTaskView"][];
+            next: null | components["schemas"]["ReviewTaskView"];
+        };
+        /** @enum {unknown} */
+        ReviewTaskStatus: "Open" | "Done" | "Cancelled";
+        ReviewTaskView: {
+            /** Format: int32 */
+            id: number;
+            /** Format: uint32 */
+            version: number;
+            /** Format: date */
+            dueOn: string;
+            status: components["schemas"]["ReviewTaskStatus"];
+            overdue: boolean;
+            reviewers: string[];
+            scheduledBy: null | string;
+            /** Format: date-time */
+            scheduledAt: string;
+            scope: components["schemas"]["ComplianceScope"];
+            notes: null | string;
+            canClose: boolean;
         };
         RevisedDocumentView: {
             documentType: string;

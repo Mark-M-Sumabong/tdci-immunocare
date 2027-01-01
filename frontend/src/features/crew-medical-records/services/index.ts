@@ -1,4 +1,6 @@
 import { apiCertificatesService, type CertificatesService } from './certificates.ts'
+import { apiComplianceService, type ComplianceService } from './compliance.ts'
+import { apiComplianceExportService, type ComplianceExportService } from './complianceExport.ts'
 import { apiRecordDraftsService, type RecordDraftsService } from './recordDrafts.ts'
 import { apiRecordPreviewService, type RecordPreviewService } from './recordPreview.ts'
 import { apiRecordsService, type RecordsService } from './records.ts'
@@ -7,6 +9,7 @@ import { apiRecordsExportService, type RecordsExportService } from './recordsExp
 import { apiRecordUpdateRequestService, type RecordUpdateRequestService } from './recordUpdateRequests.ts'
 import { apiRecordUpdatesService, type RecordUpdatesService } from './recordUpdates.ts'
 import { apiRecordValidationService, type RecordValidationService } from './recordValidation.ts'
+import { apiReviewTasksService, type ReviewTasksService } from './reviewTasks.ts'
 import { apiSummariesService, type SummariesService } from './summaries.ts'
 import { apiSummaryTemplatesService, type SummaryTemplatesService } from './summaryTemplates.ts'
 
@@ -58,3 +61,8 @@ export const apiRecordUpdateServices: RecordUpdateServices = { updates: apiRecor
 export type MedicalSummaryServices = { summaries: SummariesService; templates: SummaryTemplatesService }
 
 export const apiMedicalSummaryServices: MedicalSummaryServices = { summaries: apiSummariesService, templates: apiSummaryTemplatesService }
+
+/** Everything the Compliance Report loads and saves. */
+export type ComplianceServices = { compliance: ComplianceService; reviews: ReviewTasksService; exports: ComplianceExportService }
+
+export const apiComplianceServices: ComplianceServices = { compliance: apiComplianceService, reviews: apiReviewTasksService, exports: apiComplianceExportService }

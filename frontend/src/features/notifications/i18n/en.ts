@@ -66,6 +66,8 @@ export const notificationsEn = {
     ClearanceIssued: { Issued: 'A deployment clearance was issued', other: 'A deployment clearance is not valid any more' },
     ClearanceRevoked: 'A deployment clearance was revoked',
     AppointmentAffected: 'An appointment no longer fits the clinic’s calendar or services',
+    ComplianceReviewScheduled: { open: '{{name}} asked you to review compliance by {{date}}', closed: 'A compliance review you were asked for is closed' },
+    ComplianceReportShared: '{{name}} shared a compliance report with you',
     Mention: '{{name}} mentioned you',
     ApproverNotified: '{{name}} notified the approvers',
     Broadcast: '{{name}} sent a message to the team',

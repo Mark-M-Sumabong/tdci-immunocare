@@ -69,6 +69,8 @@ export type AppRoute =
   | { kind: 'track-request'; id: number; step: TrackStep; part: string | null }
   /** `/crew-medical-records`: the records hub (crew-medical-records.md); `?crew=` opens a preview. */
   | { kind: 'crew-records' }
+  /** `/crew-medical-records/compliance`: the Compliance Report; its query holds the filters, or `?shared=` a shared report. */
+  | { kind: 'crew-compliance' }
   /**
    * `/crew-medical-records/new`: the Create Medical Record wizard; its query says for whom, or which draft. `upload`:
    * with `?mode=certificates` it is the Upload Certificate dialog, for the crew member or for one to choose.
@@ -122,6 +124,9 @@ export const appPaths = {
   trackRequest: (id: number, step: TrackStep = 'tracking', part?: string) =>
     `/medical-requests/track/${id}${step === 'tracking' ? '' : `/${step}${part ? `/${part}` : ''}`}`,
   crewRecords: '/crew-medical-records',
+  crewCompliance: '/crew-medical-records/compliance',
+  /** The report with the filters somebody shared. */
+  crewComplianceShared: (id: number) => `/crew-medical-records/compliance?shared=${id}`,
   /** The hub with a crew member's preview open. */
   crewRecordPreview: (crewId: number) => `/crew-medical-records?crew=${crewId}`,
   /** The hub showing one crew member: only their row, by Crew ID, with the preview open. */
@@ -171,6 +176,7 @@ const TEAM_REQUESTS = /^\/medical-requests\/team\/?$/
 const TRACK = /^\/medical-requests\/track\/?$/
 const TRACK_REQUEST = new RegExp(`^/medical-requests/track/${ID}(?:/(details|actions)(?:/([a-z][a-z-]{0,39}))?)?/?$`)
 const CREW_RECORDS = /^\/crew-medical-records\/?$/
+const CREW_COMPLIANCE = /^\/crew-medical-records\/compliance\/?$/
 const CREW_RECORD_NEW = /^\/crew-medical-records\/new\/?$/
 const CREW_RECORD = new RegExp(`^/crew-medical-records/${ID}/?$`)
 const CREW_SUMMARY_NEW = new RegExp(`^/crew-medical-records/${ID}/summary/new/?$`)
@@ -224,6 +230,9 @@ export function readRoute(pathname: string = window.location.pathname, search: s
   }
   if (CREW_RECORDS.test(pathname)) {
     return { kind: 'crew-records' }
+  }
+  if (CREW_COMPLIANCE.test(pathname)) {
+    return { kind: 'crew-compliance' }
   }
   if (CREW_RECORD_NEW.test(pathname)) {
     const query = new URLSearchParams(search)

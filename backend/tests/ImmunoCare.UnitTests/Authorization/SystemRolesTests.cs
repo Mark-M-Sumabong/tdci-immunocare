@@ -146,6 +146,10 @@ public sealed partial class SystemRolesTests
         AssertHolders(Permissions.CrewRecordsShareSummary, SystemRoles.MedicalOfficer);
         AssertHolders(Permissions.CrewRecordsUploadCertificate, SystemRoles.MedicalOfficer);
         AssertHolders(Permissions.CrewRecordsApplyUpdate);
+        // Proposed for the Medical Officer (H10), not granted yet.
+        AssertHolders(Permissions.CrewRecordsViewCompliance);
+        AssertHolders(Permissions.CrewRecordsExportCompliance);
+        AssertHolders(Permissions.CrewRecordsScheduleReview);
         AssertHolders(Permissions.CrewRecordsCreateClearance, SystemRoles.MedicalOfficer);
         AssertHolders(Permissions.CrewRecordsApproveClearance, SystemRoles.MedicalOfficer);
         AssertHolders(Permissions.CrewRecordsRevokeClearance, SystemRoles.MedicalOfficer);

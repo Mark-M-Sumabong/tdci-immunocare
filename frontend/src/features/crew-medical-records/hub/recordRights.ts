@@ -22,6 +22,10 @@ export type RecordRights = {
   /** Decides clearances as the chosen officer. */
   approveClearance: boolean
   verifyClearance: boolean
+  /** Opens the Compliance Report. */
+  viewCompliance: boolean
+  exportCompliance: boolean
+  scheduleReview: boolean
   viewRequests: boolean
   createRequest: boolean
 }
@@ -43,6 +47,9 @@ export function recordRights(permissions: readonly string[]): RecordRights {
     createClearance: clinical && hasPermission(permissions, Permission.CrewRecordsCreateClearance),
     approveClearance: clinical && hasPermission(permissions, Permission.CrewRecordsApproveClearance),
     verifyClearance: hasPermission(permissions, Permission.CrewRecordsVerifyClearance),
+    viewCompliance: hasPermission(permissions, Permission.CrewRecordsViewCompliance),
+    exportCompliance: hasPermission(permissions, Permission.CrewRecordsExportCompliance),
+    scheduleReview: hasPermission(permissions, Permission.CrewRecordsScheduleReview),
     viewRequests: hasPermission(permissions, Permission.MedicalRequestsView),
     createRequest: hasPermission(permissions, Permission.MedicalRequestsCreate),
   }

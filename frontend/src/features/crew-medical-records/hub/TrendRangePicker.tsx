@@ -4,7 +4,7 @@ import { isValidRange, RECORD_RANGES, trendDates, type RecordRange, type Records
 import { ht } from './recordsText.ts'
 
 type TrendRangePickerProps = {
-  query: RecordsQuery
+  query: Pick<RecordsQuery, 'range' | 'from' | 'to'>
   today: string
   /** The days shown now, to start choosing from. */
   shown: { from: string; to: string } | null
