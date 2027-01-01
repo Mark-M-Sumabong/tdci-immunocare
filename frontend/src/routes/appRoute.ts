@@ -71,6 +71,8 @@ export type AppRoute =
   | { kind: 'crew-records' }
   /** `/crew-medical-records/compliance`: the Compliance Report; its query holds the filters, or `?shared=` a shared report. */
   | { kind: 'crew-compliance' }
+  /** `/crew-medical-records/requests`: Record Requests (record-requests.md); `?request=` marks the one a notice is about. */
+  | { kind: 'crew-requests' }
   /**
    * `/crew-medical-records/new`: the Create Medical Record wizard; its query says for whom, or which draft. `upload`:
    * with `?mode=certificates` it is the Upload Certificate dialog, for the crew member or for one to choose.
@@ -125,6 +127,10 @@ export const appPaths = {
     `/medical-requests/track/${id}${step === 'tracking' ? '' : `/${step}${part ? `/${part}` : ''}`}`,
   crewRecords: '/crew-medical-records',
   crewCompliance: '/crew-medical-records/compliance',
+  crewRequests: '/crew-medical-records/requests',
+  /** The view that holds an update request, showing only its crew member, with the request marked. */
+  crewRequest: (id: number, view: 'mine' | 'open' | 'closed', employeeNumber: string) =>
+    `/crew-medical-records/requests?${new URLSearchParams({ ...(view === 'mine' ? {} : { view }), q: employeeNumber, request: String(id) }).toString()}`,
   /** The report with the filters somebody shared. */
   crewComplianceShared: (id: number) => `/crew-medical-records/compliance?shared=${id}`,
   /** The hub with a crew member's preview open. */
@@ -177,6 +183,7 @@ const TRACK = /^\/medical-requests\/track\/?$/
 const TRACK_REQUEST = new RegExp(`^/medical-requests/track/${ID}(?:/(details|actions)(?:/([a-z][a-z-]{0,39}))?)?/?$`)
 const CREW_RECORDS = /^\/crew-medical-records\/?$/
 const CREW_COMPLIANCE = /^\/crew-medical-records\/compliance\/?$/
+const CREW_REQUESTS = /^\/crew-medical-records\/requests\/?$/
 const CREW_RECORD_NEW = /^\/crew-medical-records\/new\/?$/
 const CREW_RECORD = new RegExp(`^/crew-medical-records/${ID}/?$`)
 const CREW_SUMMARY_NEW = new RegExp(`^/crew-medical-records/${ID}/summary/new/?$`)
@@ -233,6 +240,9 @@ export function readRoute(pathname: string = window.location.pathname, search: s
   }
   if (CREW_COMPLIANCE.test(pathname)) {
     return { kind: 'crew-compliance' }
+  }
+  if (CREW_REQUESTS.test(pathname)) {
+    return { kind: 'crew-requests' }
   }
   if (CREW_RECORD_NEW.test(pathname)) {
     const query = new URLSearchParams(search)

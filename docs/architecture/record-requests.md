@@ -1,6 +1,6 @@
 # Record Requests: who was asked to update a record, and what is still open
 
-**Status:** approved 2027-01-02, with the recommendations of [section 9](#9-questions-for-approval) (Q1 to Q9) and the changes R-1 to R-3. Part A1, the backend, is built ([section 10](#10-part-a1-as-built)). Part A2, the page, isn't.
+**Status:** approved 2027-01-02, with the recommendations of [section 9](#9-questions-for-approval) (Q1 to Q9) and the changes R-1 to R-3. Part A1, the backend ([section 10](#10-part-a1-as-built)), and Part A2, the page ([section 11](#11-part-a2-as-built)), are built.
 
 ## 1. Goal
 
@@ -196,5 +196,19 @@ The base address is `/api/crew-medical-records`. Everything needs `crew-records.
 - **Requests about crew who have left are listed too**, or nobody could close them. `crewActive` is false, and there is nothing to start.
 - **A row names an examination with `about`**, since a draft that hasn't chosen a certificate type has no `subject` either.
 - **`canComplete` instead of `canClose`**, and **`canOpen`** for a record update.
-- **A notice about an update request carries `updateRequestId` and `forYou`**, for R-2 and R-3. The bell uses them from Part A2; until then no screen can reassign a request.
+- **A notice about an update request carries `updateRequestId` and `forYou`**, for R-2 and R-3. The bell uses them since Part A2.
 - No migration was needed.
+
+## 11. Part A2, as built
+
+The page is in `frontend/src/features/crew-medical-records/requests/`, with its texts in `i18n/recordRequests.en.ts` and its calls in `services/recordRequests.ts`. Asking for, finishing and cancelling a request use the records hub's dialogs.
+
+**Details settled while building**
+
+- **A notice opens the view that holds its request now** (For me, Open or Closed), searched by the crew ID, with the row marked "From your notice". So the request is found however long the list is.
+- **The Kind filter isn't shown** to users who get one kind only.
+- **Overdue only isn't offered under Closed**, where nothing is overdue.
+- **After a refused change** ("Someone else changed this update request") the list is loaded again when the dialog closes.
+- **Speed:** with 30 open and 5,000 closed requests and 1,248 crew, most of the list’s queries took 1 to 3 ms; the slowest took 26 ms, and the closed list up to 16 ms. No index was added.
+
+**Open point: who can ask a colleague.** Only the Administrator and the Medical Officer have `crew-records.request-update`. Both also have clinical access, so New Request, like Quick Access, lets them prepare the update themselves (C-10). With the standard roles nobody can therefore ask a colleague from a screen, and the list mostly shows record updates.

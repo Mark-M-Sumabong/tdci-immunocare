@@ -1,6 +1,7 @@
 import { recordActionsEn } from './actions.en.ts'
 import { complianceReportEn } from './compliance.en.ts'
 import { recordValidationEn, recordWizardEn } from './create.en.ts'
+import { recordRequestsEn } from './recordRequests.en.ts'
 
 /** English texts of Crew Medical Records, under `crewMedicalRecords.*`. */
 export const crewMedicalRecordsEn = {
@@ -44,6 +45,7 @@ export const crewMedicalRecordsEn = {
   create: recordWizardEn,
   actions: recordActionsEn,
   validation: recordValidationEn,
+  requests: recordRequestsEn,
   hub: {
     title: 'Crew Medical Records',
     subtitle: 'View, monitor, and manage crew medical records, certificates, and readiness history.',
@@ -64,6 +66,7 @@ export const crewMedicalRecordsEn = {
       loadFailed: 'The figures couldn’t be loaded',
       hint: 'Show these crew members',
       hintAll: 'Show all crew members',
+      pendingHint: 'Show these crew members. This counts crew members; Record Requests counts the requests.',
       total: 'Total Crew Records',
       withRecord: '{{formatted}} with a record',
       validClearances: 'Valid Clearances',

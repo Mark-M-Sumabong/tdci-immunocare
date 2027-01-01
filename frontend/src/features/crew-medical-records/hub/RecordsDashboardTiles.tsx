@@ -64,6 +64,7 @@ export function RecordsDashboardTiles({ dashboard, query, onApply }: RecordsDash
         />
         <KpiTile
           {...tile('pending-updates')}
+          hint={ht('tiles.pendingHint')}
           icon={<FileClock size={20} />}
           tone="info"
           value={count(value?.pendingUpdates.count)}

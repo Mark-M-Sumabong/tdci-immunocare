@@ -58,8 +58,11 @@ const ABOUT_THE_REQUEST: ReadonlySet<InboxKind> = new Set<InboxKind>([
   'AppointmentAffected',
 ])
 
-/** A notice about a crew member's medical record: the crew ID, never the name. `status` is where the update request stands now. */
-export type InboxCrewRecord = { crewId: number; employeeNumber: string; status: 'Open' | 'Fulfilled' | 'Cancelled' }
+/**
+ * A notice about a request to update a medical record: the crew ID, never the name. `status` is where the request stands
+ * now; `forYou` is false once it was given to someone else.
+ */
+export type InboxCrewRecord = { crewId: number; employeeNumber: string; status: 'Open' | 'Fulfilled' | 'Cancelled'; updateRequestId: number; forYou: boolean }
 
 /** A notice about a shared medical summary: numbers only. */
 export type InboxSummary = { id: number; number: string; employeeNumber: string }
@@ -127,7 +130,7 @@ export function inboxText(item: InboxItem): string {
         `texts.EscalationUpdated.${item.changeStatus === 'Open' || item.changeStatus === 'InReview' || item.changeStatus === 'Resolved' ? item.changeStatus : 'other'}`,
       )
     case 'RecordUpdateRequested':
-      return text(`texts.RecordUpdateRequested.${item.crewRecord?.status === 'Open' ? 'open' : 'closed'}`)
+      return text(`texts.RecordUpdateRequested.${item.crewRecord?.status === 'Open' && item.crewRecord.forYou ? 'open' : 'closed'}`)
     case 'RecordChangeSubmitted':
     case 'ClearanceSubmitted':
       return text(`texts.${item.kind}.${item.awaitsYou ? 'waiting' : 'closed'}`)
@@ -154,8 +157,8 @@ export function inboxText(item: InboxItem): string {
 
 /**
  * Where a notice leads: an assignment or a request's event to the request, a message or a clarification to the Notes & Communication tab, a change to its action page. An edit or a reschedule
- * that is applied, and any withdrawn change, has nothing left there, so it leads to the request. A crew record's
- * notice opens the crew member's preview on the hub, and a shared summary's opens the summary. A clearance's opens the
+ * that is applied, and any withdrawn change, has nothing left there, so it leads to the request. A notice about
+ * an update request opens Record Requests with that request marked, and a shared summary's opens the summary. A clearance's opens the
  * clearance for those who work on it, and its verification for those who were told to rely on it.
  */
 export function inboxPath(item: InboxItem): string | null {
@@ -176,7 +179,9 @@ export function inboxPath(item: InboxItem): string | null {
     return appPaths.crewComplianceShared(item.complianceShareId)
   }
   if (item.requestId === null) {
-    return item.crewRecord ? appPaths.crewRecordPreview(item.crewRecord.crewId) : null
+    if (!item.crewRecord) return null
+    const { updateRequestId, status, forYou, employeeNumber } = item.crewRecord
+    return appPaths.crewRequest(updateRequestId, status !== 'Open' ? 'closed' : forYou ? 'mine' : 'open', employeeNumber)
   }
   if (ABOUT_THE_REQUEST.has(item.kind)) {
     return appPaths.request(item.requestId)

@@ -2,6 +2,7 @@ import { apiCertificatesService, type CertificatesService } from './certificates
 import { apiComplianceService, type ComplianceService } from './compliance.ts'
 import { apiComplianceExportService, type ComplianceExportService } from './complianceExport.ts'
 import { apiRecordDraftsService, type RecordDraftsService } from './recordDrafts.ts'
+import { apiRecordRequestsService, type RecordRequestsService } from './recordRequests.ts'
 import { apiRecordPreviewService, type RecordPreviewService } from './recordPreview.ts'
 import { apiRecordsService, type RecordsService } from './records.ts'
 import { apiRecordsDashboardService, type RecordsDashboardService } from './recordsDashboard.ts'
@@ -31,6 +32,11 @@ export const apiCrewRecordServices: CrewRecordServices = {
   exports: apiRecordsExportService,
   reviews: apiRecordUpdatesService,
 }
+
+/** Everything Record Requests loads and saves; closing and asking are the hub's. */
+export type RecordRequestServices = { requests: RecordRequestsService } & Pick<CrewRecordServices, 'records' | 'updates'>
+
+export const apiRecordRequestServices: RecordRequestServices = { requests: apiRecordRequestsService, records: apiRecordsService, updates: apiRecordUpdateRequestService }
 
 /** Everything the wizard loads and saves. */
 export type RecordWizardServices = {

@@ -75,6 +75,9 @@ const ClearanceVerificationPage = lazy(() =>
 const ComplianceReportPage = lazy(() =>
   import('./features/crew-medical-records/compliance/ComplianceReportPage.tsx').then((module) => ({ default: module.ComplianceReportPage })),
 )
+const RecordRequestsPage = lazy(() =>
+  import('./features/crew-medical-records/requests/RecordRequestsPage.tsx').then((module) => ({ default: module.RecordRequestsPage })),
+)
 const WorkforceReadinessPage = lazy(() =>
   import('./features/workforce-readiness/WorkforceReadinessPage.tsx').then((module) => ({ default: module.WorkforceReadinessPage })),
 )
@@ -96,6 +99,7 @@ const APPROVALS = 'medical-requests/approvals'
 const CREW_VERIFY = 'crew-records/verify'
 const TEAM_REQUESTS = 'medical-requests/team'
 const CREW_RECORDS = 'crew-records/all'
+const CREW_REQUESTS = 'crew-records/requests'
 const WORKFORCE = 'workforce'
 const PEME = 'peme'
 const CLINICS = 'clinics'
@@ -149,6 +153,11 @@ export default function App() {
     // And the crew medical records (crew-medical-records.md).
     if (key === CREW_RECORDS) {
       navigateTo(appPaths.crewRecords)
+      return
+    }
+    // And Record Requests (record-requests.md, R-1).
+    if (key === CREW_REQUESTS) {
+      navigateTo(appPaths.crewRequests)
       return
     }
     if (key === CREW_VERIFY) {
@@ -297,6 +306,13 @@ export default function App() {
         <ComingSoonPage title={t('crewMedicalRecords.fullRecord')} />
       )
     }
+    if (route.kind === 'crew-requests') {
+      return canOpen(user.permissions, CREW_REQUESTS) ? (
+        <RecordRequestsPage />
+      ) : (
+        <NoAccessPage title={findNavLabel(CREW_REQUESTS)} hasAnyPage={startPage(user.permissions) !== null} />
+      )
+    }
     if (route.kind === 'crew-compliance') {
       return canOpen(user.permissions, CREW_RECORDS) && recordRights(user.permissions).viewCompliance ? (
         <ComplianceReportPage onRequestRenewal={(crewId) => startRequest({ kind: 'renew', crewId })} />
@@ -418,6 +434,8 @@ export default function App() {
       case 'crew-clearance-new':
       case 'crew-clearance':
         return CREW_RECORDS
+      case 'crew-requests':
+        return CREW_REQUESTS
       case 'crew-verify':
         return CREW_VERIFY
       case 'workforce':

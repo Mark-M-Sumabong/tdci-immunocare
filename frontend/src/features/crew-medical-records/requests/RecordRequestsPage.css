@@ -1,0 +1,57 @@
+/* Record Requests (record-requests.md, Part A2). The layout is the records hub's. */
+.record-requests .hub__tiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 16px;
+}
+
+.record-requests__approvals {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* Above the crew member's link, which covers the row. */
+.record-requests__actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+  width: fit-content;
+}
+
+.record-requests__actions .button {
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.record-requests__more summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.record-requests__more-list {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding-top: 6px;
+}
+
+@media (max-width: 760px) {
+  .record-requests .hub__tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Eight columns: less space between them, so the actions stay in view on a tablet. */
+@media (min-width: 761px) and (max-width: 1280px) {
+  .record-requests .data-table__table :is(th, td) {
+    padding-right: 7px;
+    padding-left: 7px;
+  }
+}
+
+.record-requests__choose {
+  min-height: 330px;
+}

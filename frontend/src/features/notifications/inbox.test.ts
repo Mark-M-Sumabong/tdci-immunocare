@@ -21,15 +21,18 @@ const REQUEST_EVENTS = [
 const inbox = (ids: number[], nextBefore: number | null, unread = ids.length): Inbox => ({ unread, items: ids.map((id) => item(id)), nextBefore })
 const ids = (value: Inbox) => value.items.map((i) => i.id)
 
-const recordUpdate = (status: 'Open' | 'Fulfilled' | 'Cancelled') =>
-  item(1, { kind: 'RecordUpdateRequested', requestId: null, requestNumber: null, changeKind: null, changeStatus: null, awaitsYou: false, crewRecord: { crewId: 8, employeeNumber: 'CRW-00815', status } })
+const recordUpdate = (status: 'Open' | 'Fulfilled' | 'Cancelled', forYou = true) =>
+  item(1, { kind: 'RecordUpdateRequested', requestId: null, requestNumber: null, changeKind: null, changeStatus: null, awaitsYou: false, crewRecord: { crewId: 8, employeeNumber: 'CRW-00815', status, updateRequestId: 12, forYou } })
 
 describe('a crew record notice', () => {
-  it('says whether the update is still wanted, and leads to the crew member’s preview', () => {
+  it('says whether the update still needs the user, and leads to the request where it is now', () => {
     expect(inboxText(recordUpdate('Open'))).toBe('You were asked to update a medical record')
     expect(inboxText(recordUpdate('Fulfilled'))).toBe('A medical record update no longer needs you')
     expect(inboxText(recordUpdate('Cancelled'))).toBe('A medical record update no longer needs you')
-    expect(inboxPath(recordUpdate('Open'))).toBe('/crew-medical-records?crew=8')
+    expect(inboxText(recordUpdate('Open', false))).toBe('A medical record update no longer needs you')
+    expect(inboxPath(recordUpdate('Open'))).toBe('/crew-medical-records/requests?q=CRW-00815&request=12')
+    expect(inboxPath(recordUpdate('Open', false))).toBe('/crew-medical-records/requests?view=open&q=CRW-00815&request=12')
+    expect(inboxPath(recordUpdate('Fulfilled'))).toBe('/crew-medical-records/requests?view=closed&q=CRW-00815&request=12')
     expect(inboxPath(item(1, { requestId: null }))).toBeNull()
   })
 })
