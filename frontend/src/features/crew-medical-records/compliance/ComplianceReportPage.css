@@ -97,7 +97,7 @@
   padding-inline: 8px;
 }
 
-.compliance__lists td .records__link {
+.compliance__lists .records__link {
   text-align: start;
 }
 
@@ -120,5 +120,52 @@
   /* A long list may continue on the next page. */
   .compliance__lists .panel {
     break-inside: auto;
+  }
+
+  /* "Showing 1–10 of 500" is printed, its buttons aren't. */
+  .compliance .paginated-table__footer > :last-child {
+    display: none;
+  }
+
+  /* An A4 page is as narrow as the screens that get cards; on paper the tables stay tables, which saves pages. */
+  .compliance .data-table {
+    border: 1px solid var(--border);
+  }
+
+  .compliance .data-table__table {
+    display: table;
+    font-size: 11px;
+  }
+
+  .compliance .data-table__table thead {
+    position: static;
+    display: table-header-group;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+
+  .compliance .data-table__table tbody {
+    display: table-row-group;
+  }
+
+  .compliance .data-table__table tfoot {
+    display: table-footer-group;
+  }
+
+  .compliance :is(.data-table__row, .data-table__footer) {
+    display: table-row;
+    break-inside: avoid;
+  }
+
+  .compliance .data-table__table :is(thead, tbody, tfoot) :is(th, td) {
+    display: table-cell;
+    padding: 5px 6px;
+    border-bottom: 1px solid var(--border);
+    font-size: inherit;
+  }
+
+  .compliance .data-table__table :is(tbody, tfoot) td::before {
+    content: none;
   }
 }

@@ -170,7 +170,7 @@ export function ComplianceReportPage({ onRequestRenewal, services = apiComplianc
           }
         />
         <p className="hub__subtitle">{ct('subtitle')}</p>
-        <div role="status">{message ? <p className={message.kind === 'failed' ? 'hub__problem' : 'hub__note'}>{message.text}</p> : null}</div>
+        <div role="status" className="print-hidden">{message ? <p className={message.kind === 'failed' ? 'hub__problem' : 'hub__note'}>{message.text}</p> : null}</div>
         {next ? <NextReviewBanner review={next} busy={working} onShow={() => setQuery(queryOf(next.scope, today))} onClose={(how) => void closeReview(next, how)} /> : null}
         <ReportFilters
           query={query}

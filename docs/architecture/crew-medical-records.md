@@ -1411,7 +1411,7 @@ The Administrator has the three new permissions. No other role has them yet (H10
 - "Date Range" is the period the trends compare, named "Trend period" as on the records hub. The figures are always today's.
 - The list shows expired and expiring certificates. A missing certificate has no date, so it is in the crew member's details, and the intro says so.
 - The detail card stands beside the list and says to choose somebody until somebody is chosen.
-- Print Report prints the page on A4: the filters in words, without buttons.
+- Print Report prints the page on A4: the filters in words, without buttons, with tables instead of the cards that narrow screens get.
 - `TODO(reminders)` in `ComplianceInsightsCard.tsx` marks where automated reminders would go. There are no background jobs yet, so nothing on screen promises them.
 - `DataTableCard` takes an optional totals row, as `DataTable` already did.
 
@@ -1427,6 +1427,7 @@ The Administrator has the three new permissions. No other role has them yet (H10
 | The shared link opens the report with the same filters for the person it was shared with | The right result | Browser |
 | Somebody without the permission opens the address | "Your role does not include this page" | Browser (HR Manager) |
 | Request Renewal opens the request wizard for that crew member | The right result | Browser |
+| The print layout at A4 width, about three pages | The right result | Browser, with the print styles applied |
 | A 375-pixel screen | Cards, nothing wider than the screen | Browser |
 
 The browser check ran on a private copy of the app with its own database and made-up users, 1,248 fictional crew.
