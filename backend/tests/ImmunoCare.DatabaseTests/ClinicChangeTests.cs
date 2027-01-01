@@ -178,7 +178,7 @@ public sealed class ClinicChangeTests(TestDatabase shared) : ClinicCompanyTests(
         Assert.False(Assert.Single(harbor.Contacts).IsActive);
         // Each change in the history, by who made it; the key table isn't part of it.
         Assert.Equal("ClinicAccreditations ClinicContacts ClinicStatusChanges Clinics", await TextAsync($"""
-            SELECT string_agg(DISTINCT "EntityType", ' ' ORDER BY "EntityType") FROM "AuditLogs"
+            SELECT string_agg(DISTINCT "EntityType"::text COLLATE "C", ' ' ORDER BY "EntityType"::text COLLATE "C") FROM "AuditLogs"
             WHERE "ClientId" = {clientId} AND "UserId" = {officerId} AND "Action" = 'Update' OR ("ClientId" = {clientId} AND "EntityType" IN ('ClinicStatusChanges', 'ClinicChangeKeys'))
             """));
     }
