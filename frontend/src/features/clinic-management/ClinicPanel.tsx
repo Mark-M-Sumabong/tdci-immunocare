@@ -1,13 +1,15 @@
 import type { ReactNode } from 'react'
-import { ContactLinks } from '../../components/feedback/ContactLinks.tsx'
 import { InfoCallout } from '../../components/feedback/InfoCallout.tsx'
 import { StatusBadge } from '../../components/feedback/StatusBadge.tsx'
 import { DetailPanel } from '../../components/DetailPanel.tsx'
 import { formatDate } from '../../utils/format.ts'
+import { appPaths } from '../../routes/appRoute.ts'
+import { followLink } from '../medical-requests/list/followLink.ts'
 import { useKept } from '../medical-requests/tracking/hub/useKept.ts'
-import { ATTENTION_TONES, codeText, counted, ct, hoursText, nextOpenText, STATUS_TONES, weekdayOf } from './clinicText.ts'
+import { AttentionList, Reach } from './ClinicParts.tsx'
+import { codeText, counted, ct, hoursText, nextOpenText, STATUS_TONES, weekdayOf } from './clinicText.ts'
 import type { ClinicServices } from './services/index.ts'
-import type { ClinicAttention, ClinicDetail, ClinicRow } from './types.ts'
+import type { ClinicDetail, ClinicRow } from './types.ts'
 
 /** How many closures to come are listed. */
 const CLOSURES = 5
@@ -25,7 +27,20 @@ export function ClinicPanel({ clinicId, row, service, onClose }: ClinicPanelProp
   const { value, busy, error, retry } = useKept('clinic', (signal) => service.clinic(clinicId, signal))
   const clinic = value?.clinic ?? row
   return (
-    <DetailPanel title={clinic?.name ?? ct('panel.title')} subtitle={clinic?.city} onClose={onClose} closeLabel={ct('panel.close')} className="hub__preview">
+    <DetailPanel
+      title={clinic?.name ?? ct('panel.title')}
+      subtitle={clinic?.city}
+      onClose={onClose}
+      closeLabel={ct('panel.close')}
+      className="hub__preview"
+      actions={
+        clinic ? (
+          <a className="button button--primary" href={appPaths.clinic(clinicId)} onClick={(event) => followLink(event, appPaths.clinic(clinicId))}>
+            {ct('panel.open')}
+          </a>
+        ) : undefined
+      }
+    >
       {clinic ? <StatusBadge label={codeText('status', clinic.status)} tone={STATUS_TONES[clinic.status] ?? 'neutral'} /> : null}
       <div className="hub__preview-sections" aria-busy={busy}>
         {error ? (
@@ -53,18 +68,7 @@ export function ClinicPanelSections({ detail }: { detail: ClinicDetail }) {
   return (
     <>
       <Section title={ct('panel.attention')}>
-        {clinic.attention.length === 0 ? (
-          <p className="hub__note">{ct('panel.noAttention')}</p>
-        ) : (
-          <ul className="hub__preview-list">
-            {clinic.attention.map((code) => (
-              <li key={code}>
-                <StatusBadge label={codeText('attention', code)} tone={ATTENTION_TONES[code] ?? 'warning'} />
-                {attentionDetail(code, detail)}
-              </li>
-            ))}
-          </ul>
-        )}
+        <AttentionList detail={detail} />
       </Section>
       <Section title={ct('panel.contact')}>
         {detail.address ? <p className="hub__note">{detail.address}</p> : null}
@@ -115,33 +119,6 @@ export function ClinicPanelSections({ detail }: { detail: ClinicDetail }) {
         <p className="hub__note">{clinic.services.length > 0 ? clinic.services.map((service) => service.name).join(', ') : ct('none')}</p>
       </Section>
     </>
-  )
-}
-
-/** How many appointments, or until when, where the panel knows it. */
-function attentionDetail(code: ClinicAttention, { clinic, affectedAppointments }: ClinicDetail): ReactNode {
-  const text =
-    code === 'appointments-affected'
-      ? counted('panel.affected', affectedAppointments)
-      : code === 'accreditation-expired' || code === 'accreditation-expiring'
-        ? clinic.accreditations
-            .filter((accreditation) => `accreditation-${accreditation.status}` === code)
-            .map(({ name, expiresOn }) => (expiresOn ? ct('panel.validUntil', { name, date: formatDate(expiresOn) }) : name))
-            .join(', ')
-        : code === 'contract-expiring' && clinic.contractUntil
-          ? ct('panel.until', { date: formatDate(clinic.contractUntil) })
-          : ''
-  return text ? <span className="hub__muted">{text}</span> : null
-}
-
-function Reach({ name, phone, email }: { name: string; phone: string | null; email: string | null }) {
-  return (
-    <ContactLinks
-      phone={phone}
-      email={email}
-      callLabel={(number) => ct('panel.call', { name, number })}
-      emailLabel={(address) => ct('panel.email', { name, address })}
-    />
   )
 }
 

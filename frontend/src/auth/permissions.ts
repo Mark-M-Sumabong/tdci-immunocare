@@ -32,6 +32,8 @@ export const Permission = {
   CrewRecordsApproveClearance: 'crew-records.approve-clearance',
   CrewRecordsRevokeClearance: 'crew-records.revoke-clearance',
   CrewRecordsVerifyClearance: 'crew-records.verify-clearance',
+  /** Every amount, and that a clinic has no price. */
+  MedicalRequestsViewCost: 'medical-requests.view-cost',
   ClinicsView: 'clinics.view',
   ClinicsManage: 'clinics.manage',
   PemeView: 'peme.view',

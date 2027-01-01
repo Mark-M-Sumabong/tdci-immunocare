@@ -1,8 +1,8 @@
 import type { ApiSchemas } from '../../api/apiTypes.ts'
-import { ApiProblem, describeProblem } from '../medical-requests/services/http.ts'
+import { changeProblem } from './changeProblem.ts'
 import { ct } from './clinicText.ts'
 import type { NewClinic } from './types.ts'
-import { hoursOf, type Week } from './weekForm.ts'
+import { hoursOf, isIncomplete, type Week } from './weekForm.ts'
 
 export type NamedReference = ApiSchemas['NamedReference']
 
@@ -18,12 +18,14 @@ export function timeZones(): string[] {
   return zones.includes('Asia/Manila') ? zones : ['Asia/Manila', ...zones]
 }
 
+export const ZONES = timeZones().map((zone) => ({ value: zone, label: zone.replaceAll('_', ' ') }))
+
 /** What is missing; the rest is the server's to say. */
 export function checkNewClinic({ name, city, week }: NewClinicForm): AddProblem['fields'] {
   return {
     ...(name.trim() ? {} : { name: ct('add.enterName') }),
     ...(city.trim() ? {} : { city: ct('add.enterCity') }),
-    ...(hoursOf(week).some((period) => !period.opensAt || !period.closesAt) ? { hours: ct('hours.incomplete') } : {}),
+    ...(isIncomplete(week) ? { hours: ct('hours.incomplete') } : {}),
   }
 }
 
@@ -41,14 +43,7 @@ export const newClinicInput = ({ name, city, timeZoneId, serviceTypeIds, week }:
  * clinic may be there already, because something else was sent with a key that was used.
  */
 export function addProblem(error: unknown): AddProblem & { keepKey: boolean; unsure: boolean } {
-  const answered = error instanceof ApiProblem && error.kind !== 'unavailable'
-  if (!answered) return { fields: {}, text: describeProblem(error), keepKey: true, unsure: false }
-  if (error.code === 'name-taken') return { fields: { name: error.message }, text: null, keepKey: false, unsure: false }
-  if (error.code === 'idempotency-key-reused') return { fields: {}, text: ct('add.unsure'), keepKey: false, unsure: true }
-  const fields: AddProblem['fields'] = {}
-  for (const field of FIELDS) {
-    const messages = error.fieldErrors[field]
-    if (messages?.length) fields[field] = messages.join(' ')
-  }
-  return { fields, text: Object.keys(fields).length > 0 ? null : error.message, keepKey: false, unsure: false }
+  const { fields, text, keepKey, code } = changeProblem(error, FIELDS)
+  const unsure = code === 'idempotency-key-reused'
+  return { fields, text: unsure ? ct('add.unsure') : text, keepKey, unsure }
 }

@@ -122,7 +122,11 @@ public sealed record ClinicPriceItemView(
     string Code, string Name, string Kind, NamedReference Package, IReadOnlyList<NamedReference> Covers, string Status, IReadOnlyList<ClinicPriceVersionView> Versions);
 
 /// <param name="UnpricedPackages">What the clinic can deliver and has no price for today.</param>
-public sealed record ClinicPricesView(IReadOnlyList<ClinicPriceItemView> Items, IReadOnlyList<NamedReference> UnpricedPackages);
+/// <param name="Packages">Those a new price can be for, with what each includes.</param>
+public sealed record ClinicPricesView(
+    IReadOnlyList<ClinicPriceItemView> Items, IReadOnlyList<NamedReference> UnpricedPackages, IReadOnlyList<PriceablePackageView> Packages);
+
+public sealed record PriceablePackageView(int Id, string Name, IReadOnlyList<NamedReference> Inclusions);
 
 /// <param name="Status"><c>current</c>, <c>upcoming</c>, <c>past</c> or <c>called-off</c>.</param>
 public sealed record ClinicContractView(

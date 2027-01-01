@@ -214,6 +214,27 @@ public sealed class ClinicChangeTests(TestDatabase shared) : ClinicCompanyTests(
         Assert.Equal(ClinicChangeOutcome.NotFound, (await DoAsync((c, v) => c.EndPriceAsync(clinics["New"], item, new(july, v), default), clinicId: clinics["New"])).Outcome);
     }
 
+    [DatabaseFact]
+    public async Task OfSeveralNewPricesAtOnce_OnlyOneIsSaved()
+    {
+        var (packageId, ids) = await PackageAsync();
+        var added = await DoAsync((c, v) => c.AddPriceAsync(Harbor, new("PEME-BASIC", "PEME, basic", "bundle", packageId, ids[..2], "2500", Today, v), Key(), default));
+        AssertDone(added);
+        var version = await VersionAsync();
+
+        var results = await Task.WhenAll(Enumerable.Range(1, 4).Select(n => Task.Run(() =>
+            DoAsync((c, v) => c.ChangePriceAsync(Harbor, added.View!.Id!.Value, new($"{2600 + n}", Today.AddDays(n), v), Key(), default), version))));
+
+        Assert.Single(results, r => r.Outcome == ClinicChangeOutcome.Done);
+        Assert.Equal(3, results.Count(r => r.Code == ClinicChangeCodes.StaleVersion));
+        // The first version ends on the day the second begins.
+        Assert.Equal("2 1 0", await TextAsync($"""
+            SELECT count(*) || ' ' || count(*) FILTER (WHERE p."EffectiveTo" IS NULL) || ' ' || count(*) FILTER (WHERE p."EffectiveTo" IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM "ClinicPriceListItems" n WHERE n."ClinicId" = p."ClinicId" AND n."ItemCode" = p."ItemCode" AND n."EffectiveFrom" = p."EffectiveTo"))
+            FROM "ClinicPriceListItems" p WHERE p."ClinicId" = {Harbor} AND p."ItemCode" = 'PEME-BASIC'
+            """));
+    }
+
     private Task<string> VersionsAsync() => TextAsync($"""
         SELECT string_agg("Version" || ': ' || "Price" || ' ' || "EffectiveFrom" || ' ' || coalesce("EffectiveTo"::text, 'open'), ', ' ORDER BY "Version")
         FROM "ClinicPriceListItems" WHERE "ClinicId" = {Harbor} AND "ItemCode" = 'PEME-BASIC'

@@ -19910,6 +19910,7 @@ export interface components {
         ClinicPricesView: {
             items: components["schemas"]["ClinicPriceItemView"][];
             unpricedPackages: components["schemas"]["NamedReference"][];
+            packages: components["schemas"]["PriceablePackageView"][];
         };
         ClinicPriceVersionInput: {
             price?: null | string;
@@ -21703,6 +21704,12 @@ export interface components {
             body: null | string;
             attachmentIds: null | number[];
             recorded: null | components["schemas"]["RecordedInput"];
+        };
+        PriceablePackageView: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            inclusions: components["schemas"]["NamedReference"][];
         };
         ProblemDetails: {
             type?: null | string;

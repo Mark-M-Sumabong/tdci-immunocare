@@ -1,13 +1,12 @@
 import { useRef, useState } from 'react'
-import { FieldLabel, FieldMessages } from '../../components/form/FieldMessages.tsx'
-import { describedBy, useFieldIds } from '../../components/form/fieldIds.ts'
 import { SelectField } from '../../components/form/SelectField.tsx'
 import { TextField } from '../../components/form/TextField.tsx'
 import { FormDialog } from '../../components/FormDialog.tsx'
 import type { NamedReference } from './addClinic.ts'
-import { addProblem, checkNewClinic, newClinicInput, timeZones, type AddProblem, type NewClinicForm } from './addClinic.ts'
+import { addProblem, checkNewClinic, newClinicInput, ZONES, type AddProblem, type NewClinicForm } from './addClinic.ts'
 import { ct } from './clinicText.ts'
 import type { ClinicServices } from './services/index.ts'
+import { ServicesField } from './ServicesField.tsx'
 import { closedWeek } from './weekForm.ts'
 import { WeekHoursField } from './WeekHoursField.tsx'
 
@@ -20,8 +19,6 @@ type AddClinicDialogProps = {
   /** An earlier attempt may have been saved: the list has the answer. */
   onUnsure: () => void
 }
-
-const ZONES = timeZones().map((zone) => ({ value: zone, label: zone.replaceAll('_', ' ') }))
 
 /** A new clinic (section 5.2). It starts as not accredited, so nobody books it before it is ready. */
 export function AddClinicDialog({ serviceTypes, service, onClose, onAdded, onUnsure }: AddClinicDialogProps) {
@@ -81,32 +78,5 @@ export function AddClinicDialog({ serviceTypes, service, onClose, onAdded, onUns
       <ServicesField serviceTypes={serviceTypes} chosen={form.serviceTypeIds} disabled={busy} error={fields.serviceTypeIds} onChange={(serviceTypeIds) => change({ serviceTypeIds })} />
       <WeekHoursField week={form.week} disabled={busy} error={fields.hours} onChange={(week) => change({ week })} />
     </FormDialog>
-  )
-}
-
-type ServicesFieldProps = { serviceTypes: readonly NamedReference[]; chosen: readonly number[]; onChange: (ids: number[]) => void; error?: string; disabled?: boolean }
-
-function ServicesField({ serviceTypes, chosen, onChange, error, disabled }: ServicesFieldProps) {
-  const ids = useFieldIds(undefined)
-  return (
-    <div className="field" role="group" aria-labelledby={ids.label} aria-describedby={describedBy(ids, undefined, error)}>
-      <FieldLabel ids={ids} asText>
-        {ct('add.services')}
-      </FieldLabel>
-      <div className="clinics__services">
-        {serviceTypes.map(({ id, name }) => (
-          <label key={id}>
-            <input
-              type="checkbox"
-              checked={chosen.includes(id)}
-              disabled={disabled}
-              onChange={(event) => onChange(event.target.checked ? [...chosen, id] : chosen.filter((other) => other !== id))}
-            />
-            {name}
-          </label>
-        ))}
-      </div>
-      <FieldMessages ids={ids} error={error} />
-    </div>
   )
 }

@@ -83,6 +83,7 @@ const PemeRequestsPage = lazy(() =>
 )
 const PemeRulesPage = lazy(() => import('./features/peme-certificates/PemeRulesPage.tsx').then((module) => ({ default: module.PemeRulesPage })))
 const ClinicsPage = lazy(() => import('./features/clinic-management/ClinicsPage.tsx').then((module) => ({ default: module.ClinicsPage })))
+const ClinicPage = lazy(() => import('./features/clinic-management/detail/ClinicPage.tsx').then((module) => ({ default: module.ClinicPage })))
 const UsersPage = lazy(() => import('./pages/UsersPage.tsx').then((module) => ({ default: module.UsersPage })))
 const AuditPage = lazy(() => import('./pages/AuditPage.tsx').then((module) => ({ default: module.AuditPage })))
 
@@ -345,9 +346,9 @@ export default function App() {
         <CertificatesPage onRequest={(crewId, certificate) => startRequest({ kind: 'for', crewId, certificate })} />
       )
     }
-    if (route.kind === 'clinics') {
+    if (route.kind === 'clinics' || route.kind === 'clinic') {
       return canOpen(user.permissions, CLINICS) ? (
-        <ClinicsPage />
+        route.kind === 'clinic' ? <ClinicPage key={route.id} clinicId={route.id} tab={route.tab} affected={route.affected} /> : <ClinicsPage />
       ) : (
         <NoAccessPage title={findNavLabel(CLINICS)} hasAnyPage={startPage(user.permissions) !== null} />
       )
@@ -413,6 +414,7 @@ export default function App() {
       case 'peme':
         return PEME
       case 'clinics':
+      case 'clinic':
         return CLINICS
       case 'request':
       case 'request-action':

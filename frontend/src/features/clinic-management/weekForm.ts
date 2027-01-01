@@ -12,6 +12,12 @@ const USUAL_DAY: Period = { opensAt: '08:00', closesAt: '17:00' }
 
 export const closedWeek = (): Week => Object.fromEntries(WEEKDAYS.map((day) => [day, []])) as unknown as Week
 
+export const weekOf = (hours: readonly ClinicHours[]): Week =>
+  hours.reduce((week, { day, opensAt, closesAt }) => ({ ...week, [day]: [...week[day], { opensAt, closesAt }] }), closedWeek())
+
+/** Whether a period has no opening or closing time yet. */
+export const isIncomplete = (week: Week) => hoursOf(week).some((period) => !period.opensAt || !period.closesAt)
+
 /** Opening a day copies the open day before it, so a regular week is typed once. */
 export function toggleDay(week: Week, day: Weekday): Week {
   if (week[day].length > 0) return { ...week, [day]: [] }

@@ -60,6 +60,8 @@ public sealed class ClinicDirectoryTests(TestDatabase shared, ITestOutputHelper 
         var prices = (await Directory(scope, Permissions.MedicalRequestsViewCost).PricesAsync(clinics["Harbor"], default))!;
         Assert.All(prices.Items, i => Assert.Equal(("1250.50", "current", 1), (i.Versions.Single().Price, i.Status, i.Covers.Count)));
         Assert.Empty(prices.UnpricedPackages);
+        // What a new price can cover is what the change will accept.
+        Assert.All(prices.Items, i => Assert.Subset(prices.Packages.Single(p => p.Id == i.Package.Id).Inclusions.ToHashSet(), i.Covers.ToHashSet()));
     }
 
     [DatabaseFact]

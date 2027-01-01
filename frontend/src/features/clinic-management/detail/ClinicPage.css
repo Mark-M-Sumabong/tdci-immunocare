@@ -1,0 +1,230 @@
+/* One clinic (clinic-management.md, C1). */
+.clinic__cards,
+.clinic__schedule {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.clinic__schedule {
+  grid-template-columns: minmax(260px, 1fr) minmax(0, 2.2fr);
+  align-items: start;
+}
+
+.clinic__closures {
+  grid-column: 1 / -1;
+}
+
+.clinic > .panel {
+  margin-top: 16px;
+}
+
+.clinic__subtitle {
+  margin: 0;
+  color: var(--navy-800);
+  font-size: 14px;
+}
+
+.clinic__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.clinic__status + .clinic__subtitle {
+  margin: 14px 0 8px;
+}
+
+.clinic__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.clinic__chips li {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--blue-100);
+  color: var(--navy-800);
+  font-size: 13px;
+}
+
+.clinic__row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.clinic__earlier {
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.clinic__earlier summary {
+  color: var(--blue-600);
+  cursor: pointer;
+}
+
+.clinic__earlier .hub__stack {
+  padding: 4px 0 0 12px;
+}
+
+.clinic .panel .data-table,
+.clinic__intro,
+.clinic__no-prices {
+  margin-top: 12px;
+}
+
+.clinic__intro {
+  margin-bottom: 12px;
+}
+
+.clinic__contracts li {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.clinic__contracts li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.clinic__clock {
+  margin: 10px 0 0;
+}
+
+.clinic__calendar {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) minmax(0, 1fr);
+  gap: 20px;
+}
+
+.clinic__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 10px 0 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: 12px;
+  list-style: none;
+}
+
+.clinic__legend li::before {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  content: '';
+}
+
+.clinic__legend-item--available::before {
+  background: rgb(22 163 74 / 25%);
+}
+
+.clinic__legend-item--limited::before {
+  background: rgb(245 158 11 / 35%);
+}
+
+.clinic .panel .info-callout {
+  margin-bottom: 12px;
+}
+
+.clinic-day {
+  display: grid;
+  gap: 8px;
+}
+
+.clinic-day__affected {
+  color: var(--red-600);
+}
+
+.clinic-day__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.clinic-day__actions:empty {
+  display: none;
+}
+
+.clinic-day__slots {
+  display: block;
+  max-height: 300px;
+  overflow-y: auto;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.clinic-day__slots th,
+.clinic-day__slots td {
+  padding: 4px 16px 4px 0;
+  font-weight: 400;
+  text-align: left;
+}
+
+.clinic-day__slots thead th {
+  color: var(--muted);
+}
+
+/* ---------- The dialogs ---------- */
+.clinic-form-row--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.clinic-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+  font-size: 14px;
+}
+
+.clinic-impact {
+  max-height: 160px;
+  margin: 6px 0;
+  padding-left: 18px;
+  overflow-y: auto;
+}
+
+.clinic-accreditation {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr 1fr 1fr auto;
+  align-items: end;
+  gap: 10px;
+}
+
+@media (max-width: 1100px) {
+  .clinic__schedule {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .clinic__cards,
+  .clinic__calendar,
+  .clinic-form-row--two,
+  .clinic-accreditation {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .clinic-accreditation {
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .clinic-accreditation .week-hours__button {
+    justify-self: start;
+  }
+}

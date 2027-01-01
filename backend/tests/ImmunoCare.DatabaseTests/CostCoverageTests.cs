@@ -4,6 +4,7 @@ using System.Text.Json;
 using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.Authentication;
 using ImmunoCare.Application.Authorization;
+using ImmunoCare.Application.Clinics;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Application.Storage;
 using ImmunoCare.Domain.Medical;
@@ -244,6 +245,40 @@ public sealed class CostCoverageTests(TestDatabase database) : IAsyncLifetime
         Assert.Equal(["1 Submitted 7800.00/7800.00/0.00 0", "2 Approved 7800.00/7800.00/0.00 0 frozen current"], await EstimatesAsync(id));
         Assert.Equal(medicalOfficerId, await database.ScalarAsync<int>(
             $"""SELECT "TakenBy" FROM "MedicalRequestCostEstimates" WHERE "MedicalRequestId" = {id} AND "Sequence" = 2"""));
+    }
+
+    /// <summary>A price changed in Clinic Management (docs/architecture/clinic-management.md, section 3.4).</summary>
+    [DatabaseFact]
+    public async Task ANewClinicPrice_LeavesAnApprovedEstimate_AndCountsFromItsFirstDay()
+    {
+        var approved = await SubmittedRequestAsync(Wednesday(10));
+        Assert.Equal(DecideOutcome.Decided, (await ApproveAsync(approved)).Outcome);
+        var before = await EstimatesAsync(approved);
+        var item = await database.ScalarAsync<int>($"""SELECT "Id" FROM "ClinicPriceListItems" WHERE "ClinicId" = {healthFirstId} AND "ItemCode" = 'DRUG-ALCOHOL' AND "EffectiveTo" IS NULL""");
+        try
+        {
+            await using (var scope = Demo(medicalOfficerId))
+            {
+                var provider = scope.ServiceProvider;
+                var version = uint.Parse(await database.ScalarAsync<string>($"""SELECT xmin::text FROM "Clinics" WHERE "Id" = {healthFirstId}"""));
+                var changed = await new ClinicChangeService(
+                        provider.GetRequiredService<IClinicChangeStore>(), provider.GetRequiredService<IWorkingCalendars>(), provider.GetRequiredService<ICurrentUser>(), TimeProvider.System)
+                    .ChangePriceAsync(healthFirstId, item, new ClinicPriceVersionInput("900", ManilaToday(), version), Guid.NewGuid().ToString(), CancellationToken.None);
+                Assert.Equal(ClinicChangeOutcome.Done, changed.Outcome);
+            }
+
+            Assert.Equal(before, await EstimatesAsync(approved));
+            Assert.Equal(["1 Submitted 7900.00/7900.00/0.00 0 current"], await EstimatesAsync(await SubmittedRequestAsync(Wednesday(11))));
+        }
+        finally
+        {
+            // The other tests share this price list.
+            await database.ScalarAsync<long>($"""
+                WITH gone AS (DELETE FROM "ClinicPriceListItems" WHERE "ClinicId" = {healthFirstId} AND "ItemCode" = 'DRUG-ALCOHOL' AND "Id" <> {item} RETURNING 1)
+                SELECT count(*) FROM gone
+                """);
+            await database.ScalarAsync<int>($"""UPDATE "ClinicPriceListItems" SET "EffectiveTo" = NULL WHERE "Id" = {item} RETURNING "Id" """);
+        }
     }
 
     [DatabaseFact]

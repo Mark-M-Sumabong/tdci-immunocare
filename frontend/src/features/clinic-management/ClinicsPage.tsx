@@ -4,7 +4,7 @@ import { hasPermission, Permission } from '../../auth/permissions.ts'
 import { useSession } from '../../auth/sessionContext.ts'
 import { InfoCallout } from '../../components/feedback/InfoCallout.tsx'
 import { PageHeader } from '../../components/layout/PageHeader.tsx'
-import { appPaths, onAddressChange } from '../../routes/appRoute.ts'
+import { appPaths, onAddressChange, readRoute } from '../../routes/appRoute.ts'
 import { useKept } from '../medical-requests/tracking/hub/useKept.ts'
 import { ListHead } from '../peme-certificates/ListHead.tsx'
 import { useExport } from '../peme-certificates/useExport.ts'
@@ -45,7 +45,7 @@ export function ClinicsPage({ services = apiClinicServices }: { services?: Clini
   useEffect(
     () =>
       onAddressChange(() => {
-        if (window.location.pathname.startsWith(appPaths.clinics)) {
+        if (readRoute().kind === 'clinics') {
           setQuery(readClinicQuery(window.location.search))
         }
       }),

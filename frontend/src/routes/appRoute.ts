@@ -28,6 +28,11 @@ export type RequestActionPageId = (typeof REQUEST_ACTION_PAGES)[number]
 /** The tabs of PEME & Certificates: which certificates to renew, where each PEME waits, the rules. */
 export type PemeTab = 'certificates' | 'requests' | 'rules'
 
+/** The tabs of one clinic (clinic-management.md, section 5.2). Overview has the clinic's own address. */
+export const CLINIC_TABS = ['overview', 'schedule', 'appointments', 'prices', 'contracts'] as const
+
+export type ClinicTab = (typeof CLINIC_TABS)[number]
+
 /** The tracking flow's steps for one request (medical-request-tracking.md, section 4.5). */
 export type TrackStep = 'tracking' | 'details' | 'actions'
 
@@ -91,6 +96,8 @@ export type AppRoute =
   | { kind: 'peme'; tab: PemeTab }
   /** `/clinics`: the clinic directory (clinic-management.md, section 5.1); `?clinic=` opens a clinic's panel. */
   | { kind: 'clinics' }
+  /** `/clinics/{id}` and its tabs' addresses, e.g. `/clinics/{id}/schedule`: one clinic. `?affected=true` is for the appointments that don't fit. */
+  | { kind: 'clinic'; id: number; tab: ClinicTab; affected: boolean }
   /** Any other address: the menu decides the page. */
   | { kind: 'menu' }
 
@@ -149,6 +156,7 @@ export const appPaths = {
   pemeRequests: '/peme-certificates/peme',
   pemeRules: '/peme-certificates/rules',
   clinics: '/clinics',
+  clinic: (id: number, tab: ClinicTab = 'overview', affected = false) => `/clinics/${id}${tab === 'overview' ? '' : `/${tab}`}${affected ? '?affected=true' : ''}`,
   home: '/',
 } as const
 
@@ -174,6 +182,7 @@ const CREW_RECORD_UPDATE = new RegExp(`^/crew-medical-records/updates/(?:new|${I
 const CREW_RECORD_APPROVALS = /^\/medical-requests\/approvals\/crew-records\/?$/
 const WORKFORCE = /^\/workforce-readiness\/?$/
 const CLINICS = /^\/clinics\/?$/
+const CLINIC = new RegExp(`^/clinics/${ID}(?:/(schedule|appointments|prices|contracts))?/?$`)
 const PEME = /^\/peme-certificates(?:\/(peme|rules))?\/?$/
 
 /** The route of an address (its path, and `?from=` on a request's). */
@@ -262,6 +271,11 @@ export function readRoute(pathname: string = window.location.pathname, search: s
   }
   if (CLINICS.test(pathname)) {
     return { kind: 'clinics' }
+  }
+  const clinic = CLINIC.exec(pathname)
+  if (clinic) {
+    const tab = (clinic[2] as ClinicTab | undefined) ?? 'overview'
+    return { kind: 'clinic', id: Number(clinic[1]), tab, affected: tab === 'appointments' && new URLSearchParams(search).get('affected') === 'true' }
   }
   return { kind: 'menu' }
 }

@@ -149,7 +149,7 @@ describe('adding a clinic', () => {
     expect(addProblem(new ApiProblem('conflict', 409, 'In use', { code: 'name-taken' }))).toEqual({ fields: { name: 'In use' }, text: null, keepKey: false, unsure: false })
     expect(addProblem(new ApiProblem('conflict', 409, 'Used', { code: 'idempotency-key-reused' }))).toMatchObject({ keepKey: false, unsure: true })
     expect(addProblem(new ApiProblem('validation', 400, 'Wrong', { fieldErrors: { hours: ['A', 'B'] } }))).toMatchObject({ fields: { hours: 'A B' }, text: null })
-    expect(addProblem(new ApiProblem('validation', 400, 'Wrong', { fieldErrors: { other: ['A'] } })).text).toBe('Wrong')
+    expect(addProblem(new ApiProblem('validation', 400, 'Wrong', { fieldErrors: { other: ['A'] } })).text).toBe('A')
   })
 })
 

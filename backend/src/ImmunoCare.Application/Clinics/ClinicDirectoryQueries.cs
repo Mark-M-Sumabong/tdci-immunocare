@@ -471,7 +471,10 @@ public sealed class ClinicDirectoryService(
         return new ClinicPricesView(
             [.. items],
             [.. ClinicPriceRules.UnpricedPackages(clinic.Facts.ServiceTypeIds, data.Prices!.Packages, data.Prices.Items[clinicId], today)
-                .Select(p => new NamedReference(p.Id, packages[p.Id].Name))]);
+                .Select(p => new NamedReference(p.Id, packages[p.Id].Name))],
+            [.. list.Packages.Where(p => p.IsActive)
+                .OrderBy(p => p.SortOrder).ThenBy(p => p.Name, StringComparer.Ordinal)
+                .Select(p => new PriceablePackageView(p.Id, p.Name, [.. p.Inclusions.OrderBy(i => i.SortOrder).Select(i => new NamedReference(i.Id, i.Name))]))]);
     }
 
     public async Task<ClinicContractsView?> ContractsAsync(int clinicId, CancellationToken cancellationToken)

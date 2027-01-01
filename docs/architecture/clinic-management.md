@@ -1,6 +1,6 @@
 # Clinic Management: the clinics, their calendars, prices and contracts
 
-**Status:** approved 2027-01-01, with every recommendation (Q1 to Q10) and the changes L-1 to L-4. Modules A1, A2, B1 and B2 are built: sections [12](#12-module-a1-as-built), [13](#13-module-a2-as-built), [14](#14-module-b1-as-built) and [15](#15-module-b2-as-built).
+**Status:** approved 2027-01-01, with every recommendation (Q1 to Q10) and the changes L-1 to L-4, and built: sections [12](#12-module-a1-as-built) to [17](#17-module-d-verification).
 
 ## 1. Goal
 
@@ -215,19 +215,21 @@ Approved 2027-01-01, as recommended.
 
 ## 11. Done when
 
-- [ ] Each tile's number equals the rows it opens.
-- [ ] A slot shown as open here is open in Create Medical Request, and the other way round.
-- [ ] Closing a day with appointments shows the right number, needs the tick, and tells each requester once.
-- [ ] If somebody books in between, saving answers with the new number instead of going through.
-- [ ] No appointment is moved, cancelled or changed by any clinic change.
-- [ ] A new price changes no approved estimate, and applies to a request submitted on its first day.
-- [ ] Two versions of a price never overlap, also when two people save at once.
-- [ ] A viewer without `view-cost` finds no price, count of prices or `no-prices` in any answer or export.
-- [ ] A viewer sees a crew member's name only for requests they may open.
-- [ ] A new clinic can't be booked until it is accredited.
-- [ ] The time zone can't change while there are upcoming appointments.
-- [ ] An older version never overwrites a newer one.
-- [ ] Another company's clinics never appear.
+What proves each one is in [section 17](#17-module-d-verification).
+
+- [x] Each tile's number equals the rows it opens.
+- [x] A slot shown as open here is open in Create Medical Request, and the other way round.
+- [x] Closing a day with appointments shows the right number, needs the tick, and tells each requester once.
+- [x] If somebody books in between, saving answers with the new number instead of going through.
+- [x] No appointment is moved, cancelled or changed by any clinic change.
+- [x] A new price changes no approved estimate, and applies to a request submitted on its first day.
+- [x] Two versions of a price never overlap, also when two people save at once.
+- [x] A viewer without `view-cost` finds no price, count of prices or `no-prices` in any answer or export.
+- [x] A viewer sees a crew member's name only for requests they may open.
+- [x] A new clinic can't be booked until it is accredited.
+- [x] The time zone can't change while there are upcoming appointments.
+- [x] An older version never overwrites a newer one.
+- [x] Another company's clinics never appear.
 
 ## 12. Module A1 as built
 
@@ -324,3 +326,51 @@ There is no page yet. Users see only the notice, and the Clinic Coordinator's tw
 - **When no answer comes, trying again adds the clinic once.** The dialog keeps its key until the server answers.
 - **A tile replaces the other filters**, so its figure equals the rows it opens. Clicking it again removes it. The figures can be a minute behind the list, and the page says so.
 - **"Prices missing"** is a filter and a badge only for users who may see costs.
+
+## 16. Module C as built
+
+C1 and C2 were delivered together: `/clinics/{id}` with the tabs Overview, Schedule, Appointments, Prices and Contracts.
+
+| Where | What |
+|---|---|
+| `detail/ClinicPage.tsx` | The page and its tabs, each with an address. Edit buttons only with `clinics.manage`; the Prices tab only with `view-cost` |
+| `detail/OverviewTab.tsx`, `OverviewDialogs.tsx` | Details, status and its history, accreditations, services, contacts |
+| `detail/ScheduleTab.tsx`, `ScheduleDialogs.tsx`, `DayDetails.tsx` | The week's hours, the calendar with one day's slots, closures |
+| `detail/AppointmentsTab.tsx` | Upcoming appointments. "Only those that no longer fit" is in the address |
+| `detail/PricesTab.tsx`, `PriceDialogs.tsx` | The price now, the next one and the earlier ones; add, change from a date, stop offering, withdraw, offer again |
+| `detail/ContractsTab.tsx` | Contracts, newest first; add, end early, call off |
+| `detail/useClinicChange.ts`, `ChangeDialog.tsx`, `ImpactNotice.tsx` | What every dialog shares: the version, the key, the look at the appointments, the errors |
+| `GET /{id}/prices` | New: `packages`, the active packages with what each includes, for Add Price |
+
+**Details settled while building**
+
+- **A dialog keeps the version from when it opened.** If the clinic changed in the meantime it can't be saved any more: the page behind shows the new state, and the dialog says to close and look again.
+- **Hours, services and closures look at the appointments first.** With affected ones the change needs a tick that names their number. If the number changes before saving, the tick is cleared and the new number shown. Slots that only become overbooked need a second click.
+- **When no answer comes, trying again saves once.** The dialog keeps its key until the server answers.
+- **Changing the status** says how many open requests keep the clinic. That is information: nothing is moved.
+- **Only what the server would accept is offered.** While a price waits, it can only be withdrawn; an item that ended can be offered again; a contract can't be ended in its last day.
+- **Amounts are text from the field to the database.** "1,250.50" is sent as "1250.50"; anything unclear is sent as typed, and refused.
+- **A renewal starts the day after the last contract**, so there is no gap by accident.
+- **Only the Administrator can change prices today**, because no other role has both `clinics.manage` and `view-cost` (Q2).
+
+## 17. Module D: verification
+
+| Done when | Proved by |
+|---|---|
+| Tiles equal their rows | `TheDirectory_IsWhatWasCountedByHand` |
+| The same open slots as Create Medical Request | `TheCalendar_IsTheOneOfCreateMedicalRequest`, every slot of a month; in the browser for a changed clinic |
+| A closure shows the number, needs the tick, tells each requester once | `AClosure_AsksAboutTheAppointmentsItAffects_AndTellsTheirRequesters` |
+| A booking in between is noticed | The same test, with an old number; the dialog in the browser |
+| No appointment is moved | The same test; no change of a clinic writes to a request |
+| A new price leaves approved estimates, and counts from its first day | `ANewClinicPrice_LeavesAnApprovedEstimate_AndCountsFromItsFirstDay` (new) |
+| Price versions never overlap, also at once | `OfSeveralNewPricesAtOnce_OnlyOneIsSaved` (new), `ClinicPriceRulesTests` |
+| No sign of prices without `view-cost` | `WithoutViewCost_NoAnswerOrExport_TellsAnythingAboutPrices`, `EveryChange_NeedsBothPermissions_AndPricesTheCostPermissionToo` |
+| Names only on requests the viewer may open | `Appointments_NameTheOnesTheViewerMayOpen_AndCountTheRest` |
+| Not bookable until accredited | `ANewClinic_StartsNotAccredited_AndTheSameKeyAddsItOnce`, `AClinicThatIsntAccredited_IsNeverOffered` |
+| The time zone stays while appointments are to come | `TheTimeZone_CantChangeWhileAnAppointmentIsToCome`, `DetailsStatusAccreditationsAndContacts_AreSaved_WithTheirHistory` |
+| An older version never overwrites | `AnOlderVersionOfAClinic_NeverOverwritesANewerOne`, `OfTwoPeopleAtOnce_OnlyOneChangesTheClinic` |
+| Another company's clinics never appear | `OneClinic_HasItsDetails_AndNoOtherCompanySeesIt`, `AnotherCompanysClinic_CantBeChanged_NorItsKeysAnswered` |
+
+**In the browser**, on a fictional clinic: as Clinic Coordinator every change on every tab except prices, each with missing and wrong input, a stale version and a phone-width look; as Medical Officer the same pages without any edit button, with the real price list.
+
+**Checked with a stand-in instead of the real service:** the notice about affected appointments, because no demo clinic has upcoming appointments, and the price dialogs, because only the Administrator may change prices. The rules behind both run against PostgreSQL in the tests above.
