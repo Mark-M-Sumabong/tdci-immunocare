@@ -1,5 +1,5 @@
 import { addMonths, isIsoMonth } from '../../components/calendar/calendarDates.ts'
-import type { ReportMonths, ReportOptions } from './types.ts'
+import type { ReportClinics, ReportMonths, ReportOptions } from './types.ts'
 
 // The page's filters, kept in its address, and the months they stand for. Pure.
 
@@ -79,4 +79,26 @@ export function countTicks(largest: number): number[] {
   const power = 10 ** Math.floor(Math.log10(Math.max(largest, 1) / 4))
   const step = Math.max(1, [1, 2, 5, 10].map((n) => n * power).find((n) => n * 4 >= largest) ?? 1)
   return Array.from({ length: Math.max(1, Math.ceil(largest / step)) + 1 }, (_, i) => i * step)
+}
+
+/** Where an amount goes on a chart: its whole part is enough to draw, and the chart shows the server's own text. */
+export const drawnAmount = (amount: string) => Number.parseInt(amount, 10)
+
+export const CLINIC_SORTS = ['completed', 'name', 'on-time', 'clinic-days', 'turnaround'] as const
+export type ClinicSort = (typeof CLINIC_SORTS)[number]
+type Clinic = ReportClinics['clinics'][number]
+
+const clinicOrder: Record<ClinicSort, (clinic: Clinic) => number> = {
+  completed: ({ completed }) => -completed,
+  name: () => 0,
+  'on-time': ({ onTime }) => -(onTime.onTimePercent ?? -1),
+  'clinic-days': ({ clinicDays }) => clinicDays ?? Number.MAX_VALUE,
+  turnaround: ({ turnaroundDays }) => turnaroundDays ?? Number.MAX_VALUE,
+}
+
+/** Best first. Those with too few requests to compare stay last, and a clinic without the figure comes after those with one. */
+export function sortClinics(clinics: readonly Clinic[], sort: ClinicSort, minimumRequests: number): Clinic[] {
+  const few = (clinic: Clinic) => Number(clinic.completed < minimumRequests)
+  const order = clinicOrder[sort]
+  return [...clinics].sort((a, b) => few(a) - few(b) || order(a) - order(b) || a.name.localeCompare(b.name))
 }

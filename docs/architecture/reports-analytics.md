@@ -1,6 +1,6 @@
 # Reports & Analytics: how the work is going, month by month
 
-**Status:** approved 2027-01-02, with the recommendations of Q1 to Q9 and changes R-1 to R-4. Parts A and B1 are built: [section 12](#12-part-a1-as-built), [section 13](#13-part-a2-as-built) and [section 14](#14-part-b1-as-built).
+**Status:** approved 2027-01-02, with the recommendations of Q1 to Q9 and changes R-1 to R-4. Parts A and B are built: [section 12](#12-part-a1-as-built), [section 13](#13-part-a2-as-built), [section 14](#14-part-b1-as-built) and [section 15](#15-part-b2-as-built).
 
 ## 1. Goal
 
@@ -195,3 +195,13 @@ No other page changes.
 - `reports.exported` is logged before a file is sent, with the section, table, months and which filters were used.
 - **Checked:** a database test compares on time, medians, steps, clinics and cost with the same figures worked out by PostgreSQL itself, over 1,000 requests, without a filter, by purpose and by clinic.
 - **Speed**, with 20,000 ended requests over 24 months on the development computer: clinics and cost about 40 ms, performance about 300 ms (420 ms the first time). PostgreSQL works out the step medians, because there are six step rows per request. No index was added.
+
+## 15. Part B2 as built
+
+- `PerformanceReport`, `ClinicsReport` and `CostReport`, with tiles for On Time, Turnaround and Estimated Cost. The page doesn't ask for a section the user may not see, so no refusal is logged.
+- **Export CSV** is beside each table, not once in the header: every button downloads the table next to it, with the filters now chosen. It is off while new figures load.
+- Clinics are sorted with a list instead of the column headers, because a phone shows cards without headers. Clinics with too few requests stay last, however it is sorted.
+- **Amounts** are shown with the server's own digits. The chart uses whole numbers only to place its points.
+- A month without any complete estimate is a gap on the cost chart, and a period without one isn't compared. ₱0 would say that its requests were free.
+- The Estimated Cost tile shows the currency most requests are in, and the others under it. It shows the earlier period's amount instead of a difference.
+- **Checked in the browser** as the Administrator: all sections, the filters, every export (without saving a file), a failed export, and 375 px.

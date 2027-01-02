@@ -11,6 +11,10 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
+.reports .reports__tiles--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .reports__sections {
   display: grid;
   gap: 14px;
@@ -18,6 +22,28 @@
 
 .reports__section {
   min-width: 0;
+}
+
+/* An export's button can be far down its section, so its message stays in view. */
+.reports__message {
+  position: sticky;
+  z-index: 1;
+  top: var(--topbar-height);
+  background: var(--surface);
+}
+
+.reports__message p {
+  margin: 0;
+  padding: 8px 0;
+}
+
+/* An amount can be long: it breaks rather than leaves its tile, and has a row of its own on a phone. */
+.reports__cost-tile {
+  display: grid;
+}
+
+.reports__cost-tile .kpi-tile__value {
+  overflow-wrap: anywhere;
 }
 
 .reports__busy {
@@ -38,34 +64,86 @@
   font-size: 14px;
 }
 
-.reports__numbers {
+.reports__table-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 20px 0 10px;
+}
+
+.reports__table-head .reports__heading {
+  margin: 0;
+}
+
+/* The button stays beside the summary when the table opens under both. */
+.reports__numbers-row {
+  position: relative;
   margin-top: 10px;
+}
+
+.reports__numbers-row > .button {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.reports__numbers {
+  min-height: 32px;
   font-size: 13px;
 }
 
 .reports__numbers summary {
   width: fit-content;
+  padding: 6px 0;
   color: var(--blue-600);
   font-weight: 600;
   cursor: pointer;
 }
 
-.reports__numbers .data-table {
-  margin-top: 8px;
+.data-table.reports__table,
+.reports__table .data-table {
   box-shadow: none;
 }
 
-.reports__numbers .data-table__table {
+.reports__table .data-table__table {
   font-size: 13px;
 }
 
+.reports__numbers > .reports__table {
+  margin-top: 8px;
+}
+
+.reports__step {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.reports__sort {
+  max-width: 260px;
+  margin-bottom: 10px;
+}
+
+.reports__currency + .reports__currency {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
 @media (max-width: 1000px) {
-  .reports .reports__tiles {
+  .reports .reports__tiles,
+  .reports .reports__tiles--three {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 640px) {
+  .reports__cost-tile {
+    grid-column: 1 / -1;
+  }
+
   .reports__filters .field {
     flex: 1 1 140px;
   }

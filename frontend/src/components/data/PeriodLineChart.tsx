@@ -12,7 +12,7 @@ export type ChartPeriod = {
   unfinished?: boolean
 }
 
-export type ChartSeries = { id: string; label: string; /** One per period; null is a gap. */ values: readonly (number | null)[] }
+export type ChartSeries = { id: string; label: string; /** One per period; null is a gap. */ values: readonly (number | null)[]; /** The values as text, when the numbers only say where to draw, e.g. exact amounts. */ texts?: readonly string[] }
 
 type PeriodLineChartProps = {
   /** Oldest first. */
@@ -62,9 +62,11 @@ export function PeriodLineChart({ periods, series, title, format, gapText, max, 
   }, [])
 
   const size: ChartSize = { width, height: HEIGHT, top: 14, right: 24, bottom: 28, left: 48 }
-  const lines = series.map(({ id, label, values }) => ({
+  const valueText = (value: number | null) => (value === null ? gapText : format(value))
+  const lines = series.map(({ id, label, values, texts }) => ({
     id,
     label,
+    textAt: (index: number) => texts?.[index] ?? valueText(values[index] ?? null),
     geometry: trendGeometry(
       periods.map((period, index) => ({ label: period.short, value: values[index] ?? null })),
       0,
@@ -79,7 +81,6 @@ export function PeriodLineChart({ periods, series, title, format, gapText, max, 
   const targetY = target ? trendGeometry([], 0, max, [target.value], size).ticks[0].y : null
   const shown = active === null ? undefined : periods[active]
   const unfinished = (point: PlottedPoint) => periods[point.index].unfinished === true
-  const valueText = (value: number | null) => (value === null ? gapText : format(value))
 
   return (
     <figure className="trend-chart period-chart" aria-labelledby={titleId}>
@@ -163,7 +164,7 @@ export function PeriodLineChart({ periods, series, title, format, gapText, max, 
               height={plotBottom - plotTop + 16}
               tabIndex={0}
               role="img"
-              aria-label={`${periods[index].label}: ${lines.map(({ label, geometry }) => `${label} ${valueText(geometry.points[index].value)}`).join(', ')}`}
+              aria-label={`${periods[index].label}: ${lines.map(({ label, textAt }) => `${label} ${textAt(index)}`).join(', ')}`}
               onPointerEnter={() => setActive(index)}
               onFocus={() => setActive(index)}
               onBlur={() => setActive(null)}
@@ -177,9 +178,9 @@ export function PeriodLineChart({ periods, series, title, format, gapText, max, 
             aria-hidden="true"
           >
             <span>{shown.label}</span>
-            {lines.map(({ id, label, geometry }) => (
+            {lines.map(({ id, label, textAt }) => (
               <span key={id}>
-                {label} <strong>{valueText(geometry.points[active].value)}</strong>
+                {label} <strong>{textAt(active)}</strong>
               </span>
             ))}
           </div>

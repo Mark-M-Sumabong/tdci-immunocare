@@ -3,7 +3,7 @@ import { HorizontalBarList } from '../../components/data/HorizontalBarList.tsx'
 import { PeriodLineChart } from '../../components/data/PeriodLineChart.tsx'
 import { formatCount, formatShare, percentOf } from '../../utils/format.ts'
 import { countTicks } from './reportQuery.ts'
-import { Numbers } from './ReportSection.tsx'
+import { Numbers, type ExportTable } from './ReportSection.tsx'
 import { chartPeriod, rt, tableMonth } from './reportText.ts'
 import type { ReportCounts, ReportVolume } from './types.ts'
 
@@ -13,7 +13,7 @@ const countColumns = <Row extends { counts: ReportCounts }>(): DataColumn<Row>[]
   COUNTS.map((id) => ({ id, header: rt(`counts.${id}`), align: 'end', cell: (row) => formatCount(row.counts[id]) }))
 
 /** How much came in and how much was finished: per month, then by purpose. */
-export function VolumeReport({ volume }: { volume: ReportVolume }) {
+export function VolumeReport({ volume, onExport }: { volume: ReportVolume; onExport?: ExportTable }) {
   const { months, purposes, totals } = volume
   const none = months.every(({ counts }) => COUNTS.every((id) => counts[id] === 0))
   const ticks = countTicks(Math.max(...months.map(({ counts }) => Math.max(counts.submitted, counts.completed))))
@@ -38,7 +38,7 @@ export function VolumeReport({ volume }: { volume: ReportVolume }) {
             ticks={ticks}
             unfinishedText={rt('unfinished')}
           />
-          <Numbers>
+          <Numbers name={rt('volume.chart')} onExport={onExport && (() => onExport('months'))}>
             <DataTable
               caption={rt('volume.chart')}
               rows={months}
@@ -64,7 +64,7 @@ export function VolumeReport({ volume }: { volume: ReportVolume }) {
                     detail: formatShare(counts.submitted, totals.submitted),
                   }))}
               />
-              <Numbers>
+              <Numbers name={rt('volume.purposesTable')} onExport={onExport && (() => onExport('purposes'))}>
                 <DataTable
                   caption={rt('volume.purposesTable')}
                   rows={purposes}
