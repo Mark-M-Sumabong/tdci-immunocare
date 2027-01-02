@@ -39,7 +39,7 @@ export function TurnaroundTime({ tat, className }: TurnaroundTimeProps) {
             {days(tat.averageDays)} <span className="tat__unit">Days</span>
           </p>
           <p className="tat__caption">
-            Average TAT
+            Average TAT in calendar days
             <br />
             (Request to Clearance)
           </p>

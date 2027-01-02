@@ -93,6 +93,7 @@ const CrewRecordPage = lazy(() =>
 )
 const ClinicsPage = lazy(() => import('./features/clinic-management/ClinicsPage.tsx').then((module) => ({ default: module.ClinicsPage })))
 const ClinicPage = lazy(() => import('./features/clinic-management/detail/ClinicPage.tsx').then((module) => ({ default: module.ClinicPage })))
+const ReportsPage = lazy(() => import('./features/reports/ReportsPage.tsx').then((module) => ({ default: module.ReportsPage })))
 const UsersPage = lazy(() => import('./pages/UsersPage.tsx').then((module) => ({ default: module.UsersPage })))
 const AuditPage = lazy(() => import('./pages/AuditPage.tsx').then((module) => ({ default: module.AuditPage })))
 
@@ -106,6 +107,7 @@ const CREW_REQUESTS = 'crew-records/requests'
 const WORKFORCE = 'workforce'
 const PEME = 'peme'
 const CLINICS = 'clinics'
+const REPORTS = 'reports'
 const CREW_CERTIFICATES = 'crew-records/certificates'
 
 export default function App() {
@@ -180,6 +182,11 @@ export default function App() {
     // And Clinic Management (clinic-management.md, L-1).
     if (key === CLINICS) {
       navigateTo(appPaths.clinics)
+      return
+    }
+    // And Reports & Analytics (reports-analytics.md, R-1).
+    if (key === REPORTS) {
+      navigateTo(appPaths.reports)
       return
     }
     if (key === PEME_REQUESTS) {
@@ -382,6 +389,9 @@ export default function App() {
         <NoAccessPage title={findNavLabel(CLINICS)} hasAnyPage={startPage(user.permissions) !== null} />
       )
     }
+    if (route.kind === 'reports') {
+      return canOpen(user.permissions, REPORTS) ? <ReportsPage /> : <NoAccessPage title={findNavLabel(REPORTS)} hasAnyPage={startPage(user.permissions) !== null} />
+    }
     // The menu only offers allowed pages; this also covers shortcuts and a user with no access at all.
     if (!canOpen(user.permissions, activeKey)) {
       return <NoAccessPage title={findNavLabel(activeKey)} hasAnyPage={startPage(user.permissions) !== null} />
@@ -404,6 +414,9 @@ export default function App() {
             onCancel={() => navigate(canOpen(user.permissions, MY_REQUESTS) ? MY_REQUESTS : (startPage(user.permissions) ?? 'dashboard'))}
           />
         )
+      // The start page of a user who may open nothing else.
+      case REPORTS:
+        return <ReportsPage />
       case 'settings/users':
         return <UsersPage />
       case 'settings/audit':
@@ -448,6 +461,8 @@ export default function App() {
       case 'clinics':
       case 'clinic':
         return CLINICS
+      case 'reports':
+        return REPORTS
       case 'request':
       case 'request-action':
         return route.from === null ? MY_REQUESTS : route.from === 'team' ? TEAM_REQUESTS : APPROVALS

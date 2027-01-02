@@ -1,6 +1,6 @@
 # Reports & Analytics: how the work is going, month by month
 
-**Status:** approved 2027-01-02, with the recommendations of Q1 to Q9 and changes R-1 to R-4. Part A1 is built: [section 12](#12-part-a1-as-built). The page doesn't exist yet.
+**Status:** approved 2027-01-02, with the recommendations of Q1 to Q9 and changes R-1 to R-4. Part A is built: [section 12](#12-part-a1-as-built) and [section 13](#13-part-a2-as-built).
 
 ## 1. Goal
 
@@ -171,3 +171,15 @@ No other page changes.
 - **Readiness is the dashboard's own trend**, asked for more months, so the two pages can't differ. Months before the first medical record have no figure, instead of 0%.
 - Fields that don't apply are left out of the answer: the comparison of a period with the current month, and the clinics for those who may not compare them.
 - **Speed:** volume and open requests together take about 50 ms with 20,000 ended requests over 25 months on the development computer. No index was added.
+
+## 13. Part A2 as built
+
+- The page is `frontend/src/features/reports`, at `/reports`, with the filters, four tiles, Volume and Readiness. **On time, turnaround and cost join the tiles in B2**, with their sections.
+- **Open now has its own tile**, which says that it doesn't follow the period.
+- **R-1:** the menu item is above Settings. **R-4:** the dashboard's card says "Average TAT in calendar days".
+- **Changes are counts, not percentages:** "12 more than Jan 2026 – Jun 2026". A percentage of a few requests says little. Ready crew changes in points.
+- A saved link to "last 6 months" moves along with the calendar. Chosen months stay as they are.
+- The month boxes offer only periods the API accepts. A link with other months shows the server's reason.
+- `PeriodLineChart` is new, because `TrendLineChart` draws one line of a fixed size. It shows two lines, a target and the unfinished month (dashed, with a hollow marker). The lines also differ by marker, a dot and a square. No existing chart changed.
+- Each chart's numbers are a table under "Show the numbers".
+- Export comes with the other sections in B2.

@@ -91,6 +91,7 @@ describe('appPaths', () => {
     // Only a request's own page remembers a list; record updates have their own address.
     expect(readRoute('/medical-requests/7', '?from=crew-records')).toMatchObject({ from: null })
     expect(readRoute(appPaths.workforce, '')).toEqual({ kind: 'workforce' })
+    expect(readRoute(appPaths.reports, '?period=last-3')).toEqual({ kind: 'reports' })
     expect(readRoute(appPaths.peme, '')).toEqual({ kind: 'peme', tab: 'certificates' })
     expect(readRoute(appPaths.pemeRequests, '')).toEqual({ kind: 'peme', tab: 'requests' })
     expect(readRoute(appPaths.clinics, '?preset=active')).toEqual({ kind: 'clinics' })

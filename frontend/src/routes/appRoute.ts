@@ -100,6 +100,8 @@ export type AppRoute =
   | { kind: 'peme'; tab: PemeTab }
   /** `/clinics`: the clinic directory (clinic-management.md, section 5.1); `?clinic=` opens a clinic's panel. */
   | { kind: 'clinics' }
+  /** `/reports`: totals over time, never one person (reports-analytics.md). */
+  | { kind: 'reports' }
   /** `/clinics/{id}` and its tabs' addresses, e.g. `/clinics/{id}/schedule`: one clinic. `?affected=true` is for the appointments that don't fit. */
   | { kind: 'clinic'; id: number; tab: ClinicTab; affected: boolean }
   /** Any other address: the menu decides the page. */
@@ -169,6 +171,7 @@ export const appPaths = {
   pemeRequests: '/peme-certificates/peme',
   pemeRules: '/peme-certificates/rules',
   clinics: '/clinics',
+  reports: '/reports',
   clinic: (id: number, tab: ClinicTab = 'overview', affected = false) => `/clinics/${id}${tab === 'overview' ? '' : `/${tab}`}${affected ? '?affected=true' : ''}`,
   home: '/',
 } as const
@@ -196,6 +199,7 @@ const CREW_VERIFY = /^\/crew-medical-records\/verify\/?$/
 const CREW_RECORD_UPDATE = new RegExp(`^/crew-medical-records/updates/(?:new|${ID})/?$`)
 const CREW_RECORD_APPROVALS = /^\/medical-requests\/approvals\/crew-records\/?$/
 const WORKFORCE = /^\/workforce-readiness\/?$/
+const REPORTS = /^\/reports\/?$/
 const CLINICS = /^\/clinics\/?$/
 const CLINIC = new RegExp(`^/clinics/${ID}(?:/(schedule|appointments|prices|contracts))?/?$`)
 const PEME = /^\/peme-certificates(?:\/(peme|rules))?\/?$/
@@ -289,6 +293,9 @@ export function readRoute(pathname: string = window.location.pathname, search: s
   const peme = PEME.exec(pathname)
   if (peme) {
     return { kind: 'peme', tab: peme[1] === 'peme' ? 'requests' : peme[1] === 'rules' ? 'rules' : 'certificates' }
+  }
+  if (REPORTS.test(pathname)) {
+    return { kind: 'reports' }
   }
   if (CLINICS.test(pathname)) {
     return { kind: 'clinics' }

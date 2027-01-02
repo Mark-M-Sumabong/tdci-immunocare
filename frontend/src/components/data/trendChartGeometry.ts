@@ -12,6 +12,9 @@ export const CHART = {
   left: 36,
 } as const
 
+/** The drawing area and the room around the plot, in SVG units. */
+export type ChartSize = { [side in keyof typeof CHART]: number }
+
 export type PlottedPoint = { index: number; x: number; y: number | null; value: number | null; label: string }
 
 export type TrendGeometry = {
@@ -29,11 +32,11 @@ export type TrendGeometry = {
   plotRight: number
 }
 
-export function trendGeometry(data: readonly TrendPoint[], min: number, max: number, tickValues: readonly number[]): TrendGeometry {
-  const plotLeft = CHART.left
-  const plotRight = CHART.width - CHART.right
-  const plotTop = CHART.top
-  const plotBottom = CHART.height - CHART.bottom
+export function trendGeometry(data: readonly TrendPoint[], min: number, max: number, tickValues: readonly number[], size: ChartSize = CHART): TrendGeometry {
+  const plotLeft = size.left
+  const plotRight = size.width - size.right
+  const plotTop = size.top
+  const plotBottom = size.height - size.bottom
   const span = max - min || 1
   const step = data.length > 1 ? (plotRight - plotLeft) / (data.length - 1) : 0
   const xOf = (i: number) => (data.length > 1 ? plotLeft + i * step : (plotLeft + plotRight) / 2)

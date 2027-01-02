@@ -4,6 +4,7 @@ import { crewMedicalRecordsEn } from '../features/crew-medical-records/i18n/en.t
 import { medicalRequestsEn } from '../features/medical-requests/i18n/en.ts'
 import { notificationsEn } from '../features/notifications/i18n/en.ts'
 import { pemeEn } from '../features/peme-certificates/i18n/en.ts'
+import { reportsEn } from '../features/reports/i18n/en.ts'
 import { workforceEn } from '../features/workforce-readiness/i18n/en.ts'
 import { appEn } from './app.en.ts'
 
@@ -29,6 +30,7 @@ void i18n.init({
         medicalRequests: medicalRequestsEn,
         notifications: notificationsEn,
         peme: pemeEn,
+        reports: reportsEn,
         workforce: workforceEn,
       },
     },

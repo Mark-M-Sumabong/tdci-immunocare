@@ -1,0 +1,72 @@
+/* Reports & Analytics (reports-analytics.md, A2). The tiles are the Team Requests hub's. */
+.reports__filters .field {
+  flex: 0 1 190px;
+}
+
+.reports__shown {
+  margin: 10px 0 14px;
+}
+
+.reports .reports__tiles {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.reports__sections {
+  display: grid;
+  gap: 14px;
+}
+
+.reports__section {
+  min-width: 0;
+}
+
+.reports__busy {
+  opacity: 0.65;
+}
+
+.reports__intro {
+  margin: 0 0 12px;
+}
+
+.reports__after {
+  margin: 12px 0 0;
+}
+
+.reports__heading {
+  margin: 20px 0 10px;
+  color: var(--navy-800);
+  font-size: 14px;
+}
+
+.reports__numbers {
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.reports__numbers summary {
+  width: fit-content;
+  color: var(--blue-600);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reports__numbers .data-table {
+  margin-top: 8px;
+  box-shadow: none;
+}
+
+.reports__numbers .data-table__table {
+  font-size: 13px;
+}
+
+@media (max-width: 1000px) {
+  .reports .reports__tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .reports__filters .field {
+    flex: 1 1 140px;
+  }
+}

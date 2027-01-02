@@ -1,0 +1,111 @@
+/* On top of TrendLineChart's: several lines, a target and a month that isn't over. */
+.period-chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.period-chart__legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.period-chart__line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.period-chart__line--1 {
+  stroke: var(--series-1);
+}
+
+.period-chart__line--2 {
+  stroke: var(--series-2);
+}
+
+.period-chart__line--unfinished {
+  stroke-dasharray: 3 5;
+}
+
+.period-chart__marker {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.period-chart__marker--small {
+  stroke: none;
+}
+
+.period-chart__marker--1 {
+  fill: var(--series-1);
+}
+
+.period-chart__marker--2 {
+  fill: var(--series-2);
+}
+
+.period-chart__marker--hollow {
+  fill: var(--surface);
+}
+
+.period-chart__marker--hollow.period-chart__marker--1 {
+  stroke: var(--series-1);
+}
+
+.period-chart__marker--hollow.period-chart__marker--2 {
+  stroke: var(--series-2);
+}
+
+.period-chart__hollow {
+  fill: var(--surface);
+  stroke: var(--muted);
+  stroke-width: 2;
+}
+
+.period-chart__target {
+  stroke: var(--navy-800);
+  stroke-width: 1.5;
+  stroke-dasharray: 7 4;
+}
+
+/* Beside the crosshair, on the side with more room. */
+.period-chart__tooltip {
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  display: grid;
+  gap: 2px;
+  margin-left: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.period-chart__tooltip--before {
+  margin-left: -10px;
+  transform: translateX(-100%);
+}
+
+.period-chart__tooltip strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  .period-chart__tooltip {
+    display: none;
+  }
+}

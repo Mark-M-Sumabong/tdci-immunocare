@@ -21,11 +21,9 @@ describe('nothing on screen leads nowhere', () => {
     expect(renderToStaticMarkup(<UpcomingAppointments day={day} />)).not.toContain('<button')
   })
 
-  it('the menu leaves out the pages that are not built, whatever the permissions', () => {
-    const everything = Object.values(Permission)
-    const keys = visibleNavigation(everything).map((item) => item.key)
-    expect(keys).not.toContain('reports')
-    expect(canOpen(everything, 'reports')).toBe(false)
+  it('the menu has the reports for those who may see them', () => {
+    expect(visibleNavigation([Permission.ReportsView]).map((item) => item.key)).toEqual(['reports'])
+    expect(canOpen(Object.values(Permission).filter((code) => code !== Permission.ReportsView), 'reports')).toBe(false)
   })
 
   it('the menu has the clinics for those who may see them', () => {
