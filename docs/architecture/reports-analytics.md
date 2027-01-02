@@ -1,6 +1,6 @@
 # Reports & Analytics: how the work is going, month by month
 
-**Status:** approved 2027-01-02, with the recommendations of Q1 to Q9 and changes R-1 to R-4. Parts A and B are built: [section 12](#12-part-a1-as-built), [section 13](#13-part-a2-as-built), [section 14](#14-part-b1-as-built) and [section 15](#15-part-b2-as-built).
+**Status:** approved 2027-01-02, with the recommendations of Q1 to Q9 and changes R-1 to R-4. All parts are built: [section 12](#12-part-a1-as-built), [section 13](#13-part-a2-as-built), [section 14](#14-part-b1-as-built) and [section 15](#15-part-b2-as-built). The checks are in [section 16](#16-part-c-the-checks).
 
 ## 1. Goal
 
@@ -205,3 +205,28 @@ No other page changes.
 - A month without any complete estimate is a gap on the cost chart, and a period without one isn't compared. ₱0 would say that its requests were free.
 - The Estimated Cost tile shows the currency most requests are in, and the others under it. It shows the earlier period's amount instead of a difference.
 - **Checked in the browser** as the Administrator: all sections, the filters, every export (without saving a file), a failed export, and 375 px.
+
+## 16. Part C: the checks
+
+Done on 2 January 2027 on a private copy of the app with its own database: the demo data, with late requests, step times and estimates in two currencies added. The copy was removed afterwards.
+
+| Done when (section 11) | Result |
+|---|---|
+| Every figure equals the database, for two periods and with each filter | **536 comparisons, no difference.** Volume, performance, clinics, cost and their files, for Jul–Dec 2026 and Oct–Dec 2025, without a filter, by purpose, by clinic and by both. A separate script worked the figures out from the raw rows, without the app's code |
+| On time matches the SLA tab | **Yes**, for three purposes over six months, also where there are too few requests for a rate |
+| A Viewer's answers hold no SLA, clinic or cost field | **Yes**, checked on every field name in the answers. The other sections, their files and the clinic filter are refused |
+| No answer or file holds a name, crew ID or request number | **Yes**, searched for every family name, employee number, request number and submission number |
+| Each section under 500 ms with 20,000 ended requests | **Yes**, measured in Part B1 |
+| The page in the browser, also at 375 px | **Yes**, in Parts A2 and B2 |
+
+Each role sees, on the page and from the API:
+
+| Role | Sections | Clinic filter |
+|---|---|---|
+| Administrator, HR Manager | All | Yes |
+| Medical Officer, Operations Head | Volume, Performance, Clinics, Readiness | Yes |
+| Crewing Officer | Volume, Cost without clinics, Readiness | No |
+| Viewer | Volume, Readiness | No |
+| Manning Manager | None: no menu item, and the page says that the role doesn't include it | No |
+
+Every refusal is in the access log, and the page itself caused none. Ready crew was not worked out again here: it is the dashboard's own calculation, compared with the dashboard in Part A2.
