@@ -4,6 +4,7 @@ import { DataTable, type DataColumn } from '../../../components/data/DataTable.t
 import { InfoCallout } from '../../../components/feedback/InfoCallout.tsx'
 import { StatusBadge } from '../../../components/feedback/StatusBadge.tsx'
 import '../../../components/form/form.css'
+import { lastPageBefore } from '../../../components/data/pagination.ts'
 import { PageHeader } from '../../../components/layout/PageHeader.tsx'
 import { FilterTabs } from '../../../components/navigation/FilterTabs.tsx'
 import { Pager } from '../../../components/navigation/Pager.tsx'
@@ -133,7 +134,7 @@ export function MyRequestsPage({ onCreateRequest, service = apiRequestListServic
         if (list.items.length === 0 && page > 1) {
           setState((current) => ({
             ...current,
-            page: Math.max(1, current.page - 1),
+            page: lastPageBefore(page, list.pageSize, list.counts[status]),
           }))
           return
         }

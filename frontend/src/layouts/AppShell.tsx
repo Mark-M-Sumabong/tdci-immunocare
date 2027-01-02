@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useApiHealth } from '../hooks/useApiHealth.ts'
 import { Sidebar } from './Sidebar.tsx'
 import { TopBar } from './TopBar.tsx'
@@ -16,6 +16,23 @@ export function AppShell({ activeKey, onNavigate, onQuickAccess, children }: App
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const { health, recheck } = useApiHealth()
 
+  const menuButton = useRef<HTMLButtonElement>(null)
+
+  // Esc closes the phone menu and puts the keyboard back on the button that opened it.
+  useEffect(() => {
+    if (!sidebarOpen) {
+      return
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        setSidebarOpen(false)
+        menuButton.current?.focus()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [sidebarOpen])
+
   const navigate = (key: string) => {
     onNavigate(key)
     setSidebarOpen(false)
@@ -29,6 +46,7 @@ export function AppShell({ activeKey, onNavigate, onQuickAccess, children }: App
   return (
     <div className="app-shell">
       <TopBar
+        menuButtonRef={menuButton}
         sidebarOpen={sidebarOpen}
         onToggleSidebar={() => setSidebarOpen((open) => !open)}
         health={health}

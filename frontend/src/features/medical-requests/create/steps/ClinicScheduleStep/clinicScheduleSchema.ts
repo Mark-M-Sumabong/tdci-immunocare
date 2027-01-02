@@ -4,7 +4,7 @@ import type { ClinicScheduleValues } from '../../wizard/formModel.ts'
 
 /**
  * Step 3's checks in the browser (section 12.8), with the API's field keys and messages. `draft` (Save as Draft)
- * checks nothing: what isn't complete is simply not sent. `advance` (Next) needs a clinic, a date and a time, and the
+ * checks nothing: what isn't complete is simply not sent. `advance` (Next) needs a clinic, then a date and a time, and the
  * known warnings acknowledged. The API checks the clinic, the calendar and the slot's capacity again, and its errors
  * land on the same fields.
  */
@@ -18,10 +18,11 @@ export function validateClinicSchedule(values: ClinicScheduleValues, mode: Servi
   if (values.clinic === null) {
     errors[FieldKey.ClinicId] = [message('chooseClinic')]
   }
-  if (!values.appointmentDate) {
+  // Without a clinic there is no calendar or time to fill in yet, so only the clinic is asked for.
+  if (values.clinic !== null && !values.appointmentDate) {
     errors[FieldKey.AppointmentDate] = [message('chooseDate')]
   }
-  if (!values.appointmentStartTime) {
+  if (values.clinic !== null && !values.appointmentStartTime) {
     errors[FieldKey.AppointmentStartTime] = [message('chooseTime')]
   }
   if (warnings.length > 0 && !values.scheduleWarningsAcknowledged) {

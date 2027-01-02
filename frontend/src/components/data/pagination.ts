@@ -7,6 +7,11 @@ export type PageWindow = {
   pageCount: number
 }
 
+/** Where to go from an empty page past the end (the total shrank, or an old address): straight to the last page with rows. */
+export function lastPageBefore(page: number, pageSize: number, total: number): number {
+  return Math.max(1, Math.min(page - 1, pageWindow(1, pageSize, total).pageCount))
+}
+
 /** The rows a page covers. A page past the end (the total shrank) covers nothing; the caller can then go back. */
 export function pageWindow(page: number, pageSize: number, total: number): PageWindow {
   const size = Math.max(1, Math.floor(pageSize))

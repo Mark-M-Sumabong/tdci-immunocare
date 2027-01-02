@@ -1,3 +1,4 @@
+import type { RefObject } from 'react'
 import { Menu, ShieldPlus, X } from 'lucide-react'
 import { Permission, hasPermission } from '../auth/permissions.ts'
 import { useSession } from '../auth/sessionContext.ts'
@@ -6,6 +7,7 @@ import type { ApiHealth } from '../hooks/useApiHealth.ts'
 import { UserMenu } from './UserMenu.tsx'
 
 type TopBarProps = {
+  menuButtonRef: RefObject<HTMLButtonElement | null>
   sidebarOpen: boolean
   onToggleSidebar: () => void
   health: ApiHealth
@@ -18,11 +20,12 @@ const healthLabel: Record<ApiHealth['kind'], string> = {
   unavailable: 'API offline',
 }
 
-export function TopBar({ sidebarOpen, onToggleSidebar, health, onRecheckHealth }: TopBarProps) {
+export function TopBar({ menuButtonRef, sidebarOpen, onToggleSidebar, health, onRecheckHealth }: TopBarProps) {
   const { user } = useSession()
   return (
     <header className="topbar">
       <button
+        ref={menuButtonRef}
         type="button"
         className="topbar__menu"
         aria-label={sidebarOpen ? 'Close navigation' : 'Open navigation'}

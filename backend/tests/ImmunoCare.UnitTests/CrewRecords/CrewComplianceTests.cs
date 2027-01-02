@@ -185,6 +185,37 @@ public sealed class CrewComplianceTests
     public void ValidClearance_IncludesTheLastDay(int? days, bool expected) =>
         Assert.Equal(expected, CrewCompliance.HasValidClearance(Facts(clearance: days), Today));
 
+    [Theory]
+    [InlineData(FitnessOutcome.FitWithRestrictions, FitnessOutcome.FitToWork)]
+    [InlineData(FitnessOutcome.Pending, FitnessOutcome.FitWithRestrictions)]
+    [InlineData(FitnessOutcome.Unfit, FitnessOutcome.Pending)]
+    [InlineData(FitnessOutcome.Unfit, FitnessOutcome.FitToWork)]
+    public void OnTheSameDay_TheStricterOutcomeDecides_WhicheverWasFinalizedLast(FitnessOutcome stricter, FitnessOutcome milder)
+    {
+        var strict = Active(stricter, Today.AddDays(-2));
+        var mild = Active(milder, Today.AddDays(-2));
+        var strictAfter = Active(stricter, Today.AddDays(-2));
+
+        Assert.Same(strict, CrewCompliance.CurrentExam([strict, mild]));
+        Assert.Same(strictAfter, CrewCompliance.CurrentExam([mild, strictAfter]));
+        // A later exam still decides, and so does the milder one once the stricter is corrected.
+        var next = Active(milder, Today.AddDays(-1));
+        Assert.Same(next, CrewCompliance.CurrentExam([strict, mild, next]));
+        Assert.Same(mild, CrewCompliance.CurrentExam([mild]));
+
+        // The same answer for any day in the reports and the dashboard.
+        var timeline = new CrewRecordTimeline(
+            new CrewTimelineData(
+                [new TimelineCrew(1, [])], [],
+                [
+                    new TimelineExam(1, 1, Today, At(Today), stricter),
+                    new TimelineExam(2, 1, Today, At(Today).AddHours(5), milder),
+                ],
+                [], []),
+            null!);
+        Assert.Equal(1, timeline.Of(new TimelineCrew(1, []), Today).Exam?.Id);
+    }
+
     [Fact]
     public void TheCurrentExam_IsTheLatestActiveOneByExamDate_NotTheLastEntered()
     {

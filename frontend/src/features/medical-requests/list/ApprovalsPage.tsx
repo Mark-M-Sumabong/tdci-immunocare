@@ -3,6 +3,7 @@ import { useEffect, useId, useMemo, useState } from 'react'
 import { DataTable, type DataColumn } from '../../../components/data/DataTable.tsx'
 import { InfoCallout } from '../../../components/feedback/InfoCallout.tsx'
 import '../../../components/form/form.css'
+import { lastPageBefore } from '../../../components/data/pagination.ts'
 import { PageHeader } from '../../../components/layout/PageHeader.tsx'
 import { FilterTabs } from '../../../components/navigation/FilterTabs.tsx'
 import { Pager } from '../../../components/navigation/Pager.tsx'
@@ -131,7 +132,7 @@ export function ApprovalsPage({ service = apiRequestListService }: ApprovalsPage
       .then((list) => {
         // A page past the end (e.g. after requests were decided): go back to the last one that has rows.
         if (list.items.length === 0 && page > 1) {
-          setState((current) => ({ ...current, page: Math.max(1, current.page - 1) }))
+          setState((current) => ({ ...current, page: lastPageBefore(page, list.pageSize, list.counts[priority]) }))
           return
         }
         setLoad({ kind: 'loaded', list, key: JSON.stringify([priority, search ?? null, sort, page]) })

@@ -69,7 +69,7 @@ public sealed class CrewRecordTimeline(CrewTimelineData data, WorkingCalendar ca
         var held = UsableOn(crew.CrewId, day);
         var exam = exams[crew.CrewId]
             .Where(e => e.ExamDate <= day)
-            .OrderByDescending(e => e.ExamDate).ThenByDescending(e => e.ConfirmedAt).ThenByDescending(e => e.Id)
+            .OrderByDescending(e => e.ExamDate).ThenByDescending(e => CrewCompliance.StrictnessOf(e.Outcome)).ThenByDescending(e => e.ConfirmedAt).ThenByDescending(e => e.Id)
             .FirstOrDefault();
         return new CrewOnDay(CrewCompliance.FactsOf(exam?.Outcome, held, crew.Requirements, fitToWorkTypeId), held, exam);
     }

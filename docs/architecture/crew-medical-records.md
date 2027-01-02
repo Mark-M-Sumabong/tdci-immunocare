@@ -67,7 +67,7 @@ Everything needed is present, so nothing blocks the start. Some of it has anothe
 - **A new exam doesn't supersede an older one.** Each exam is its own Active entry, so the history stays complete. Only an update, or a duplicate of the same exam (decision 2), supersedes an entry.
 - **A new certificate replaces the earlier one of the same type**, except Other Certificates. The old one stays in the history.
 - **Certificates outlive their entry.** Superseding an entry doesn't touch its certificates. Each is replaced or withdrawn on its own.
-- **Medical status** comes from the latest active `MedicalRecord` entry by exam date: Fit to Work, Fit with Restrictions, Unfit or Pending Update (outcome Pending). With no entry it is No Record.
+- **Medical status** comes from the latest active `MedicalRecord` entry by exam date: Fit to Work, Fit with Restrictions, Unfit or Pending Update (outcome Pending). **Of two exams on the same day the stricter one decides** (Unfit, then Pending, then Fit with Restrictions, then Fit to Work), whichever was finalized last; correcting the stricter record lifts it. With no entry it is No Record.
 - An open update request shows as a separate mark. It never hides "Unfit".
 
 The new lookup is called `CrewCertificateType` because the dashboard's demo data already uses `CertificateType`.
@@ -423,7 +423,7 @@ A2 connects this code to the database and the API.
 
 **Details settled while building**
 
-- **An Unfit exam ends a Fit-to-Work Clearance decided on or before its own day.** What counts is the day of the clearance's exam, not the later day the results were released. A second exam on the same day can clear the crew member again. An old Unfit exam that is entered late doesn't end a newer clearance.
+- **An Unfit exam ends a Fit-to-Work Clearance decided on or before its own day.** What counts is the day of the clearance's exam, not the later day the results were released. A second exam on the same day can give a new clearance, but the crew member's status stays Unfit until the Unfit record is corrected or a later exam clears them. An old Unfit exam that is entered late doesn't end a newer clearance.
 - **A certificate issued earlier than the current one of its type goes straight to the history**, unless the user is correcting the current one.
 - **Not Cleared is stored as Unfit even when the request's result was Fit with Restrictions.** The request allows that pair. The restriction text is kept.
 - **A certificate with a problem gives nothing away without clinical access.** If its type is required, the line is identical to having no certificate. If not, there is no line at all.

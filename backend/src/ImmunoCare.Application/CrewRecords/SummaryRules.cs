@@ -363,7 +363,10 @@ public static class SummaryRules
 
     private static SummaryMedical Medical(
         CrewRecordFacts state, IReadOnlyList<RecordExaminationView> inPeriod, RecordExaminationView? deciding, string? restrictions) => new(
-            inPeriod.FirstOrDefault(e => e.Purpose == RecordPurpose.Peme) is { } peme ? OutcomeOf(peme) : null,
+            // The latest one; of two on the same day the stricter, as for the medical status.
+            inPeriod.Where(e => e.Purpose == RecordPurpose.Peme)
+                .OrderByDescending(e => e.ExamDate).ThenByDescending(e => CrewCompliance.StrictnessOf(e.Outcome))
+                .FirstOrDefault() is { } peme ? OutcomeOf(peme) : null,
             deciding is null ? null : OutcomeOf(deciding),
             deciding is { Tests.Count: > 0 } ? [.. deciding.Tests.Select(AssessmentOf)] : null,
             restrictions,

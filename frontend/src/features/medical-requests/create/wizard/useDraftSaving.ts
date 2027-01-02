@@ -18,20 +18,8 @@ import {
   type FormPart,
   type MedicalRequestValues,
 } from './formModel.ts'
+import { countFields, currentProblem, fixFieldsMessage, type DraftProblem } from './draftProblem.ts'
 import { useMedicalRequestForm, type Renewal } from './MedicalRequestFormContext.ts'
-
-/** Something the user must know about the draft, shown above the step. */
-export type DraftProblem =
-  | { kind: 'fix-fields'; message: string }
-  /** Step 4's Next: a readiness rule failed (the Submission Readiness panel shows which). */
-  | { kind: 'not-ready'; message: string }
-  /** Someone saved the draft since it was loaded: offer to reload it. */
-  | { kind: 'stale-version'; message: string }
-  | { kind: 'not-a-draft'; message: string }
-  | { kind: 'not-found'; message: string }
-  /** The role doesn't allow creating requests: the save actions are hidden. */
-  | { kind: 'forbidden'; message: string }
-  | { kind: 'error'; message: string }
 
 /** The result of a save: on failure, the part whose fields need fixing (the wizard shows its step). */
 export type SaveResult = { saved: true } | { saved: false; part: FormPart | null }
@@ -89,10 +77,6 @@ export function valuesFromDraft(view: DraftView): MedicalRequestValues {
 /** The record to renew goes with the draft's first save, and only for that record's crew member. */
 export function withRenewal(input: DraftInput, renewal: Renewal | null): DraftInput {
   return renewal !== null && renewal.crewId === input.crewMemberId ? { ...input, renewsRecordId: renewal.recordId } : input
-}
-
-function countFields(errors: FieldErrors): number {
-  return Object.values(errors).filter((messages) => messages && messages.length > 0).length
 }
 
 function identityOf(saved: DraftSaved): DraftIdentity {
@@ -171,7 +155,8 @@ export function useDraftSaving(initialDraftId: number | null, onLoaded?: (view: 
 
   const showFieldErrors = (errors: FieldErrors) => {
     form.setErrors(errors)
-    setProblem({ kind: 'fix-fields', message: t('medicalRequests.create.problems.fixFields', { count: Math.max(countFields(errors), 1) }) })
+    const count = countFields(errors)
+    setProblem({ kind: 'fix-fields', message: fixFieldsMessage(Math.max(count, 1)), counted: count > 0 })
     // After the errors render, put the keyboard on the first one.
     requestAnimationFrame(() => focusFirstError(errors))
   }
@@ -279,7 +264,7 @@ export function useDraftSaving(initialDraftId: number | null, onLoaded?: (view: 
     saving,
     savedAt,
     reopenedFrom,
-    problem,
+    problem: currentProblem(problem, form.errors),
     dismissProblem: () => setProblem(null),
     save,
     reload: () => {

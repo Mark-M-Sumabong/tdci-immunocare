@@ -84,11 +84,24 @@ public static class CrewCompliance
         _ => CertificateStatus.Valid,
     };
 
-    /// <summary>The examination that decides the medical status: the latest active one that says something about fitness, by exam date, then by when it was created.</summary>
+    /// <summary>
+    /// The examination that decides the medical status: the latest active one that says something about fitness, by exam
+    /// date. Of two on the same day the stricter outcome decides, whichever was finalized last, so an older result can't
+    /// lift a restriction; correcting the stricter record does. Only then does the one confirmed last count.
+    /// </summary>
     public static MedicalRecordEntry? CurrentExam(IEnumerable<MedicalRecordEntry> entries) => entries
         .Where(e => e.IsActiveExam && e.DecidesStatus)
-        .OrderByDescending(e => e.ExamDate).ThenByDescending(e => e.ConfirmedAt).ThenByDescending(e => e.Id)
+        .OrderByDescending(e => e.ExamDate).ThenByDescending(e => StrictnessOf(e.Outcome)).ThenByDescending(e => e.ConfirmedAt).ThenByDescending(e => e.Id)
         .FirstOrDefault();
+
+    /// <summary>How much an outcome holds a crew member back, for exams on the same day. Higher is stricter.</summary>
+    public static int StrictnessOf(FitnessOutcome? outcome) => outcome switch
+    {
+        FitnessOutcome.Unfit => 3,
+        FitnessOutcome.Pending => 2,
+        FitnessOutcome.FitWithRestrictions => 1,
+        _ => 0,
+    };
 
     /// <summary>What the profile stores: only what a change to the records, requirements or assignment can move.</summary>
     /// <param name="fitToWorkTypeId">The client's Fit-to-Work Clearance type.</param>
