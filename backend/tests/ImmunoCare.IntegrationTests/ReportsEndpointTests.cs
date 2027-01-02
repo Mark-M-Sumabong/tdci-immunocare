@@ -43,13 +43,15 @@ public sealed class ReportsEndpointTests(ApiFactory factory) : IClassFixture<Api
     [InlineData("options")]
     [InlineData("volume")]
     [InlineData("readiness")]
+    [InlineData("volume.csv")]
+    [InlineData("readiness.csv")]
     public async Task EveryEndpoint_NeedsASignIn_AndReportsView(string path)
     {
         await using var host = Host();
         Assert.Equal(HttpStatusCode.Unauthorized, (await host.CreateClient().GetAsync($"/api/reports/{path}")).StatusCode);
         string[] others = [.. Permissions.All.Select(p => p.Code).Where(p => p != Permissions.ReportsView)];
         Assert.Equal(HttpStatusCode.Forbidden, (await host.CreateClient().SignedInAs(7, 1, others).GetAsync($"/api/reports/{path}")).StatusCode);
-        await Body(await Viewer(host).GetAsync($"/api/reports/{path}"));
+        Assert.Equal(HttpStatusCode.OK, (await Viewer(host).GetAsync($"/api/reports/{path}")).StatusCode);
     }
 
     [Fact]
@@ -67,6 +69,69 @@ public sealed class ReportsEndpointTests(ApiFactory factory) : IClassFixture<Api
         Assert.Null(script.Asked);
         var refusal = Assert.Single(Log(host).Entries);
         Assert.Equal((AccessEvents.AccessDenied, "GET api/reports/volume: needs medical-requests.view-sla-analytics"), (refusal.Event, refusal.Detail));
+    }
+
+    private static HttpClient With(WebApplicationFactory<Program> host, params string[] permissions) =>
+        host.CreateClient().SignedInAs(7, 1, [Permissions.ReportsView, .. permissions]);
+
+    [Theory]
+    [InlineData("performance", Permissions.MedicalRequestsViewSlaAnalytics)]
+    [InlineData("clinics", Permissions.MedicalRequestsViewSlaAnalytics)]
+    [InlineData("cost", Permissions.MedicalRequestsViewCost)]
+    public async Task ASectionWithItsOwnPermission_IsShownAndExportedWithItOnly(string section, string permission)
+    {
+        await using var host = Host();
+        string[] others = [.. Permissions.All.Select(p => p.Code).Where(p => p != permission)];
+        foreach (var path in new[] { section, $"{section}.csv" })
+        {
+            var refused = await host.CreateClient().SignedInAs(7, 1, others).GetAsync($"/api/reports/{path}");
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await With(host, permission).GetAsync($"/api/reports/{path}")).StatusCode);
+        }
+
+        Assert.Contains(Log(host).Entries, e => e.Event == AccessEvents.AccessDenied && e.Detail == $"GET api/reports/{section}.csv: needs {permission}");
+        string[] Sections(JsonElement options) => [.. options.GetProperty("sections").EnumerateArray().Select(s => s.GetString()!)];
+        Assert.Contains(section, Sections(await Body(await With(host, permission).GetAsync("/api/reports/options"))));
+        Assert.Equal(["volume", "readiness"], Sections(await Body(await Viewer(host).GetAsync("/api/reports/options"))));
+    }
+
+    [Fact]
+    public async Task Cost_HasClinicsOnlyForThoseWhoMayCompareThem_AndAmountsAsText()
+    {
+        await using var host = Host();
+        var costOnly = With(host, Permissions.MedicalRequestsViewCost);
+        var currency = (await Body(await costOnly.GetAsync("/api/reports/cost"))).GetProperty("currencies")[0];
+        Assert.False(currency.TryGetProperty("clinics", out _));
+        Assert.Equal("1500.50", currency.GetProperty("totals").GetProperty("total").GetString());
+        await Body(await costOnly.GetAsync("/api/reports/cost?clinic=4"), HttpStatusCode.Forbidden);
+        await Body(await costOnly.GetAsync("/api/reports/cost.csv?table=clinics"), HttpStatusCode.Forbidden);
+
+        var both = With(host, Permissions.MedicalRequestsViewCost, Permissions.MedicalRequestsViewSlaAnalytics);
+        currency = (await Body(await both.GetAsync("/api/reports/cost"))).GetProperty("currencies")[0];
+        Assert.Equal("Harbor", currency.GetProperty("clinics")[0].GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public async Task AnExport_IsLoggedFirst_AndNeverStored()
+    {
+        await using var host = Host();
+        var response = await Manager(host).GetAsync("/api/reports/performance.csv?table=steps&from=2026-11&to=2026-12&purpose=2&clinic=4");
+
+        Assert.Equal(("text/csv", true), (response.Content.Headers.ContentType!.MediaType, response.Headers.CacheControl!.NoStore));
+        Assert.Equal("performance-steps-2026-11-to-2026-12.csv", response.Content.Headers.ContentDisposition!.FileName);
+        var entry = Assert.Single(Log(host).Entries);
+        Assert.Equal((AccessEvents.ReportExported, "performance steps, 2026-11 to 2026-12, one purpose, one clinic"), (entry.Event, entry.Detail));
+
+        Log(host).FailWith = new InvalidOperationException("down");
+        Assert.Equal(HttpStatusCode.InternalServerError, (await Viewer(host).GetAsync("/api/reports/volume.csv")).StatusCode);
+    }
+
+    [Fact]
+    public async Task AReportThatDoesntExist_IsNotFound()
+    {
+        await using var host = Host();
+        await Body(await Manager(host).GetAsync("/api/reports/crew.csv"), HttpStatusCode.NotFound);
+        Assert.Empty(Log(host).Entries);
     }
 
     [Fact]
@@ -95,6 +160,10 @@ public sealed class ReportsEndpointTests(ApiFactory factory) : IClassFixture<Api
     [InlineData("volume?purpose=99", "purpose")]
     [InlineData("volume?purpose=x", "purpose")]
     [InlineData("volume?clinic=99", "clinic")]
+    [InlineData("performance?from=2026-12", "to")]
+    [InlineData("clinics?purpose=99", "purpose")]
+    [InlineData("volume.csv?table=steps", "table")]
+    [InlineData("volume.csv?from=x&to=2026-12", "from")]
     [InlineData("readiness?from=2026-12&to=2027-02", "to")]
     public async Task AWrongQuestion_NamesItsField_AndIsntLogged(string path, string field)
     {
@@ -149,6 +218,17 @@ public sealed class ReportsEndpointTests(ApiFactory factory) : IClassFixture<Api
         }
 
         public Task<int> OpenAsync(int? purposeId, int? clinicId, CancellationToken cancellationToken) => Task.FromResult(5);
+
+        public Task<IReadOnlyList<ReportCompleted>> CompletedAsync(DateOnly from, DateOnly to, int? purposeId, int? clinicId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<ReportCompleted>>([new(new(2026, 12, 1), 4, RequestSlaResult.Met, 3, 1)]);
+
+        public Task<IReadOnlyList<ReportStepFigures>> StepsAsync(DateOnly from, DateOnly to, int? purposeId, int? clinicId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<ReportStepFigures>>([]);
+
+        public Task<IReadOnlyList<ReportEstimates>> EstimatesAsync(DateOnly from, DateOnly to, int? purposeId, int? clinicId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<ReportEstimates>>([new(new(2026, 12, 1), 2, 4, "PHP", 1000.25m, 500.25m, 1)]);
+
+        public Task<int> MinimumRequestsAsync(CancellationToken cancellationToken) => Task.FromResult(5);
 
         public Task<DashboardReadinessFigures> GetAsync(DateOnly today, int months, CancellationToken cancellationToken)
         {

@@ -1,3 +1,4 @@
+using ImmunoCare.Application.Abstractions;
 using ImmunoCare.Application.MedicalRequests;
 using ImmunoCare.Application.Reports;
 using ImmunoCare.Domain.Medical;
@@ -8,9 +9,9 @@ namespace ImmunoCare.Infrastructure.Reports;
 
 /// <summary>
 /// The reports' totals (reports-analytics.md), added up by the database. EF queries, so the client filter scopes every table
-/// to the session's company.
+/// to the session's company; the one in SQL names it.
 /// </summary>
-internal sealed class ReportStore(ImmunoCareDbContext db) : IReportStore
+internal sealed class ReportStore(ImmunoCareDbContext db, ICurrentClient currentClient) : IReportStore
 {
     public async Task<IReadOnlyList<NamedReference>> PurposesAsync(CancellationToken cancellationToken) =>
         await db.MedicalRequestPurposes.AsNoTracking()
@@ -51,6 +52,57 @@ internal sealed class ReportStore(ImmunoCareDbContext db) : IReportStore
     public Task<int> OpenAsync(int? purposeId, int? clinicId, CancellationToken cancellationToken) =>
         Requests(purposeId, clinicId).CountAsync(
             r => r.Stage != MedicalRequestStage.Completed && r.Stage != MedicalRequestStage.Rejected && r.Stage != MedicalRequestStage.Cancelled, cancellationToken);
+
+    public async Task<IReadOnlyList<ReportCompleted>> CompletedAsync(DateOnly from, DateOnly to, int? purposeId, int? clinicId, CancellationToken cancellationToken) =>
+        await Completed(from, to, purposeId, clinicId)
+            .Select(o => new ReportCompleted(o.EndedMonth, o.ClinicId, o.SlaResult, o.OverallDays, o.ClinicDays))
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<ReportStepFigures>> StepsAsync(DateOnly from, DateOnly to, int? purposeId, int? clinicId, CancellationToken cancellationToken)
+    {
+        if (currentClient.ClientId is not { } clientId)
+        {
+            return [];
+        }
+
+        // SQL, because EF has no median, and there are six rows per request. It doesn't get the client filter, so it names the client.
+        // percentile_cont answers in floating point; the days have four decimals, so six bring back the exact value.
+        return await db.Database.SqlQuery<ReportStepFigures>($"""
+            SELECT "StepKey" AS "Step", count(*)::int AS "Requests",
+                round((percentile_cont(0.5) WITHIN GROUP (ORDER BY "Days"))::numeric, 6) AS "MedianDays",
+                round((percentile_cont(0.5) WITHIN GROUP (ORDER BY "TargetDays"))::numeric, 6) AS "TargetDays",
+                count("OnTime")::int AS "Known", (count(*) FILTER (WHERE "OnTime"))::int AS "OnTime"
+            FROM "MedicalRequestStepDurations"
+            WHERE "ClientId" = {clientId} AND "EndedMonth" BETWEEN {from} AND {to}
+                AND ({purposeId}::int IS NULL OR "PurposeId" = {purposeId}) AND ({clinicId}::int IS NULL OR "ClinicId" = {clinicId})
+            GROUP BY "StepKey"
+            """).ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ReportEstimates>> EstimatesAsync(DateOnly from, DateOnly to, int? purposeId, int? clinicId, CancellationToken cancellationToken)
+    {
+        // Counted per amount: a price list gives many requests the same one.
+        var rows = await Completed(from, to, purposeId, clinicId)
+            .LeftJoin(
+                db.MedicalRequestCostEstimates.AsNoTracking().Where(e => e.IsCurrent && e.UnpricedCount == 0 && e.ClinicId != null),
+                o => o.MedicalRequestId,
+                e => e.MedicalRequestId,
+                (o, e) => new { o.EndedMonth, o.PurposeId, o.ClinicId, Currency = e == null ? null : e.Currency, Company = e == null ? 0 : e.CompanyTotal, Crew = e == null ? 0 : e.CrewTotal })
+            .GroupBy(r => r)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToListAsync(cancellationToken);
+        return [.. rows.Select(r => new ReportEstimates(r.Key.EndedMonth, r.Key.PurposeId, r.Key.ClinicId, r.Key.Currency, r.Key.Company, r.Key.Crew, r.Count))];
+    }
+
+    public async Task<int> MinimumRequestsAsync(CancellationToken cancellationToken) =>
+        await db.ClientSlaSettings.AsNoTracking().Select(s => (int?)s.MinimumSampleSize).FirstOrDefaultAsync(cancellationToken)
+            ?? SlaPerformanceSettings.Default.MinimumSampleSize;
+
+    private IQueryable<MedicalRequestSlaOutcome> Completed(DateOnly from, DateOnly to, int? purposeId, int? clinicId) =>
+        db.MedicalRequestSlaOutcomes.AsNoTracking()
+            .Where(o => o.Outcome == RequestSlaOutcome.Completed && o.EndedMonth >= from && o.EndedMonth <= to)
+            .Where(o => purposeId == null || o.PurposeId == purposeId)
+            .Where(o => clinicId == null || o.ClinicId == clinicId);
 
     /// <summary>Submitted requests; drafts never count.</summary>
     private IQueryable<MedicalRequest> Requests(int? purposeId, int? clinicId) =>

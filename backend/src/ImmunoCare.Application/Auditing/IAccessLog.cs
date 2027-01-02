@@ -210,6 +210,9 @@ public static class AccessEvents
     /// <summary>A section of Reports &amp; Analytics was shown (reports-analytics.md, section 4). Detail is the section, its months and which filters were used.</summary>
     public const string ReportViewed = "reports.viewed";
 
+    /// <summary>One of its tables was exported; written before the file is sent. Detail is as for <see cref="ReportViewed"/>, with the table.</summary>
+    public const string ReportExported = "reports.exported";
+
     /// <summary>
     /// A page of the Certificates or the PEME list was shown (peme-certificates.md, section 4). SubjectIds are the crew members
     /// on it. Neither the search nor a filter's value is logged.

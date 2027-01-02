@@ -67,6 +67,7 @@ const EVENT_LABELS: Record<string, string> = {
   'workforce.request-started': 'Started a medical request from workforce readiness',
   'workforce.exported': 'Exported the workforce readiness list',
   'reports.viewed': 'Viewed a report',
+  'reports.exported': 'Exported a report',
   'peme.certificates-listed': 'Viewed the certificate list',
   'peme.requests-listed': 'Viewed the PEME list',
   'peme.crew-viewed': "Viewed a crew member's certificates",

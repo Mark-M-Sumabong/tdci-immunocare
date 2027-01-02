@@ -72,6 +72,9 @@ public sealed record ReportOptionsView(
 public static class ReportSections
 {
     public const string Volume = "volume";
+    public const string Performance = "performance";
+    public const string Clinics = "clinics";
+    public const string Cost = "cost";
     public const string Readiness = "readiness";
 }
 
@@ -90,6 +93,18 @@ public interface IReportStore
         DateOnly from, DateOnly to, int? purposeId, int? clinicId, WorkingCalendar calendar, CancellationToken cancellationToken);
 
     Task<int> OpenAsync(int? purposeId, int? clinicId, CancellationToken cancellationToken);
+
+    /// <summary>Requests completed in the months, both included.</summary>
+    Task<IReadOnlyList<ReportCompleted>> CompletedAsync(DateOnly from, DateOnly to, int? purposeId, int? clinicId, CancellationToken cancellationToken);
+
+    /// <summary>The steps of the requests completed in the months.</summary>
+    Task<IReadOnlyList<ReportStepFigures>> StepsAsync(DateOnly from, DateOnly to, int? purposeId, int? clinicId, CancellationToken cancellationToken);
+
+    /// <summary>The current estimates of the requests completed in the months, also those without one.</summary>
+    Task<IReadOnlyList<ReportEstimates>> EstimatesAsync(DateOnly from, DateOnly to, int? purposeId, int? clinicId, CancellationToken cancellationToken);
+
+    /// <summary>How many requests a rate or median needs: the SLA tab's own setting.</summary>
+    Task<int> MinimumRequestsAsync(CancellationToken cancellationToken);
 }
 
 public interface IReportQueries
@@ -100,6 +115,16 @@ public interface IReportQueries
 
     /// <summary>All of the company's active crew: purpose and clinic don't apply.</summary>
     Task<ReportAnswer<ReportReadinessView>> ReadinessAsync(string? from, string? to, CancellationToken cancellationToken);
+
+    Task<ReportAnswer<ReportPerformanceView>> PerformanceAsync(ReportInput input, CancellationToken cancellationToken);
+
+    Task<ReportAnswer<ReportClinicsView>> ClinicsAsync(ReportInput input, CancellationToken cancellationToken);
+
+    Task<ReportAnswer<ReportCostView>> CostAsync(ReportInput input, CancellationToken cancellationToken);
+
+    /// <summary>One of a section's tables as a file, for those who may open the section. Null when there is no such section.</summary>
+    /// <param name="table">One of <see cref="ReportCsv.Tables"/>; without it, the section's first.</param>
+    Task<ReportAnswer<ReportFile>?> FileAsync(string section, string? table, ReportInput input, CancellationToken cancellationToken);
 }
 
 public sealed class ReportQueryService(
@@ -109,7 +134,7 @@ public sealed class ReportQueryService(
     {
         var thisMonth = ReportPeriod.MonthOf(Today(await calendars.GetAsync(cancellationToken)));
         return new(
-            [ReportSections.Volume, ReportSections.Readiness],
+            [.. ReportCsv.Tables.Keys.Where(section => MissingFor(section) is null)],
             await store.PurposesAsync(cancellationToken),
             MayCompareClinics ? await store.ClinicsAsync(cancellationToken) : null,
             ReportPeriod.Text(thisMonth),
@@ -119,34 +144,16 @@ public sealed class ReportQueryService(
 
     public async Task<ReportAnswer<ReportVolumeView>> VolumeAsync(ReportInput input, CancellationToken cancellationToken)
     {
-        if (input.Clinic is not null && !MayCompareClinics)
+        var question = await CheckAsync(ReportSections.Volume, input, cancellationToken);
+        if (question.Period is not { } period)
         {
-            return new(null, MissingPermission: Permissions.MedicalRequestsViewSlaAnalytics);
-        }
-
-        var errors = new FieldErrors();
-        var calendar = await calendars.GetAsync(cancellationToken);
-        var period = ReportPeriod.Create(input.From, input.To, Today(calendar), errors);
-        var purposes = await store.PurposesAsync(cancellationToken);
-        if (input.Purpose is { } purpose && purposes.All(p => p.Id != purpose))
-        {
-            errors.Add("purpose", "This purpose isn't known.");
-        }
-
-        if (input.Clinic is { } clinic && (await store.ClinicsAsync(cancellationToken)).All(c => c.Id != clinic))
-        {
-            errors.Add("clinic", "This clinic isn't known.");
-        }
-
-        if (period is null || !errors.IsEmpty)
-        {
-            return new(null, errors.ToDictionary());
+            return question.Refusal<ReportVolumeView>();
         }
 
         var counts = await store.VolumeAsync(
-            period.IncludesThisMonth ? period.From : period.PreviousFrom, period.ChartMonths[^1], input.Purpose, input.Clinic, calendar, cancellationToken);
+            period.ReadFrom, period.ChartMonths[^1], input.Purpose, input.Clinic, question.Calendar, cancellationToken);
         var open = await store.OpenAsync(input.Purpose, input.Clinic, cancellationToken);
-        return new(Volume(period, counts, open, purposes), Used: Used(period, input));
+        return new(Volume(period, counts, open, question.Purposes), Used: Used(period, input));
     }
 
     public async Task<ReportAnswer<ReportReadinessView>> ReadinessAsync(string? from, string? to, CancellationToken cancellationToken)
@@ -164,16 +171,93 @@ public sealed class ReportQueryService(
         return new(Readiness(period, figures.Trend, figures.TargetPercent), Used: Used(period));
     }
 
+    public async Task<ReportAnswer<ReportPerformanceView>> PerformanceAsync(ReportInput input, CancellationToken cancellationToken)
+    {
+        var question = await CheckAsync(ReportSections.Performance, input, cancellationToken);
+        if (question.Period is not { } period)
+        {
+            return question.Refusal<ReportPerformanceView>();
+        }
+
+        var completed = await store.CompletedAsync(period.ReadFrom, period.ChartMonths[^1], input.Purpose, input.Clinic, cancellationToken);
+        var steps = await store.StepsAsync(period.From, period.To, input.Purpose, input.Clinic, cancellationToken);
+        return new(ReportFigures.Performance(period, completed, steps, await store.MinimumRequestsAsync(cancellationToken)), Used: Used(period, input));
+    }
+
+    public async Task<ReportAnswer<ReportClinicsView>> ClinicsAsync(ReportInput input, CancellationToken cancellationToken)
+    {
+        var question = await CheckAsync(ReportSections.Clinics, input, cancellationToken);
+        if (question.Period is not { } period)
+        {
+            return question.Refusal<ReportClinicsView>();
+        }
+
+        var completed = await store.CompletedAsync(period.From, period.To, input.Purpose, input.Clinic, cancellationToken);
+        var clinics = await store.ClinicsAsync(cancellationToken);
+        return new(ReportFigures.Clinics(period, completed, clinics, await store.MinimumRequestsAsync(cancellationToken)), Used: Used(period, input));
+    }
+
+    public async Task<ReportAnswer<ReportCostView>> CostAsync(ReportInput input, CancellationToken cancellationToken)
+    {
+        var question = await CheckAsync(ReportSections.Cost, input, cancellationToken);
+        if (question.Period is not { } period)
+        {
+            return question.Refusal<ReportCostView>();
+        }
+
+        var estimates = await store.EstimatesAsync(period.ReadFrom, period.ChartMonths[^1], input.Purpose, input.Clinic, cancellationToken);
+        var clinics = MayCompareClinics ? await store.ClinicsAsync(cancellationToken) : null;
+        return new(
+            ReportFigures.Cost(period, estimates, question.Purposes, clinics, await store.MinimumRequestsAsync(cancellationToken)), Used: Used(period, input));
+    }
+
+    public async Task<ReportAnswer<ReportFile>?> FileAsync(string section, string? table, ReportInput input, CancellationToken cancellationToken)
+    {
+        if (!ReportCsv.Tables.TryGetValue(section, out var tables))
+        {
+            return null;
+        }
+
+        // Before the table: whoever may not open the section learns nothing about it.
+        if (MissingFor(section) is { } missing)
+        {
+            return new(null, MissingPermission: missing);
+        }
+
+        table ??= tables[0];
+        if (!tables.Contains(table, StringComparer.Ordinal))
+        {
+            return new(null, new Dictionary<string, string[]> { ["table"] = [$"Choose {string.Join(" or ", tables)}."] });
+        }
+
+        if (section == ReportSections.Cost && table == ReportSections.Clinics && !MayCompareClinics)
+        {
+            return new(null, MissingPermission: Permissions.MedicalRequestsViewSlaAnalytics);
+        }
+
+        return section switch
+        {
+            ReportSections.Volume => Made(await VolumeAsync(input, cancellationToken), view => ReportCsv.Volume(view, table)),
+            ReportSections.Performance => Made(await PerformanceAsync(input, cancellationToken), view => ReportCsv.Performance(view, table)),
+            ReportSections.Clinics => Made(await ClinicsAsync(input, cancellationToken), ReportCsv.ClinicList),
+            ReportSections.Cost => Made(await CostAsync(input, cancellationToken), view => ReportCsv.Cost(view, table)),
+            _ => Made(await ReadinessAsync(input.From, input.To, cancellationToken), ReportCsv.Readiness),
+        };
+
+        static ReportAnswer<ReportFile> Made<T>(ReportAnswer<T> answer, Func<T, ReportFile> file)
+            where T : class =>
+            new(answer.View is { } view ? file(view) : null, answer.Errors, answer.MissingPermission, answer.Used);
+    }
+
     public static ReportVolumeView Volume(ReportPeriod period, IReadOnlyList<ReportVolumeCount> counts, int openNow, IReadOnlyList<NamedReference> purposes)
     {
-        bool InPeriod(DateOnly month) => month >= period.From && month <= period.To;
-        var inPeriod = counts.Where(c => InPeriod(c.Month)).ToList();
+        var inPeriod = counts.Where(c => period.Holds(c.Month)).ToList();
         return new(
-            View(period),
+            period.View(),
             Sum(inPeriod),
-            period.IncludesThisMonth ? null : Sum(counts.Where(c => c.Month >= period.PreviousFrom && c.Month <= period.PreviousTo)),
+            period.IncludesThisMonth ? null : Sum(counts.Where(c => period.PreviousHolds(c.Month))),
             openNow,
-            [.. period.ChartMonths.Select(m => new ReportVolumeMonthView(ReportPeriod.Text(m), m == period.ThisMonth, InPeriod(m), Sum(counts.Where(c => c.Month == m))))],
+            [.. period.ChartMonths.Select(m => new ReportVolumeMonthView(ReportPeriod.Text(m), m == period.ThisMonth, period.Holds(m), Sum(counts.Where(c => c.Month == m))))],
             [.. purposes.Select(p => (Purpose: p, Counts: inPeriod.Where(c => c.PurposeId == p.Id).ToList())).Where(p => p.Counts.Count > 0)
                 .Select(p => new ReportVolumePurposeView(p.Purpose.Id, p.Purpose.Name, Sum(p.Counts)))]);
     }
@@ -183,7 +267,7 @@ public sealed class ReportQueryService(
         var byMonth = trend.ToDictionary(t => t.Month, t => t.ReadyPercent, StringComparer.Ordinal);
         double? At(DateOnly month) => byMonth.TryGetValue(ReportPeriod.Text(month), out var percent) ? percent : null;
         return new(
-            View(period),
+            period.View(),
             At(period.To),
             period.IncludesThisMonth ? null : At(period.PreviousTo),
             target,
@@ -191,6 +275,46 @@ public sealed class ReportQueryService(
     }
 
     private bool MayCompareClinics => permissions.Has(Permissions.MedicalRequestsViewSlaAnalytics);
+
+    /// <summary>The permission the user lacks for a section, besides <c>reports.view</c>; null when they may open it.</summary>
+    private string? MissingFor(string section) => section switch
+    {
+        ReportSections.Performance or ReportSections.Clinics when !MayCompareClinics => Permissions.MedicalRequestsViewSlaAnalytics,
+        ReportSections.Cost when !permissions.Has(Permissions.MedicalRequestsViewCost) => Permissions.MedicalRequestsViewCost,
+        _ => null,
+    };
+
+    /// <summary>A question that was checked. Without a period, it can't be answered.</summary>
+    private sealed record Question(
+        ReportPeriod? Period, WorkingCalendar Calendar, IReadOnlyList<NamedReference> Purposes, IReadOnlyDictionary<string, string[]>? Errors = null, string? MissingPermission = null)
+    {
+        public ReportAnswer<T> Refusal<T>()
+            where T : class => new(null, Errors, MissingPermission);
+    }
+
+    private async Task<Question> CheckAsync(string section, ReportInput input, CancellationToken cancellationToken)
+    {
+        var calendar = await calendars.GetAsync(cancellationToken);
+        if ((MissingFor(section) ?? (input.Clinic is not null && !MayCompareClinics ? Permissions.MedicalRequestsViewSlaAnalytics : null)) is { } missing)
+        {
+            return new(null, calendar, [], MissingPermission: missing);
+        }
+
+        var errors = new FieldErrors();
+        var period = ReportPeriod.Create(input.From, input.To, Today(calendar), errors);
+        var purposes = await store.PurposesAsync(cancellationToken);
+        if (input.Purpose is { } purpose && purposes.All(p => p.Id != purpose))
+        {
+            errors.Add("purpose", "This purpose isn't known.");
+        }
+
+        if (input.Clinic is { } clinic && (await store.ClinicsAsync(cancellationToken)).All(c => c.Id != clinic))
+        {
+            errors.Add("clinic", "This clinic isn't known.");
+        }
+
+        return errors.IsEmpty ? new(period, calendar, purposes) : new(null, calendar, purposes, errors.ToDictionary());
+    }
 
     private DateOnly Today(WorkingCalendar calendar) => calendar.DateOf(clock.GetUtcNow());
 
@@ -200,12 +324,6 @@ public sealed class ReportQueryService(
         return new(
             byOutcome[null].Sum(), byOutcome[RequestSlaOutcome.Completed].Sum(), byOutcome[RequestSlaOutcome.Rejected].Sum(), byOutcome[RequestSlaOutcome.Cancelled].Sum());
     }
-
-    private static ReportPeriodView View(ReportPeriod period) => new(
-        ReportPeriod.Text(period.From),
-        ReportPeriod.Text(period.To),
-        period.IncludesThisMonth ? null : ReportPeriod.Text(period.PreviousFrom),
-        period.IncludesThisMonth ? null : ReportPeriod.Text(period.PreviousTo));
 
     private static string Used(ReportPeriod period, ReportInput? input = null) => string.Create(
         CultureInfo.InvariantCulture,

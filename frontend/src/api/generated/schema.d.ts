@@ -16196,6 +16196,272 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                    purpose?: number;
+                    clinic?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ReportPerformanceView"];
+                        "application/json": components["schemas"]["ReportPerformanceView"];
+                        "text/json": components["schemas"]["ReportPerformanceView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/clinics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                    purpose?: number;
+                    clinic?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ReportClinicsView"];
+                        "application/json": components["schemas"]["ReportClinicsView"];
+                        "text/json": components["schemas"]["ReportClinicsView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/cost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                    purpose?: number;
+                    clinic?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ReportCostView"];
+                        "application/json": components["schemas"]["ReportCostView"];
+                        "text/json": components["schemas"]["ReportCostView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/{section}.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    table?: string;
+                    from?: string;
+                    to?: string;
+                    purpose?: number;
+                    clinic?: number;
+                };
+                header?: never;
+                path: {
+                    section: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/medical-requests/{id}/cancel-reasons": {
         parameters: {
             query?: never;
@@ -23903,6 +24169,54 @@ export interface components {
             /** Format: uint32 */
             version: null | number;
         };
+        ReportAmountsView: {
+            /** Format: int32 */
+            requests: number;
+            total: string;
+            company: string;
+            crew: string;
+            medianTotal: null | string;
+        };
+        ReportClinicsView: {
+            period: components["schemas"]["ReportPeriodView"];
+            /** Format: int32 */
+            minimumRequests: number;
+            clinics: components["schemas"]["ReportClinicView"][];
+        };
+        ReportClinicView: {
+            /** Format: int32 */
+            clinicId: number;
+            name: string;
+            /** Format: int32 */
+            completed: number;
+            onTime: components["schemas"]["ReportOnTimeView"];
+            /** Format: double */
+            clinicDays: null | number;
+            /** Format: double */
+            turnaroundDays: null | number;
+        };
+        ReportCostGroupView: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            amounts: components["schemas"]["ReportAmountsView"];
+        };
+        ReportCostMonthView: {
+            month: string;
+            soFar: boolean;
+            inPeriod: boolean;
+            amounts: components["schemas"]["ReportAmountsView"];
+        };
+        ReportCostView: {
+            period: components["schemas"]["ReportPeriodView"];
+            /** Format: int32 */
+            completed: number;
+            /** Format: int32 */
+            leftOut: number;
+            /** Format: int32 */
+            minimumRequests: number;
+            currencies: components["schemas"]["ReportCurrencyView"][];
+        };
         ReportCountsView: {
             /** Format: int32 */
             submitted: number;
@@ -23913,6 +24227,28 @@ export interface components {
             /** Format: int32 */
             cancelled: number;
         };
+        ReportCurrencyView: {
+            currency: string;
+            totals: components["schemas"]["ReportAmountsView"];
+            previous: null | components["schemas"]["ReportAmountsView"];
+            months: components["schemas"]["ReportCostMonthView"][];
+            purposes: components["schemas"]["ReportCostGroupView"][];
+            clinics: null | components["schemas"]["ReportCostGroupView"][];
+        };
+        ReportOnTimeMonthView: {
+            month: string;
+            soFar: boolean;
+            inPeriod: boolean;
+            onTime: components["schemas"]["ReportOnTimeView"];
+        };
+        ReportOnTimeView: {
+            /** Format: int32 */
+            met: number;
+            /** Format: int32 */
+            breached: number;
+            /** Format: int32 */
+            onTimePercent: null | number;
+        };
         ReportOptionsView: {
             sections: string[];
             purposes: components["schemas"]["NamedReference"][];
@@ -23921,6 +24257,20 @@ export interface components {
             earliestMonth: string;
             /** Format: int32 */
             maxMonths: number;
+        };
+        ReportPerformanceView: {
+            period: components["schemas"]["ReportPeriodView"];
+            onTime: components["schemas"]["ReportOnTimeView"];
+            /** Format: int32 */
+            previousOnTimePercent: null | number;
+            /** Format: double */
+            turnaroundDays: null | number;
+            /** Format: double */
+            previousTurnaroundDays: null | number;
+            /** Format: int32 */
+            minimumRequests: number;
+            months: components["schemas"]["ReportOnTimeMonthView"][];
+            steps: components["schemas"]["ReportStepView"][];
         };
         ReportPeriodView: {
             from: string;
@@ -23944,6 +24294,19 @@ export interface components {
             /** Format: double */
             targetPercent: number;
             months: components["schemas"]["ReportReadinessMonthView"][];
+        };
+        ReportStepView: {
+            step: string;
+            name: string;
+            /** Format: int32 */
+            requests: number;
+            /** Format: double */
+            medianDays: null | number;
+            /** Format: double */
+            targetDays: null | number;
+            /** Format: int32 */
+            onTimePercent: null | number;
+            slowest: boolean;
         };
         ReportVolumeMonthView: {
             month: string;

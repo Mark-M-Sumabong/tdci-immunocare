@@ -1,6 +1,6 @@
 # Reports & Analytics: how the work is going, month by month
 
-**Status:** approved 2027-01-02, with the recommendations of Q1 to Q9 and changes R-1 to R-4. Part A is built: [section 12](#12-part-a1-as-built) and [section 13](#13-part-a2-as-built).
+**Status:** approved 2027-01-02, with the recommendations of Q1 to Q9 and changes R-1 to R-4. Parts A and B1 are built: [section 12](#12-part-a1-as-built), [section 13](#13-part-a2-as-built) and [section 14](#14-part-b1-as-built).
 
 ## 1. Goal
 
@@ -87,7 +87,7 @@ Period, purpose and clinic. They live in the address, like on the other pages. R
 - **Header:** period, purpose, clinic, and Export.
 - **Tiles:** Submitted, Completed, On time, Turnaround, Ready crew, Estimated cost. Each shows its change on the previous period, unless there is too little data.
 - **Volume:** submitted and completed per month as lines, then the split by purpose.
-- **Performance:** on time per month against the target, and a table of steps with median, target and the share on time. The slowest step against its target is marked.
+- **Performance:** on time per month (without a target line: [section 14](#14-part-b1-as-built)), and a table of steps with median, target and the share on time. The slowest step against its target is marked.
 - **Clinics:** completed, on time, clinic days and turnaround per clinic. Clinics with fewer than 5 requests are listed last, with counts only.
 - **Cost:** estimated total per month, company and crew share, median per request by purpose, and per clinic.
 - **Readiness:** ready crew per month against the target.
@@ -106,7 +106,7 @@ Period, purpose and clinic. They live in the address, like on the other pages. R
 | `GET /api/reports/performance` | and `view-sla-analytics` | Months, steps |
 | `GET /api/reports/clinics` | and `view-sla-analytics` | One row per clinic |
 | `GET /api/reports/cost` | and `view-cost` | Months, purposes, and clinics when the user may compare them |
-| `GET /api/reports/{section}.csv` | as the section | The section's table |
+| `GET /api/reports/{section}.csv` | as the section | One of the section's tables, chosen with `table` |
 
 All take `from` and `to` (months), `purpose` and `clinic`. Wrong or too long ranges answer 400 with a message on the field.
 
@@ -183,3 +183,15 @@ No other page changes.
 - `PeriodLineChart` is new, because `TrendLineChart` draws one line of a fixed size. It shows two lines, a target and the unfinished month (dashed, with a hollow marker). The lines also differ by marker, a dot and a square. No existing chart changed.
 - Each chart's numbers are a table under "Show the numbers".
 - Export comes with the other sections in B2.
+
+## 14. Part B1 as built
+
+- `GET /api/reports/performance`, `/clinics`, `/cost` and `/{section}.csv`, in `ReportsController`, `ReportFigures`, `ReportCsv` and `ReportStore`. No migration and no new permission grant.
+- **On time has no target line.** The app has targets in days for each purpose and step, but no target for the share that should be on time. None was made up. Rates are whole percentages, rounded as on the SLA tab.
+- **The slowest step** is the one whose median is furthest over its target. No step is marked when all keep to their targets, or when the step has too few requests.
+- Steps have the standard names, because a company's own wording can differ per purpose.
+- **Cost:** amounts are sent as text with two decimals, one block per currency. `leftOut` counts the completed requests without a complete estimate. The request's clinic is the one it ended with.
+- **Files:** one table per file. `table` is `months` or `purposes` for volume, `months` or `steps` for performance, and `months`, `purposes` or `clinics` for cost. Only the period's months are in a file, so its columns add up to the totals on the page.
+- `reports.exported` is logged before a file is sent, with the section, table, months and which filters were used.
+- **Checked:** a database test compares on time, medians, steps, clinics and cost with the same figures worked out by PostgreSQL itself, over 1,000 requests, without a filter, by purpose and by clinic.
+- **Speed**, with 20,000 ended requests over 24 months on the development computer: clinics and cost about 40 ms, performance about 300 ms (420 ms the first time). PostgreSQL works out the step medians, because there are six step rows per request. No index was added.

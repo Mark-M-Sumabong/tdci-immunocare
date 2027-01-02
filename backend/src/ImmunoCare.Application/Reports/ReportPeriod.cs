@@ -30,6 +30,16 @@ public sealed record ReportPeriod(DateOnly From, DateOnly To, DateOnly ThisMonth
     public IReadOnlyList<DateOnly> ChartMonths =>
         [.. Enumerable.Range(0, Count).Select(From.AddMonths), .. To == ThisMonth.AddMonths(-1) ? new[] { ThisMonth } : []];
 
+    public bool Holds(DateOnly month) => month >= From && month <= To;
+
+    public bool PreviousHolds(DateOnly month) => month >= PreviousFrom && month <= PreviousTo;
+
+    /// <summary>The first month a section reads: the previous period's, when there is one to compare with.</summary>
+    public DateOnly ReadFrom => IncludesThisMonth ? From : PreviousFrom;
+
+    public ReportPeriodView View() =>
+        new(Text(From), Text(To), IncludesThisMonth ? null : Text(PreviousFrom), IncludesThisMonth ? null : Text(PreviousTo));
+
     public static DateOnly MonthOf(DateOnly date) => new(date.Year, date.Month, 1);
 
     public static DateOnly Earliest(DateOnly thisMonth) => thisMonth.AddMonths(-MaxMonthsBack);
