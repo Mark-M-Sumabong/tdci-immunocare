@@ -207,6 +207,9 @@ public static class AccessEvents
     /// <summary>The readiness list was exported; written before the file is sent. Detail names the filters used, never their values.</summary>
     public const string WorkforceExported = "workforce.exported";
 
+    /// <summary>A section of Reports &amp; Analytics was shown (reports-analytics.md, section 4). Detail is the section, its months and which filters were used.</summary>
+    public const string ReportViewed = "reports.viewed";
+
     /// <summary>
     /// A page of the Certificates or the PEME list was shown (peme-certificates.md, section 4). SubjectIds are the crew members
     /// on it. Neither the search nor a filter's value is logged.

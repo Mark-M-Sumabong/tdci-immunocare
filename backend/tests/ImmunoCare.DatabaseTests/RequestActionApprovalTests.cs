@@ -231,10 +231,11 @@ public sealed partial class RequestActionApprovalTests(TestDatabase database) : 
 
         // The new roles see the requests they are routed and discuss them (IM-232), and an escalation's recipients may resolve it.
         // The Manning Manager also sees workforce readiness (workforce-readiness.md, Q6), and verifies deployment clearances (crew-medical-records.md, E6).
+        // The HR Manager reads the reports too (reports-analytics.md, R-2).
         Assert.Equal(
             "dashboard.view,medical-requests.assign,medical-requests.export,medical-requests.manage-note-items,medical-requests.post-message,medical-requests.resolve-escalation,medical-requests.respond-clarification,"
             + "medical-requests.view,medical-requests.view-all,medical-requests.view-approvals-queue,medical-requests.view-audit-trail,medical-requests.view-communication,"
-            + "medical-requests.view-cost,medical-requests.view-sla-analytics,medical-requests.view-team",
+            + "medical-requests.view-cost,medical-requests.view-sla-analytics,medical-requests.view-team,reports.view",
             await PermissionsOfAsync("HR-MANAGER"));
         Assert.Equal(
             "crew-records.verify-clearance,dashboard.view,medical-requests.post-message,medical-requests.view,medical-requests.view-approvals-queue,medical-requests.view-communication,medical-requests.view-team,workforce.view", await PermissionsOfAsync("MANNING-MANAGER"));

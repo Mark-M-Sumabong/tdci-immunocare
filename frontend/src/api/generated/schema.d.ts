@@ -16022,6 +16022,180 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ReportOptionsView"];
+                        "application/json": components["schemas"]["ReportOptionsView"];
+                        "text/json": components["schemas"]["ReportOptionsView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/volume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                    purpose?: number;
+                    clinic?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ReportVolumeView"];
+                        "application/json": components["schemas"]["ReportVolumeView"];
+                        "text/json": components["schemas"]["ReportVolumeView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ReportReadinessView"];
+                        "application/json": components["schemas"]["ReportReadinessView"];
+                        "text/json": components["schemas"]["ReportReadinessView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/medical-requests/{id}/cancel-reasons": {
         parameters: {
             query?: never;
@@ -23728,6 +23902,69 @@ export interface components {
             reasonText: null | string;
             /** Format: uint32 */
             version: null | number;
+        };
+        ReportCountsView: {
+            /** Format: int32 */
+            submitted: number;
+            /** Format: int32 */
+            completed: number;
+            /** Format: int32 */
+            rejected: number;
+            /** Format: int32 */
+            cancelled: number;
+        };
+        ReportOptionsView: {
+            sections: string[];
+            purposes: components["schemas"]["NamedReference"][];
+            clinics: null | components["schemas"]["NamedReference"][];
+            thisMonth: string;
+            earliestMonth: string;
+            /** Format: int32 */
+            maxMonths: number;
+        };
+        ReportPeriodView: {
+            from: string;
+            to: string;
+            previousFrom: null | string;
+            previousTo: null | string;
+        };
+        ReportReadinessMonthView: {
+            month: string;
+            soFar: boolean;
+            inPeriod: boolean;
+            /** Format: double */
+            readyPercent: null | number;
+        };
+        ReportReadinessView: {
+            period: components["schemas"]["ReportPeriodView"];
+            /** Format: double */
+            readyPercent: null | number;
+            /** Format: double */
+            previousReadyPercent: null | number;
+            /** Format: double */
+            targetPercent: number;
+            months: components["schemas"]["ReportReadinessMonthView"][];
+        };
+        ReportVolumeMonthView: {
+            month: string;
+            soFar: boolean;
+            inPeriod: boolean;
+            counts: components["schemas"]["ReportCountsView"];
+        };
+        ReportVolumePurposeView: {
+            /** Format: int32 */
+            purposeId: number;
+            name: string;
+            counts: components["schemas"]["ReportCountsView"];
+        };
+        ReportVolumeView: {
+            period: components["schemas"]["ReportPeriodView"];
+            totals: components["schemas"]["ReportCountsView"];
+            previous: null | components["schemas"]["ReportCountsView"];
+            /** Format: int32 */
+            openNow: number;
+            months: components["schemas"]["ReportVolumeMonthView"][];
+            purposes: components["schemas"]["ReportVolumePurposeView"][];
         };
         /** @enum {unknown} */
         RequestAction: "edit" | "approve" | "reject" | "confirm-schedule" | "check-in" | "reschedule" | "update-progress" | "record-results" | "correct-results" | "finalize" | "upload-document" | "escalate" | "cancel" | "reopen";

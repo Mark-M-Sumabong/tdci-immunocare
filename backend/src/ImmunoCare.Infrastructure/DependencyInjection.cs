@@ -12,6 +12,7 @@ using ImmunoCare.Application.Notifications;
 using ImmunoCare.Application.Storage;
 using ImmunoCare.Application.Tracking;
 using ImmunoCare.Application.PemeCertificates;
+using ImmunoCare.Application.Reports;
 using ImmunoCare.Application.Workforce;
 using ImmunoCare.Domain.Users;
 using ImmunoCare.Infrastructure.Approvals;
@@ -31,6 +32,7 @@ using ImmunoCare.Infrastructure.Persistence.Seeding;
 using ImmunoCare.Infrastructure.Storage;
 using ImmunoCare.Infrastructure.Tracking;
 using ImmunoCare.Infrastructure.PemeCertificates;
+using ImmunoCare.Infrastructure.Reports;
 using ImmunoCare.Infrastructure.Workforce;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -130,6 +132,8 @@ public static class DependencyInjection
         services.AddScoped<IDemoJoiningSeeder, DemoJoiningSeeder>();
         services.AddScoped<ClientCalendars>();
         services.AddScoped<IDashboardReadiness, DashboardReadiness>();
+        services.AddScoped<IReportStore, ReportStore>();
+        services.AddScoped<IReportQueries, ReportQueryService>();
         services.AddScoped<IDashboardQueries, DashboardQueries>();
 
         // Create Medical Request: drafts and the choices Step 1 offers.

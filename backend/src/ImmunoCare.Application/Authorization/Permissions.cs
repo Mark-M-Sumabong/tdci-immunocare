@@ -251,6 +251,10 @@ public static class Permissions
     /// <summary>Export the readiness list (workforce-readiness.md, Q5). Medical Officer and Crewing Officer.</summary>
     public const string WorkforceExport = "workforce.export";
 
+    /// <summary>
+    /// Reports &amp; Analytics: totals per month, without names (reports-analytics.md). Clinics and SLA figures also need
+    /// <see cref="MedicalRequestsViewSlaAnalytics"/>, amounts <see cref="MedicalRequestsViewCost"/>.
+    /// </summary>
     public const string ReportsView = "reports.view";
 
     /// <summary>Settings &amp; Administration: users, their roles, activation and unlocking.</summary>

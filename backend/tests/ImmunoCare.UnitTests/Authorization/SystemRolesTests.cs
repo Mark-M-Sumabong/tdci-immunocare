@@ -121,6 +121,14 @@ public sealed partial class SystemRolesTests
     }
 
     [Fact]
+    public void Reports_AreForManagers_AndTheViewerGetsNoSlaOrCost()
+    {
+        // The 2 grants for the HR Manager and the Operations Head approved 2027-01-02 (reports-analytics.md, R-2).
+        AssertHolders(Permissions.ReportsView, SystemRoles.MedicalOfficer, SystemRoles.CrewingOfficer, SystemRoles.Viewer, SystemRoles.HrManager, SystemRoles.OperationsHead);
+        Assert.Equal([Permissions.DashboardView, Permissions.ReportsView], SystemRoles.Find(SystemRoles.Viewer)!.Permissions);
+    }
+
+    [Fact]
     public void Clinics_AreMaintainedByTheClinicCoordinator_WhoDoesntSeePrices()
     {
         // The 2 grants approved 2027-01-01 (clinic-management.md, L-4 and Q2).
